@@ -2152,7 +2152,7 @@ a refused set exits 2 with one `wsl-care:` line, the value still holds) → `sta
 ### `ci · family checks` (`.github/workflows/family-checks.yml`)
 
 The shared rules' own checks, run from the `.agents/conventions` submodule (fetched alone, shallow):
-`plan-lifecycle.mjs`, `adapter-check.mjs`, `pin-check.mjs` (the pin equals the tip of `release`),
+`plan-lifecycle.mjs`, `adapter-check.mjs`, `pin-check.mjs` (on a pull request `--warn`: a lagging pin is reported, not failed),
 `build-flags-check.mjs`. Separate from the daemon workflow because it gates neither the build nor the
 tests. Mirrors the credential-store repository's `docs · plans` workflow.
 
@@ -2161,8 +2161,8 @@ tests. Mirrors the credential-store repository's `docs · plans` workflow.
 `ci-workflows.yml` runs a version- and checksum-pinned actionlint over every workflow after asserting
 shellcheck is on `PATH` (without it actionlint silently skips the `run:` blocks), then shellcheck v0.11.0 — the image
 pinned by digest, `-x` to follow a sourced file — over `install.sh` (E4.S1) and `.github/scripts/` (E4.S2). `pr-title.yml` requires
-a conventional-commit pull request title. `dependabot.yml` watches NuGet and GitHub Actions weekly,
-FluentAssertions held below 8.x.
+a conventional-commit pull request title. `dependabot.yml` watches NuGet, GitHub Actions and the npm extension weekly, and the `.agents/conventions` submodule daily (a bump PR when `release` moves; merged by hand for now), with
+FluentAssertions held below 8.x. `conventions-pin-schedule.yml` runs the strict `pin-check` every Monday and on demand: it fails while the pin lags the tip of `release`, the alarm for a bump that did not arrive.
 
 ## The Windows tasks: install and remove, across the modules (WR-E3, 2026-10-18)
 
