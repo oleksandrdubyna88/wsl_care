@@ -13,7 +13,7 @@ import { EXTENSION_ROOT, goldenFile } from '../support/paths';
 import { withZone } from '../support/zone';
 
 /**
- * Plan §15s, E10.S2a: the Archive page's script RUN in the strict harness (`common.generated-code-tests` §1) — `media/archive.js`,
+ * Plan §15s, E10.S2a: the Archive page's script RUN in the strict harness (`common/testing.md`) — `media/archive.js`,
  * the file the webview loads, is executed; the view built by the REAL view model over the daemon's `archive-list.json` golden is
  * delivered; and what the page shows is compared with the golden's fields, read HERE. The harness throws on every HTML sink, so a
  * page that reached for `innerHTML` fails by name. A session path is shown short until the person asks for it whole.

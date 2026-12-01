@@ -6,7 +6,7 @@ namespace WslCare.Core.Tests;
 
 /// <summary>
 /// <see cref="ManualTimeProvider"/>'s timers (<see cref="ManualTimeProvider.DrivesTimers"/>) are harness code under test
-/// (generated-code-tests rule §3 — never leave a fake untested, never let it be more permissive than the real thing): a one-shot
+/// (common/testing.md — never leave a fake untested, never let it be more permissive than the real thing): a one-shot
 /// timer fires once and a periodic one every period the clock passes, several due timers fire earliest first, <c>Change</c>
 /// reschedules from now and an infinite due time unschedules, and a disposed timer is gone. Where the contract is the real
 /// timer's — <c>Change</c> after <c>Dispose</c>, <c>DisposeAsync</c> beside a running callback, a negative time, a

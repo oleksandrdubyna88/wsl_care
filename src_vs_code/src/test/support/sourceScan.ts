@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import * as ts from 'typescript';
 
 /**
- * Source read as a PROGRAM, not as text (`common.generated-code-tests` §1: parsed is behaviour, a substring is not):
+ * Source read as a PROGRAM, not as text (`common/testing.md`: parsed is behaviour, a substring is not):
  * the TypeScript compiler's own parser names every module a file imports — in every form — and every string literal
  * it holds, so a comment that mentions `child_process` or `--exec` is not a finding and a call spread over three lines
  * still is.

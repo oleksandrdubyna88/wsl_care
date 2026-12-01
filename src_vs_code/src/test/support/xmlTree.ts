@@ -1,5 +1,5 @@
 /**
- * A small, STRICT XML reader for the tests of generated XML (`common.generated-code-tests` §1: assert over the parsed form,
+ * A small, STRICT XML reader for the tests of generated XML (`common/testing.md`: assert over the parsed form,
  * never a substring): elements, attributes, text and the five predefined entities — and nothing else. Anything outside
  * that subset (a comment, CDATA, a DOCTYPE, an unknown entity, a mismatched or unclosed tag, text outside the root) THROWS,
  * so a fake that is stricter than a real parser can only fail loudly. Its own tests are in `xmlTree.test.ts`.

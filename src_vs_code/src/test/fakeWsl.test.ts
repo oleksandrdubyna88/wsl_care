@@ -12,7 +12,7 @@ import { fakeWorld, UBUNTU_RUNNING, type FakeWorld, type ScenarioInput } from '.
 import { GOLDEN_ROOT, goldenFile } from './support/paths';
 
 /**
- * The strict fake's OWN tests (`common.generated-code-tests` §3: a fake is code under test, and may be stricter than
+ * The strict fake's OWN tests (`common/testing.md`: a fake is code under test, and may be stricter than
  * the real thing, never more permissive). Every answer is checked against the MEASURED real one
  * (research/2026-10-03_wsl_exe_facts.md); every refusal against an argv the client must never send. The fake is
  * started exactly as the client starts it: through `nodeScriptRunner`, as `C:\Windows\System32\wsl.exe`.

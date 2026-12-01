@@ -1,6 +1,6 @@
 name: ci · family checks
 
-# The checks the shared rules ship for every consumer (.agents/conventions/README.md, `tools/`;
+# The checks the shared rules ship for every consumer (.agents/conventions/research/module_tools.md;
 # ROLLOUT.md "CI and fresh clone"), run from the pinned submodule rather than copied — they read
 # markdown, git and config, not code, so one implementation serves the whole family. Mirrors the
 # family credential-store repository's `docs · plans` workflow.
@@ -49,9 +49,11 @@ jobs:
       - name: Adapter
         run: node .agents/conventions/tools/adapter-check.mjs
 
-      # The conventions pin equals the tip of the ref it tracks (`release`, per .gitmodules).
+      # The conventions pin vs the tip of the ref it tracks (`release`, per .gitmodules). `--warn`: a lagging
+      # pin is reported, not failed, because Dependabot's bump PR is usually on its way; the weekly
+      # conventions-pin-schedule workflow runs the strict check. The job name stays: it is a required check.
       - name: Pin check
-        run: node .agents/conventions/tools/pin-check.mjs
+        run: node .agents/conventions/tools/pin-check.mjs --warn
 
       # csharp/dotnet-build.md: the root Directory.Build.rsp exists and says -nr:false, and no workflow
       # suppresses it with the switch that ignores response files.

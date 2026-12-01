@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { at, child, parseXml } from './support/xmlTree';
 
 /**
- * The strict XML reader the Windows Time guard's tests parse the task definition with (`common.generated-code-tests` §3: a
+ * The strict XML reader the Windows Time guard's tests parse the task definition with (`common/testing.md`: a
  * fake gets its own tests, and may be stricter than the real thing, never more permissive).
  */
 

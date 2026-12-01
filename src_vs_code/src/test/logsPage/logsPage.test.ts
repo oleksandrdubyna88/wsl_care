@@ -15,7 +15,7 @@ import { withZone } from '../support/zone';
 
 /**
  * The Logs page's script RUN in the strict harness over the daemon's goldens (plan §16 E6.S4 acceptance,
- * `common.generated-code-tests` §1): `media/logs.js` — the file the webview loads — is executed, the view built by the REAL
+ * `common/testing.md`): `media/logs.js` — the file the webview loads — is executed, the view built by the REAL
  * view model is delivered, and every block's text is compared with the JSON field it shows, spelt by the shared format
  * module. The expected values are read from the golden HERE, not from the view model, and a planted answer whose figures
  * do not add up is shown exactly as answered: the page (and the view model) computes nothing.

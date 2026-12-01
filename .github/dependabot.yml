@@ -66,3 +66,16 @@ updates:
     labels: ["dependencies", "npm"]
     commit-message:
       prefix: "chore(deps)"
+
+  # The shared rules mount (.agents/conventions): Dependabot follows `branch = release` in .gitmodules and
+  # opens a bump PR each time a person promotes a new `release`. (ROLLOUT.md "Automatic pin updates")
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    # Only the conventions mount. A code submodule keeps its own, deliberate bump.
+    allow:
+      - dependency-name: ".agents/conventions"
+    # Keeps the PR title valid for a conventional-commit check.
+    commit-message:
+      prefix: "chore(rules)"

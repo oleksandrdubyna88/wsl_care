@@ -9,8 +9,8 @@ using static WslCare.Scenarios.InstallChecks;
 namespace WslCare.Scenarios;
 
 /// <summary>
-/// The scripted clock of <see cref="InstallWorld.UseScriptedClock"/> is harness code under test (generated-code-tests rule
-/// §3): it answers the two forms <c>install.sh</c> uses exactly as the real tools would, moves only when slept on, and is
+/// The scripted clock of <see cref="InstallWorld.UseScriptedClock"/> is harness code under test (common/testing.md):
+/// it answers the two forms <c>install.sh</c> uses exactly as the real tools would, moves only when slept on, and is
 /// STRICTER than the real tools — every other form is refused, so a script that starts reading the clock another way fails
 /// instead of reading a stopped one.
 /// </summary>

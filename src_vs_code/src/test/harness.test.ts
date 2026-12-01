@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { Element, runPageScript } from './support/pageHarness';
 
 /**
- * The page harness is code under test (`common.generated-code-tests` §3): a permissive fake turns a suite green for
+ * The page harness is code under test (`common/testing.md`): a permissive fake turns a suite green for
  * the wrong reason, so its contract is pinned here — the kit's tests it was ported from (deadline, no ambient globals,
  * `null` for a miss, refused selector shapes, bubbling, cloneable posts) and the STRICT additions this panel leans on
  * (every HTML sink and every unmodelled member throws).

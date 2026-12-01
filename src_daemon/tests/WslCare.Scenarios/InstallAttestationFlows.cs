@@ -78,7 +78,7 @@ public sealed class InstallAttestationFlows
         NothingChanged(world, before);
     }
 
-    /// <summary>The same class, swept (security.md — a measure applied at SOME of its sites): every re-run line the
+    /// <summary>The same class, swept (common/one-road-in.md — a measure applied at SOME of its sites): every re-run line the
     /// installer prints comes from one function, so the "run it as root" line repeats the pinned ref too.</summary>
     [Fact]
     public async Task A_pinned_install_started_without_root_is_told_to_re_run_the_same_tag_and_version()
