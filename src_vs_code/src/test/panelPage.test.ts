@@ -16,7 +16,7 @@ import { answered, failed, goldenOutcomes, headBody } from './support/outcomes';
 import { GOLDEN_ROOT, goldenSets, PAGE_SCRIPT } from './support/paths';
 
 /**
- * The panel's page script RUN in the strict harness (plan §16 E5.S2 acceptance; `common.generated-code-tests` §1):
+ * The panel's page script RUN in the strict harness (plan §16 E5.S2 acceptance; `common/testing.md`):
  * `media/panel.js` — exactly the file the webview loads — is executed, the host's view message (built by the REAL view
  * model over the goldens) is delivered, and the DOM it built is asserted. The harness throws on every HTML sink and
  * every member it does not model, so "renders as inert text" is a property of the run, not of a regex.

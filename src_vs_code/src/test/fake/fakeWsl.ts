@@ -3,7 +3,7 @@
  * started through (`nodeScriptRunner`: `node fakeWsl.js <the argv the client built>`; a `.cmd` cannot be spawned
  * without a shell on current Node, plan §15g M6).
  *
- * <p><b>Stricter than the real thing, never more permissive</b> (`common.generated-code-tests` §3). It answers only the
+ * <p><b>Stricter than the real thing, never more permissive</b> (`common/testing.md`). It answers only the
  * argv shapes the client may send, each in the encoding the real `wsl.exe` uses (measured 2026-10-03,
  * research/2026-10-03_wsl_exe_facts.md): `wsl.exe`'s own output UTF-16LE, the Linux program's UTF-8. Everything else
  * is refused with a distinct exit code and a sentence naming why — including argv the real `wsl.exe` would happily run

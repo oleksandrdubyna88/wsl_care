@@ -8,7 +8,7 @@ using WslCare.TestSupport;
 namespace WslCare.Scenarios;
 
 /// <summary>
-/// The harness's wait on progress (<see cref="ProgressWait"/>) is code under test (generated-code-tests rule §3): a child
+/// The harness's wait on progress (<see cref="ProgressWait"/>) is code under test (common/testing.md): a child
 /// that keeps showing progress outlives the silence window, a silent one is killed when the window passes — whatever cap
 /// is left — and one that progresses for ever still ends at the cap; and a scenario's CLI run counts every fake call as
 /// progress. The child is a fake scripted to sleep (its <c>DelayMilliseconds</c>), so the same tests run on every OS.

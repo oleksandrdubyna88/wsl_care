@@ -348,7 +348,7 @@ public sealed class PostDeployCommandFlows
         File.Exists(planted).Should().BeFalse("nothing in the journal is executed");
     }
 
-    /// <summary>The stand-in's own test against the real contract it stands in for (generated-code-tests.md: a fake is never
+    /// <summary>The stand-in's own test against the real contract it stands in for (common/testing.md: a fake is never
     /// more permissive than the real thing): the observed probe, both forms.</summary>
     [Fact]
     public async Task The_stand_in_wsl_exe_re_parses_a_dash_dash_command_line_as_the_real_one_does()

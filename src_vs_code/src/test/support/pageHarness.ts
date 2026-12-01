@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createContext, runInContext, Script, type Context } from 'node:vm';
 
 /**
- * The harness that RUNS the panel's page script (`media/panel.js`) — `common.generated-code-tests` §1: a page is a
+ * The harness that RUNS the panel's page script (`media/panel.js`) — `common/testing.md`: a page is a
  * program, so it is executed and the DOM it builds is asserted, never its source matched as text.
  *
  * <p><b>Ported, not depended on</b> (plan §15g M7: E5 does not depend on the kit), from dew_flow_vscode_kit's
