@@ -8,8 +8,12 @@ name: pr · title
 # Mirrored verbatim from the family's credential-store repository. That copy reads no repository
 # file — it checks the title alone, through the action's API call — so nothing had to be stripped
 # for this repository; no step here depends on a file wsl_care does not have yet.
+#
+# `pull_request`, not `pull_request_target`: the check only reads the title with a read-only token, so it needs no run in the
+# base repository's context — and GitHub now refuses `pull_request_target` on public repositories unless an Actions policy
+# allows it (the runs ended in `startup_failure` from 2026-12-02, and this required check never appeared).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
