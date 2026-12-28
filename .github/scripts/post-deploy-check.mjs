@@ -98,6 +98,8 @@ async function main() {
 
   let failed = 0;
   for (const item of automated) {
+    // Said before it runs: a check may take the whole time limit, and a silent terminal does not say which one.
+    console.log(`  ....  ${item.number}. running`);
     const result = await runCommand(item.command, { ...process.env, TARGET: flags.target }, timeoutMs);
     const ok = result.code === 0 && !result.timedOut;
     // A passing item's last line is shown: a figure such as "days left" is the early warning.
