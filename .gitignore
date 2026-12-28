@@ -19,7 +19,7 @@ artifacts/
 # Test results written by the Microsoft Testing Platform runners
 [Tt]est[Rr]esult*/
 
-# Host logs: a folder per day, a file per run (.agents/conventions/common/logging-serilog.md)
+# Host logs: a folder per day, a file per run
 logs/
 
 # The extension (src_vs_code/, E5.S1): dependencies, the compiled tests, the bundle, packages, test-electron downloads

@@ -9,8 +9,8 @@ using WslCare.TestSupport;
 namespace WslCare.Scenarios;
 
 /// <summary>
-/// The automated POST_DEPLOY items that read the owner's installation (1, 5, 7, 9, 11), run as the conventions'
-/// <c>post-deploy-check.mjs --target</c> runs them — the command the checker's own <c>inspect</c> extracts (the FIRST code
+/// The automated POST_DEPLOY items that read the owner's installation (1, 5, 7, 9, 11), run as
+/// <c>.github/scripts/post-deploy-check.mjs --target</c> runs them — the command the checker's own <c>inspect</c> extracts (the FIRST code
 /// span of the row's Check cell, <c>\|</c> unescaped), under <c>/bin/sh -c</c> — against a stand-in <c>wsl.exe</c> that
 /// relays to stand-in <c>systemctl</c> / <c>journalctl</c> /
 /// <c>wsl-care</c>. Each item must FAIL on the broken state it names, not only pass on the healthy one: at the 0.1.0 live
@@ -21,8 +21,8 @@ namespace WslCare.Scenarios;
 [SupportedOSPlatform("linux")]
 public sealed class PostDeployCommandFlows
 {
-    /// <summary>The conventions checker itself (the <c>.agents/conventions</c> submodule; ci-daemon.yml fetches it).</summary>
-    private static string Checker => Path.Combine(ReleaseFiles.Root, ".agents", "conventions", "tools", "post-deploy-check.mjs");
+    /// <summary>The repository's own checker, the one a person runs after a deploy.</summary>
+    private static string Checker => Path.Combine(ReleaseFiles.Root, ".github", "scripts", "post-deploy-check.mjs");
 
     /// <summary>Linux, Node and the checker: in CI a missing one FAILS — a skip there would hide the very flows this class
     /// adds (coai code round, 2026-10-06); on a developer machine it skips with the reason.</summary>
@@ -30,7 +30,7 @@ public sealed class PostDeployCommandFlows
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "the items are POSIX sh run inside WSL: covered on the Linux legs (and by hand in WSL)");
         var missing = ExecutableResolver.Resolve("node") is not ResolvedExecutable.Found ? "node is not on PATH"
-            : !File.Exists(Checker) ? $"the conventions checker is not checked out at {Checker} (git submodule update --init .agents/conventions)"
+            : !File.Exists(Checker) ? $"the checker is missing at {Checker}"
             : string.Empty;
         if (Environment.GetEnvironmentVariable("CI") == "true")
         {
@@ -361,6 +361,30 @@ public sealed class PostDeployCommandFlows
 
         line.StdoutLines.Should().Equal(["[]"], "observed 2026-10-06 from inside WSL Ubuntu: the outer shell expanded $x");
         argv.StdoutLines.Should().Equal(["[1]"], "--exec keeps argv");
+    }
+
+    /// <summary>The run mode a person uses after a deploy: a passing item, a failing one and a manual one, with the target
+    /// in <c>$TARGET</c>; a failure is exit 1, and an item over the time limit is a failure.</summary>
+    [Fact]
+    public async Task The_checker_s_run_mode_fails_on_a_failing_or_hanging_item_and_names_the_manual_ones()
+    {
+        Linux();
+        using var root = new TempRoot("post-deploy-run");
+        var file = root.File("POST_DEPLOY.md", """
+            | # | What a person loses if this is broken | Check | Auto |
+            |---|---|---|---|
+            | 1 | passes | `echo "$TARGET" \| grep -Fx 9.9.9` | auto |
+            | 2 | fails | `exit 3` | auto |
+            | 3 | hangs | `sleep 60` | auto |
+            | 4 | by hand | look at it | manual |
+
+            """);
+
+        var result = await ChildProcess.RunAsync("node", [Checker, "--file", file, "--target", "9.9.9", "--timeout", "2000"], new Dictionary<string, string?>());
+
+        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
+        result.Stdout.Should().Contain("PASS  1. passes  — 9.9.9").And.Contain("FAIL  2. fails")
+            .And.Contain("FAIL  3. hangs").And.Contain("timed out after 2000 ms").And.Contain("MANUAL  4. by hand");
     }
 
     /// <summary>The companion (testing.md — a read that matches nothing passes forever): the checker's extraction yields a

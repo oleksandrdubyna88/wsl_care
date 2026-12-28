@@ -4,7 +4,7 @@
 # ru-RU`, `profile: chill`). wsl_care keeps one developer workstation from degrading: a C# Native AOT daemon/CLI run by
 # a root systemd timer inside WSL (src_daemon/), installed by `curl … | sudo sh` (install.sh), released with
 # build-provenance attestations (release.yml); a VS Code extension follows (src_vs_code/, E5). The repository is public.
-# The family's shared rules are a git submodule the reviewer may not see, so the ones that matter are restated per path.
+# The rules that matter are restated per path.
 #
 # The CodeRabbit GitHub App must be installed for THIS repository before any of this is read — an owner step
 # (docs/repo-settings.md, step 7). Below ten stars the free plan waits for a "@coderabbitai review" comment, which

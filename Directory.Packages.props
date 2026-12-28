@@ -2,7 +2,7 @@
 
   <!--
     Package policy: bump to the latest STABLE release monthly, all at once, across the family's
-    repositories (.agents/conventions/csharp/nuget-packages.md). Exceptions are pinned below with the
+    repositories. Exceptions are pinned below with the
     reason, because an exception without a reason gets bumped by the next person who runs the sweep.
 
     WslCare.Core references NO package (an architecture test keeps it so). WslCare.Cli takes exactly
@@ -22,7 +22,7 @@
   <ItemGroup>
     <!-- xUnit v3 on the native Microsoft Testing Platform: each test project builds into a
          self-contained runner executable. There is no VSTest testhost here, so `dotnet test`
-         aborts — run the executable (.agents/conventions/common/testing.md).
+         aborts — run the executable.
          Apache-2.0, .NET Foundation; 4.0.1 published 2026-09-12, the version the family pins. -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
 

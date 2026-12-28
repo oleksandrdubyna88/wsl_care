@@ -9,8 +9,8 @@
 # native, so the Windows binary is never handed an MSYS path. Run from the repository root (the captured procfs tree
 # and src_daemon/version.txt are read from there). Under bash on every runner, Git Bash on Windows.
 #
-# Six parts, each USING a capability rather than only starting the binary (.agents/conventions/common/testing.md,
-# "Starting is not working"); every one runs under a sandbox WSL_CARE_ROOT, so the runner's real profile, state and
+# Six parts, each USING a capability rather than only starting the binary (starting is not
+# working); every one runs under a sandbox WSL_CARE_ROOT, so the runner's real profile, state and
 # tools are never touched; nothing destructive runs — act is PREVIEW only:
 #   1. --help lists --help and --version; --version prints src_daemon/version.txt
 #   2. the configuration round trip: set, read back from the user layer, a refused set exits 2 with one line

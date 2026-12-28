@@ -206,7 +206,7 @@ public sealed class FixturePrivacyTests
             "src_daemon/tests/WslCare.Scenarios/fixtures/synthetic/harness-self-test.txt",
         ]);
         files.Should().NotContain(f => f.Contains("/bin/", StringComparison.Ordinal) || f.Contains("/obj/", StringComparison.Ordinal) || f.StartsWith(".agents/", StringComparison.Ordinal),
-            "build copies and the shared-rules submodule are not this repository's fixtures");
+            "build copies and agent instructions are not this repository's fixtures");
     }
 
     [Theory]

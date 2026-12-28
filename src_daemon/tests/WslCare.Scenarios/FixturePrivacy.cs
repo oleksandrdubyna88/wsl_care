@@ -27,7 +27,7 @@ internal static partial class FixturePrivacy
     public static IReadOnlyList<string> ScannedDirectoryNames => ["fixtures", "golden", "goldens"];
 
     /// <summary>Folders never descended into: build output, dependencies, the downloaded editors of the extension-host
-    /// tests, and the shared-rules submodule (another repository, with its own checks).</summary>
+    /// tests, and the agent instructions (which hold no fixtures).</summary>
     private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase)
     {
         ".git", "bin", "obj", "node_modules", "out", "dist", "artifacts", ".vscode-test", ".agents",
@@ -98,7 +98,7 @@ internal static partial class FixturePrivacy
     /// <summary>Every TEXT file of the repository at <paramref name="root"/> — what <c>git ls-files</c> lists when the root is
     /// a git checkout, else every file of a walk that skips the folders above (a copy without <c>.git</c>, as the WSL runs
     /// use) — as (path relative to it with forward slashes, text), in ordinal order. A file that is not valid UTF-8 (an
-    /// image, a binary capture) holds no text to scan. The shared-rules submodule is another repository and is left out.</summary>
+    /// image, a binary capture) holds no text to scan.</summary>
     public static IReadOnlyList<(string Path, string Text)> RepositoryTextFiles(string root) =>
         [.. (TrackedFiles(root) ?? WalkedFiles(root, root))
             .Where(path => File.Exists(Path.Combine(root, path)))
@@ -145,7 +145,7 @@ internal static partial class FixturePrivacy
             }
 
             return git.ExitCode == 0
-                ? output.Result.Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(".agents/conventions", StringComparison.Ordinal))
+                ? output.Result.Split('\0', StringSplitOptions.RemoveEmptyEntries)
                 : null;
         }
         catch (System.ComponentModel.Win32Exception)

@@ -4,7 +4,7 @@ Target: the owner's own installation (WSL `Ubuntu` + the Windows host + the VS C
 E4.S2 — the published `daemon-v*` release, and — items 6 and 12, since E5.S3 — the published `extension-v*` release and
 what the Marketplace serves; `$TARGET` is the DAEMON release version (`0.1.0`), compared by item 2 and used by items 8
 and 10 (item 6 reads the extension's version from the Marketplace and the newest `extension-v*` release itself). Run it
-from the repository root INSIDE WSL `Ubuntu` (`node .agents/conventions/tools/post-deploy-check.mjs --target 0.1.0
+from the repository root INSIDE WSL `Ubuntu` (`node .github/scripts/post-deploy-check.mjs --target 0.1.0
 --timeout 180000`): the commands are POSIX sh, and `wsl.exe` reaches the distro through interop.
 VSCE_PAT expires: 2026-12-01 — effectively: the token itself expires 2027-10-08, but it is a global PAT and Azure DevOps stops
 honouring global PATs on 2026-12-01 (global PAT retirement — see todo/PLAN_marketplace_entra_publish.md). Item 12 reads the
