@@ -1,9 +1,7 @@
 # Architecture — wsl_care: fixture privacy, the projects and CI
 
 > Part of [architecture.md](architecture.md), which stays the entry point (system overview, module map, cross-cutting
-> concerns). These sections were moved here unchanged on 2026-10-10 to keep `architecture.md` under the 256 KiB the
-> conventions resolver (`.agents/conventions/tools/rules.mjs`) accepts for a required source; `.agents/PROJECT.md`
-> requires each of the split files.
+> concerns). These sections were moved here unchanged on 2026-10-10 to keep `architecture.md` under 256 KiB.
 
 ## Fixture privacy (E5 code round, 2026-10-04)
 
@@ -19,7 +17,7 @@ Claude scratchpad path. Since the code round:
 - **Applied twice, by the same code** — to the captured fixtures by `FixtureAnonymisationTests` (it fails while any text
   fixture would still change; `WSL_CARE_ANONYMISE_FIXTURES=1` rewrites), and as part 4 of the golden writer's list.
 - **Detected apart** — `FixturePrivacyTests` (Scenarios, every OS) walks every `fixtures` / `golden` / `goldens` directory
-  of the repository (build output, `node_modules`, the editor downloads and the shared-rules submodule excluded) and fails
+  of the repository (build output, `node_modules`, the editor downloads and the agent instructions excluded) and fails
   on a `/home/<name>` or a Windows profile path whose name is not `user`, an e-mail address (a systemd template instance
   is not one) and the user name of the machine RUNNING it (read from the environment and the home folder, like
   check-vsix, never stored); a finding names file, line and rule, never the value. Each rule has a planted instance, and a
@@ -74,7 +72,6 @@ flowchart LR
         ciD["ci-daemon.yml<br/>linux-x64 · linux-arm64 · win-x64"]
         ciE["ci-extension.yml<br/>windows-latest · ubuntu-24.04 (E5.S1)"]
         ciW["ci-workflows.yml<br/>actionlint + shellcheck · shellcheck install.sh"]
-        ciF["family-checks.yml<br/>plans · pin · adapter · build flags"]
         prT["pr-title.yml"]
         rp["release-please.yml<br/>App token · proposes, cuts daemon-v* + draft"]
         rel["release.yml<br/>daemon-v* tag · guard · 3 RID legs · publish"]
@@ -86,6 +83,7 @@ flowchart LR
         smoke["smoke-daemon.sh"]
         pack["package-daemon.sh"]
         guardS["release-guard.sh · verify-release-assets.sh"]
+        pdc["post-deploy-check.mjs<br/>run by a person after a deploy"]
         contract["lib/daemon-assets.sh<br/>RIDs · version pattern · archive names"]
     end
 
@@ -94,7 +92,7 @@ flowchart LR
     vsc["src_vs_code/<br/>TypeScript · esbuild · node:test (E5.S1)"]
     golden["contracts/golden/head/<br/>(E5.S0)"]
 
-    conv[".agents/conventions<br/>submodule, tools/*.mjs"]
+    tools["scripts/low-priority.mjs<br/>local builds and test runs, lowered"]
 
     subgraph ship["what a release carries besides the binary (E4.S1)"]
         inst["install.sh<br/>POSIX sh"]
@@ -126,7 +124,6 @@ flowchart LR
     live -->|ProjectReference| core
     ciD -->|format · build · run 3 test exes| slnx
     ciD -->|"publish -r RID, smoke --help --version, config round trip, status --json"| cli
-    ciF -->|node| conv
     inst -->|installs| unitsF
     inst -->|"installs when absent"| machine
     scn -->|"Install*Flows: runs under /bin/sh over a prefix"| inst
@@ -148,5 +145,7 @@ flowchart LR
     ciE -->|"tsc · eslint · npm test"| vsc
     vsc -->|"client tests replay"| golden
     scn -->|"GoldenContracts writes"| golden
+    scn -->|"PostDeployCommandFlows: read and run"| pdc
+    vsc -->|"test runs lowered through"| tools
     scn -->|"ReleaseConfigTests: the ci-extension contexts"| ciE
 ```

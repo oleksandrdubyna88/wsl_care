@@ -12,7 +12,7 @@ name: ci · extension
 # filter would have to name all of them and would still skip silently the day it missed one — and a required check a
 # pull request can skip protects nothing. The repository is public; the runners are free.
 #
-# Shipped artefact -> what a pull request runs for it (.agents/conventions/common/platform-limits.md part 2):
+# Shipped artefact -> what a pull request runs for it:
 #
 #   - the extension's bundle (dist/extension.js, one win32-x64 .vsix since E7.S5a, E5.S3) runs inside VS Code on Windows
 #     (extensionKind ["ui"])                                               -> windows-latest

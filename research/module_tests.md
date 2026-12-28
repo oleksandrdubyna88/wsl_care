@@ -1,7 +1,7 @@
 # module_tests — the harness, the flows it drives, and what it does not prove
 
-> Adopted 2026-10-02 (E1.S1), the scenario harness since E1.S3. The record
-> `.agents/conventions/common/scenario-tests.md` asks for: where the harness is, the exact command that
+> Adopted 2026-10-02 (E1.S1), the scenario harness since E1.S3. This record says
+> where the harness is, the exact command that
 > runs it, every flow `covered` or `not covered` with the test that covers it, what it does NOT prove,
 > and when it runs. The flow catalogue below is **checked against the CLI's own verb register** — a verb
 > without a row here is a red build (§ *The derived verb register*).
@@ -5078,3 +5078,10 @@ Scenarios 635 (347 / 288 / 0). Linux (a NEW `/tmp/testsToDelete-wc-e15s7-2026102
 `GoldenContractTests` 7 of 7 without the write variable, Core 3280 (3179 / 101 / 0), CLI 443 (399 / 44 / 0), Scenarios 635
 (618 / 15 / 2: the two `StatusFlows` wall-clock budgets on a machine at 80–100 % CPU; 20 `Redact` passes over the 51 captured
 processes take well under 300 ms). Format, plan-lifecycle and the rules check clean; the extension legs are CI's.
+
+## 2026-12-28 — the shared-rules submodule is gone
+
+`post-deploy-check.mjs` is this repository's own (`.github/scripts/`), and `PostDeployCommandFlows` read its `inspect`.
+`The_checker_s_run_mode_fails_on_a_failing_or_hanging_item_and_names_the_manual_ones` (Linux legs) covers its `--target`
+run. `ReleaseWorkflowTests.Every_job_that_runs_the_scenario_suite_fetches_the_conventions_checker_before_it` and its
+companion are removed: no job has anything to fetch.

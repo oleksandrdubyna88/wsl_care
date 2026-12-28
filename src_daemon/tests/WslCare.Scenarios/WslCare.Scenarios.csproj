@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <!--
-    The scenario harness (plan §15 #14, §16 E1.S3; .agents/conventions/common/scenario-tests.md):
+    The scenario harness (plan §15 #14, §16 E1.S3):
     the BUILT `wsl-care` run as a child process over a temporary WSL_CARE_ROOT, with fake `docker`,
     `systemctl` and `journalctl` ALONE on its PATH. What it covers, how it runs and what it does not
     prove is research/module_tests.md.

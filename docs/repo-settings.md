@@ -77,7 +77,7 @@ DELETE "repos/$REPO/rulesets/$TAGS_ID"`) and stop — do not cut a release on an
 (squash or rebase merges), every change arrives by pull request with its conversations resolved, and these checks —
 the names GitHub reported on pull request #7, all from GitHub Actions (`integration_id` 15368) — must pass on an
 up-to-date branch: `daemon · build · test · aot (linux-x64)`, `(linux-arm64)`, `(win-x64)`, `workflows · actionlint`,
-`family · plans · pins · adapter · build flags`, `pr · semantic title`, and since E5.S1 the extension's two legs
+`pr · semantic title`, and since E5.S1 the extension's two legs
 `extension · typecheck · lint · test (windows-latest)` and `(ubuntu-24.04)` (`ci-extension.yml`) — re-apply the file (E5 live
 gate, step 3) only after a pull request has REPORTED those two, since a required check that never reports blocks every
 merge. No bypass actor (the family's
@@ -301,7 +301,7 @@ pull request merged to `main` and CI green there:
 6. `POST_DEPLOY.md` items 8 and 10 against the published release; then install it here
    (`curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh` — gh 2.56.0 or
    newer from GitHub's apt repository, no gh login needed).
-7. `POST_DEPLOY.md` items 1–2, 4–5 and 7–11 against the installation (inside WSL: `node .agents/conventions/tools/post-deploy-check.mjs
+7. `POST_DEPLOY.md` items 1–2, 4–5 and 7–11 against the installation (inside WSL: `node .github/scripts/post-deploy-check.mjs
    --target 0.1.0`, plus the manual items; 3, 6 and 12 are the extension's, at the E5 live gate), and its `Last verified:` line
    stamped `Last verified: <YYYY-MM-DD> · <target> · daemon 0.1.0` — `release-extension.yml`'s guard reads that shape, from
    `main`'s tip at the time its job runs (never from the extension tag's own tree, which predates the stamp). That stamp is

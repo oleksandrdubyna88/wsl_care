@@ -11,9 +11,8 @@ name: ci · daemon
 # skips the job silently, which looks exactly like a pass. The repository is public, the runners are
 # free, and a required check that a pull request can skip protects nothing.
 #
-# Shipped binary -> what a pull request runs for it. The family rule is
-# .agents/conventions/common/platform-limits.md part 2, "a platform that is only BUILT during a release
-# is an untested platform": every shipped binary-and-platform pair runs its tests on a pull request.
+# Shipped binary -> what a pull request runs for it. A platform that is only BUILT during a release
+# is an untested platform: every shipped binary-and-platform pair runs its tests on a pull request.
 #
 #   - wsl-care linux-x64   (the daemon in WSL Ubuntu)       -> ubuntu-24.04
 #   - wsl-care linux-arm64 (the daemon on arm64 distros)    -> ubuntu-24.04-arm (free: public repository)
@@ -76,12 +75,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only that ONE submodule, shallow (the conventions repository is public, no token): PostDeployCommandFlows runs the
-      # POST_DEPLOY items through the conventions checker's own extraction (post-deploy-check.mjs `inspect`), never a
-      # second copy of its rules — and fails, not skips, in CI when the checker or Node is missing.
-      - name: Fetch the shared rules
-        run: git submodule update --init --depth 1 .agents/conventions
-
       # The SDK global.json names (10.0.100, rollForward latestFeature), not a floating 10.0.x.
       - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
@@ -92,7 +85,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
 
-      # Every MSBuild-driven command carries -m:4 (.agents/conventions/csharp/dotnet-build.md); the
+      # Every MSBuild-driven command carries -m:4; the
       # root Directory.Build.rsp adds -nr:false. Never the switch that ignores the response file — it
       # would discard -nr:false with it; a wider build passes -m instead.
       - name: Restore
@@ -161,7 +154,7 @@ jobs:
       - name: Publish (Native AOT)
         run: dotnet publish src_daemon/src/WslCare.Cli/WslCare.Cli.csproj -c Release -r "$RID" -o "artifacts/publish/$RID" -m:4
 
-      # The published binary USED, not only started (.agents/conventions/common/testing.md, "Starting is not working"):
+      # The published binary USED, not only started:
       # --help / --version, the configuration round trip, status --json, a recorded full run read back with doctor, and
       # act --preview of every action — each under a sandbox WSL_CARE_ROOT, nothing destructive. ONE script since E4.S2
       # (plan §15e #5): release.yml runs exactly this file on every leg before it packs the archive, so the binary that
