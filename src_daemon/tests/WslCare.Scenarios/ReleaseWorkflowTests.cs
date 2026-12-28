@@ -37,7 +37,7 @@ public sealed partial class ReleaseWorkflowTests
     {
         var parsed = ReleaseFiles.AllWorkflows.Select(path => (Name: Path.GetFileName(path), Workflow: WorkflowYaml.Load(path))).ToList();
 
-        parsed.Select(p => p.Name).Should().Contain([Release, ExtensionRelease, Proposer, CiDaemon, "ci-workflows.yml", "family-checks.yml", "pr-title.yml", "sonarcloud.yml", "coderabbit-review.yml"]);
+        parsed.Select(p => p.Name).Should().Contain([Release, ExtensionRelease, Proposer, CiDaemon, "ci-workflows.yml", "pr-title.yml", "sonarcloud.yml", "coderabbit-review.yml"]);
         parsed.Should().OnlyContain(p => p.Workflow.Has("on") && p.Workflow.Has("jobs"), "a workflow has triggers and jobs");
         // The one positive beside the structural reads: the reader sees the ci-daemon matrix the file really holds.
         RunnerPerRid(Job(CiDaemon, "build-test-publish")).Keys.Should().BeEquivalentTo(ReleaseFiles.DaemonRids, "the reader reads the matrix that is there");

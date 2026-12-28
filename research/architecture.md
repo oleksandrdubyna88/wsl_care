@@ -84,7 +84,7 @@ extension: status bar, read-only panel and polling* of [module_vs_code.md](modul
   `src_daemon/systemd/` (`wsl-care.service`, `wsl-care.timer`, `wsl-care-events.service`) and
   `src_daemon/config/machine.json` (the empty machine layer) — what a release archive carries (section *The installer
   and the units* of [module_daemon.md](module_daemon.md)).
-- **`.github/`** — `ci-daemon.yml`, `ci-workflows.yml`, `family-checks.yml`, `pr-title.yml`, since E5.S1
+- **`.github/`** — `ci-daemon.yml`, `ci-workflows.yml`, `pr-title.yml`, since E5.S1
   `ci-extension.yml`, `dependabot.yml` (below); since E5.S3 `release-extension.yml` with `scripts/release-extension-guard.sh`,
   `verify-extension-assets.sh`, `lib/versions.sh` (since the E5 code round), `compare-installed-extension.sh` (2026-10-06) and
   `rulesets/tags-extension.json` (section *The
@@ -2149,20 +2149,13 @@ the configuration round trip under a temporary `WSL_CARE_ROOT` (set, read back f
 a refused set exits 2 with one `wsl-care:` line, the value still holds) → `status --json` under a sandbox root (on Linux holding the captured procfs tree, whose `MemTotal` must come back; on Windows the host side) → the full run: `collect --json` must record (one history line naming a run detail under `runs/`), `status --json` must name that run, `doctor --json` must answer → `act <every action --help names> --preview --json` under a sandbox root with root CLAIMED there (E3.S2: preview only, never destructive — exit 0, `previewed`, every id answered, no state written; the Windows binary exits 2 naming the side) → since the E4 review `preview --all --json` with no docker reachable (`PATH` an empty folder): the JSON parsed, `schemaVersion` 1, every row `available: false` with its reason, nothing written → **the release archive packed from the published binary by `package-daemon.sh`, exactly as `release.yml` packs it** (version.txt's version, this RID), checked by `verify-release-assets.sh` for this RID's pair alone, and its printed path opened by a `shell: pwsh` step (Test-Path) — a step that is NOT bash, because Git Bash rewrites a path-looking variable on its way to any child (observed: `ASSET=/c/…` reached node and pwsh as `C:/…`), which would hide the MSYS spelling the check exists to catch. Before the review the Windows packaging ran on no pull request and `package-daemon.sh` printed `/d/a/…`, which the attest and upload actions read as `D:\d\a\…`. Every MSBuild command carries
 `-m:4`.
 
-### `ci · family checks` (`.github/workflows/family-checks.yml`)
-
-The shared rules' own checks, run from the `.agents/conventions` submodule (fetched alone, shallow):
-`plan-lifecycle.mjs`, `adapter-check.mjs`, `pin-check.mjs` (on a pull request `--warn`: a lagging pin is reported, not failed),
-`build-flags-check.mjs`. Separate from the daemon workflow because it gates neither the build nor the
-tests. Mirrors the credential-store repository's `docs · plans` workflow.
-
 ### `ci · workflows`, `pr · title`, Dependabot
 
 `ci-workflows.yml` runs a version- and checksum-pinned actionlint over every workflow after asserting
 shellcheck is on `PATH` (without it actionlint silently skips the `run:` blocks), then shellcheck v0.11.0 — the image
 pinned by digest, `-x` to follow a sourced file — over `install.sh` (E4.S1) and `.github/scripts/` (E4.S2). `pr-title.yml` requires
-a conventional-commit pull request title. `dependabot.yml` watches NuGet, GitHub Actions and the npm extension weekly, and the `.agents/conventions` submodule daily (a bump PR when `release` moves; merged by hand for now), with
-FluentAssertions held below 8.x. `conventions-pin-schedule.yml` runs the strict `pin-check` every Monday and on demand: it fails while the pin lags the tip of `release`, the alarm for a bump that did not arrive.
+a conventional-commit pull request title. `dependabot.yml` watches NuGet, GitHub Actions and the npm extension weekly, with
+FluentAssertions held below 8.x.
 
 ## The Windows tasks: install and remove, across the modules (WR-E3, 2026-10-18)
 
