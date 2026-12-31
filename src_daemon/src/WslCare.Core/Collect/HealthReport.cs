@@ -87,7 +87,7 @@ public static class HealthReports
             StatusReports.Bytes(h.JournalBytes),
             Instant(h.JournalOldestEntry),
             Count(h.ClockJumps),
-            h.Kernel is Reading<KernelSignals>.Available { Value: var k } ? new(true, null, k.AllocationFailures, k.OomKills, k.Lines) : new(false, h.Kernel.ReasonOrEmpty, null, null, null),
+            h.Kernel is Reading<KernelSignals>.Available { Value: var k } ? new(true, null, k.AllocationFailures, k.Kills.Total, k.Lines) : new(false, h.Kernel.ReasonOrEmpty, null, null, null),
             h.TimeSync is Reading<TimeSync>.Available { Value: var t } ? new(true, null, t.Ntp, t.Synchronized) : new(false, h.TimeSync.ReasonOrEmpty, null, null),
             Unit(h.WslPro),
             Unit(h.FstrimTimer),

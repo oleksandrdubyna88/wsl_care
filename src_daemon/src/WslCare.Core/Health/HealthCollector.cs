@@ -66,7 +66,6 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private const string ClockChange = "Clock change detected";
     /// <summary>The kernel's words for a failed allocation (plan §4.1) — also A2's event (E3.S3).</summary>
     public const string AllocationFailure = "page allocation failure";
-    private const string OomKiller = "invoked oom-killer";
     private static int KernelLinesKept => Tuning.Current.Int(ConfigKeys.Health.KernelLinesKept);
     private static int KernelLineChars => Tuning.Current.Int(ConfigKeys.Health.KernelLineChars);
 
@@ -102,7 +101,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             journalBytes,
             oldestEntry,
             (await SearchAsync(since, new JournalScope.Unit("systemd-resolved"), ClockChange, cancellationToken).ConfigureAwait(false)).Map(lines => lines.Count),
-            (await SearchAsync(since, new JournalScope.Kernel(), $"{AllocationFailure}|{OomKiller}", cancellationToken).ConfigureAwait(false)).Map(Kernel),
+            (await SearchAsync(since, new JournalScope.Kernel(), $"{AllocationFailure}|{OomKills.Invoked}|{OomKills.SummaryWords}", cancellationToken).ConfigureAwait(false)).Map(Kernel),
             (await RunAsync(SystemdCommands.TimeSync, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.TimeSync),
             await UnitAsync("wsl-pro.service", cancellationToken).ConfigureAwait(false),
             await UnitAsync("fstrim.timer", cancellationToken).ConfigureAwait(false),
@@ -119,6 +118,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             ClockJudgement = ClockStandings.Judge(clockSample, reference, ClockReferences.ToleranceSeconds),
             TimeJumpsBack = jumpsBack,
             WindowsDisk = disk,
+            Reboot = RebootNotice.Read(files, linux),
             JournalReadAt = Reading.Of(journalReadAt),
         };
     }
@@ -176,7 +176,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private static KernelSignals Kernel(IReadOnlyList<string> lines) =>
         new(
             lines.Count(l => l.Contains(AllocationFailure, StringComparison.Ordinal)),
-            lines.Count(l => l.Contains(OomKiller, StringComparison.Ordinal)),
+            OomKills.Of(lines),
             [.. lines.Take(KernelLinesKept).Select(l => l.Length <= KernelLineChars ? l : l[..KernelLineChars] + "...")]);
 
     private Task<Reading<string>> RunAsync(ToolCommand command, CancellationToken cancellationToken) =>

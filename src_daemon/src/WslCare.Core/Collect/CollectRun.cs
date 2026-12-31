@@ -488,7 +488,11 @@ public static class CollectRun
             last.WindowsClock.Map(a => a.Value),
             docker.Preview.Rows,
             docker.Snapshot.Inventory.Map(inventory => inventory.BuildCache.Sum(b => b.SizeBytes.ValueOr(0))),
-            folders.Bind(a => a.Value.Find(FolderSizes.NpmCache) is { Measured: true } npm ? Reading.Of(npm.Bytes) : Reading.Missing<long>("~/.npm was not measured")));
+            folders.Bind(a => a.Value.Find(FolderSizes.NpmCache) is { Measured: true } npm ? Reading.Of(npm.Bytes) : Reading.Missing<long>("~/.npm was not measured")))
+        {
+            Processes = sample.Vm.Bind(vm => vm.Processes),
+            BuildOutput = folders.Bind(a => a.Value.Find(FolderSizes.BuildOutput) is { } output ? Reading.Of(output) : Reading.Missing<FolderSize>("the newest folder sample has no build output")),
+        };
 
     private static RunMetrics Metrics(RunDetail d)
     {

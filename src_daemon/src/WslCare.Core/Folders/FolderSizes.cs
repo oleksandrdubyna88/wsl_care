@@ -38,6 +38,7 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
     public const string NpmCache = "npm-cache";
     public const string AptCache = "apt-cache";
     public const string SnapDisabled = "snap-disabled";
+    public const string BuildOutput = "git-build-output";
 
     private static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
 
@@ -58,7 +59,7 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
             new("nuget-packages", rules.Join(home, ".nuget", "packages"), None, None),
             new("user-cache", rules.Join(home, ".cache"), None, None),
             new("vscode-server", rules.Join(home, ".vscode-server"), None, None),
-            new("git-build-output", rules.Join(home, "git"), new HashSet<string>(["bin", "obj"], StringComparer.Ordinal), new HashSet<string>(["node_modules", ".git"], StringComparer.Ordinal)),
+            new(BuildOutput, rules.Join(home, "git"), new HashSet<string>(["bin", "obj"], StringComparer.Ordinal), new HashSet<string>(["node_modules", ".git"], StringComparer.Ordinal)),
         ];
     }
 

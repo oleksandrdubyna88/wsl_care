@@ -8,7 +8,7 @@ namespace WslCare.Core.Health;
 
 /// <summary>The kernel's distress signals since the last run (plan §4.1): allocation failures and OOM kills, and the
 /// first few lines that said so.</summary>
-public sealed record KernelSignals(int AllocationFailures, int OomKills, IReadOnlyList<string> Lines);
+public sealed record KernelSignals(int AllocationFailures, OomKills Kills, IReadOnlyList<string> Lines);
 
 /// <summary>A collector that writes a file per day (sysstat, atop): the newest file and when it was last written.</summary>
 /// <param name="ReadAt">The instant the folder was read: the age is counted to it, never to an earlier run (#258).</param>
@@ -79,6 +79,9 @@ public sealed record HealthSample(
     /// <summary>The instant <see cref="JournalOldestEntry"/> was read (UTC, the injected clock right after
     /// <c>journalctl</c> answered) — what <c>journal.history</c> counts its days from; missing, with that reason, when it was not recorded.</summary>
     public Reading<DateTimeOffset> JournalReadAt { get; init; } = Reading.Missing<DateTimeOffset>("the instant the journal was read was not recorded");
+
+    /// <summary>Whether the system asks for a restart (#256).</summary>
+    public Reading<RebootNotice> Reboot { get; init; } = Reading.Missing<RebootNotice>("not read");
 
     /// <summary>The Windows disk facts the second fixed interop script read (E15.S1) — the full run's only; no verdict judges
     /// them yet, the run detail records them.</summary>

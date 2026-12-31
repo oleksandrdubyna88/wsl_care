@@ -49,5 +49,24 @@ public static partial class ConfigKeys
         /// preview, the re-check). Default 10000 — provisional: every A21 preview reports what its scan cost, and the dry-run
         /// preview on the owner's machine sets the measured default (the S7b.2 own code review, finding 1).</summary>
         public static readonly ConfigKey.IntKey FdScanMilliseconds = new("processes.fdScanMilliseconds", 100, 30000) { Trust = new(SafeDirection.Lower, MachineOnly: true) };
+
+        /// <summary>At most this many program names in <see cref="RunawayPrograms"/> (<c>contracts/config-keys.json</c>).</summary>
+        public const int MaxRunawayPrograms = 32;
+
+        /// <summary><c>processes.runaway</c> (#256): the programs it looks for among processes without a parent and a terminal. Empty turns
+        /// the verdict off. It only reports: no action reads it.</summary>
+        public static readonly ConfigKey.TextListKey RunawayPrograms = new(
+            "processes.runawayPrograms",
+            [],
+            new TextRule.Matching("^[A-Za-z0-9_][A-Za-z0-9._+-]{0,63}$", "a program's file name (letters, digits and . _ + -, at most 64 characters)"),
+            MaxRunawayPrograms)
+        { Trust = KeyTrust.Display };
+
+        /// <summary><c>processes.runaway</c> names such a process from this many hours of CPU. Default 1: a forgotten program that
+        /// waits uses seconds.</summary>
+        public static readonly ConfigKey.IntKey RunawayCpuHours = new("processes.runawayCpuHours", 1, 8760) { Trust = KeyTrust.Display };
+
+        /// <summary>…or from this many days of age. Default 7.</summary>
+        public static readonly ConfigKey.IntKey RunawayAgeDays = new("processes.runawayAgeDays", 1, 3650) { Trust = KeyTrust.Display };
     }
 }

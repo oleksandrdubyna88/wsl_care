@@ -51,6 +51,9 @@ public sealed record ProcessEntry(
     /// of the same pid can tell it is still this process (plan §15q E7.S2d, final round 3 finding 6).</summary>
     public Reading<long> StartTicks { get; init; } = Reading.Missing<long>("the snapshot did not read the start ticks");
 
+    /// <summary>Its cgroup v2 path: a systemd service's processes are under a <c>*.service</c> segment.</summary>
+    public Reading<string> Cgroup { get; init; } = Reading.Missing<string>("the snapshot did not read the cgroup");
+
     private readonly IReadOnlyList<string>? _programs;
 
     /// <summary>The program and the word after it as file names (<see cref="CommandLineText.ProgramNames"/>) — set by the collector
@@ -112,7 +115,7 @@ public sealed class ProcessCollector(IFileSystem files, LinuxHostPaths paths, Ti
     private const string MntPrefix = "/mnt/";
 
     /// <summary>One process as read, before it is placed: the inputs the entry is built from.</summary>
-    private sealed record Raw(int Pid, ProcStatus Status, Reading<ProcStat> Stat, string ContainerId, IReadOnlyList<string> Argv, Reading<string> Cwd);
+    private sealed record Raw(int Pid, ProcStatus Status, Reading<ProcStat> Stat, Reading<string> Cgroup, string ContainerId, IReadOnlyList<string> Argv, Reading<string> Cwd);
 
     /// <summary>What turns ticks into time: the kernel's facts, the boot instant, now.</summary>
     private sealed record Clocks(Reading<KernelFacts> Kernel, Reading<DateTimeOffset> Boot, DateTimeOffset Now);
@@ -173,6 +176,7 @@ public sealed class ProcessCollector(IFileSystem files, LinuxHostPaths paths, Ti
             Programs = CommandLineText.ProgramNames(raw.Argv.Count > 0 ? raw.Argv : [raw.Status.Name]),
             Script = CommandLineText.ScriptOf(raw.Argv),
             StartTicks = raw.Stat.Map(s => s.StartTicks),
+            Cgroup = raw.Cgroup,
             Program = view.Program,
             ArgumentsShown = view.Arguments,
             ArgumentsTotal = view.Total,
@@ -202,13 +206,15 @@ public sealed class ProcessCollector(IFileSystem files, LinuxHostPaths paths, Ti
     {
         cancellationToken.ThrowIfCancellationRequested();
         var dir = $"{paths.ProcRoot}/{pid}";
+        var cgroup = ProcText.Read(files, $"{dir}/cgroup").Map(ProcCgroup.Parse);
         return ProcText.Read(files, $"{dir}/status")
             .Bind(text => ProcStatus.Parse(text, $"{dir}/status"))
             .Map(status => new Raw(
                 pid,
                 status,
                 ProcText.Read(files, $"{dir}/stat").Bind(text => ProcStat.Parse(text, $"{dir}/stat")),
-                ContainerCgroups.ContainerIdOf(ProcText.Read(files, $"{dir}/cgroup").Map(ProcCgroup.Parse).ValueOr(string.Empty)),
+                cgroup.Bind(c => c.Length > 0 ? Reading.Of(c) : Reading.Missing<string>($"{dir}/cgroup has no unified (0::) line")),
+                ContainerCgroups.ContainerIdOf(cgroup.ValueOr(string.Empty)),
                 ProcText.Bytes(files, $"{dir}/cmdline").Map(b => CommandLineText.Arguments(b)).ValueOr([]),
                 Cwd($"{dir}/cwd")));
     }
