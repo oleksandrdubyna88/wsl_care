@@ -98,6 +98,7 @@ The extension always runs on the Windows side (`extensionKind: ["ui"]`).
 | `config` | the only writer of the user configuration; today it writes only `archive.baseFolder` |
 | `cleanup` | preview, confirm, follow a run, result text |
 | `panel`, `logsPage`, `archivePage`, `archive` | view models and hosts of the pages |
+| `side` | the short side panel, and `Pages`: every view, history read and action follows the ONE chosen machine |
 | `poll`, `state`, `statusBar` | regular `status` read, the store, the status bar item |
 | `windowsTasks`, `windowsTime`, `scheduler`, `powershell`, `gpu` | Windows tasks, clock service, GPU |
 | `relays`, `install`, `bundled`, `settings`, `webview` | relay cleanup, install command, bundled binary, number settings, page bundle |

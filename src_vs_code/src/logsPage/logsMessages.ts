@@ -4,21 +4,21 @@ import { realDay } from './period';
 /**
  * The CLOSED set of messages the Logs page may send the host (plan §15j M8 — the panel's m10 rule, `panel/messages.ts`,
  * extended to the second webview), each validated EXACTLY: no extra key, no other type, no other value shape. Nothing the
- * page sends becomes argv by itself:
+ * page sends becomes argv by itself. The page's other half has a set of its own (`panel/messages.ts`), and no type is in both:
  *
  * - `today`, `yesterday`, `thisRun` NAME a period — the host builds the window (`period.ts`) and, for *This run*, takes the
  *   run id from what IT read (`status.lastCleanup`, or the run it already shows) — a run id never comes from the page;
  * - `day` / `range` carry real calendar `yyyy-MM-dd` texts (the date picker's values) — the host clamps them to the
  *   retention and checks the order before it builds the window;
  * - `expand` / `collapse` carry an INDEX into the run list the host read itself;
- * - `ready` asks for the current view — the host posts the answers it holds for the current period and reads it only when
- *   it holds none (review C5: a tab returning keeps its expanded runs and asks nothing); `refresh` reads the current period
- *   again; `rendered` reports how many blocks the page drew (the extension-host scenarios read it).
+ * - `historyReady` asks for the current view — the host posts the answers it holds for the current period and reads it only when
+ *   it holds none (review C5: a tab returning keeps its expanded runs and asks nothing); `historyRefresh` reads the current period
+ *   again; `historyRendered` reports how many blocks the page drew (the extension-host scenarios read it).
  */
 
 export type LogsMessage =
-  | { readonly type: 'ready' }
-  | { readonly type: 'refresh' }
+  | { readonly type: 'historyReady' }
+  | { readonly type: 'historyRefresh' }
   | { readonly type: 'today' }
   | { readonly type: 'yesterday' }
   | { readonly type: 'thisRun' }
@@ -26,7 +26,7 @@ export type LogsMessage =
   | { readonly type: 'range'; readonly from: string; readonly to: string }
   | { readonly type: 'expand'; readonly index: number }
   | { readonly type: 'collapse'; readonly index: number }
-  | { readonly type: 'rendered'; readonly blocks: number };
+  | { readonly type: 'historyRendered'; readonly blocks: number };
 
 /** The largest run index the page may name by DEFAULT (`wslCare.logs.maxRunIndex`) — a bound on the shape; the host checks it against the list it holds. */
 export const MAX_RUN_INDEX = DEFAULT_NUMBERS.maxRunIndex;
@@ -46,8 +46,8 @@ interface Shape {
 const BARE: Shape = { keys: [], valid: () => true };
 
 const SHAPES: { readonly [K in LogsMessage['type']]: Shape } = {
-  ready: BARE,
-  refresh: BARE,
+  historyReady: BARE,
+  historyRefresh: BARE,
   today: BARE,
   yesterday: BARE,
   thisRun: BARE,
@@ -55,7 +55,7 @@ const SHAPES: { readonly [K in LogsMessage['type']]: Shape } = {
   range: { keys: ['from', 'to'], valid: (raw) => realDay(raw.from) !== undefined && realDay(raw.to) !== undefined },
   expand: { keys: ['index'], valid: (raw, max) => isIndex(raw.index, max) },
   collapse: { keys: ['index'], valid: (raw, max) => isIndex(raw.index, max) },
-  rendered: { keys: ['blocks'], valid: (raw) => isIndex(raw.blocks, Number.MAX_SAFE_INTEGER) },
+  historyRendered: { keys: ['blocks'], valid: (raw) => isIndex(raw.blocks, Number.MAX_SAFE_INTEGER) },
 };
 
 /** Every message type the Logs page may send. */

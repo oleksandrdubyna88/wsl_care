@@ -84,8 +84,10 @@ function failureNotice(status: Exclude<VerbOutcome, { kind: 'answered' }>): { no
   return { notice: failureText(status).sentence, noticeLevel: status.kind === 'stopped' ? 'warn' : 'critical' };
 }
 
+type Notice = Pick<PanelView, 'notice' | 'noticeLevel'>;
+
 /** The sentence above the sections: the status failure's, or "asking", or nothing. */
-function notice(snapshot: Snapshot): { notice: string; noticeLevel: ViewLevel } {
+export function statusNotice(snapshot: Snapshot): Notice {
   const status = snapshot.status;
   if (status !== undefined && status.kind !== 'answered') {
     return failureNotice(status);
@@ -113,11 +115,18 @@ function windowsTimeAction(snapshot: Snapshot): PanelView['actions'] {
   return windowsTimeNeedsFix(statusBody(snapshot.status)) ? [WINDOWS_TIME] : [];
 }
 
-function actions(snapshot: Snapshot, reminders: readonly Reminder[]): PanelView['actions'] {
+/** The buttons that repair something now; none when nothing needs the person. */
+export function repairActions(snapshot: Snapshot, reminders: readonly Reminder[]): PanelView['actions'] {
   const update = reminders.some((r) => r.id === 'oldDaemon') ? [UPDATE_DAEMON] : [];
   const first = snapshot.status === undefined ? undefined : FIRST_ACTION[snapshot.status.kind];
 
-  return [...(first === undefined ? [] : [first]), ...update, ...windowsTimeAction(snapshot), { id: 'refresh', label: 'Refresh' }, { id: 'openSettings', label: 'Settings' }];
+  return [...(first === undefined ? [] : [first]), ...update, ...windowsTimeAction(snapshot)];
+}
+
+const REFRESH: PanelView['actions'][number] = { id: 'refresh', label: 'Refresh' };
+
+function actions(snapshot: Snapshot, reminders: readonly Reminder[]): PanelView['actions'] {
+  return [...repairActions(snapshot, reminders), REFRESH, { id: 'openSettings', label: 'Settings' }];
 }
 
 /** The controls before the host has derived any (the page greys every cleanup button). */
@@ -143,10 +152,29 @@ function sideParts(archive: ArchiveControls = NO_ARCHIVE, gpu: GpuView = NO_GPU)
  * Windows Time guard host's (`windowsTime/guardHost.ts`); `archive` the archive host's (`archive/archiveHost.ts`, E10.S1); `gpu` the
  * GPU host's (`gpu/gpuHost.ts`, PLAN_gpu_health.md); `relays` the cleanup host's relays part (S7b.2b). Each absent one is its "not yet" value. */
 export function buildPanelView(snapshot: Snapshot, cleanup?: CleanupControls, guard?: GuardView, archive?: ArchiveControls, gpu?: GpuView, relays?: RelaysControls, windowsDaemon?: WindowsDaemonView, windowsTasks?: WindowsTasksView, reminders: readonly Reminder[] = []): PanelView {
-  return { heading: `AI OS Care${distroOf(snapshot)}`, ...notice(snapshot), reminders, actions: actions(snapshot, reminders), sections: sections(snapshot), ...hostParts(cleanup, guard), ...sideParts(archive, gpu), relays: relaysOr(relays), windowsDaemon: windowsDaemon ?? NO_WINDOWS_DAEMON, windowsTasks: windowsTasks ?? NO_WINDOWS_TASKS };
+  return { heading: `AI OS Care${distroOf(snapshot)}`, ...statusNotice(snapshot), reminders, actions: actions(snapshot, reminders), sections: sections(snapshot), ...hostParts(cleanup, guard), ...sideParts(archive, gpu), relays: relaysOr(relays), windowsDaemon: windowsDaemon ?? NO_WINDOWS_DAEMON, windowsTasks: windowsTasks ?? NO_WINDOWS_TASKS };
 }
 
 /** S7b.2b: the relays' part, or none (a caller that derives no relays — the tests of other parts). */
 function relaysOr(relays: RelaysControls | undefined): RelaysControls {
   return relays === undefined ? NO_RELAYS : relays;
+}
+
+/** Rows about Windows' side of WSL: a server has none of them. */
+const WSL_ROWS: ReadonlySet<string> = new Set(['disk.volumes', 'disk.vhdx', 'holders.mnt']);
+
+/** The rows that a server's `status` answers. Their section ids are their own, so the page hangs no button of this WSL on them. */
+function serverSections(status: VerbOutcome): ViewSection[] {
+  const snapshot: Snapshot = { status, preview: undefined, doctor: undefined, checking: false };
+  const rows = FIELD_MAP.filter((f) => !isArriving(f) && f.verb === 'status' && !WSL_ROWS.has(f.id));
+
+  return SECTIONS.map(({ id, title }) => ({ id: `server-${id}`, title, rows: rows.filter((f) => f.section === id).map((f) => rowFor(f, snapshot)) })).filter((s) => s.rows.length > 0);
+}
+
+/** The *Now* page of a server: `first`, then its rows. */
+export function buildServerPage(name: string, notice: Notice, status: VerbOutcome | undefined, first: readonly ViewSection[]): PanelView {
+  return {
+    heading: `AI OS Care — ${name}`, ...notice, reminders: [], actions: [REFRESH], sections: status?.kind === 'answered' ? [...first, ...serverSections(status)] : [],
+    ...hostParts(NO_CLEANUP, { ...NO_GUARD, line: '' }), ...sideParts(), relays: NO_RELAYS, windowsDaemon: NO_WINDOWS_DAEMON, windowsTasks: NO_WINDOWS_TASKS,
+  };
 }

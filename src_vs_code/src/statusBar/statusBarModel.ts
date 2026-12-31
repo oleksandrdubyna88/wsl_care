@@ -108,14 +108,14 @@ function failureView(status: Exclude<VerbOutcome, { kind: 'answered' }>): BarVie
 const BAR_RANK: Readonly<Record<BarLevel, number>> = { none: 0, warn: 1, critical: 2 };
 
 /** What a mark laid over the bar is made of — the GPU host's and the volume mark's shapes are this one. */
-interface BarMark {
+export interface BarMark {
   readonly text: string;
   readonly level: BarLevel;
   readonly lines: readonly string[];
 }
 
 /** Appends the mark's text, puts its lines first in the tooltip and raises the level — never LOWERS it; an empty mark changes nothing. */
-function withMark(view: BarView, mark: BarMark): BarView {
+export function withMark(view: BarView, mark: BarMark): BarView {
   if (mark.text === '') {
     return view;
   }

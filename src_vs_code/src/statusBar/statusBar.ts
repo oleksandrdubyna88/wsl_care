@@ -1,8 +1,7 @@
 import * as vscode from 'vscode';
 
 import type { OutcomeStore } from '../state/outcomeStore';
-import type { GpuBarMark } from '../gpu/gpuState';
-import { barView, volumeMarkOfOutcome, withGpuMark, withVolumeMark, type BarLevel, type BarView } from './statusBarModel';
+import { barView, volumeMarkOfOutcome, withGpuMark, withMark, withVolumeMark, type BarLevel, type BarMark, type BarView } from './statusBarModel';
 
 /**
  * The status-bar item: thin wiring of `barView` (the pure model, `statusBarModel.ts`) to VS Code. Colours come from the
@@ -12,13 +11,13 @@ import { barView, volumeMarkOfOutcome, withGpuMark, withVolumeMark, type BarLeve
  * over it too (`withVolumeMark`), so a nearly full Windows volume does.
  */
 
-/** Where the bar reads the GPU mark from (the GPU host), and how it hears that it changed. */
-export interface GpuMarkSource {
-  readonly mark: () => GpuBarMark;
+/** Where the bar reads a mark from (the GPU host, the servers), and how it hears that it changed. */
+export interface BarMarkSource {
+  readonly mark: () => BarMark;
   readonly onChange: (listener: () => void) => () => void;
 }
 
-const NO_SOURCE: GpuMarkSource = { mark: () => ({ text: '', level: 'none', lines: [] }), onChange: () => () => undefined };
+const NO_SOURCE: BarMarkSource = { mark: () => ({ text: '', level: 'none', lines: [] }), onChange: () => () => undefined };
 
 const BACKGROUND: Readonly<Record<BarLevel, string | undefined>> = {
   none: undefined,
@@ -31,12 +30,12 @@ export class StatusBar implements vscode.Disposable {
   private readonly unsubscribe: readonly (() => void)[];
   private current: BarView = barView(undefined);
 
-  constructor(private readonly store: OutcomeStore, openCommand: string, private readonly gpu: GpuMarkSource = NO_SOURCE) {
+  constructor(private readonly store: OutcomeStore, openCommand: string, private readonly gpu: BarMarkSource = NO_SOURCE, private readonly servers: BarMarkSource = NO_SOURCE) {
     this.item = vscode.window.createStatusBarItem('wslCare.status', vscode.StatusBarAlignment.Left, 50);
     this.item.name = 'AI OS Care';
     this.item.command = openCommand;
     this.apply(this.compose());
-    this.unsubscribe = [store.onChange(() => this.apply(this.compose())), gpu.onChange(() => this.apply(this.compose()))];
+    this.unsubscribe = [store.onChange(() => this.apply(this.compose())), gpu.onChange(() => this.apply(this.compose())), servers.onChange(() => this.apply(this.compose()))];
     this.item.show();
   }
 
@@ -53,7 +52,7 @@ export class StatusBar implements vscode.Disposable {
   private compose(): BarView {
     const status = this.store.snapshot().status;
 
-    return withVolumeMark(withGpuMark(barView(status), this.gpu.mark()), volumeMarkOfOutcome(status));
+    return withMark(withVolumeMark(withGpuMark(barView(status), this.gpu.mark()), volumeMarkOfOutcome(status)), this.servers.mark());
   }
 
   private apply(view: BarView): void {

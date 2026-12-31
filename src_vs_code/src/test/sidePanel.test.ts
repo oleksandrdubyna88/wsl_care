@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import type { ReadOutcome, VerbOutcome } from '../client/outcome';
+import type { HistoryRead } from '../client/verbs';
+import { LogsController } from '../logsPage/logsController';
+import { LOGS_MESSAGE_TYPES } from '../logsPage/logsMessages';
+import { PAGE_MESSAGE_TYPES } from '../panel/messages';
+import { panelShell } from '../panel/panelHtml';
+import type { PanelActions } from '../panel/panelPart';
+import type { CleanupControls } from '../panel/view';
+import { NO_CLEANUP, NO_GPU } from '../panel/viewModel';
+import { MachineChoice } from '../servers/machineChoice';
+import type { ServerState } from '../servers/serversHost';
+import { sshHostsOf } from '../servers/sshHosts';
+import { serverReadOf } from '../servers/sshStatus';
+import { parseSwitchMessage } from '../servers/switchView';
+import { Pages } from '../side/pages';
+import { OutcomeStore } from '../state/outcomeStore';
+import { MapStore } from './support/memento';
+import { answered, failed, goldenOutcomes, headBody } from './support/outcomes';
+import { Element, runPageScript, type Page } from './support/pageHarness';
+import { EXTENSION_ROOT, goldenFile } from './support/paths';
+import { exited } from './support/recordingRunner';
+import { additional, critical } from './support/suites';
+
+/** The side panel and the switch: they show ONE machine, never the figures of another one, and never act on another one. */
+
+const settle = async (): Promise<void> => { for (let i = 0; i < 5; i += 1) { await new Promise((resolve) => { setImmediate(resolve); }); } };
+
+const ROWS: CleanupControls = {
+  ...NO_CLEANUP, enabled: true, fullCheck: true, reason: '',
+  rows: [['A4', true], ['A5', true], ['A6', false], ['A7', true]].map(([rowId, enabled]) => ({ rowId: String(rowId), label: `Clean ${String(rowId)}…`, enabled: enabled === true, note: '' })),
+};
+
+function server(alias: string, body = headBody('status')): ServerState {
+  const read = serverReadOf(exited(0, JSON.stringify({ ...body, productVersion: '0.7.0' })));
+  assert.equal(read.kind, 'answered');
+
+  return { alias: sshHostsOf([alias])[0] ?? assert.fail(), reading: false, good: read.kind === 'answered' ? { read, at: 0 } : undefined, failure: undefined, failures: 0, startedAt: 0 };
+}
+
+class World {
+  readonly store = new OutcomeStore();
+  readonly durable = new MapStore();
+  readonly done: string[] = [];
+  readonly asked: string[] = [];
+  servers: readonly ServerState[] = [server('web-1')];
+  serversChanged: () => void = () => undefined;
+  readonly choice = new MachineChoice({ durable: this.durable, servers: () => this.servers, log: assert.fail });
+  /** Every action records its name; the parts that the panel reads are "not read yet". */
+  readonly actions = new Proxy({}, { get: (_all, name) => {
+    const reads: Readonly<Record<string, () => unknown>> = { cleanup: () => ROWS, gpu: () => NO_GPU, reminders: () => [] };
+    const key = String(name);
+
+    return key.startsWith('on') ? () => () => undefined : reads[key] ?? (() => { this.done.push(key); return Promise.resolve(); });
+  } }) as PanelActions;
+  answer: (machine: string, request: HistoryRead) => Promise<ReadOutcome> = (machine, request) => Promise.resolve(history(machine, request));
+  readonly pages = new Pages({
+    store: this.store, actions: this.actions, choice: this.choice, servers: { view: () => this.servers, refresh: () => { this.done.push('servers'); }, onChange: (listener) => { const before = this.serversChanged; this.serversChanged = () => { before(); listener(); }; return () => undefined; } },
+    readWsl: (request) => this.read('wsl', request), readServer: (alias, request) => this.read(alias, request),
+    visible: () => true, now: () => 0, wallNow: () => Date.parse('2026-10-05T09:00:00Z'), log: assert.fail,
+  });
+
+  constructor(outcomes: Partial<Record<'status' | 'preview', VerbOutcome>> = goldenOutcomes()) {
+    (['status', 'preview'] as const).forEach((verb) => { const outcome = outcomes[verb]; if (outcome !== undefined) { this.store.set(verb, outcome); } });
+  }
+
+  private read(machine: string, request: HistoryRead): Promise<ReadOutcome> {
+    this.asked.push(`${machine} ${request.read}`);
+
+    return this.answer(machine, request);
+  }
+
+  figure(id: string): string | undefined {
+    return this.pages.sideView().figures.find((f) => f.id === id)?.value;
+  }
+}
+
+function history(machine: string, request: HistoryRead): ReadOutcome {
+  const body = goldenFile(request.read === 'logs' ? 'logs-local-day.json' : 'runs-local-day.json');
+
+  return { kind: 'read', read: request.read, distro: machine, body: { ...body, ...(request.read === 'logs' ? { freedBytes: machine === 'wsl' ? 308_003_000 : 7_000 } : {}) } };
+}
+
+function script(name: string, ids: readonly string[]): { page: Page; elements: Record<string, Element> } {
+  const elements = Object.fromEntries(ids.map((id) => [id, new Element('MAIN')]));
+
+  return { page: runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', name), 'utf8'), elements), elements };
+}
+
+critical('the side panel stays short: ten figures at most, three periods, and Clean takes only what the timer may clean too', async () => {
+  const w = new World();
+  w.pages.refresh();
+  await settle();
+  const view = w.pages.sideView();
+  assert.equal(view.figures.length, 10);
+  assert.deepEqual(view.cleanup.totals[0], { period: '24 hours', runs: '3', cleanups: '2', freed: '308.0 MB' });
+  const { page, elements } = script('side.js', ['alerts', 'side']);
+  page.message({ type: 'side', view: structuredClone(view) });
+  const side = elements.side ?? assert.fail();
+  assert.equal(side.all('tr[data-row]').length, 12, 'the figures, the last check and the last cleanup');
+  page.click(side.one('button[data-clean]'));
+  assert.deepEqual(page.posted.at(-1), { type: 'cleanSelected', rowIds: ['A4', 'A7'] }, 'A5 has something to clean, but the timer never cleans it');
+});
+
+critical('a failed read is "not read", never a zero, for the totals and for the figures', async () => {
+  const w = new World();
+  w.answer = (_machine, request) => Promise.resolve(request.read === 'logs' ? { kind: 'timedOut', timeoutMs: 1, read: request.read } : { kind: 'read', read: request.read, distro: 'x', body: { problem: 'no access', runs: [] } });
+  w.pages.refresh();
+  await settle();
+  const { totals, lastCheck } = w.pages.sideView().cleanup;
+  assert.deepEqual([totals.map((t) => t.freed), lastCheck], [['not read', 'not read', 'not read'], 'not read']);
+  w.answer = (_machine, request) => (request.read === 'logs' ? new Promise(() => undefined) : Promise.resolve({ kind: 'read', read: request.read, distro: 'x', body: { runs: [] } }));
+  const rows = [{ id: 'A4', auto: true, reclaimableBytes: 5 }, { id: 'A7', auto: true }];
+  w.store.set('preview', answered('preview', { ...headBody('preview'), rows }));
+  w.pages.refresh();
+  await settle();
+  assert.deepEqual([w.figure('canFree'), w.pages.sideView().cleanup.lastCheck], ['not read', 'none in the last 7 days'], 'a part is not the sum, and a slow total holds no other answer back');
+  const silent = new World({ status: failed('status', { kind: 'stopped', distro: 'Ubuntu' }) });
+  const view = silent.pages.sideView();
+  assert.deepEqual([view.figures, view.cleanup.totals[0]?.freed, view.actions[0]?.id], [[], 'not read', 'startWsl']);
+});
+
+critical('a server whose first read failed says "not read", and one that has the name of the distribution still gets its own totals', async () => {
+  const w = new World();
+  w.servers = [{ ...server('Ubuntu'), good: undefined }];
+  w.pages.refresh();
+  await settle();
+  w.choice.choose('ssh:Ubuntu');
+  assert.equal(w.pages.sideView().cleanup.lastCheck, '…');
+  w.servers = [{ ...server('Ubuntu'), good: undefined, failure: 'the server can not be reached' }];
+  w.serversChanged();
+  const { cleanup, notice, figures } = w.pages.sideView();
+  assert.deepEqual([cleanup.lastCheck, cleanup.totals.map((t) => t.runs), notice, figures], ['not read', ['not read', 'not read', 'not read'], 'the server can not be reached', []]);
+  w.choice.choose('wsl');
+  await settle();
+  w.servers = [server('Ubuntu')];
+  w.choice.choose('ssh:Ubuntu');
+  await settle();
+  assert.equal(w.pages.sideView().cleanup.totals[0]?.freed, '7.0 kB');
+});
+
+critical('a chosen server: its history over its own road, none of the figures of this WSL, and no button acts on this WSL', async () => {
+  const w = new World();
+  w.pages.refresh();
+  await settle();
+  w.asked.length = 0;
+  w.done.length = 0;
+  w.choice.choose('ssh:web-1');
+  assert.equal(w.pages.sideView().cleanup.totals[0]?.freed, '…', 'the totals of the former machine are gone at once');
+  await settle();
+  assert.deepEqual([...new Set(w.asked)].sort(), ['web-1 logs', 'web-1 runs']);
+  const { figures, cleanup } = w.pages.sideView();
+  assert.equal(cleanup.totals[0]?.freed, '7.0 kB');
+  assert.deepEqual([figures.some((f) => f.id === 'volumes' || f.id === 'vhdx'), cleanup.check, cleanup.cleanRows], [false, false, []]);
+  for (const type of ['clean', 'cleanSelected'] as const) {
+    w.pages.page({ type, rowIds: ['A4'] });
+  }
+  for (const type of ['runFullCheck', 'installDaemon', 'stopRelays', 'archiveNow', 'removeWindowsTasks'] as const) {
+    w.pages.page({ type });
+  }
+  w.pages.page({ type: 'stop', index: 0 });
+  w.pages.page({ type: 'enableGpu', index: 0, readAt: 0 });
+  w.pages.page({ type: 'refresh' });
+  assert.deepEqual(w.done, ['servers', 'servers'], 'the choice and Refresh ask the server; this WSL is left alone');
+  assert.ok(w.pages.nowView().sections.every((s) => s.id.startsWith('server-')), 'the page hangs its buttons on the section ids of this WSL');
+});
+
+critical('an answer of the former machine that comes late is dropped, in the totals and in the history', async () => {
+  const w = new World();
+  const waiting: (() => void)[] = [];
+  w.answer = (machine, request) => (machine === 'wsl' ? new Promise((resolve) => { waiting.push(() => { resolve(history(machine, request)); }); }) : Promise.resolve(history(machine, request)));
+  const posted: string[] = [];
+  const logs: LogsController = new LogsController({ durable: w.durable, read: (request) => w.pages.read(request), machine: () => w.choice.key(), status: () => w.pages.status(), post: (view) => { posted.push(`${w.choice.key()} ${view.blocks[0]?.state ?? ''}`); }, wallNow: () => Date.parse('2026-10-05T09:00:00Z') });
+  w.pages.refresh();
+  const first = logs.receive({ type: 'today' });
+  await settle();
+  waiting.splice(0, 4).forEach((answer) => { answer(); });
+  await settle();
+  posted.length = 0;
+  w.choice.choose('ssh:web-1');
+  await logs.changed();
+  assert.ok(posted[0] !== undefined && posted[0] !== 'ssh:web-1 answered', 'the history of the former machine is not posted under the name of the new one');
+  waiting.forEach((answer) => { answer(); });
+  await first;
+  await settle();
+  assert.equal(w.pages.sideView().cleanup.totals[0]?.freed, '7.0 kB');
+  assert.match(logs.view().blocks[0]?.lines[0]?.value ?? '', /^7\.0 kB|0\.0 GB$/);
+});
+
+critical('the choice outlives a reload, and a server taken out of the setting gives this WSL again', async () => {
+  const w = new World();
+  w.choice.choose('ssh:web-1');
+  await settle();
+  const again = new MachineChoice({ durable: w.durable, servers: () => w.servers, log: assert.fail });
+  assert.equal(again.key(), 'ssh:web-1');
+  w.servers = [];
+  assert.deepEqual([again.key(), w.pages.sideView().figures.length], ['wsl', 10]);
+  w.serversChanged();
+  w.servers = [server('web-1')];
+  assert.equal(w.choice.key(), 'wsl', 'a server that comes back does not take the pages back');
+});
+
+critical('the switch: a problem on a machine that is not open shows on its button, and only a key, a tab or the open request comes back', () => {
+  const w = new World();
+  const body = headBody('status');
+  w.servers = [server('web-1', { ...body, verdicts: (body.verdicts as { id: string }[]).map((v) => ({ ...v, level: v.id === 'disk.root' ? 'critical' : 'ok' })) })];
+  const { page, elements } = script('machines.js', ['machines']);
+  const nav = elements.machines ?? assert.fail();
+  page.message({ type: 'machines', view: structuredClone(w.pages.machines()) });
+  assert.equal(nav.one('button[data-machine="ssh:web-1"]').textContent, 'web-1 · critical');
+  page.click(nav.one('button[data-machine="ssh:web-1"]'));
+  page.click(nav.one('button[data-open-logs]'));
+  page.message({ type: 'machines', view: structuredClone(w.pages.machines('now')) });
+  page.focus(nav.one('button[data-tab="history"]'));
+  page.message({ type: 'machines', view: structuredClone(w.pages.machines('now')) });
+  assert.equal(page.activeElement, nav.one('button[data-tab="history"]'), 'a render does not take the focus from the keyboard');
+  page.click(nav.one('button[data-tab="history"]'));
+  assert.deepEqual(page.posted.map(parseSwitchMessage), [{ type: 'machine', key: 'ssh:web-1' }, { type: 'openLogs' }, { type: 'tab', tab: 'history' }]);
+  for (const bad of [{ type: 'machine', key: 'ssh:-oProxyCommand=x' }, { type: 'machine', key: 'ssh:web-1', more: 1 }, { type: 'tab', tab: 'x' }, { type: 'openLogs', key: 'wsl' }, { type: 'constructor' }, null]) {
+    assert.equal(parseSwitchMessage(bad), undefined, JSON.stringify(bad));
+  }
+});
+
+additional('the side panel and the Logs page load the switch first, then their own scripts, all by the nonce; the two halves of Logs share no message', () => {
+  const scripts = (page: 'side' | 'logs'): (string | undefined)[] => {
+    const html = panelShell({ nonce: '0123456789abcdef0123456789abcdef', media: (file) => `https://x/media/${file}`, page });
+    return [...html.matchAll(/<script nonce="0123456789abcdef0123456789abcdef" src="https:\/\/x\/media\/([a-z]+\.js)">/g)].map((m) => m[1]);
+  };
+  assert.deepEqual([scripts('side'), scripts('logs')], [['machines.js', 'side.js'], ['machines.js', 'panel.js', 'logs.js']]);
+  assert.deepEqual(LOGS_MESSAGE_TYPES.filter((type) => (PAGE_MESSAGE_TYPES as readonly string[]).includes(type)), []);
+});

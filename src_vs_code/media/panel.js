@@ -11,7 +11,8 @@
 (function () {
   'use strict';
 
-  const vscode = acquireVsCodeApi();
+  // The Logs page loads several scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
+  const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
   const root = document.getElementById('panel');
 
   /** An element with optional text and data attributes. */

@@ -9,13 +9,16 @@ you confirm it. **Windows with WSL only**; the daemon is installed separately, i
 
 - **The status bar** — `WSL RAM <used>% · swap <x>G · <n> containers`, coloured by the worst memory or kernel warning
   the daemon reports; "WSL stopped" when the distribution is not running. A click opens the panel.
-- **The panel** (the *AI OS Care* icon in the activity bar) — Memory, Top holders, Swap, Disk, Folders, Containers,
+- **The panel** (the *AI OS Care* icon in the activity bar) — short: buttons for this WSL and each server, at most ten figures
+  of the chosen one, **Check now** and **Clean…**, the last check and cleanup, and the runs, cleanups and bytes freed of
+  24 hours, 7 and 30 days. The icons in its title are **Refresh**, **Settings** and **Logs**.
+- **The Logs page, Now** — everything about the chosen machine: Memory, Top holders, Swap, Disk, Folders, Containers,
   Container starts, Cleanup (what each cleanup would free, with **Clean**, **Select**, **Clean selected** and **Run full
   check now**), Health, AI agents, Last cleanup. *AI agents* shows the daemon's AI-session archive: the folder it archives
   into, per agent what is old enough to be archived, and a warning when an agent's own cleanup deletes its sessions sooner
   than the archive would take them — with **Choose archive folder…**, **Stop archiving** and **Archive now…**. A figure the daemon could not read says
-  why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0.
-- **The Logs page** (*Logs* in the panel's title, or beside *Last cleanup*) — what the runs of a period did: This run,
+  why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0. A server shows its rows without buttons.
+- **The Logs page, History** (*Logs* in the panel's title, or beside *Last cleanup*) — what the runs of a period did: This run,
   Today, Yesterday, a day or a range of your LOCAL days (the 90 the daemon keeps). Totals, runs with and without a
   cleanup, the runs that freed the most and the least, each figure's max and min, the MemAvailable and swap trend, and the
   run list — *Show objects* lists every object a run removed, and every command it ran with its exit. The archive's actions are
@@ -113,6 +116,24 @@ The distribution needs systemd, Ubuntu 24.04 or newer (glibc 2.39), `gh` 2.56.0 
 (the installer verifies the release's build-provenance attestation with it; no `gh` login is needed) and `sudo`. The
 installer checks each of these and stops before it changes anything when one is missing.
 
+## Servers
+
+The panel can show Linux servers beside WSL, without a remote window on each. Put the `Host` aliases of your OpenSSH
+configuration (`%USERPROFILE%\.ssh\config`) into `wslCare.sshHosts`:
+
+```json
+"wslCare.sshHosts": ["my-server", "my-other-server"]
+```
+
+Each server needs three things: the `wsl-care` daemon, a key that works without a question, and a host key that this computer
+knows already. The buttons at the top of the panel and of the Logs page then choose the machine: this WSL, or a server. The line
+below them shows its state, memory, swap, disk and the age of the reading. The panel shows the figures and the totals of the chosen
+machine, and the Logs page all its rows and its history. The status bar shows a server only when it is critical.
+
+The extension runs four commands there, and each only reads: `wsl-care status --json` every few minutes, and `logs`, `runs` and
+`runs show` for the server that you chose. They change nothing on the server except the daemon's own log of the call. It reads and stores no key or password and never accepts an unknown host key of the server. A jump host (`ProxyJump`)
+follows your own OpenSSH configuration: set `BatchMode yes` and `StrictHostKeyChecking yes` for it there.
+
 ## Settings
 
 All are user settings only (`"scope": "application"`), so a repository's `.vscode/settings.json` cannot change them:
@@ -120,6 +141,7 @@ All are user settings only (`"scope": "application"`), so a repository's `.vscod
 | Setting | Default | Meaning |
 |---|---|---|
 | `wslCare.distro` | empty | The distribution to show. Empty means WSL's default distribution. A name `wsl.exe --list` does not report is refused before anything starts. |
+| `wslCare.sshHosts` | empty | Up to 10 `Host` aliases of your own OpenSSH configuration: Linux servers to show beside WSL. See *Servers*. |
 | `wslCare.refreshSeconds` | 120 | How often the focused window asks for `status`, in seconds (at least 30). |
 
 `wslCare.timeouts.windowsTasksSeconds` (60, 10–600) bounds the ONE PowerShell of an install or removal of the Windows tasks, and `wslCare.windowsTasks.busyRetrySeconds` (3, 1–60) is the wait before the ONE retry when the daemon's run lock is busy.
@@ -131,6 +153,8 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 |---|---|---|---|
 | `wslCare.timeouts.statusSeconds` | 20 | 12–600 | How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds. |
 | `wslCare.timeouts.windowsStatusSeconds` | 20 | 12–600 | How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window and starts no process. |
+| `wslCare.timeouts.serverStatusSeconds` | 20 | 12–120 | How long one read of a server may take, the connection included, before `ssh.exe` is stopped, in seconds. |
+| `wslCare.servers.refreshMinutes` | 5 | 1–1440 | How often the focused window reads each server, in minutes. A server that failed three times is asked less often: up to an hour apart, or at the set interval if that is longer. |
 | `wslCare.timeouts.versionSeconds` | 20 | 10–600 | How long `--version` may take (also the privileged check before a cleanup), in seconds. |
 | `wslCare.timeouts.doctorSeconds` | 120 | 119–3600 | How long `doctor --json` may take, in seconds — at least its worst case: four `systemctl show`, `systemctl --version` and `docker version`, each to its ceiling. |
 | `wslCare.timeouts.previewSeconds` | 350 | 340–7200 | How long `preview --all --json` (one Docker snapshot, up to 100 containers) may take, in seconds. |

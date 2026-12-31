@@ -40,6 +40,7 @@ const WORDS: Words = {
   daemonTooOld: (f) => ({ label: 'daemon too old', sentence: `The daemon is ${f.version}; this extension needs ${f.minimum} or newer — update the daemon.` }),
   wsl1: (f) => ({ label: 'needs WSL 2', sentence: `"${f.distro}" is a WSL 1 distribution — AI OS Care needs WSL 2 (the daemon runs under systemd in the WSL 2 VM), so nothing is asked of it.` }),
   versionUnknown: (f) => ({ label: 'WSL version unknown', sentence: `WSL did not report "${f.distro}" as WSL version 1 or 2, so AI OS Care cannot tell it runs under WSL 2 and asks nothing of it.` }),
+  serverFailed: (f) => ({ label: 'server not read', sentence: `"${f.server}" was not read: ${f.reason}.` }),
   readRefused: (f) => ({ label: 'not asked', sentence: `The daemon was not asked: ${f.detail}.` }),
 };
 

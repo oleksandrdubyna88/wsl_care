@@ -1,5 +1,5 @@
 import type { JsonObject, ReadOutcome, VerbOutcome } from '../client/outcome';
-import type { HistoryRead, RunRead } from '../client/verbs';
+import type { HistoryRead } from '../client/verbs';
 import type { DurableStore } from '../cleanup/journal';
 import { failureText } from '../failureText';
 import type { ViewLevel } from '../panel/view';
@@ -32,7 +32,7 @@ import { periodOf, readsFor, retainedDays, windowOf, type Period, type PeriodWin
  * - **An answer carrying `problem`** (the daemon could not read its history, exit 4) is its own state, `unreadable`: its
  *   zero figures and its "unknown" are never shown as facts (review C1).
  * - **`status` not read, failed, or answered without a cleanup** are three different reasons for a greyed *This run*,
- *   and a new `status` re-posts the view (`statusChanged`, review C3).
+ *   and a new `status` re-posts the view (`changed`, review C3).
  */
 
 /** The `globalState` key of the selected period. Versioned: a later shape is a new key, never a reinterpretation. */
@@ -40,8 +40,11 @@ export const LOGS_PERIOD_KEY = 'wslCare.logs.period.v1';
 
 export interface LogsControllerOptions {
   readonly durable: DurableStore;
-  readonly read: (request: RunRead) => Promise<ReadOutcome>;
-  /** The newest `status` outcome (the store's): *This run*'s id and the daemon's capabilities. */
+  /** Reads the chosen machine's history. */
+  readonly read: (request: HistoryRead) => Promise<ReadOutcome>;
+  /** Which machine is chosen; this WSL when the option is left out. */
+  readonly machine?: () => string;
+  /** The newest `status` outcome of that machine: *This run*'s id and the daemon's capabilities. */
   readonly status: () => VerbOutcome | undefined;
   readonly post: (view: LogsView) => void;
   readonly wallNow: () => number;
@@ -141,8 +144,10 @@ export class LogsController {
   private rendered: number | undefined;
   /** The window the slots' reads were BUILT for (review C2) — never recomputed for a render, only when a read starts. */
   private window: PeriodWindow | undefined;
+  private machine: string | undefined;
 
   constructor(private readonly options: LogsControllerOptions) {
+    this.machine = options.machine?.();
     this.current = periodOf(options.durable.get(LOGS_PERIOD_KEY)) ?? TODAY;
   }
 
@@ -150,9 +155,16 @@ export class LogsController {
     return this.current;
   }
 
-  /** The store's `status` changed (review C3): *This run* and the capability gate follow it — the view is re-posted. */
-  statusChanged(): void {
-    void this.post();
+  /**
+   * The chosen machine or its `status` changed. A new `status`: *This run* and the capability gate follow it (review C3). Another
+   * machine: its history is read, and the former one's is never posted again. A run belongs to one machine, so *This run* becomes Today.
+   */
+  changed(): Promise<void> {
+    return this.isSameMachine() ? this.post() : this.refresh();
+  }
+
+  private isSameMachine(): boolean {
+    return this.machine === this.options.machine?.();
   }
 
   lastRendered(): number | undefined {
@@ -177,8 +189,8 @@ export class LogsController {
 
   private handle(message: LogsMessage): Promise<void> {
     const handlers: { readonly [K in LogsMessage['type']]: (m: Extract<LogsMessage, { type: K }>) => Promise<void> } = {
-      ready: () => (this.hasAnswer() ? this.post() : this.refresh()),
-      refresh: () => this.refresh(),
+      historyReady: () => (this.isSameMachine() && this.hasAnswer() ? this.post() : this.refresh()),
+      historyRefresh: () => this.refresh(),
       today: () => this.select({ kind: 'today' }),
       yesterday: () => this.select({ kind: 'yesterday' }),
       thisRun: () => this.thisRun(),
@@ -186,7 +198,7 @@ export class LogsController {
       range: (m) => this.range(m.from, m.to),
       expand: (m) => this.expand(m.index),
       collapse: (m) => { this.details.delete(m.index); return this.post(); },
-      rendered: (m) => { this.rendered = m.blocks; return Promise.resolve(); },
+      historyRendered: (m) => { this.rendered = m.blocks; return Promise.resolve(); },
     };
 
     return (handlers[message.type] as (m: LogsMessage) => Promise<void>)(message);
@@ -210,6 +222,7 @@ export class LogsController {
    */
   private begin(period: Period): number {
     this.current = period;
+    this.machine = this.options.machine?.();
     this.notice = '';
     this.logs = IDLE;
     this.runs = IDLE;
@@ -257,6 +270,9 @@ export class LogsController {
   }
 
   private refresh(): Promise<void> {
+    if (!this.isSameMachine()) {
+      this.begin(this.current.kind === 'thisRun' ? TODAY : this.current);
+    }
     const refusal = this.refusalFor(this.current);
 
     return refusal === '' ? this.readPeriod(this.current) : this.tell(refusal);

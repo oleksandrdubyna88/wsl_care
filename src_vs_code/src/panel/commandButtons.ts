@@ -38,5 +38,6 @@ export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
   'wslCare.enableGpu': { where: 'page', action: 'enableGpu' },
   'wslCare.openArchive': { where: 'page', action: 'openArchive' },
   'wslCare.stopRelays': { where: 'page', action: 'stopRelays' },
+  'wslCare.openSettings': { where: 'title' },
   'wslCare.openLogs': { where: 'title' },
 };
