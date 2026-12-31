@@ -1,3 +1,4 @@
+using WslCare.Core.Collectors.Procfs;
 using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
@@ -32,7 +33,7 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         var refusal = request is UserCommand.Refused refused ? refused.Reason : CeilingRefusal(template, stream.Ceiling);
         if (refusal.Length > 0)
         {
-            return Record(template, $"{template.Shape} ({string.Join(' ', values)})", new CommandOutcome.Refused(refusal));
+            return Record(template, $"{template.Shape} ({string.Join(' ', CommandLineText.Redact(values))})", new CommandOutcome.Refused(refusal));
         }
 
         var ready = Limited(((UserCommand.Ready)request).Request, stream);
@@ -63,7 +64,7 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         var request = Request(template, values);
         if (request is UserCommand.Refused refused)
         {
-            return Record(template, $"{template.Shape} ({string.Join(' ', values)})", new CommandOutcome.Refused(refused.Reason));
+            return Record(template, $"{template.Shape} ({string.Join(' ', CommandLineText.Redact(values))})", new CommandOutcome.Refused(refused.Reason));
         }
 
         var ready = ((UserCommand.Ready)request!).Request with { OnStarted = hooks.OnStarted, OnKilling = hooks.OnKilling };

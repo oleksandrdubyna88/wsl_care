@@ -134,10 +134,18 @@ public static class CommandLineText
     /// one rule every road R1–R4 of the design's inventory reaches through here).</summary>
     public static string Shown(IReadOnlyList<string> argv) => CommandLineRedaction.Shown(argv, Limits());
 
-    /// <summary>A command that the product starts itself, whole: redacted, not cut. A full Docker id is no secret there — the product read it
-    /// from Docker, and the record of a removal must name what was removed.</summary>
-    public static string OwnCommand(IReadOnlyList<string> argv) =>
-        string.Join(' ', CommandLineRedaction.Redact(argv, Limits(), argument => argv[0] == "docker" && Docker.DockerJson.IsFullId(argument)));
+    /// <summary>A command that the product starts itself, whole: redacted, not cut. The full ids that the three commands of
+    /// <see cref="IdCommands"/> work on stay — the product read them from Docker, and the record of a removal must name what was removed.
+    /// The same digest at any other place is judged like everything else.</summary>
+    public static string OwnCommand(IReadOnlyList<string> argv)
+    {
+        var targets = IdCommands.FirstOrDefault(start => argv.Take(start.Length).SequenceEqual(start))?.Length ?? argv.Count;
+        return string.Join(' ', CommandLineRedaction.Redact(argv, Limits(), i => i >= targets && Docker.DockerJson.IsFullId(argv[i])));
+    }
+
+    /// <summary>What stands before the ids in the product's own Docker commands.</summary>
+    private static readonly string[][] IdCommands =
+        [["docker", "volume", "rm"], ["docker", "rm", "-v"], ["docker", "container", "inspect", "--format", Docker.DockerCommands.InspectTemplate]];
 
     /// <summary>The arguments after the one rule (a delegation: <see cref="CommandLineRedaction.Redact"/>).</summary>
     public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv) => CommandLineRedaction.Redact(argv, Limits());

@@ -179,7 +179,8 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
         }
     }
 
-    private static KernelSignals Kernel(IReadOnlyList<string> lines) =>
+    /// <summary>Counted from the raw lines; only the kept ones are redacted.</summary>
+    internal static KernelSignals Kernel(IReadOnlyList<string> lines) =>
         new(
             lines.Count(l => l.Contains(AllocationFailure, StringComparison.Ordinal)),
             OomKills.Of(lines),

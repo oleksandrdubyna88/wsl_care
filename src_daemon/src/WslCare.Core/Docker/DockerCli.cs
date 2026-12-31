@@ -96,7 +96,7 @@ public sealed class DockerCli(ICommandRunner runner)
     /// </summary>
     public static DockerProblem FromStderr(ToolCommand command, int exitCode, string stderr)
     {
-        var quote = FreeText.Shown(Quote(stderr));
+        var quote = Quote(stderr);
         var said = quote.Length > 0 ? $": {quote}" : $" (exit {exitCode.ToString(CultureInfo.InvariantCulture)}, nothing on stderr)";
         return Kind(stderr) switch
         {
@@ -122,7 +122,7 @@ public sealed class DockerCli(ICommandRunner runner)
     /// <summary>The first non-empty line of what Docker printed, cut — a reason is a sentence, not a log.</summary>
     internal static string Quote(string stderr)
     {
-        var line = stderr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? string.Empty;
+        var line = FreeText.Shown(stderr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? string.Empty);
         return line.Length <= ReasonQuoteChars ? line : line[..ReasonQuoteChars] + "...";
     }
 
