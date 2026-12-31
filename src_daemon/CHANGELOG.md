@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.7.0...daemon-v0.8.0) (2026-12-31)
+
+
+### Features
+
+* **daemon:** report the disk and the memory of WSL containers ([#273](https://github.com/oleksandrdubyna88/wsl_care/issues/273)) ([a426858](https://github.com/oleksandrdubyna88/wsl_care/commit/a426858374cd7fbf630cadd381b028e799d29043))
+* **daemon:** report whose memory ran out, forgotten programs, a needed restart and build output that grew ([#267](https://github.com/oleksandrdubyna88/wsl_care/issues/267)) ([c8a848d](https://github.com/oleksandrdubyna88/wsl_care/commit/c8a848db5cb1f5c8eadd86b0bb93ef001db5f94a))
+* **daemon:** say when a newer daemon release is published ([#268](https://github.com/oleksandrdubyna88/wsl_care/issues/268)) ([0064081](https://github.com/oleksandrdubyna88/wsl_care/commit/0064081ce0ed4e4efe2e05fa3415f50b92d05e65))
+* **daemon:** say who is in swap, which large container has no memory limit, and that /tmp overflows ([#269](https://github.com/oleksandrdubyna88/wsl_care/issues/269)) ([a93e497](https://github.com/oleksandrdubyna88/wsl_care/commit/a93e497cf1527920966f76023653ecc837971a44))
+
+
+### Bug Fixes
+
+* **daemon:** count a sample's age to the instant it was read, and skip what a machine does not have ([#265](https://github.com/oleksandrdubyna88/wsl_care/issues/265)) ([1956f1f](https://github.com/oleksandrdubyna88/wsl_care/commit/1956f1f6a40d4c7b81c4433a12a2bd404cd87355))
+* **daemon:** no alarm about a follower without Docker, nor about a swap as large as its key ([#271](https://github.com/oleksandrdubyna88/wsl_care/issues/271)) ([4963d6f](https://github.com/oleksandrdubyna88/wsl_care/commit/4963d6f6238924be1dae5a7fb3c5c54481e639b0))
+
 ## [0.7.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.6.0...daemon-v0.7.0) (2026-12-31)
 
 
