@@ -102,7 +102,8 @@ public static class WindowsDiskReports
         return sample.Facts is Reading<WindowsDiskFacts>.Available { Value: var f }
             ? new(true, null, sample.SampledAt, elapsed, f.MalformedLines, Disks(f.Distros), Docker(f.DockerDataDisk), Volumes(f.Volumes), Physical(f.PhysicalDisks),
                 Reliability(f.Reliability), Events(f.Events), StatusReports.Bytes(f.CommitBytes), StatusReports.Bytes(f.CommitLimitBytes), StatusReports.Bytes(f.CompressionBytes),
-                Identity(f.Identity), Adapters(f.Adapters)) { Wslc = Wslc(f.Wslc) }
+                Identity(f.Identity), Adapters(f.Adapters))
+            { Wslc = Wslc(f.Wslc) }
             : new(false, sample.Facts.ReasonOrEmpty, sample.SampledAt, elapsed, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
