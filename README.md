@@ -360,7 +360,7 @@ say — `[wsl2]` `memory=36GB` (`wslConfig.recommendedMemoryGb`), `swap=16GB` (`
 `[experimental]` `autoMemoryReclaim=dropcache` — with what the file says now and the measurement behind it; it is advice for
 you to copy, never applied. A file that already sets `memory=` gets no memory line: that size is your decision. Every command is a read; each has its ceiling.
 
-Seven of those verdicts report what a person otherwise finds by hand; none of them stops or deletes anything:
+Eight of those verdicts report what a person otherwise finds by hand; none of them stops or deletes anything:
 - `kernel.oomKills` is critical when the MACHINE ran out of memory and a warning when only a limited group did — a unit, a scope or a
   container that hit its own limit; the reason names the group and how often. A kill counts as a group's only when the kernel's own
   summary of that kill says so. (If the journal lost the end of one kill and the start of the next, the two halves read as one.)
@@ -377,6 +377,8 @@ Seven of those verdicts report what a person otherwise finds by hand; none of th
 - `containers.noMemoryLimit` warns when a container without a memory limit holds more than `containers.noLimitWarnPercent` (1–100, 25)
   percent of the machine's memory. A small one without a limit is only counted in the reason.
 - `tmp.entries` warns above `thresholds.tmpEntriesWarn` (100–100000, 10000) files and folders directly in `/tmp`.
+- `tools.oldVersions` warns when one folder holds more than `thresholds.toolVersionsWarn` (1–1000, 5) versions of an agent CLI or an
+  editor server (Claude Code, Codex, VS Code Server, Cursor Server). It names the folder; nothing deletes a version.
 
 `daemon.update` warns when a newer daemon release is published, with both versions. It installs nothing. For it a full run asks
 GitHub once (`api.github.com/repos/oleksandrdubyna88/wsl_care/releases`: no login, the fixed user agent `wsl-care`, nothing about

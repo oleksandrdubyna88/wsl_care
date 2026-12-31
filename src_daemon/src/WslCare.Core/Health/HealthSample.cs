@@ -86,6 +86,9 @@ public sealed record HealthSample(
     /// <summary>How many entries stand directly in <c>/tmp</c> (#256).</summary>
     public Reading<TempEntries> Temp { get; init; } = Reading.Missing<TempEntries>("not read");
 
+    /// <summary>The versions that agent CLIs and editor servers left behind (#256).</summary>
+    public Reading<ToolVersions> Versions { get; init; } = Reading.Missing<ToolVersions>("not read");
+
     /// <summary>Whether the system asks for a restart (#256).</summary>
     public Reading<RebootNotice> Reboot { get; init; } = Reading.Missing<RebootNotice>("not read");
 

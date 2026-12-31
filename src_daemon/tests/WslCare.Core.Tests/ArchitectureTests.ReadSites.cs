@@ -119,6 +119,8 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Health/RebootNotice.cs"] = new() { ["ReadRegularFile"] = (2, ReadClass.System) },
         // #256: how many names stand directly in /tmp, everybody's folder — names only, nothing opened.
         ["WslCare.Core/Health/TempEntries.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
+        // #256: how many versions an agent CLI or an editor server keeps — names and kinds only, nothing opened.
+        ["WslCare.Core/Health/ToolVersions.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/History/RunLogs.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunShow.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
