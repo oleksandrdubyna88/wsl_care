@@ -183,11 +183,15 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
         ToolAnswers.RunAsync(commands, command, cancellationToken);
 
     /// <summary>The journal's oldest entry: asked for by itself, and through the list of boots only where this systemd does not
-    /// know the short question (before 254). A list of 90 boots took over 15 s on a machine that was starting (#258).</summary>
+    /// know the short question (before 254). A list of 90 boots took over 15 s on a machine that was starting (#258), so a short
+    /// question that ran out of time is not followed by the longer one.</summary>
     private async Task<Reading<DateTimeOffset>> OldestEntryAsync(CancellationToken cancellationToken)
     {
-        var oldest = (await RunAsync(SystemdCommands.OldestEntry, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FirstJournalEntry);
-        return oldest.IsAvailable ? oldest : (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
+        var outcome = await commands.RunAsync(SystemdCommands.OldestEntry.ToRequest(), cancellationToken).ConfigureAwait(false);
+        var oldest = ToolAnswers.Read(SystemdCommands.OldestEntry, outcome).Bind(HealthParsers.FirstJournalEntry);
+        return oldest.IsAvailable || outcome is not CommandOutcome.Exited
+            ? oldest
+            : (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
     }
 
     private async Task<Reading<IReadOnlyList<string>>> SearchAsync(DateTimeOffset since, JournalScope scope, string pattern, CancellationToken cancellationToken)
