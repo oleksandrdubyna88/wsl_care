@@ -3,8 +3,8 @@ using WslCare.Core.Collectors.Procfs;
 
 namespace WslCare.Core.Processes.Redaction;
 
-/// <summary>The three numbers the rule needs, handed in as arguments so the rule reads no configuration (as <c>HostRules</c> takes an
-/// <c>EffectiveConfig</c>): the shortest token the entropy test judges, the longest argument judged at all, the cut of a shown line.</summary>
+/// <summary>The three numbers the rule needs. The rule itself takes them as arguments; <see cref="Current"/> reads them from the
+/// configuration in force, for the callers that hold no numbers of their own: the shortest token the entropy test judges, the longest argument judged at all, the cut of a shown line.</summary>
 public sealed record RedactionLimits(int SecretMinChars, int MaxJudgedArgChars, int ShownChars)
 {
     /// <summary>The numbers of the keys in force: where the arguments of the rule come from.</summary>

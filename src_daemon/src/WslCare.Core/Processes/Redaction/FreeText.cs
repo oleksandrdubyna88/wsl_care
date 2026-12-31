@@ -7,10 +7,13 @@ namespace WslCare.Core.Processes.Redaction;
 /// log (#228). First the values that a secret name announces go, then each word that is left is judged by itself.
 /// </summary>
 /// <remarks>A value reaches to its closing quote, and to the end of the line when the quote is not closed; without a quote it is one word.
-/// The value of an <c>Authorization</c> header has no known shape, so the rest of its line goes. Callers redact first and cut after it.</remarks>
+/// The value of an <c>Authorization</c> header has no known shape, so the rest of its line goes, wherever the header stands. Callers redact first and cut after it.</remarks>
 public static class FreeText
 {
     private const string Redacted = CommandLineRedaction.Redacted;
+
+    private const string Header = "authorization";
+    private const string Separators = ":=> ";
 
     private static readonly char[] Before = ['\'', '"', '`', '(', '[', '<', '{'];
     private static readonly char[] After = ['\'', '"', '`', ')', ']', '>', '}', ',', ';', '.', ':', '='];
@@ -23,15 +26,45 @@ public static class FreeText
 
     private static string Line(string line, RedactionLimits limits)
     {
+        var header = HeaderValue(line);
+        var before = line[..header];
         var shown = new StringBuilder();
         var from = 0;
-        foreach (var (start, end) in Values(line))
+        foreach (var (start, end) in Values(before))
         {
-            shown.Append(Words(line[from..start], limits)).Append(Redacted);
+            shown.Append(Words(before[from..start], limits)).Append(Redacted);
             from = end;
         }
 
-        return shown.Append(Words(line[from..], limits)).ToString();
+        return shown.Append(Words(before[from..], limits)).Append(header < line.Length ? Redacted : string.Empty).ToString();
+    }
+
+    /// <summary>Where the value of the first <c>Authorization</c> header starts, or the end of the line. Looked for before all other
+    /// values, so that no other value can hide the header's name.</summary>
+    private static int HeaderValue(string line)
+    {
+        for (var at = line.IndexOf(Header, StringComparison.OrdinalIgnoreCase); at >= 0; at = line.IndexOf(Header, at + Header.Length, StringComparison.OrdinalIgnoreCase))
+        {
+            var separator = Skip(line, at + Header.Length, "\"'`\\ ");
+            var start = Skip(line, separator, Separators);
+            if (separator < line.Length && line[separator] is ':' or '=' && start < line.Length)
+            {
+                return start;
+            }
+        }
+
+        return line.Length;
+    }
+
+    /// <summary>The first place from <paramref name="at"/> that holds none of <paramref name="characters"/>.</summary>
+    private static int Skip(string line, int at, string characters)
+    {
+        while (at < line.Length && characters.Contains(line[at], StringComparison.Ordinal))
+        {
+            at++;
+        }
+
+        return at;
     }
 
     private static string Words(string part, RedactionLimits limits)
@@ -58,30 +91,28 @@ public static class FreeText
                 continue;
             }
 
-            var start = i;
-            while (start < line.Length && line[start] is ':' or '=' or '>' or ' ')
-            {
-                start++;
-            }
-
+            var start = Skip(line, i, Separators);
             if (start == line.Length)
             {
                 yield break;
             }
 
-            var end = announced.WholeLine ? line.Length : EndOf(line, start, announced.Quote);
+            var end = EndOf(line, start, announced);
             yield return (start, end);
             i = end - 1;
         }
     }
 
-    /// <summary>What a name before a separator announces.</summary>
-    /// <param name="Quote">The quote before the name when it encloses the value too, as in <c>"token: blue fox"</c>; else none.</param>
-    private readonly record struct Announcement(bool WholeLine, char Quote);
+    /// <summary>A quote, and how many backslashes stand before it: a quote inside an escaped text is <c>\"</c>.</summary>
+    private readonly record struct Quote(char Mark, int Escapes)
+    {
+        public static readonly Quote None = new('\0', 0);
+    }
 
     /// <summary>Whether what stands before the separator at <paramref name="at"/> announces a secret: a secret name before <c>:</c> or
-    /// <c>=</c>, also in quotes or with spaces between; before a space only a flag (<c>--password x</c>) and the scheme <c>Bearer</c>.</summary>
-    private static Announcement? Announced(string line, int at)
+    /// <c>=</c>, also in quotes or with spaces between; before a space only a flag (<c>--password x</c>) and the scheme <c>Bearer</c>. The answer is the quote before the
+    /// name when it encloses the value too, as in <c>"token: blue fox"</c>.</summary>
+    private static Quote? Announced(string line, int at)
     {
         var end = at;
         while (line[at] != ' ' && end > 0 && line[end - 1] == ' ')
@@ -101,42 +132,55 @@ public static class FreeText
             start--;
         }
 
-        return Announces(line[start..end], line[at]) ? new Announcement(IsAuthorization(line[start..end], line[at]), quoted == end ? QuoteBefore(line, start) : '\0') : null;
+        return !Announces(line[start..end], line[at]) ? null : quoted == end ? QuoteBefore(line, start) : Quote.None;
     }
 
     private static bool Announces(string name, char separator) =>
         separator == ' ' ? string.Equals(name, "Bearer", StringComparison.OrdinalIgnoreCase) || (name.StartsWith('-') && SecretShapes.NamesASecret(name))
         : name.Length > 0 && SecretShapes.NamesASecret(name);
 
-    private static bool IsAuthorization(string name, char separator) => separator != ' ' && name.EndsWith("authorization", StringComparison.OrdinalIgnoreCase);
-
-    private static char QuoteBefore(string line, int at) => at > 0 && line[at - 1] is '"' or '\'' or '`' ? line[at - 1] : '\0';
-
-    private static int EndOf(string line, int start, char around)
+    private static Quote QuoteBefore(string line, int at)
     {
-        var opening = start;
-        while (opening < line.Length - 1 && line[opening] == '\\')
+        if (at == 0 || line[at - 1] is not ('"' or '\'' or '`'))
         {
-            opening++;
+            return Quote.None;
         }
 
-        return line[opening] is '"' or '\'' or '`' ? Closing(line, opening + 1, line[opening]) + 1 is var end && end < line.Length ? end : line.Length
-            : around != '\0' ? Closing(line, start, around)
+        var first = at - 1;
+        while (first > 0 && line[first - 1] == '\\')
+        {
+            first--;
+        }
+
+        return new Quote(line[at - 1], at - 1 - first);
+    }
+
+    private static int EndOf(string line, int start, Quote around)
+    {
+        var opening = Skip(line, start, "\\");
+        if (opening < line.Length && line[opening] is '"' or '\'' or '`')
+        {
+            var quote = new Quote(line[opening], opening - start);
+            return Math.Min(Closing(line, opening + 1, quote) + quote.Escapes + 1, line.Length);
+        }
+
+        return around != Quote.None ? Closing(line, start, around)
             : line.IndexOf(' ', start) is var space && space >= 0 ? space : line.Length;
     }
 
-    /// <summary>Where the quote closes: the next one that no backslash escapes, or the end of the line.</summary>
-    private static int Closing(string line, int from, char quote)
+    /// <summary>Where the closing quote and its backslashes start: the next quote of the same depth, or the end of the line. Text that is
+    /// escaped once more doubles each backslash and adds one, so at a depth of n backslashes a quote with 2n+1 is still inside.</summary>
+    private static int Closing(string line, int from, Quote quote)
     {
-        var escaped = false;
+        var escapes = 0;
         for (var i = from; i < line.Length; i++)
         {
-            if (line[i] == quote && !escaped)
+            if (line[i] == quote.Mark && escapes % (2 * (quote.Escapes + 1)) == quote.Escapes)
             {
-                return i;
+                return i - quote.Escapes;
             }
 
-            escaped = line[i] == '\\' && !escaped;
+            escapes = line[i] == '\\' ? escapes + 1 : 0;
         }
 
         return line.Length;

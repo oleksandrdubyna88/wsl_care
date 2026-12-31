@@ -41,6 +41,9 @@ public sealed class FreeTextTests
     [InlineData("login failed, password: \"my \\\"blue\\\" hunter2\"", "hunter2")]
     [InlineData("first line\nAuthorization: Basic hunter2", "hunter2")]
     [InlineData("sent Authorization:Basic hunter2", "hunter2")]
+    [InlineData("login failed, password: Authorization: Basic hunter2", "hunter2")]
+    [InlineData("login failed, token=\"Authorization: ApiKey x\" hunter2", "hunter2")]
+    [InlineData("said \"password=\\\"blue \\\\\\\"fox\\\\\\\" hunter2\\\" x\"", "hunter2")]
     [InlineData("sent \"Authorization\": \"ApiKey hunter2 x\"", "hunter2")]
     [InlineData("rejected (Bearer hunter2)", "hunter2")]
     [InlineData("config error: password := hunter2", "hunter2")]
@@ -82,6 +85,8 @@ public sealed class FreeTextTests
     [InlineData("failed \"token: blue fox retry", $"failed \"token: {Redacted}")]
     [InlineData("auth failed, token: isn't valid for this host", $"auth failed, token: {Redacted} valid for this host")]
     [InlineData("password: 'a\"b c' retry", $"password: {Redacted} retry")]
+    [InlineData("password=\\\"blue fox\\\" retry failed", $"password={Redacted} retry failed")]
+    [InlineData("said \\\"token: blue fox\\\" retry", $"said \\\"token: {Redacted}\\\" retry")]
     [InlineData("Authorization: Bearer abc\nFailed to connect to bus", $"Authorization: {Redacted} Failed to connect to bus")]
     public void The_text_after_a_secret_stays(string text, string expected)
     {
@@ -180,7 +185,8 @@ public sealed class FreeTextTests
         unit.ToString().Should().Contain("Failed to connect").And.NotContain("hunter2");
     }
 
-    /// <summary>The ids stay only where the product itself put them: after its three commands, and never in a refusal.</summary>
+    /// <summary>The ids stay only where the product itself put them: after its three commands. The reason of a refusal hides them always;
+    /// the display of a command that a template describes keeps them, also when that command is refused.</summary>
     [Fact]
     [Critical]
     public void A_full_id_is_shown_only_at_the_places_of_the_product_s_own_commands()
@@ -190,6 +196,7 @@ public sealed class FreeTextTests
         OwnCommandText.Of(["docker", "rm", "-v", id]).Should().EndWith(id);
         OwnCommandText.Of(["docker", "container", "inspect", "--format", DockerCommands.InspectTemplate, id]).Should().EndWith(id);
         OwnCommandText.Of(["docker", "container", "inspect", "--format", "{{.Name}}", id]).Should().NotContain(id);
+        OwnCommandText.Of([]).Should().BeEmpty();
         OwnCommandText.Of(["docker", "login", "--password", "hunter2"]).Should().NotContain("hunter2");
         CommandPolicy.Product.Review(new CommandRequest(["docker", "volume", "prune", id], TimeSpan.FromSeconds(1)))
             .Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().NotContain(id);
