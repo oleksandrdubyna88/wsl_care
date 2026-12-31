@@ -101,10 +101,10 @@ export class SettingsController {
     const config = machine === this.machine ? this.state.config : undefined;
     const generation = this.state.generation + 1;
     this.machine = machine;
-    this.show({ ...EMPTY, generation, config, server: this.options.server(), skips: this.options.skips(), reading: true, busy: this.working, notice: 'Reading the settings…' });
+    this.show({ ...EMPTY, generation, config, server: this.options.server(), reading: true, busy: this.working, notice: 'Reading the settings…' });
     const read = await this.options.read().then(configOutcome, () => 'The settings could not be read: the extension failed.');
     if (this.state.generation === generation) {
-      this.show({ ...this.state, reading: false, ...(typeof read === 'string' ? { config: undefined, notice: read, noticeLevel: 'warn' } : { config: read, notice, noticeLevel }) });
+      this.show({ ...this.state, reading: false, skips: this.options.skips(), ...(typeof read === 'string' ? { config: undefined, notice: read, noticeLevel: 'warn' } : { config: read, notice, noticeLevel }) });
     }
   }
 

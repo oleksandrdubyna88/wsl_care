@@ -114,7 +114,7 @@ critical('automatic updates are switched off and on after a question, with the d
   assert.deepEqual([w.writes, w.row('update.auto').control, w.view().notice], [[['-d', 'Ubuntu', '-u', 'root', '--cd', '/', '--exec', '/opt/wsl-care/bin/wsl-care', 'update', 'auto', 'off']], { kind: 'switch', on: false }, 'Saved: Automatic updates is off.']);
   await w.set('update.auto', 'true');
   assert.deepEqual([w.writes[1]?.at(-1), w.modals.map(({ message }) => message)], ['on', ['Turn off automatic updates?', 'Turn on automatic updates?']]);
-  assert.match(w.modals[1]?.detail ?? '', /24 hours after it came out/);
+  assert.match(w.modals[1]?.detail ?? '', /at least 24 hours old/);
   await w.reset('update.auto');
   await w.set('update.auto', 'on; reboot');
   await w.set('update.check', 'false');
@@ -150,13 +150,18 @@ critical('a server\'s automatic updates are only shown, an older daemon has no s
   assert.deepEqual([partly.writes, partly.view().parts[0]?.rows.map(({ key }) => key)], [[], ['update.minAgeHours', 'update.check']]);
   const blind = await World.open((world) => { world.values.set('update.check', false); });
   assert.match(blind.row('update.auto').warning, /update\.check is off/);
+  blind.values.set('update.auto', false);
+  blind.answer = () => false;
+  await blind.set('update.auto', 'true');
+  assert.match(blind.modals[0]?.detail ?? '', /will install none/, 'the question promises nothing either');
+  blind.values.set('update.auto', true);
   blind.values.set('update.check', true);
   await blind.controller.receive({ type: 'refresh' });
   assert.equal(blind.row('update.auto').warning, '');
 });
 
 critical('a cleanup that is on and that the timer of this machine leaves out says so, with the reason', async () => {
-  const w = await World.open((world) => { world.skips = { actions: ['A11', 'A5'], reason: 'two accounts log in here' }; });
+  const w = await World.open((world) => { world.skips = { actions: ['A11', 'A5', { toString: null }], reason: 'two accounts log in here' }; });
   assert.deepEqual(['auto.A11', 'auto.A5', 'auto.A6'].map((key) => /two accounts log in here/.test(w.row(key).warning)), [true, false, false], 'A11 is on, A5 is off, and the timer runs A6');
   w.skips = undefined;
   w.server = 'web-1';

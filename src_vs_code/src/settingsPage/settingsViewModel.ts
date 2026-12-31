@@ -98,9 +98,9 @@ function others(config: EffectiveConfig): readonly SettingRow[] {
 
 /** A cleanup that is on and that the timer leaves out all the same: a server with several login accounts. */
 function cleaningRows(config: EffectiveConfig, skips: unknown): readonly SettingRow[] {
-  const ids = isJson(skips) && Array.isArray(skips.actions) ? skips.actions : [];
-  const left: ReadonlySet<string> = new Set(ids.map((id) => `auto.${String(id)}`));
-  const why = safeText(`the timer leaves it out here, because ${text(skips, 'reason')}`, TEXT_MAX);
+  const ids = isJson(skips) && Array.isArray(skips.actions) ? skips.actions.filter((id) => typeof id === 'string') : [];
+  const left: ReadonlySet<string> = new Set(ids.map((id) => `auto.${id}`));
+  const why = safeText(`the timer leaves it out here, because ${text(skips, 'reason') || 'the daemon gives no reason'}`, TEXT_MAX);
 
   const isLeft = ({ key, warning }: SettingRow): boolean => left.has(key) && warning === '' && config.entries.get(key)?.value === true;
 
