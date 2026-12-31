@@ -18,6 +18,9 @@ public sealed record ProcStatus(string Name, char State, int ParentPid, int Uid,
 
     public long HeldBytes => RssAnonBytes + RssShmemBytes;
 
+    /// <summary><c>VmSwap</c>: what of it lies in swap; not known when the kernel printed no such line.</summary>
+    public Reading<long> SwapBytes { get; init; } = Reading.Missing<long>("no VmSwap line");
+
     public static Reading<ProcStatus> Parse(string text, string path)
     {
         var fields = ProcText.Lines(text)
@@ -38,7 +41,10 @@ public sealed record ProcStatus(string Name, char State, int ParentPid, int Uid,
             FirstNumber(fields.GetValueOrDefault("Uid", "-1")),
             Kibibytes(fields.GetValueOrDefault("RssAnon", "0 kB")),
             Kibibytes(fields.GetValueOrDefault("RssShmem", "0 kB")),
-            fields.GetValueOrDefault("Kthread") == "1" || !fields.ContainsKey("RssAnon"));
+            fields.GetValueOrDefault("Kthread") == "1" || !fields.ContainsKey("RssAnon"))
+        {
+            SwapBytes = fields.TryGetValue("VmSwap", out var swap) ? Reading.Of(Kibibytes(swap)) : Reading.Missing<long>("no VmSwap line"),
+        };
 
     private static int FirstNumber(string text) =>
         int.TryParse(text.Split(['\t', ' '], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(string.Empty), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : -1;

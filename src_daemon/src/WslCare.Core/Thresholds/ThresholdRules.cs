@@ -34,6 +34,9 @@ public sealed record ThresholdInputs(
     /// <summary>The run's process table, what <see cref="RunawayVerdict"/> looks through.</summary>
     public Reading<ProcessSnapshot> Processes { get; init; } = Reading.Missing<ProcessSnapshot>("not read");
 
+    /// <summary>The containers' groups, what <see cref="ContainerLimitVerdict"/> judges.</summary>
+    public Reading<ContainerSet> Containers { get; init; } = Reading.Missing<ContainerSet>("not read");
+
     /// <summary>The newest folder sample's <c>bin</c> and <c>obj</c> under <c>~/git</c>.</summary>
     public Reading<FolderSize> BuildOutput { get; init; } = Reading.Missing<FolderSize>("not read");
 }
@@ -96,7 +99,7 @@ public static class ThresholdRules
     /// <summary>Every threshold of one full run, in the order its detail records them: the ones a fast sample decides
     /// (<see cref="FromSample"/>), then the ones only a full run can (<see cref="UnreadFullRun"/> names them).</summary>
     public static IReadOnlyList<Verdict> Evaluate(ThresholdInputs inputs, EffectiveConfig config) =>
-        [.. FromSample(inputs.Memory, inputs.Root, inputs.Health.WslConfig, config), .. FromFullRun(inputs, config)];
+        [.. FromSample(inputs.Memory, inputs.Root, inputs.Health.WslConfig, inputs.Processes, config), .. FromFullRun(inputs, config)];
 
     /// <summary>
     /// The thresholds a FAST sample decides — memory, swap, fragmentation, pressure, the VM's ceiling and <c>/</c> — with
@@ -105,12 +108,13 @@ public static class ThresholdRules
     /// </summary>
     /// <param name="wslConfig">The <c>.wslconfig</c> audit — read by a full run only; <c>status</c> passes the reason it
     /// has none, and the VM-ceiling verdict then says so in its value (its level is the memory's).</param>
-    public static IReadOnlyList<Verdict> FromSample(Reading<MemorySnapshot> memory, Reading<VolumeUsage> root, Reading<WslConfigAudit> wslConfig, EffectiveConfig config) =>
+    /// <param name="processes">Only to name who is in swap; it decides no level.</param>
+    public static IReadOnlyList<Verdict> FromSample(Reading<MemorySnapshot> memory, Reading<VolumeUsage> root, Reading<WslConfigAudit> wslConfig, Reading<ProcessSnapshot> processes, EffectiveConfig config) =>
     [
         MemoryAvailable(memory, config),
         Above("memory.pageCache", memory.Bind(m => m.PageCache), PageCacheWarnGib * Gib, Gib, "GiB", "page cache WSL does not hand back to Windows (A1 drops it)"),
         Above("memory.inactiveAnon", memory.Bind(m => m.InactiveAnon), InactiveAnonWarnGib * Gib, Gib, "GiB", "anonymous memory nobody touched lately (the top holders name the processes)"),
-        Above("memory.swap", memory.Bind(m => m.SwapUsed), config.Int(ConfigKeys.Thresholds.SwapWarnGb) * Gib, Gib, "GiB", "swap in use (thresholds.swapWarnGb)"),
+        SwapHolders.Named(Above("memory.swap", memory.Bind(m => m.SwapUsed), config.Int(ConfigKeys.Thresholds.SwapWarnGb) * Gib, Gib, "GiB", "swap in use (thresholds.swapWarnGb)"), processes),
         .. SwapAndCommit.Verdicts(memory, config),
         Fragmentation(memory),
         Pressure(memory),
@@ -154,6 +158,7 @@ public static class ThresholdRules
         UpdateVerdict.Evaluate(inputs.Health.Update, config),
         RebootVerdict.Evaluate(inputs.Health.Reboot),
         RunawayVerdict.Evaluate(inputs.Processes, config),
+        ContainerLimitVerdict.Evaluate(inputs.Containers, inputs.Memory.Bind(m => m.Total), config),
         WslPro(inputs.Health.WslPro),
         Collector("collectors.sysstat", inputs.Health.Sysstat, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
         Collector("collectors.atop", inputs.Health.Atop, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
@@ -161,6 +166,7 @@ public static class ThresholdRules
         .. DiskRules.Evaluate(inputs.Disk, config),
         VolumeFreeRules.From(inputs.Health, config).Verdict,
         BuildOutputVerdict.Evaluate(inputs.BuildOutput, config),
+        TempEntriesVerdict.Evaluate(inputs.Health.Temp, config),
         .. HostRules.FullRunVerdicts(HostMemoryFacts.FromWindowsDisk(inputs.Health.WindowsDisk, inputs.Health.WslConfig), config),
         DockerVolumes(inputs.Rows, config),
         Above("docker.A6Unused", RowBytes(inputs.Rows, "A6Unused"), config.Int(ConfigKeys.Images.UnusedMaxGb) * Gb, Gb, "GB", "unused tagged images reclaimable (images.unusedMaxGb)"),
