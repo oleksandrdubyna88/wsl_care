@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.8.0...extension-v0.9.0) (2026-12-31)
+
+
+### Features
+
+* **daemon:** the `wsl-care` daemon's `status` command reports old versions that tools keep ([#280](https://github.com/oleksandrdubyna88/wsl_care/issues/280)) ([cebdbb1](https://github.com/oleksandrdubyna88/wsl_care/commit/cebdbb137589936832cd95d62dd0b6a26404316c))
+* **extension:** a Settings page for the settings of the `wsl-care` daemon ([#278](https://github.com/oleksandrdubyna88/wsl_care/issues/278)) ([5b55cad](https://github.com/oleksandrdubyna88/wsl_care/commit/5b55cadcac717162d4d307963c207450cafc3d5a))
+* **extension:** a short side panel for the chosen machine, the full view on the Logs page ([#274](https://github.com/oleksandrdubyna88/wsl_care/issues/274)) ([18a7d54](https://github.com/oleksandrdubyna88/wsl_care/commit/18a7d54e3968138800e4ea842e73e7ef65e82d69))
+* **extension:** check and clean a server from the side panel ([#275](https://github.com/oleksandrdubyna88/wsl_care/issues/275)) ([18707af](https://github.com/oleksandrdubyna88/wsl_care/commit/18707afd7485cd7933fdf443b4c2090c7e6a1c81))
+* **extension:** install and bundle daemon 0.8.0, and record its installation ([#282](https://github.com/oleksandrdubyna88/wsl_care/issues/282)) ([e14a7c9](https://github.com/oleksandrdubyna88/wsl_care/commit/e14a7c9a2b4f22a5a40bef660bf03d8b5d322c5b))
+* **extension:** tell about an old daemon and about dry run, and install release 0.6.0 ([#262](https://github.com/oleksandrdubyna88/wsl_care/issues/262)) ([6784202](https://github.com/oleksandrdubyna88/wsl_care/commit/6784202e4c6a487ab1e853ef7779f9a257ebb082))
+* **vscode:** every road to the daemon can be told which distro — a typed target, listDistros, a store per picked distro, WSL 1 refused (E18.W1a) ([#177](https://github.com/oleksandrdubyna88/wsl_care/issues/177)) ([2bbd8d3](https://github.com/oleksandrdubyna88/wsl_care/commit/2bbd8d30eb74b83e0169d20e182f4336fae872fb))
+
 ## [0.8.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.7.0...extension-v0.8.0) (2026-10-21)
 
 
