@@ -41,9 +41,9 @@ public sealed class ServerChecksTests : IDisposable
         Container('a', 20, max: "21474836480");
         Container('b', 1, max: "max");
         Container('c', 1, max: "");
-        Containers().Should().Match<Verdict>(v => v.Level == Level.Ok && v.Reason.StartsWith("1 of 3") && v.Reason.EndsWith("the limit of 1 could not be read"));
+        Containers().Should().Match<Verdict>(v => v.Level == Level.Ok && v.Reason.StartsWith("1 of 2") && v.Reason.EndsWith("1 more are small and their limit could not be read"));
 
-        Container('d', 10, max: "");
+        Container('d', 10, max: "nonsense");
         Containers().Level.Should().Be(Level.Unknown, "a large one whose limit was not read may have none");
 
         Container('e', 9, max: "max");
@@ -66,6 +66,7 @@ public sealed class ServerChecksTests : IDisposable
         Fill(100, 130);
         Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "more than 100");
         Now(new Unlistable(_sandbox.Files)).Level.Should().Be(Level.Unknown);
+        TempEntriesVerdict.Evaluate(Reading.Of(new TempEntries(101, AtLeast: true)), Tuning.Default.Config).Level.Should().Be(Level.Unknown, "a count cut under a lower limit says nothing about this one");
     }
 
     /// <summary>Run it again when <see cref="SwapHolders"/> or the <c>VmSwap</c> reading changes.</summary>
@@ -81,7 +82,7 @@ public sealed class ServerChecksTests : IDisposable
         var processes = Reading.Of(new ProcessSnapshot(4, 0, 0, 0, 0, all, []));
         var warn = new Verdict("memory.swap", Level.Warn, "5.00 GiB", "warn > 4 GiB", "swap in use");
 
-        SwapHolders.Named(warn, processes).Should().Be(warn with { Reason = "swap in use; the largest outside the containers: mysqld 2.00 GiB, node 0.50 GiB" });
+        SwapHolders.Named(warn, processes).Should().Be(warn with { Reason = "swap in use; the largest outside the containers: mysqld 2.0 GiB, node 512 MiB" });
         SwapHolders.Named(warn, Reading.Missing<ProcessSnapshot>("-")).Should().Be(warn);
         SwapHolders.Named(warn with { Level = Level.Ok }, processes).Reason.Should().Be("swap in use");
     }

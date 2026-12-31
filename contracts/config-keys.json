@@ -1584,7 +1584,7 @@
       "name": "thresholds.tmpEntriesWarn",
       "shape": "int",
       "min": 100,
-      "max": 10000000,
+      "max": 100000,
       "default": 10000,
       "safeDirection": "none",
       "rootEffective": false,

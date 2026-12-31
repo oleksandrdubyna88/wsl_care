@@ -373,10 +373,10 @@ Seven of those verdicts report what a person otherwise finds by hand; none of th
   argument.
 - `disk.buildOutput` warns when the daily folder walk found more than `thresholds.buildOutputWarnGb` (1–100000, 100) GB in `bin` and
   `obj` under `~/git`; a walk that reached its ceiling below the limit is `unknown`.
-- `memory.swap`, when it warns, names the three largest swap users among the processes outside the containers.
+- `memory.swap`, when it warns, names up to three processes outside the containers that hold the most swap.
 - `containers.noMemoryLimit` warns when a container without a memory limit holds more than `containers.noLimitWarnPercent` (1–100, 25)
   percent of the machine's memory. A small one without a limit is only counted in the reason.
-- `tmp.entries` warns above `thresholds.tmpEntriesWarn` (100–10000000, 10000) files and folders directly in `/tmp`.
+- `tmp.entries` warns above `thresholds.tmpEntriesWarn` (100–100000, 10000) files and folders directly in `/tmp`.
 
 `daemon.update` warns when a newer daemon release is published, with both versions. It installs nothing. For it a full run asks
 GitHub once (`api.github.com/repos/oleksandrdubyna88/wsl_care/releases`: no login, the fixed user agent `wsl-care`, nothing about

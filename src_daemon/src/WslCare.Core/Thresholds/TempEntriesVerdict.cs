@@ -16,6 +16,8 @@ public static class TempEntriesVerdict
         var limit = $"warn > {VerdictText.Number(warn)} entries (thresholds.tmpEntriesWarn)";
         return entries switch
         {
+            Reading<TempEntries>.Available { Value: { AtLeast: true } cut } when cut.Count <= warn =>
+                VerdictText.Unknown(Id, limit, $"the listing stopped at {VerdictText.Number(cut.Count)}, under another limit; the next full run counts again"),
             Reading<TempEntries>.Available { Value: var t } => new(Id, t.Count > warn ? Level.Warn : Level.Ok, t.AtLeast ? $"more than {VerdictText.Number(t.Count - 1)}" : VerdictText.Number(t.Count), limit, "files and folders directly in /tmp"),
             var unread => VerdictText.Unknown(Id, limit, unread.ReasonOrEmpty),
         };

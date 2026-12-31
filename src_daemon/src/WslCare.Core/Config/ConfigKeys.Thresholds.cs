@@ -49,9 +49,10 @@ public static partial class ConfigKeys
         /// STARTING VALUE: one machine grew from 3 to 270 GB unnoticed.</summary>
         public static readonly ConfigKey.IntKey BuildOutputWarnGb = new("thresholds.buildOutputWarnGb", 1, 100000) { Trust = KeyTrust.Display };
 
-        /// <summary>This many entries directly in <c>/tmp</c> warn (<c>tmp.entries</c>, #256). Default 10000 — a STARTING VALUE: a working machine
+        /// <summary>More than this many entries directly in <c>/tmp</c> warn (<c>tmp.entries</c>, #256); the listing holds one name more
+        /// than this at most, so the maximum bounds its memory. Default 10000 — a STARTING VALUE: a working machine
         /// had 1300, an overflowing one tens of thousands.</summary>
-        public static readonly ConfigKey.IntKey TmpEntriesWarn = new("thresholds.tmpEntriesWarn", 100, 10000000) { Trust = KeyTrust.Display };
+        public static readonly ConfigKey.IntKey TmpEntriesWarn = new("thresholds.tmpEntriesWarn", 100, 100000) { Trust = KeyTrust.Display };
 
         /// <summary>The root volume warns above this use. Default 80.</summary>
         public static readonly ConfigKey.IntKey RootUsedWarnPercent = new("thresholds.rootUsedWarnPercent", 0, 100) { Trust = KeyTrust.Display };

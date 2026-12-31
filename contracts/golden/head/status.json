@@ -2501,7 +2501,7 @@
       "level": "ok",
       "value": "0",
       "limit": "warn when a container without a memory limit holds > 25 % of the memory (containers.noLimitWarnPercent)",
-      "reason": "0 of 10 containers have no memory limit, and none of them is large; the limit of 10 could not be read",
+      "reason": "0 of 0 containers have no memory limit, and none of them is large; 10 more are small and their limit could not be read",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",

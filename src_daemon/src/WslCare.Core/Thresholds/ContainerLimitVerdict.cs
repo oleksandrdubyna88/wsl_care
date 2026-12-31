@@ -52,10 +52,9 @@ public static class ContainerLimitVerdict
 
     private static string Counted(IReadOnlyList<ContainerMemory> all)
     {
-        var unlimited = all.Count(c => c.Unlimited.ValueOr(false));
         var unread = all.Count(c => !c.Unlimited.IsAvailable);
-        var note = unread > 0 ? $"; the limit of {VerdictText.Number(unread)} could not be read" : string.Empty;
-        return $"{VerdictText.Number(unlimited)} of {VerdictText.Number(all.Count)} containers have no memory limit, and none of them is large{note}";
+        var known = $"{VerdictText.Number(all.Count(c => c.Unlimited.ValueOr(false)))} of {VerdictText.Number(all.Count - unread)} containers have no memory limit, and none of them is large";
+        return unread == 0 ? known : $"{known}; {VerdictText.Number(unread)} more are small and their limit could not be read";
     }
 
     private static long Held(ContainerMemory c) => c.AnonShmemBytes.ValueOr(0);
