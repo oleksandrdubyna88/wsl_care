@@ -2020,6 +2020,7 @@
       "launchLatencySeconds": 0.7508915
     }
   },
+  "hostKind": "wsl",
   "configNotices": [
     {
       "file": "/golden-root/home/user/.config/wsl-care/config.json",

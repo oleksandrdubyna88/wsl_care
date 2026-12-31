@@ -420,7 +420,7 @@ public static class CollectRun
         var starts = Coverage.Last24h(new ContainerStartsStore(c.Paths, c.Files).ReadAll(), c.Clock.GetUtcNow());
         var disk = Disk(c, health, sample, docker, newestFirst);
         var slow = new SlowParts { ContainerStats = stats, WindowsClock = health.WindowsClock, Folders = folders, Agents = agents, VirtualDisks = disk is Reading<DiskFacts>.Available { Value: var facts } ? facts.Sizes : null };
-        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk }, c.Loaded.Config), .. McpVerdicts.From(mcp, c.Loaded.Config)];
+        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk }, c.Loaded.Config).Applying(HostKinds.Of(c.Paths, c.Files)), .. McpVerdicts.From(mcp, c.Loaded.Config)];
         var ended = c.Clock.GetUtcNow();
         var thisRun = LastFullRun.FromRecords([new RunRecord(Core.SchemaVersion.Current, runId, c.Trigger, started, ended, RunOutcome.Completed, [], RunKind.Collect) { Slow = slow }, .. newestFirst], ended);
         var folderReport = FoldersReports.From(foldersNow, foldersBefore, folders is not null);

@@ -33,5 +33,7 @@ public sealed class TargetHomeTests : IDisposable
         paths.UserConfigFile.Should().StartWith(_sandbox.Paths.DistroPath("/home/alice")).And.EndWith("config.json");
         FolderSizes.Targets(paths).Single(t => t.Id == FolderSizes.NpmCache).Path.Should().StartWith(_sandbox.Paths.DistroPath("/home/alice"));
         paths.GitRoots.Should().Contain(r => r.StartsWith(_sandbox.Paths.Home, StringComparison.Ordinal), "the home it replaced is still protected");
+        FolderSizes.ServerTargets(paths).Select(t => t.Path).Should().BeEquivalentTo([.. paths.Homes, paths.TempDirectory], "a server's walk measures each account's home and the temp folder");
+        FolderSizes.ServerTargets(paths).Select(t => t.Id).Should().OnlyHaveUniqueItems().And.Contain("home:alice");
     }
 }

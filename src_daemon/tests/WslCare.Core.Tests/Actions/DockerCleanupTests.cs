@@ -56,6 +56,23 @@ public sealed class DockerCleanupTests : IDisposable
         world.Runner.Requests.Should().OnlyContain(r => CommandPolicy.Product.Review(r).IsAllowed);
     }
 
+    /// <summary>Data of a person: on a server <c>docker compose down</c> leaves a database in an unattached anonymous volume.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("6.8.0-88-generic", true)]
+    [InlineData("6.18.33.2-microsoft-standard-WSL2", false)]
+    public async Task A4_removes_no_volume_from_the_timer_on_a_linux_server(string kernel, bool refuses)
+    {
+        _sandbox.Write("/proc/sys/kernel/osrelease", kernel + "\n");
+        var context = DockerWorld.Context(_sandbox) with { Trigger = RunTrigger.Timer };
+        var action = new VolumeRemoval();
+
+        var preview = await action.PreviewAsync(context, new DockerWorld().Commands(action, context), CancellationToken.None);
+
+        preview.Count.Should().Be(3);
+        (preview.Refusal.Length > 0).Should().Be(refuses, preview.Refusal);
+    }
+
     [Fact]
     [Critical]
     public async Task A4_never_names_a_volume_carrying_the_keep_label()
