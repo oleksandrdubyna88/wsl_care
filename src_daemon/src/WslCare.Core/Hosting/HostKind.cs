@@ -24,14 +24,14 @@ public static class HostKinds
     /// <summary>In the release text of every WSL kernel: <c>5.15.0-microsoft-standard-WSL2</c>, <c>4.4.0-19041-Microsoft</c>.</summary>
     private const string WslMark = "microsoft";
 
-    /// <summary>The checks whose subject is Windows, WSL's virtual machine or WSL's virtual disk.</summary>
+    /// <summary>The checks whose subject is Windows, WSL's virtual machine or its disk. The page cache is one: a server's is meant to fill the memory.</summary>
     private static readonly HashSet<string> WslOnly = new(StringComparer.Ordinal)
     {
         "wslconfig.memory",
+        "memory.pageCache",
         "clock.drift",
         "clock.timeService",
         "clock.reference",
-        "clock.fight",
         "systemd.wslPro",
         "disk.discard",
         "disk.vhdxGap",

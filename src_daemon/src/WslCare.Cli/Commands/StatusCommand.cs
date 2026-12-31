@@ -112,9 +112,18 @@ internal static class StatusText
         }
 
         AppendVm(text, report.Vm);
-        AppendHost(text, report.Host);
+        var hasWindows = report.HostKind != "linux";
+        if (hasWindows)
+        {
+            AppendHost(text, report.Host);
+        }
+
         text.AppendLine($"docker stats: {Slow(report.Slow.ContainerStats)}");
-        text.AppendLine($"windows clock: {Slow(report.Slow.WindowsClock)}");
+        if (hasWindows)
+        {
+            text.AppendLine($"windows clock: {Slow(report.Slow.WindowsClock)}");
+        }
+
         text.AppendLine(McpServers(report.McpServers));
         if (report.WindowsMcpServers is { } windows)
         {

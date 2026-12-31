@@ -72,20 +72,40 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
 
     public async Task<FolderSizesSample> MeasureAsync(LinuxHostPaths paths, CancellationToken cancellationToken)
     {
-        var targets = HostKinds.Of(paths, files) == HostKind.Linux ? [.. Targets(paths), .. ServerTargets(paths)] : Targets(paths);
-        var sizes = targets.Select(t => Measure(t, cancellationToken)).ToList();
+        var sizes = Targets(paths).Select(t => Measure(t, cancellationToken)).ToList();
+        if (HostKinds.Of(paths, files) == HostKind.Linux)
+        {
+            sizes.AddRange(MeasureServer(ServerTargets(paths), cancellationToken));
+        }
+
         sizes.Add(await SnapAsync(paths, cancellationToken).ConfigureAwait(false));
         return new FolderSizesSample(clock.GetUtcNow(), sizes);
     }
 
-    private FolderSize Measure(FolderTarget target, CancellationToken cancellationToken) =>
-        files.MeasureTree(target.Path, Limits, target.CountOnlyUnder, target.NeverEnter, cancellationToken) switch
+    /// <summary>One time limit for all of them, so a server with many accounts costs no more than one folder may; another filesystem
+    /// mounted in a home (a network share) is not entered.</summary>
+    public IReadOnlyList<FolderSize> MeasureServer(IReadOnlyList<FolderTarget> targets, CancellationToken cancellationToken)
+    {
+        var started = clock.GetTimestamp();
+        return [.. targets.Select(target =>
         {
-            TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty),
-            TreeMeasure.Missing => new FolderSize(target.Id, target.Path, 0, 0, true, $"{target.Path} does not exist"),
-            TreeMeasure.Unreadable u => new FolderSize(target.Id, target.Path, 0, 0, false, u.Reason),
-            _ => throw new System.Diagnostics.UnreachableException("TreeMeasure is a closed set"),
-        };
+            var left = Limits.MaxDuration - clock.GetElapsedTime(started);
+            return left <= TimeSpan.Zero
+                ? new FolderSize(target.Id, target.Path, 0, 0, false, "not measured: the homes before it used the whole time limit")
+                : Sized(target, files.WalkTree(target.Path, Limits with { MaxDuration = left }, TreeRules.All with { StayOnDevice = true }, cancellationToken));
+        })];
+    }
+
+    private FolderSize Measure(FolderTarget target, CancellationToken cancellationToken) =>
+        Sized(target, files.MeasureTree(target.Path, Limits, target.CountOnlyUnder, target.NeverEnter, cancellationToken));
+
+    private static FolderSize Sized(FolderTarget target, TreeMeasure measure) => measure switch
+    {
+        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty),
+        TreeMeasure.Missing => new FolderSize(target.Id, target.Path, 0, 0, true, $"{target.Path} does not exist"),
+        TreeMeasure.Unreadable u => new FolderSize(target.Id, target.Path, 0, 0, false, u.Reason),
+        _ => throw new System.Diagnostics.UnreachableException("TreeMeasure is a closed set"),
+    };
 
     /// <summary>A9's disabled snap revisions: <c>snap list --all</c> names them, each one's size is its
     /// <c>{name}_{revision}.snap</c> file under <c>/var/lib/snapd/snaps</c>.</summary>
