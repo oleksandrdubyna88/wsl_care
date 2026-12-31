@@ -35,7 +35,7 @@ const HEALTHY = JSON.stringify({ schemaVersion: 1, healthy: true, checks: [{ id:
 const SICK = JSON.stringify({ schemaVersion: 1, healthy: false, checks: [{ id: 'unit.wsl-care.timer', state: 'problem', detail: 'its timer is off' }] });
 
 class World {
-  readonly versions = new Map([['wsl', '0.8.0'], ['web-1', '0.8.0']]);
+  readonly versions = new Map([['wsl', INSTALL_VERSION], ['web-1', INSTALL_VERSION]]);
   readonly asked: string[] = [];
   readonly prompts: InstallPrompt[] = [];
   readonly terminals: TerminalSpec[] = [];
