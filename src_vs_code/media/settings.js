@@ -87,6 +87,7 @@
   }
 
   function checksControl(row, control) {
+    const apply = button('Apply', { apply: row.key }, view.editable, function () { send(row.key, Array.from(on).join(',')); });
     const on = new Set(control.options.filter(function (option) { return option.on; }).map(function (option) { return option.value; }));
     const boxes = control.options.map(function (option) {
       const node = button(option.value, { option: row.key + '=' + option.value }, view.editable, function () {
@@ -95,11 +96,13 @@
           on.add(option.value);
         }
         node.setAttribute('aria-pressed', now ? 'true' : 'false');
+        apply.hidden = false;
       });
       node.setAttribute('aria-pressed', option.on ? 'true' : 'false');
       return node;
     });
-    return boxes.concat([button('Apply', { apply: row.key }, view.editable, function () { send(row.key, Array.from(on).join(',')); })]);
+    apply.hidden = true;
+    return boxes.concat([apply]);
   }
 
   function listControl(row, control) {

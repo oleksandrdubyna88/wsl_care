@@ -354,3 +354,7 @@ input[data-search] {
 input[data-control][type="number"] {
   width: 9em;
 }
+
+input[data-control][type="text"] {
+  width: min(80%, 32em);
+}
