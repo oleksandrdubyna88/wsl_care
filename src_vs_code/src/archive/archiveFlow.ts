@@ -135,11 +135,16 @@ async function write(deps: ArchiveFlowDeps, op: ArchiveOp, distro?: string): Pro
   }
 }
 
+async function refusedAs(deps: ArchiveFlowDeps, sentence: string): Promise<ArchiveFlowOutcome> {
+  await deps.ui.notify('warn', sentence);
+
+  return 'refused';
+}
+
 async function judged(deps: ArchiveFlowDeps, report: JsonObject, distro: string): Promise<ArchiveFlowOutcome> {
   const folder = judgedFolderOf(report);
   if (folder === undefined) {
-    await deps.ui.notify('warn', refusedSentence(report));
-    return 'refused';
+    return refusedAs(deps, refusedSentence(report));
   }
 
   return (await deps.ui.confirm(useFolderModal(report, folder))) ? write(deps, { op: 'setBaseFolder', folder }, distro) : 'cancelled';
@@ -154,10 +159,13 @@ async function checkOnce(deps: ArchiveFlowDeps, path: string): Promise<ReadOutco
   }
 }
 
-async function checked(deps: ArchiveFlowDeps, path: string): Promise<ArchiveFlowOutcome> {
+const MOVED = 'Another distribution was chosen meanwhile. Nothing was written.';
+
+/** `shown` is the distribution of the page that asked, when a page did. */
+async function checked(deps: ArchiveFlowDeps, path: string, shown?: string): Promise<ArchiveFlowOutcome> {
   const outcome = await checkOnce(deps, path);
   if (outcome.kind === 'read') {
-    return judged(deps, outcome.body, outcome.distro);
+    return isAnother(outcome.distro, shown) ? refusedAs(deps, MOVED) : judged(deps, outcome.body, outcome.distro);
   }
   await deps.ui.notify('error', `The folder could not be checked: ${failureText(outcome).sentence}`);
 
@@ -165,10 +173,10 @@ async function checked(deps: ArchiveFlowDeps, path: string): Promise<ArchiveFlow
 }
 
 /** *Choose archive folder…*. */
-export async function chooseArchiveFolder(deps: ArchiveFlowDeps): Promise<ArchiveFlowOutcome> {
+export async function chooseArchiveFolder(deps: ArchiveFlowDeps, shown?: string): Promise<ArchiveFlowOutcome> {
   const picked = await deps.ui.pickFolder();
 
-  return picked === undefined ? 'cancelled' : checked(deps, pickedPath(picked));
+  return picked === undefined ? 'cancelled' : checked(deps, pickedPath(picked), shown);
 }
 
 /** *Stop archiving*. */

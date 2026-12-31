@@ -485,7 +485,7 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
     read: () => { const server = choice.server(); return server === undefined ? read({ read: 'configGet' }) : ssh.read(server.alias, { read: 'configGet' }); },
     flow: (bound) => new SettingsFlow({ read, bound, target: () => client.rootTarget(DEFAULT_TARGET), confirm: (modal) => ui.confirm(modal), runner: parts.runner, numbers, limits: () => limitsOf(store), wallNow: () => Date.now() }),
     extensionSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
-    chooseArchiveFolder: () => parts.archive.choose(DEFAULT_TARGET),
+    chooseArchiveFolder: (distro) => parts.archive.choose(DEFAULT_TARGET, distro),
   }, (line) => { log.error(line); });
 }
 

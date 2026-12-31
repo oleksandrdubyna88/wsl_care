@@ -25,7 +25,8 @@ export interface SettingsControllerOptions {
   readonly flow: (bound: () => boolean) => Pick<SettingsFlow, 'change'>;
   readonly post: (view: SettingsView) => void;
   readonly extensionSettings: () => void;
-  readonly chooseArchiveFolder: () => Promise<unknown>;
+  /** Writes only to `distro`, the one that the page shows. */
+  readonly chooseArchiveFolder: (distro: string) => Promise<unknown>;
 }
 
 const EMPTY: SettingsState = { generation: 0, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none' };
@@ -118,13 +119,14 @@ export class SettingsController {
    * another picture meanwhile, which may be older than the write. A fault leaves the page as after an unknown ending.
    */
   private async alone(notice: string, work: () => Promise<boolean>): Promise<void> {
+    const { generation } = this.state;
     this.working = true;
     this.show({ ...this.state, busy: true, notice, noticeLevel: 'none' });
     let shown: boolean;
     try {
       shown = await work();
     } catch (error: unknown) {
-      this.ended(this.state.generation, { kind: 'unknown', sentence: 'It is not known if the change was saved: the extension failed.' });
+      this.ended(generation, { kind: 'unknown', sentence: 'It is not known if the change was saved: the extension failed.' });
       throw error;
     } finally {
       this.working = false;
@@ -154,10 +156,11 @@ export class SettingsController {
 
   /** The archive folder has a flow of its own, which asks and tells by itself. */
   private async chooseFolder(generation: number): Promise<void> {
-    if (!this.mayChange(generation)) {
+    const { config } = this.state;
+    if (config === undefined || !this.mayChange(generation)) {
       return;
     }
-    await this.alone('Choosing the archive folder…', async () => { await this.options.chooseArchiveFolder(); return false; });
+    await this.alone('Choosing the archive folder…', async () => { await this.options.chooseArchiveFolder(config.distro); return false; });
   }
 
   private show(state: SettingsState): void {

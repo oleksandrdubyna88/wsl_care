@@ -78,7 +78,7 @@ const ENDS_PROGRAMS = 'The timer may end the programs of this list when they do 
 
 /** The settings whose own words say more than their direction. */
 const EFFECTS: Readonly<Record<string, string>> = {
-  [DRY_RUN]: 'The timer will only count and remove nothing, unless the file of this computer says something else.',
+  [DRY_RUN]: 'The timer will only count and remove nothing. But if the file of this computer switches the counting off, the timer will remove what the switched-on cleanups find.',
   'mcpServers.programs': ENDS_PROGRAMS,
   'mcpServers.watched': ENDS_PROGRAMS,
 };

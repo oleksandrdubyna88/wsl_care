@@ -55,7 +55,7 @@ export type Edit = { readonly value: SettingValue; readonly text: string } | { r
 
 const WINDOWS_ONLY = 'Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.';
 
-/** Settings that this page shows and does not write, by the start of the key, with the reason. */
+/** Settings that this page shows and does not write, with the reason: one key, or all that start with the text before the dot. */
 const ELSEWHERE: readonly (readonly [string, string])[] = [
   ['auto.A12', 'The timer never does it. Only the button for a cleanup does.'],
   ['auto.A23', WINDOWS_ONLY], ['temp.', WINDOWS_ONLY], ['windowsTasks.', WINDOWS_ONLY],
@@ -64,7 +64,7 @@ const ELSEWHERE: readonly (readonly [string, string])[] = [
 
 /** Why the page only shows this setting, or `undefined` when it can change it. */
 export function elsewhere(key: string): string | undefined {
-  return ELSEWHERE.find(([start]) => key.startsWith(start))?.[1];
+  return ELSEWHERE.find(([start]) => (start.endsWith('.') ? key.startsWith(start) : key === start))?.[1];
 }
 
 type Shape = 'switch' | 'number' | 'choice' | 'checks' | 'list' | 'none';

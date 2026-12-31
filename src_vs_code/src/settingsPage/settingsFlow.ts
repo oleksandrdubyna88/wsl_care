@@ -96,11 +96,9 @@ function mustAsk({ rule, next }: Plan, from: SettingValue): boolean {
   return next === 'reset' ? resetAsks(rule) : isLooser(rule, from, next.value);
 }
 
-/** Every value that the question speaks of: when one of them changed, the answer was given to an old question. What the timer would do hangs on all. */
-function asked(config: EffectiveConfig, plan: Plan): string {
-  const keys = plan.key === DRY_RUN ? [...config.entries.keys()] : [plan.key];
-
-  return keys.map((key) => `${key}=${String(config.entries.get(key)?.value)}`).join('\n');
+/** What a cleanup does hangs on several settings, so a yes counts only while every one of them is as it was at the question. */
+function asked(config: EffectiveConfig): string {
+  return [...config.entries].map(([key, { value }]) => `${key}=${String(value)}`).join('\n');
 }
 
 export class SettingsFlow {
@@ -142,7 +140,7 @@ export class SettingsFlow {
       return answer;
     }
 
-    return asked(answer, plan) === asked(config, plan) ? this.write(plan, distro) : this.askedAgain(plan, answer, distro, questions);
+    return asked(answer) === asked(config) ? this.write(plan, distro) : this.askedAgain(plan, answer, distro, questions);
   }
 
   private async askedAgain(plan: Plan, answer: EffectiveConfig, distro: string, questions: number): Promise<ChangeOutcome> {
