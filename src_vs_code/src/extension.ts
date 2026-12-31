@@ -583,28 +583,28 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     ...extraCommands(extras),
     ...logsSubscriptions(logs, store), ...archivePageSubscriptions(archivePage, store, host),
     vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); } }),
-    ...settingsListeners(parts, panel),
+    ...settingsListeners(parts, panel, refreshAll),
   );
 
   return { bar, panel, logs, archivePage };
 }
 
 /** Every setting a host re-reads the moment it changes — and the GPU story's own command and listener (`gpu/gpuWiring.ts`). */
-function settingsListeners(parts: Parts, panel: PanelProvider): vscode.Disposable[] {
+function settingsListeners(parts: Parts, panel: PanelProvider, refreshAll: () => Promise<void>): vscode.Disposable[] {
   return [
-    vscode.workspace.onDidChangeConfiguration((event) => configurationChanged(event, parts, panel)),
+    vscode.workspace.onDidChangeConfiguration((event) => configurationChanged(event, parts, panel, refreshAll)),
     ...gpuRegistrations(parts.gpu),
     // A guard setting re-derives the guard's line at once: "install it again to update it" follows the setting (gemini).
     vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('wslCare.windowsTime')) { parts.guard.settingsChanged(); } }),
   ];
 }
 
-function configurationChanged(event: vscode.ConfigurationChangeEvent, parts: Parts, panel: PanelProvider): void {
+function configurationChanged(event: vscode.ConfigurationChangeEvent, parts: Parts, panel: PanelProvider, refreshAll: () => Promise<void>): void {
   if (event.affectsConfiguration('wslCare.refreshSeconds')) {
     parts.poller.settingsChanged();
   }
   if (event.affectsConfiguration('wslCare.distro')) {
-    void (panel.isVisible() ? parts.poller.refreshPanel() : parts.poller.tick());
+    void (panel.isVisible() ? refreshAll() : parts.poller.tick());
   }
 }
 
