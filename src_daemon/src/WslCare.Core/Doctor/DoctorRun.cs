@@ -211,15 +211,15 @@ public sealed class DoctorRun(IHostPaths paths, IFileSystem files, ICommandRunne
         _ => new(id, Problem, freshness.ReasonOrEmpty),
     };
 
-    /// <summary>Whether container starts are recorded. Without a <c>docker</c> command there are none to record, whatever an older
-    /// record says (#270): not checked, and no reason to call the machine unhealthy. The unit itself is judged with the others.</summary>
+    /// <summary>Whether container starts are recorded. Without a <c>docker</c> command here the follower cannot see any, whatever an
+    /// older record says (#270): not checked, and no reason to call the machine unhealthy. The unit itself is judged with the others.</summary>
     private DoctorCheck Follower(DateTimeOffset now, DockerReachability docker)
     {
         var covered = Coverage.LastCovered(new ContainerStartsStore(paths, files).ReadAll());
         return covered switch
         {
             { } at when now - at <= Coverage.Staleness => new("eventsFollower", Ok, string.Create(CultureInfo.InvariantCulture, $"container starts recorded up to {at.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z")),
-            _ when docker is DockerReachability.Unreachable { Problem.Kind: DockerFailure.NotInstalled } => new("eventsFollower", NotChecked, "there is no docker command here (not installed, or its WSL integration is off), so there are no container starts to record"),
+            _ when docker is DockerReachability.Unreachable { Problem.Kind: DockerFailure.NotInstalled } => new("eventsFollower", NotChecked, "there is no docker command here (not installed, or its WSL integration is off), so container starts cannot be recorded"),
             { } at => new("eventsFollower", Problem, string.Create(CultureInfo.InvariantCulture, $"container starts recorded up to {at.UtcDateTime:yyyy-MM-dd HH:mm}Z only: the follower is not running, or Docker is unreachable")),
             _ => new("eventsFollower", Problem, "the events follower has recorded nothing (wsl-care-events.service)"),
         };

@@ -88,8 +88,8 @@ public sealed class DoctorTests : IDisposable
         report.Checks.Where(c => c.State == DoctorRun.Problem).Select(c => c.Id).Should().Contain(["lastRun", "unit.wsl-care.timer", "unit.wsl-care-watch.timer", "unit.wsl-care-events.service", "eventsFollower", "collector.sysstat"], "E14 S2b: a stopped watch timer is a problem too — A19 would act on the 4-hour timer only");
     }
 
-    /// <summary>#270: the installer waits for a healthy doctor, so on a machine without Docker it ended as FAILED. A Docker that is
-    /// there and does not answer is still a problem.</summary>
+    /// <summary>#270: the installer waits for a healthy doctor, so on a machine without Docker it ended as FAILED. A docker command
+    /// that is there and fails is still a problem.</summary>
     [Theory]
     [Critical]
     [InlineData(false, false, DoctorRun.NotChecked)]
