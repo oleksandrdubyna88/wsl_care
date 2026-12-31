@@ -1,4 +1,4 @@
-/** The words of the Settings page: the settings of its first three parts, in their order. Every other setting is shown by its key. */
+/** The words of the Settings page: the settings of its named parts, in their order. Every other setting is shown by its key. */
 
 export interface KeyText {
   readonly key: string;
@@ -79,7 +79,13 @@ export const WARNINGS: readonly KeyText[] = texts([
   ['aiAgents.sessionWarnMb', 'Memory of one AI session above', 'MB'],
 ]);
 
-const LABELS: ReadonlyMap<string, string> = new Map([...CLEANING, ...LIMITS, ...WARNINGS].map(({ key, label }) => [key, label]));
+export const UPDATES: readonly KeyText[] = texts([
+  ['update.auto', 'Automatic updates', 'The wsl-care daemon installs its own new versions.'],
+  ['update.minAgeHours', 'Hours from a release to its installation', ''],
+  ['update.check', 'Look for new versions', 'Without it no new version is found or installed.'],
+]);
+
+const LABELS: ReadonlyMap<string, string> = new Map([...UPDATES, ...CLEANING, ...LIMITS, ...WARNINGS].map(({ key, label }) => [key, label]));
 
 export function labelOf(key: string): string {
   return LABELS.get(key) ?? key;

@@ -39,8 +39,8 @@ function versionText(version: DaemonVersion | undefined): string | undefined {
   return version.kind === 'release' ? version.parts.join('.') : 'built from source';
 }
 
-function statusOf(outcome: VerbOutcome): StatusAnswer | undefined {
-  return outcome.kind === 'answered' && outcome.answer.verb === 'status' ? outcome.answer : undefined;
+export function statusOf(outcome: VerbOutcome | undefined): StatusAnswer | undefined {
+  return outcome?.kind === 'answered' && outcome.answer.verb === 'status' ? outcome.answer : undefined;
 }
 
 const THIS = 'This WSL';

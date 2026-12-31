@@ -41,6 +41,8 @@ const OPS: readonly { readonly op: RootOp; readonly tail: readonly string[] }[] 
   { op: { op: 'stop', runId: RUN }, tail: ['act', '--stop', '20261004T101500Z-4242', '--json'] },
   { op: { op: 'fullCheck' }, tail: ['collect', '--detach', '--json'] },
   { op: { op: 'rootCheck' }, tail: ['--version'] },
+  { op: { op: 'autoUpdate', on: true }, tail: ['update', 'auto', 'on'] },
+  { op: { op: 'autoUpdate', on: false }, tail: ['update', 'auto', 'off'] },
   { op: { op: 'restorePreview', entries: entries('0123456789abcdef') }, tail: ['act', 'A20', '--preview', '--entry', '-', '--json'] },
   { op: { op: 'restoreConfirm', entries: entries('0123456789abcdef') }, tail: ['act', 'A20', '--confirm', '--manual', '--detach', '--entry', '-', '--json'] },
 ];

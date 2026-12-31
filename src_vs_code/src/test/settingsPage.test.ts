@@ -34,21 +34,30 @@ class World {
   extra: Record<string, unknown> = {};
   runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T18:00:00Z', wouldFreeBytes: null }, { trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
   distro = 'Ubuntu';
+  skips: unknown;
   server: string | undefined;
   /** What the person answers; it may change the world while the question is open. */
   answer: () => boolean | Promise<boolean> = () => true;
   ending: (args: readonly string[]) => ProcessResult | Promise<ProcessResult> = (args) => this.written(args);
   readBack: () => ReadOutcome = () => this.config();
   readonly controller = new SettingsController({
-    server: () => this.server, machine: () => `${this.server ?? 'wsl'}|${this.distro}`, read: () => Promise.resolve(this.config()),
+    server: () => this.server, machine: () => `${this.server ?? 'wsl'}|${this.distro}`, read: () => Promise.resolve(this.config()), skips: () => this.skips,
     flow: (bound) => new SettingsFlow({
       bound, read: (request) => Promise.resolve(request.read === 'runs' ? this.runs : this.writes.length > 0 ? this.readBack() : this.config()),
       target: () => Promise.resolve({ wsl: 'C:\\Windows\\System32\\wsl.exe', distro: this.distro }), confirm: (modal) => { this.modals.push(modal); return Promise.resolve(this.answer()); },
-      runner: (request) => { assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
+      runner: (request) => { if (request.args.includes('update')) { return Promise.resolve(this.auto(request.args)); } assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
       numbers: () => DEFAULT_NUMBERS, limits: () => FALLBACK_LIMITS, wallNow: () => Date.parse('2026-12-31T12:00:00Z'),
     }),
     post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
   });
+
+  /** `update auto on|off`, as root. */
+  auto(args: readonly string[]): ProcessResult {
+    this.writes.push([...args]);
+    this.values.set('update.auto', args.at(-1) === 'on');
+
+    return exited(0, 'automatic updates are x\n');
+  }
 
   written([verb, key = '', value = '']: readonly string[]): ProcessResult {
     const known = CONTRACT.find((k) => k.name === key) ?? assert.fail(key);
@@ -97,6 +106,67 @@ critical('a safe change is written at once, with exactly one key and one value, 
   assert.deepEqual(w.writes, [['set', 'auto.A6', 'false'], ['set', 'volumes.anonymousOlderThanDays', '5'], ['set', 'processes.families', 'testhost']]);
   assert.deepEqual(w.modals, []);
   assert.deepEqual([w.row('auto.A6').control, w.view().notice], [{ kind: 'switch', on: false }, 'Saved: processes.families is testhost.']);
+});
+
+critical('automatic updates are switched off and on after a question, with the daemon\'s own verb as root and nothing else', async () => {
+  const w = await World.open();
+  await w.set('update.auto', 'false');
+  assert.deepEqual([w.writes, w.row('update.auto').control, w.view().notice], [[['-d', 'Ubuntu', '-u', 'root', '--cd', '/', '--exec', '/opt/wsl-care/bin/wsl-care', 'update', 'auto', 'off']], { kind: 'switch', on: false }, 'Saved: Automatic updates is off.']);
+  await w.set('update.auto', 'true');
+  assert.deepEqual([w.writes[1]?.at(-1), w.modals.map(({ message }) => message)], ['on', ['Turn off automatic updates?', 'Turn on automatic updates?']]);
+  assert.match(w.modals[1]?.detail ?? '', /at least 24 hours old/);
+  await w.reset('update.auto');
+  await w.set('update.auto', 'on; reboot');
+  await w.set('update.check', 'false');
+  w.answer = () => false;
+  await w.set('update.auto', 'false');
+  w.answer = () => { w.distro = 'Debian'; return true; };
+  await w.set('update.auto', 'false');
+  assert.equal(w.writes.length, 2, 'not for a reset, another value, another key of root, a no, or another distribution');
+});
+
+critical('a switch of automatic updates that failed or did nothing is said, and the page shows what the daemon reads back', async () => {
+  const lost = await World.open((w) => { w.auto = () => exited(70, '', 'wsl-care: internal error\n'); });
+  const refused = await World.open((w) => { w.auto = () => exited(2, '', 'wsl-care: the file is not JSON. Nothing was written.\n'); });
+  const same = await World.open((w) => { w.auto = (args) => { w.writes.push([...args]); return exited(0, 'x\n'); }; });
+  for (const w of [lost, refused, same]) {
+    await w.set('update.auto', 'false');
+    assert.deepEqual(w.row('update.auto').control, { kind: 'switch', on: true });
+  }
+  assert.match(lost.view().notice, /^It is not known if the change was saved/);
+  assert.match(refused.view().notice, /not JSON.*Nothing was saved\.$/);
+  assert.equal(same.view().notice, 'Saved, but the daemon still uses on for Automatic updates.');
+});
+
+critical('a server\'s automatic updates are only shown, an older daemon has no such line, and updates that find nothing say so', async () => {
+  const server = await World.open((world) => { world.server = 'web-1'; });
+  await server.set('update.auto', 'false');
+  assert.deepEqual([server.writes, server.modals, server.row('update.auto').control.kind], [[], [], 'switch']);
+  assert.ok(server.view().stops.some((line) => /as root: wsl-care update auto on, or off/.test(line)));
+  const older = await World.open((world) => { for (const key of CONTRACT.filter(({ name }) => name.startsWith('update.'))) { world.values.delete(key.name); } });
+  assert.deepEqual(older.view().parts.map(({ id }) => id), ['cleaning', 'limits', 'warnings', 'all']);
+  const partly = await World.open((world) => { world.values.delete('update.auto'); });
+  await partly.set('update.auto', 'false');
+  assert.deepEqual([partly.writes, partly.view().parts[0]?.rows.map(({ key }) => key)], [[], ['update.minAgeHours', 'update.check']]);
+  const blind = await World.open((world) => { world.values.set('update.check', false); });
+  assert.match(blind.row('update.auto').warning, /update\.check is off/);
+  blind.values.set('update.auto', false);
+  blind.answer = () => false;
+  await blind.set('update.auto', 'true');
+  assert.match(blind.modals[0]?.detail ?? '', /will install none/, 'the question promises nothing either');
+  blind.values.set('update.auto', true);
+  blind.values.set('update.check', true);
+  await blind.controller.receive({ type: 'refresh' });
+  assert.equal(blind.row('update.auto').warning, '');
+});
+
+critical('a cleanup that is on and that the timer of this machine leaves out says so, with the reason', async () => {
+  const w = await World.open((world) => { world.skips = { actions: ['A11', 'A5', { toString: null }], reason: 'two accounts log in here' }; });
+  assert.deepEqual(['auto.A11', 'auto.A5', 'auto.A6'].map((key) => /two accounts log in here/.test(w.row(key).warning)), [true, false, false], 'A11 is on, A5 is off, and the timer runs A6');
+  w.skips = undefined;
+  w.server = 'web-1';
+  await w.controller.machineChanged();
+  assert.equal(w.row('auto.A11').warning, '', 'and nothing of it on the next machine');
 });
 
 critical('each change that lets more be removed is asked first, and a no writes nothing', async () => {

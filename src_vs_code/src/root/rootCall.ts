@@ -39,7 +39,7 @@ import { MAX_PROCESS_ARGS, MAX_RESTORE_ENTRIES, shownCap, type ActionIds, type E
  * </ul>
  */
 
-export const ROOT_OPS = ['preview', 'confirm', 'stop', 'fullCheck', 'rootCheck', 'restorePreview', 'restoreConfirm'] as const;
+export const ROOT_OPS = ['preview', 'confirm', 'stop', 'fullCheck', 'rootCheck', 'restorePreview', 'restoreConfirm', 'autoUpdate'] as const;
 
 export type RootOpName = (typeof ROOT_OPS)[number];
 
@@ -58,7 +58,9 @@ export type RootOp =
   /** E10.S2b: A20's preview and its detached confirm — the entry ids on STDIN (`--entry -`), never argv (25 characters an id against a
    *  32 767-character command line, plan §15s D7). Neither takes a row id or an A4 list: A20 is named here, by `RESTORE_ID`. */
   | { readonly op: 'restorePreview'; readonly entries: EntryIds }
-  | { readonly op: 'restoreConfirm'; readonly entries: EntryIds };
+  | { readonly op: 'restoreConfirm'; readonly entries: EntryIds }
+  /** Whether the daemon of this WSL installs its new releases by itself: root's own setting (`update.auto`). */
+  | { readonly op: 'autoUpdate'; readonly on: boolean };
 
 /** The launcher and the validated, listed, running distribution — `WslCareClient.rootTarget()`'s answer. */
 export interface WslTarget {
@@ -134,6 +136,7 @@ const TAILS: Tails = {
   rootCheck: () => VERBS.version,
   restorePreview: () => ['act', RESTORE_ID, '--preview', '--entry', '-', '--json'],
   restoreConfirm: () => ['act', RESTORE_ID, '--confirm', '--manual', '--detach', '--entry', '-', '--json'],
+  autoUpdate: (op) => ['update', 'auto', op.on ? 'on' : 'off'],
 };
 
 /** The daemon tail of `op`, or `undefined` when the op cannot be built (a shown list that does not match its ids, or longer than the cap in force). */
@@ -183,6 +186,7 @@ const LINES: Lines = {
   rootCheck: () => undefined,
   restorePreview: (op) => op.entries,
   restoreConfirm: (op) => op.entries,
+  autoUpdate: () => undefined,
 };
 
 function linesOf(op: RootOp): readonly string[] | undefined {
