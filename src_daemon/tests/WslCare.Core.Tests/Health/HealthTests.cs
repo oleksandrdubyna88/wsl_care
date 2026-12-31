@@ -61,6 +61,23 @@ public sealed class HealthTests : IDisposable
         HealthParsers.DisabledSnapRevisions(text).Should().Equal(new SnapRevision("core22", "2900"));
     }
 
+    /// <summary>#255: on a plain Linux machine nothing asks about Windows; under WSL the same questions are asked.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("6.8.0-88-generic", false)]
+    [InlineData("6.18.33.2-microsoft-standard-WSL2", true)]
+    public async Task Only_a_WSL_machine_is_asked_about_Windows(string kernel, bool asked)
+    {
+        using var sandbox = new LinuxSandbox("health-host");
+        sandbox.Write("/proc/sys/kernel/osrelease", kernel + "\n");
+        var runner = HealthFixture.Script(new RecordingCommandRunner());
+
+        var health = await new HealthCollector(runner, sandbox.Files, sandbox.Paths, new FixedTimeProvider(HealthFixture.CapturedAt)).CollectAsync(HealthFixture.CapturedAt.AddHours(-4), TestContext.Current.CancellationToken);
+
+        runner.Requests.Select(r => string.Join(' ', r.Argv)).Any(line => line.Contains("powershell", StringComparison.OrdinalIgnoreCase) || line.Contains("wsl-pro", StringComparison.Ordinal)).Should().Be(asked);
+        health.FailedUnits.IsAvailable.Should().BeTrue("the machine's own health is read on both");
+    }
+
     /// <summary>#258: before systemd 254 journalctl reads <c>+1</c> as <c>1</c> and answers with the NEWEST entry, so a journal of a month
     /// would read as empty. The product policy judges both commands: a refused one fell back without a word.</summary>
     [Theory]

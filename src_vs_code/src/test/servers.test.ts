@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Runner } from '../process/runner';
 import { ServersHost, waitMs } from '../servers/serversHost';
 import { machinesOf } from '../servers/machines';
-import { serverPage, serversMark } from '../servers/serversView';
+import { ofServer, serverPage, serversMark } from '../servers/serversView';
 import { SshCareClient } from '../servers/SshCareClient';
 import { sshHostsOf } from '../servers/sshHosts';
 import { serverReadOf, type ServerRead } from '../servers/sshStatus';
@@ -47,6 +47,11 @@ critical('one read is Windows OpenSSH by its absolute path, with no question, no
   const nowhere = new SshCareClient({ runner: recorded.runner, platform: 'win32', env: { SystemRoot: '\\\\share\\x' }, timeoutMs: () => 1, slowTimeoutMs: () => 1 });
   assert.equal((await nowhere.status(sshHostsOf(['web-1'])[0] ?? assert.fail())).kind, 'failed');
   assert.equal(recorded.requests.length, 1, 'nothing is started without a drive-absolute SystemRoot');
+});
+
+critical('a server shows that it needs a restart and that its clock is fought over, and nothing that only WSL has', () => {
+  const ids = ['host.rebootRequired', 'clock.fight', 'memory.swap', 'host.commit', 'host.compression', 'clock.drift', 'wslconfig.memory', 'disk.vhdxGap', 'systemd.wslPro'];
+  assert.deepEqual(ofServer(ids.map((id) => ({ id, level: 'warn' as const, value: '', limit: '', reason: '' }))).map((v) => v.id), ids.slice(0, 3));
 });
 
 critical('a server that hangs or fails does not delay the others, and a critical one shows in the panel and the status bar', async () => {
