@@ -83,6 +83,9 @@ public sealed record HealthSample(
     /// <summary>The installed release against the newest published one (#257).</summary>
     public Reading<UpdateCheck> Update { get; init; } = Reading.Missing<UpdateCheck>("not read");
 
+    /// <summary>How many entries stand directly in <c>/tmp</c> (#256).</summary>
+    public Reading<TempEntries> Temp { get; init; } = Reading.Missing<TempEntries>("not read");
+
     /// <summary>Whether the system asks for a restart (#256).</summary>
     public Reading<RebootNotice> Reboot { get; init; } = Reading.Missing<RebootNotice>("not read");
 

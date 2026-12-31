@@ -15,7 +15,11 @@ namespace WslCare.Core.Collectors;
 /// <param name="AnonShmemBytes"><c>memory.stat</c> <c>anon</c> + <c>shmem</c>: the container's share of
 /// <c>AnonPages</c> + <c>Shmem</c>, which is what the unattributed arithmetic subtracts (see
 /// <see cref="Attribution"/> for why it is not <c>memory.current</c>).</param>
-public sealed record ContainerMemory(string Id, Reading<long> MemoryCurrentBytes, Reading<long> AnonShmemBytes);
+public sealed record ContainerMemory(string Id, Reading<long> MemoryCurrentBytes, Reading<long> AnonShmemBytes)
+{
+    /// <summary>It has no memory limit of its own (<c>memory.max</c> says <c>max</c>).</summary>
+    public Reading<bool> Unlimited { get; init; } = Reading.Missing<bool>("memory.max was not read");
+}
 
 /// <summary>Every container cgroup found. Empty is an answer (no container runs); a missing cgroup
 /// mount is not — that is a <see cref="Reading{T}.Unavailable"/>.</summary>
@@ -64,7 +68,7 @@ public static class ContainerCgroups
 
         var cgroupfs = files.ListDirectories(Join(cgroupRoot, "docker")).Where(d => IsId(ProcText.LastSegment(d)));
         var systemd = files.ListDirectories(Join(cgroupRoot, "system.slice")).Where(d => ScopeId(ProcText.LastSegment(d)).Length > 0);
-        return Reading.Of(new ContainerSet([.. cgroupfs.Concat(systemd).Select(d => ReadOne(files, d))]));
+        return Reading.Of(new ContainerSet([.. cgroupfs.Concat(systemd).Select(d => ReadOne(files, d)).OfType<ContainerMemory>()]));
     }
 
     /// <summary><c>memory.stat</c>'s byte counters (cgroup v2 writes them in bytes, not pages).</summary>
@@ -79,17 +83,27 @@ public static class ContainerCgroups
             : Reading.Missing<long>($"{path} has no anon or shmem counter");
     }
 
-    private static ContainerMemory ReadOne(IFileSystem files, string directory)
+    /// <summary>One container, or null when it ended between the listing and this read: its folder is gone, and there is nothing to judge.</summary>
+    private static ContainerMemory? ReadOne(IFileSystem files, string directory)
     {
         var name = ProcText.LastSegment(directory);
         var id = IsId(name) ? name : ScopeId(name);
         var current = Join(directory, "memory.current");
         var stat = Join(directory, "memory.stat");
-        return new ContainerMemory(
+        var max = Join(directory, "memory.max");
+        var read = new ContainerMemory(
             id,
             ProcText.Read(files, current).Bind(text => ParseBytes(text, current)),
-            ProcText.Read(files, stat).Bind(text => AnonPlusShmem(text, stat)));
+            ProcText.Read(files, stat).Bind(text => AnonPlusShmem(text, stat)))
+        {
+            Unlimited = ProcText.Read(files, max).Bind(text => ParseLimit(text, max)),
+        };
+        return read.Unlimited.IsAvailable || files.DirectoryExists(directory) ? read : null;
     }
+
+    /// <summary>True for <c>max</c>, false for a byte count; anything else says nothing about a limit.</summary>
+    private static Reading<bool> ParseLimit(string text, string path) =>
+        text.Trim() == "max" ? Reading.Of(true) : ParseBytes(text, path).Map(_ => false);
 
     private static Reading<long> ParseBytes(string text, string path) =>
         long.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var bytes)

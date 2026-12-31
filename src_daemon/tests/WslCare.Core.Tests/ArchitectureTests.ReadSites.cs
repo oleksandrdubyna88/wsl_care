@@ -92,7 +92,7 @@ public sealed partial class ArchitectureTests
         },
         ["WslCare.Core/Actions/UserCaches/CacheFolders.cs"] = new() { ["MeasureTree"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Actions/UserCaches/EditorServerCleanup.cs"] = new() { ["ListDirectories"] = (2, ReadClass.TargetHomeMetadata), ["ReadUserFile"] = (1, ReadClass.TargetHome) },
-        ["WslCare.Core/Collectors/ContainerCgroups.cs"] = new() { ["ListDirectories"] = (2, ReadClass.System), ["ProcText.Read"] = (2, ReadClass.System) },
+        ["WslCare.Core/Collectors/ContainerCgroups.cs"] = new() { ["ListDirectories"] = (2, ReadClass.System), ["ProcText.Read"] = (3, ReadClass.System) },
         ["WslCare.Core/Mcp/McpServerCollector.cs"] = new() { ["ProcText.Bytes"] = (1, ReadClass.System) },
         ["WslCare.Core/Mcp/McpRunLogs.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         // Plan E14 S1: the MCP CPU ledger — root's, read as root's state; an unprivileged status's own, owner-checked with no link
@@ -117,6 +117,8 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Health/HealthCollector.cs"] = new() { ["ListFiles"] = (1, ReadClass.System), ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile), ["ProcText.Read"] = (2, ReadClass.System) },
         // #256: /run/reboot-required and its package list — root writes them, only root can.
         ["WslCare.Core/Health/RebootNotice.cs"] = new() { ["ReadRegularFile"] = (2, ReadClass.System) },
+        // #256: how many names stand directly in /tmp, everybody's folder — names only, nothing opened.
+        ["WslCare.Core/Health/TempEntries.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/History/RunLogs.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunShow.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
