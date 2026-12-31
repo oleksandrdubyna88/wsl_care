@@ -5,6 +5,7 @@ using WslCare.Core.Collectors.Procfs;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Health;
+using WslCare.Core.Hosting;
 using WslCare.Core.Thresholds;
 using WslCare.TestSupport;
 
@@ -67,6 +68,33 @@ public sealed class ServerChecksTests : IDisposable
         Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "more than 100");
         Now(new Unlistable(_sandbox.Files)).Level.Should().Be(Level.Unknown);
         TempEntriesVerdict.Evaluate(Reading.Of(new TempEntries(101, AtLeast: true)), Tuning.Default.Config).Level.Should().Be(Level.Unknown, "a count cut under a lower limit says nothing about this one");
+    }
+
+    [Fact]
+    [Critical]
+    public void Old_versions_warn_with_their_folder_and_a_folder_that_was_not_read_is_never_fine()
+    {
+        var paths = (LinuxHostPaths)_sandbox.Paths;
+        var home = Path.GetRelativePath(_sandbox.Root.Path, paths.Home);
+        void Versions(string folder, int count) => Enumerable.Range(0, count).ToList().ForEach(i => _sandbox.Root.File(Path.Combine(home, folder, folder.Contains("claude") ? $"1.{i}" : $"1.{i}/bin"), string.Empty));
+        Verdict Now(IFileSystem files) => ToolVersionsVerdict.Evaluate(Reading.Of(ToolVersions.Read(files, paths, TimeProvider.System, CancellationToken.None)), Tuning.Default.Config);
+
+        Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "0", "a tool that is not installed left nothing");
+        Versions(".local/share/claude/versions", 5);
+        Versions(".vscode-server/cli/servers", 5);
+        _sandbox.Root.File(Path.Combine(home, ".vscode-server/cli/servers/lru.json"), "[]");
+        Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "5");
+        File.CreateSymbolicLink(Path.Combine(paths.Home, ".local/share/claude/versions/current"), "1.4");
+        _sandbox.Root.File(Path.Combine(home, ".local/share/claude/versions/.lock"), string.Empty);
+        Now(_sandbox.Files).Level.Should().Be(Level.Ok, "a link, a lock and a list are no versions");
+        Now(new Unlistable(_sandbox.Files)).Level.Should().Be(Level.Unknown);
+
+        Versions(".codex/packages/standalone/releases", 6);
+        Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "6" && v.Reason.EndsWith($": 6 in {paths.Home}/.codex/packages/standalone/releases"));
+
+        static Verdict Of(string[] notRead, params VersionFolder[] folders) => ToolVersionsVerdict.Evaluate(Reading.Of(new ToolVersions(folders, notRead)), Tuning.Default.Config);
+        Of(["no access"], new("/a", 6, ""), new("/b", 9, "stopped")).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Reason.EndsWith(": at least 9 in /b, 6 in /a"), "a known excess wins over an unread folder");
+        Of([], new VersionFolder("/a", 5, "stopped")).Level.Should().Be(Level.Unknown, "there may be more than were listed");
     }
 
     /// <summary>Run it again when <see cref="SwapHolders"/> or the <c>VmSwap</c> reading changes.</summary>

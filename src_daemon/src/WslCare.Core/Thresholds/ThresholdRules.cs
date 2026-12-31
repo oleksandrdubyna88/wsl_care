@@ -168,6 +168,7 @@ public static class ThresholdRules
         WslcVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Map(f => f.Wslc), config),
         BuildOutputVerdict.Evaluate(inputs.BuildOutput, config),
         TempEntriesVerdict.Evaluate(inputs.Health.Temp, config),
+        ToolVersionsVerdict.Evaluate(inputs.Health.Versions, config),
         .. HostRules.FullRunVerdicts(HostMemoryFacts.FromWindowsDisk(inputs.Health.WindowsDisk, inputs.Health.WslConfig), config),
         DockerVolumes(inputs.Rows, config),
         Above("docker.A6Unused", RowBytes(inputs.Rows, "A6Unused"), config.Int(ConfigKeys.Images.UnusedMaxGb) * Gb, Gb, "GB", "unused tagged images reclaimable (images.unusedMaxGb)"),

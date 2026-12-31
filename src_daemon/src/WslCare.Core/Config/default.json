@@ -107,6 +107,7 @@
     "rootUsedWarnPercent": 80,
     "buildOutputWarnGb": 100,
     "tmpEntriesWarn": 10000,
+    "toolVersionsWarn": 5,
     "journalHistoryWarnDays": 7,
     "clockJumpsWarnPer4h": 100,
     "clockJumpsStepperFloorPer4h": 600,
