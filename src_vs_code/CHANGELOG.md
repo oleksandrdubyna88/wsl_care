@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.9.0...extension-v0.9.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **extension:** publish with vsce 4.1.1, whose token request names the API version ([#283](https://github.com/oleksandrdubyna88/wsl_care/issues/283)) ([5c58624](https://github.com/oleksandrdubyna88/wsl_care/commit/5c58624294080d89ca302781c5e074aeb0fe3735))
+
 ## [0.9.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.8.0...extension-v0.9.0) (2026-12-31)
 
 
