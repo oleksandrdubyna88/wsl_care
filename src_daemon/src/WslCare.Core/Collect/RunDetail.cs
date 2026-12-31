@@ -8,7 +8,12 @@ using WslCare.Core.Thresholds;
 namespace WslCare.Core.Collect;
 
 /// <summary>One folder of the daily walk, with its growth since the sample before.</summary>
-public sealed record FolderReport(string Id, string Path, ByteFigure Size, long? Files, bool? Complete, ByteFigure GrowthSincePrevious);
+public sealed record FolderReport(string Id, string Path, ByteFigure Size, long? Files, bool? Complete, ByteFigure GrowthSincePrevious)
+{
+    /// <summary>The part of <see cref="Size"/> in <c>bin</c> and <c>obj</c> folders, on the worktrees' row (#219); absent on every other.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ByteFigure? BuildOutput { get; init; }
+}
 
 /// <summary>The daily folder sizes (plan §4.4), from the newest full run that measured them, with their age.</summary>
 /// <param name="MeasuredThisRun">Whether THIS run walked them (once a day), or carried an earlier run's.</param>
@@ -106,9 +111,20 @@ public static class FoldersReports
     private static FolderReport Folder(FolderSize folder, Reading<FolderSizesSample> previous)
     {
         var size = folder.Measured ? Reading.Of(folder.Bytes) : Reading.Missing<long>(folder.Unavailable);
-        var before = previous.Bind(p => p.Find(folder.Id) is { Measured: true } earlier
-            ? Reading.Of(earlier.Bytes)
-            : Reading.Missing<long>($"{folder.Id} was not measured by the sample before"));
-        return new(folder.Id, folder.Path, StatusReports.Bytes(size), folder.Measured ? folder.Files : null, folder.Measured ? folder.Complete : null, StatusReports.Bytes(Reading.Combine(size, before, (now, then) => now - then)));
+        var before = previous.Bind(p => Comparable(folder, p.Find(folder.Id)));
+        return new(folder.Id, folder.Path, StatusReports.Bytes(size), folder.Measured ? folder.Files : null, folder.Measured ? folder.Complete : null, StatusReports.Bytes(Reading.Combine(size, before, (now, then) => now - then)))
+        {
+            BuildOutput = folder.BuildBytes is { } build ? StatusReports.Bytes(Reading.Of(build)) : null,
+        };
     }
+
+    /// <summary>The earlier size, when both walks reached their end: a lower bound compared with a size is no growth.</summary>
+    private static Reading<long> Comparable(FolderSize folder, FolderSize? earlier) => earlier switch
+    {
+        not { Measured: true } => Reading.Missing<long>($"{folder.Id} was not measured by the sample before"),
+        _ when earlier.WithoutWorktrees != folder.WithoutWorktrees => Reading.Missing<long>("only one of the two walks counted the worktrees in this row"),
+        { Complete: false } => Reading.Missing<long>("the walk before was cut at its limit, so its size is only a lower bound"),
+        _ when !folder.Complete => Reading.Missing<long>("the walk was cut at its limit, so the size is only a lower bound"),
+        _ => Reading.Of(earlier.Bytes),
+    };
 }

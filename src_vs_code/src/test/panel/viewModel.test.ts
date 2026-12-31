@@ -29,6 +29,16 @@ critical('every row the field map READS exists at its path in the head goldens â
   assert.deepEqual(missing, []);
 });
 
+critical('a folder walk that was cut shows a lower bound, and the worktrees name their part of build output', () => {
+  const size = (bytes: number) => ({ available: true, bytes });
+  const rows = [
+    { id: 'git-worktrees', path: '/w', size: size(5e9), complete: false, buildOutput: size(2e9), growthSincePrevious: { available: false, reason: 'cut' } },
+    { id: 'user-cache', path: '/c', size: size(1e9), complete: true, growthSincePrevious: size(1e9) },
+  ];
+  const view = buildPanelView(snapshot({ ...goldenOutcomes(), status: answered('status', setAt(headBody('status'), 'folders.folders', rows)) }));
+  assert.deepEqual(rowOf(view, 'folders.sizes').items.map((item) => item[2]), ['at least 5.0 GB (build output at least 2.0 GB)', '1.0 GB']);
+});
+
 critical('an unavailable PARENT reads "unavailable â€” <its reason>" on every row under it, never "update the daemon"', () => {
   const memory = setAt(headBody('status'), 'vm.memory', { available: false, reason: '/proc/meminfo could not be read' });
   const view = buildPanelView(snapshot({ ...goldenOutcomes(), status: answered('status', memory) }));
