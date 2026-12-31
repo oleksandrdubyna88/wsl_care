@@ -359,13 +359,23 @@ input[data-control][type="text"] {
   width: min(80%, 32em);
 }
 
-/* The Machines page (media/machinesPage.js). */
+/* The Machines page (media/machinesPage.js). Only the words about a machine may break in the middle of a word. */
 table[data-machine-list] td,
 table[data-machine-list] th {
   vertical-align: top;
   text-align: left;
   padding: 6px 12px 6px 0;
+  overflow-wrap: normal;
+}
+
+table[data-machine-list] td[data-works] {
   overflow-wrap: anywhere;
+}
+
+table[data-machine-list] th,
+table[data-machine-list] td[data-version],
+main#machines-page button {
+  white-space: nowrap;
 }
 
 td[data-actions] button,
@@ -378,7 +388,8 @@ td[data-choice] button {
   color: var(--vscode-foreground);
 }
 
-td[data-works][data-level="warn"] {
+td[data-works][data-level="warn"],
+main#machines-page div[data-notice][data-level="warn"] {
   color: var(--vscode-editorWarning-foreground);
 }
 
