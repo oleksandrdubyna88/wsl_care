@@ -8,7 +8,7 @@ import type { Numbers } from '../settings/numbers';
 import type { DaemonLimits } from '../shared/daemonLimits';
 import { DAY_MS, utcInstantOf } from '../shared/instants';
 import { canWrite, configOutcome, type EffectiveConfig, type Entry } from './effectiveConfig';
-import { DRY_RUN, editOf, isLooser, resetAsks, ruleOf, sameValue, settingKeyOf, type KeyRule, type SettingKey, type SettingValue } from './keyRules';
+import { DRY_RUN, editOf, isLooser, resetAsks, ruleOf, sameValue, settingKeyOf, shapeOf, type KeyRule, type SettingKey, type SettingValue } from './keyRules';
 import { labelOf } from './keyTexts';
 import { lastCount, looserQuestion, shown, timerQuestion, type Next } from './questions';
 
@@ -37,11 +37,12 @@ export interface Change {
 }
 
 /**
+ * `noted`: saved, and the daemon said something about it, such as another setting that it had to drop.
  * `unknown`: the write may have happened, so nothing more is changed before a new read. `readOnly`: this user may not write.
  * `config` is the newest configuration that was read, when there is one.
  */
 export interface ChangeOutcome {
-  readonly kind: 'saved' | 'nothing' | 'refused' | 'readOnly' | 'unknown';
+  readonly kind: 'saved' | 'noted' | 'nothing' | 'refused' | 'readOnly' | 'unknown';
   readonly sentence: string;
   readonly config?: EffectiveConfig;
 }
@@ -60,7 +61,7 @@ interface Plan {
 
 function planFor(key: SettingKey, rule: KeyRule, raw: string | undefined): Plan | string {
   if (raw === undefined) {
-    return { key, rule, next: 'reset', op: { op: 'resetKey', key } };
+    return shapeOf(rule) !== 'none' ? { key, rule, next: 'reset', op: { op: 'resetKey', key } } : 'This setting is not changed here.';
   }
   const edit = editOf(rule, raw);
 
@@ -95,9 +96,9 @@ function mustAsk({ rule, next }: Plan, from: SettingValue): boolean {
   return next === 'reset' ? resetAsks(rule) : isLooser(rule, from, next.value);
 }
 
-/** Every value that the question names: when one of them changed, the answer was given to an old question. */
+/** Every value that the question speaks of: when one of them changed, the answer was given to an old question. What the timer would do hangs on all. */
 function asked(config: EffectiveConfig, plan: Plan): string {
-  const keys = plan.key === DRY_RUN ? [...config.entries.keys()].filter((key) => key === DRY_RUN || key.startsWith('auto.')) : [plan.key];
+  const keys = plan.key === DRY_RUN ? [...config.entries.keys()] : [plan.key];
 
   return keys.map((key) => `${key}=${String(config.entries.get(key)?.value)}`).join('\n');
 }
@@ -126,16 +127,16 @@ export class SettingsFlow {
     return typeof entry === 'string' ? { kind: 'refused', sentence: `${entry} ${NOT_SAVED}`, config } : config;
   }
 
-  private judged(plan: Plan, config: EffectiveConfig, distro: string): Promise<ChangeOutcome> {
+  private judged(plan: Plan, config: EffectiveConfig, distro: string, questions = MOST_QUESTIONS): Promise<ChangeOutcome> {
     const from = valueIn(config, plan.key);
     if (!isNews(plan, from)) {
       return Promise.resolve({ kind: 'nothing', sentence: `${labelOf(plan.key)} already is ${shown(from)}.`, config });
     }
 
-    return mustAsk(plan, from) ? this.askedFirst(plan, config, distro) : this.write(plan, distro);
+    return mustAsk(plan, from) ? this.askedFirst(plan, config, distro, questions) : this.write(plan, distro);
   }
 
-  private async askedFirst(plan: Plan, config: EffectiveConfig, distro: string, questions = MOST_QUESTIONS): Promise<ChangeOutcome> {
+  private async askedFirst(plan: Plan, config: EffectiveConfig, distro: string, questions: number): Promise<ChangeOutcome> {
     const answer = await this.answered(plan, config, distro);
     if ('kind' in answer) {
       return answer;
@@ -145,7 +146,7 @@ export class SettingsFlow {
   }
 
   private async askedAgain(plan: Plan, answer: EffectiveConfig, distro: string, questions: number): Promise<ChangeOutcome> {
-    return questions > 1 ? this.askedFirst(plan, answer, distro, questions - 1) : { kind: 'refused', sentence: `The setting changed under each question. ${NOT_SAVED}`, config: answer };
+    return questions > 1 ? this.judged(plan, answer, distro, questions - 1) : { kind: 'refused', sentence: `The setting changed under each question. ${NOT_SAVED}`, config: answer };
   }
 
   /** Asks once. After a yes: the configuration as it is then, which must be the one that the question named. */
@@ -154,13 +155,13 @@ export class SettingsFlow {
   }
 
   private async question({ key, rule, next }: Plan, config: EffectiveConfig): Promise<Modal> {
-    if (key !== DRY_RUN) {
+    if (key !== DRY_RUN || next === 'reset') {
       return looserQuestion(rule, valueIn(config, key), next);
     }
     const now = this.deps.wallNow();
     const runs = await this.deps.read({ read: 'runs', from: utcInstantOf(now - WEEK_DAYS * DAY_MS), to: utcInstantOf(now) });
 
-    return timerQuestion(rule, config, next, lastCount(runs));
+    return timerQuestion(config, lastCount(runs));
   }
 
   private async write(plan: Plan, distro: string): Promise<ChangeOutcome> {
@@ -181,7 +182,7 @@ export class SettingsFlow {
     }
     const config = await this.readBack(distro, plan);
 
-    return config === undefined ? { kind: 'unknown', sentence: 'It is not known if the change was saved: the settings could not be read again.' } : { kind: 'saved', sentence: savedText(plan, config), config };
+    return config === undefined ? { kind: 'unknown', sentence: 'It is not known if the change was saved: the settings could not be read again.' } : savedOutcome(savedText(plan, config), outcome.notes, config);
   }
 
   private async readBack(distro: string, plan: Plan): Promise<EffectiveConfig | undefined> {
@@ -189,6 +190,10 @@ export class SettingsFlow {
 
     return typeof config !== 'string' && config.distro === distro && config.entries.has(plan.key) ? config : undefined;
   }
+}
+
+function savedOutcome(sentence: string, notes: string, config: EffectiveConfig): ChangeOutcome {
+  return notes === '' ? { kind: 'saved', sentence, config } : { kind: 'noted', sentence: `${sentence} The daemon says: ${notes}`, config };
 }
 
 /** Only these two endings say that nothing was written; after any other one the file may hold the new value. */

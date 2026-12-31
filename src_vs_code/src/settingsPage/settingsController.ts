@@ -30,7 +30,7 @@ export interface SettingsControllerOptions {
 
 const EMPTY: SettingsState = { generation: 0, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none' };
 
-const LEVELS: Readonly<Record<ChangeOutcome['kind'], ViewLevel>> = { saved: 'ok', nothing: 'none', refused: 'warn', readOnly: 'warn', unknown: 'critical' };
+const LEVELS: Readonly<Record<ChangeOutcome['kind'], ViewLevel>> = { saved: 'ok', noted: 'warn', nothing: 'none', refused: 'warn', readOnly: 'warn', unknown: 'critical' };
 
 type Handlers = { readonly [K in SettingsMessage['type']]: (message: Extract<SettingsMessage, { type: K }>) => Promise<void> | void };
 
@@ -44,7 +44,7 @@ export class SettingsController {
     ready: () => this.ready(),
     refresh: () => this.refresh(),
     extensionSettings: () => { this.options.extensionSettings(); },
-    chooseArchiveFolder: () => this.chooseFolder(),
+    chooseArchiveFolder: ({ generation }) => this.chooseFolder(generation),
     set: ({ key, value, generation }) => this.change({ key, raw: value }, generation),
     reset: ({ key, generation }) => this.change({ key, raw: undefined }, generation),
     rendered: ({ rows }) => { this.rendered = rows; },
@@ -67,9 +67,9 @@ export class SettingsController {
     }
   }
 
-  /** Reads the chosen machine again. While a change runs, the change itself reads. */
+  /** Reads the chosen machine again. While a change runs on this picture, the change itself reads. */
   async refresh(): Promise<void> {
-    if (!this.working) {
+    if (!this.working || this.machine !== this.options.machine()) {
       await this.readNow('', 'none');
     }
   }
@@ -99,7 +99,7 @@ export class SettingsController {
     const generation = this.state.generation + 1;
     this.machine = machine;
     this.show({ ...EMPTY, generation, config, server: this.options.server(), reading: true, busy: this.working, notice: 'Reading the settings…' });
-    const read = configOutcome(await this.options.read());
+    const read = await this.options.read().then(configOutcome, () => 'The settings could not be read: the extension failed.');
     if (this.state.generation === generation) {
       this.show({ ...this.state, reading: false, ...(typeof read === 'string' ? { config: undefined, notice: read, noticeLevel: 'warn' } : { config: read, notice, noticeLevel }) });
     }
@@ -153,8 +153,8 @@ export class SettingsController {
   }
 
   /** The archive folder has a flow of its own, which asks and tells by itself. */
-  private async chooseFolder(): Promise<void> {
-    if (!this.mayChange(this.state.generation)) {
+  private async chooseFolder(generation: number): Promise<void> {
+    if (!this.mayChange(generation)) {
       return;
     }
     await this.alone('Choosing the archive folder…', async () => { await this.options.chooseArchiveFolder(); return false; });

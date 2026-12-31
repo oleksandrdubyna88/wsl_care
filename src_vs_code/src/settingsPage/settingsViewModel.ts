@@ -1,9 +1,9 @@
 import type { ViewLevel } from '../panel/view';
 import { safeText } from '../text/safeText';
 import { canWrite, type EffectiveConfig, type Entry, type Layer } from './effectiveConfig';
-import { BASE_FOLDER, DRY_RUN, isMachineKey, isUnusedKey, ruleOf, shapeOf, type KeyRule } from './keyRules';
+import { BASE_FOLDER, DRY_RUN, elsewhere, isMachineKey, isUnusedKey, ruleOf, shapeOf, type KeyRule } from './keyRules';
 import { CLEANING, LIMITS, WARNINGS, type KeyText } from './keyTexts';
-import { shown } from './questions';
+import { firstDays, shown } from './questions';
 import type { SettingControl, SettingRow, SettingsPart, SettingsView } from './settingsView';
 
 /** The Settings page from what the daemon answered. A setting that the daemon did not report is not shown. Pure. */
@@ -25,18 +25,28 @@ export interface SettingsState {
 }
 
 const TEXT_MAX = 1024;
+/** The longest list that the page may send back (`settingsMessages.ts`). */
+const LIST_MAX = 4096;
 const SOURCES: Readonly<Record<Layer, string>> = { default: 'default', user: 'you', machine: "this computer's file" };
 const MACHINE_ONLY = 'Only an administrator changes it, in /etc/wsl-care/config.json.';
 const NEWER = 'A newer extension can change it.';
 
 function options(rule: KeyRule, entry: Entry): readonly { value: string; on: boolean }[] {
-  const on = Array.isArray(entry.value) ? entry.value : [String(entry.value)];
+  const on: readonly string[] = Array.isArray(entry.value) ? entry.value : [String(entry.value)];
+  const known = rule.allowed ?? rule.oneOf ?? [];
 
-  return (rule.allowed ?? rule.oneOf ?? []).map((value) => ({ value, on: on.includes(value) }));
+  return [...known, ...on.filter((value) => !known.includes(value))].map((value) => ({ value, on: on.includes(value) }));
 }
 
 function plain(entry: Entry, why: string): SettingControl {
   return { kind: 'none', value: shown(entry.value), why };
+}
+
+/** A list that would not come back whole from the page is not offered for a change. */
+function listControl(entry: Entry): SettingControl {
+  const value = Array.isArray(entry.value) ? entry.value.join(', ') : '';
+
+  return safeText(value, LIST_MAX) === value ? { kind: 'list', value } : plain(entry, 'It is too long for this page, or it holds characters that the page can not show.');
 }
 
 const CONTROLS: { readonly [S in ReturnType<typeof shapeOf>]: (rule: KeyRule, entry: Entry, unit: string) => SettingControl } = {
@@ -44,8 +54,8 @@ const CONTROLS: { readonly [S in ReturnType<typeof shapeOf>]: (rule: KeyRule, en
   number: (rule, entry, unit) => ({ kind: 'number', value: String(entry.value), min: String(rule.min), max: String(rule.max), unit }),
   choice: (rule, entry) => ({ kind: 'choice', options: options(rule, entry) }),
   checks: (rule, entry) => ({ kind: 'checks', options: options(rule, entry) }),
-  list: (_rule, entry) => ({ kind: 'list', value: safeText(Array.isArray(entry.value) ? entry.value.join(', ') : '', TEXT_MAX) }),
-  none: (rule, entry) => plain(entry, rule.name === BASE_FOLDER ? '' : 'It is not changed on this page.'),
+  list: (_rule, entry) => listControl(entry),
+  none: (rule, entry) => plain(entry, elsewhere(rule.name) ?? 'It is not changed on this page.'),
 };
 
 function controlOf(key: string, entry: Entry, unit: string): SettingControl {
@@ -54,12 +64,18 @@ function controlOf(key: string, entry: Entry, unit: string): SettingControl {
   return rule === undefined ? plain(entry, isMachineKey(key) ? MACHINE_ONLY : NEWER) : CONTROLS[shapeOf(rule)](rule, entry, unit);
 }
 
+function canReset(key: string): boolean {
+  const rule = ruleOf(key);
+
+  return rule !== undefined && shapeOf(rule) !== 'none';
+}
+
 function rowOf({ key, label, note }: KeyText, entry: Entry): SettingRow {
   const control = controlOf(key, entry, note);
 
   return {
     key: safeText(key, TEXT_MAX), label: safeText(label, TEXT_MAX), note: control.kind === 'switch' ? note : '', control,
-    source: SOURCES[entry.layer], own: entry.layer === 'user' && ruleOf(key) !== undefined, warning: entry.notice, folder: key === BASE_FOLDER,
+    source: SOURCES[entry.layer], own: entry.layer === 'user' && canReset(key), warning: entry.notice, folder: key === BASE_FOLDER,
   };
 }
 
@@ -105,11 +121,20 @@ function stopsOf({ config, server, forbidden, unknown }: SettingsState): readonl
 
 const COUNTS = 'Now the timer removes nothing: it only counts. The switches below stay as they are.';
 const CLEANS = 'Now the timer removes what the switched-on cleanups find.';
+const HELD = 'Now the timer removes nothing, because a settings file has an error.';
+
+function timerLine(config: EffectiveConfig, cleans: boolean): string {
+  if (!canWrite(config)) {
+    return HELD;
+  }
+
+  return cleans ? `${CLEANS}${firstDays(config)}` : COUNTS;
+}
 
 function timerOf(config: EffectiveConfig | undefined): Pick<SettingsView, 'timer' | 'timerLine'> {
   const entry = config?.entries.get(DRY_RUN);
 
-  return entry === undefined ? { timer: undefined, timerLine: '' } : { timer: rowOf({ key: DRY_RUN, label: 'The timer', note: '' }, entry), timerLine: entry.value === false ? CLEANS : COUNTS };
+  return config === undefined || entry === undefined ? { timer: undefined, timerLine: '' } : { timer: rowOf({ key: DRY_RUN, label: 'The timer', note: '' }, entry), timerLine: timerLine(config, entry.value === false) };
 }
 
 function scopeOf({ server, config }: SettingsState): string {

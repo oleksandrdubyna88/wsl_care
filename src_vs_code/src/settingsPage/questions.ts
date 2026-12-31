@@ -4,7 +4,7 @@ import { list, num, text } from '../panel/read';
 import { localMinuteOf, sizeText } from '../text/format';
 import { safeText } from '../text/safeText';
 import type { EffectiveConfig } from './effectiveConfig';
-import { DRY_RUN, type KeyRule, type SettingValue } from './keyRules';
+import { DRY_RUN, elsewhere, type KeyRule, type SettingValue } from './keyRules';
 import { CLEANING, labelOf } from './keyTexts';
 
 /** The questions before a change that can let more be removed. Pure. */
@@ -30,44 +30,61 @@ function nextText(rule: KeyRule, next: Next): string {
   return next === 'reset' ? `the default (${shown(rule.default)}), or what the file of this computer says` : shown(next.value);
 }
 
-/** What the newest run of the timer counted. A figure that is not there is said, never a zero. */
+/** What the newest run of the timer that counted found. A figure that is not there is said, never a zero. */
 export function lastCount(runs: ReadOutcome): string {
   if (runs.kind !== 'read') {
     return 'What the last run counted could not be read.';
   }
-  const [newest] = list(runs.body, 'runs').filter((run) => text(run, 'trigger') === 'timer').sort((a, b) => text(b, 'startedAt').localeCompare(text(a, 'startedAt')));
-  const bytes = num(newest, 'wouldFreeBytes');
+  const [newest] = list(runs.body, 'runs').filter((run) => text(run, 'trigger') === 'timer' && num(run, 'wouldFreeBytes') !== undefined).sort((a, b) => text(b, 'startedAt').localeCompare(text(a, 'startedAt')));
 
-  return bytes === undefined ? 'No run has counted yet.' : `The timer run of ${localMinuteOf(text(newest, 'startedAt'))} counted ${sizeText(bytes)} with the settings of that time.`;
+  return newest === undefined ? 'No timer run of the last 7 days has counted.' : `The timer run of ${localMinuteOf(text(newest, 'startedAt'))} counted ${sizeText(num(newest, 'wouldFreeBytes') ?? 0)} with the settings of that time.`;
 }
 
-function hours(config: EffectiveConfig): string {
-  const every = config.entries.get('timer.periodHours')?.value;
+/** How often the timer runs. The watch over MCP servers and relays has a timer of its own. */
+function rhythm(config: EffectiveConfig): string {
+  const [hours, minutes] = ['timer.periodHours', 'mcpWatchdog.periodMinutes'].map((key) => String(config.entries.get(key)?.value ?? '?'));
 
-  return typeof every === 'number' ? `Every ${every} hours` : 'At each run';
+  return `Every ${hours} hours (MCP servers and relays: every ${minutes} minutes)`;
+}
+
+/** The daemon only counts in the first days after the timer's first run, whatever the setting says. */
+export function firstDays(config: EffectiveConfig): string {
+  const days = Number(config.entries.get('timer.firstDryWindowDays')?.value ?? 0);
+
+  return days > 0 ? ` In the first ${days} days after its first run it still only counts.` : '';
 }
 
 function switchedOn(config: EffectiveConfig): string {
-  const on = CLEANING.filter(({ key }) => config.entries.get(key)?.value === true).map(({ label }) => label);
+  const on = CLEANING.filter(({ key }) => config.entries.get(key)?.value === true && elsewhere(key) === undefined).map(({ label }) => label);
 
   return `Switched on now (${on.length}): ${on.join(', ') || 'nothing'}.`;
 }
 
 /** The question before the timer may clean. */
-export function timerQuestion(rule: KeyRule, config: EffectiveConfig, next: Next, count: string): Modal {
+export function timerQuestion(config: EffectiveConfig, count: string): Modal {
   return {
     message: 'Let the timer clean?',
     detail: [
-      `Setting: ${DRY_RUN}. Now: ${shown(config.entries.get(DRY_RUN)?.value)}. New: ${nextText(rule, next)}.`,
-      `${hours(config)} the timer will remove what the switched-on cleanups find. It no longer only counts.`,
+      `Setting: ${DRY_RUN}. Now: ${shown(config.entries.get(DRY_RUN)?.value)}. New: ${shown(false)}.`,
+      `${rhythm(config)} the timer will remove what the switched-on cleanups find.${firstDays(config)}`,
       switchedOn(config), count,
     ].join('\n\n'),
     confirm: 'Let it clean',
   };
 }
 
+const MORE = 'After this change more can be removed or stopped than before.';
+const ENDS_PROGRAMS = 'The timer may end the programs of this list when they do nothing.';
+
+/** The settings whose own words say more than their direction. */
+const EFFECTS: Readonly<Record<string, string>> = {
+  [DRY_RUN]: 'The timer will only count and remove nothing, unless the file of this computer says something else.',
+  'mcpServers.programs': ENDS_PROGRAMS,
+  'mcpServers.watched': ENDS_PROGRAMS,
+};
+
 function effect(rule: KeyRule): string {
-  return rule.safeDirection === 'none' ? 'The daemon will treat the new values as its own.' : 'After this change more can be removed or stopped than before.';
+  return EFFECTS[rule.name] ?? (rule.safeDirection === 'none' ? 'The daemon will use the new list from its next run on.' : MORE);
 }
 
 export function looserQuestion(rule: KeyRule, from: SettingValue, next: Next): Modal {

@@ -232,7 +232,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
     },
   },
   {
-    name: 'the gear opens the Settings page: it reads the settings once, unprivileged, and draws every one of them',
+    name: 'the gear opens the Settings page: it reads the settings once, unprivileged, and draws its rows',
     run: async (api) => {
       scenario(RUNNING);
       api.resetCalls();

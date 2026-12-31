@@ -43,7 +43,7 @@ export const CREATABLE = new Set(['DIV', 'SECTION', 'HEADER', 'H1', 'H2', 'H3', 
 const ATTRIBUTES = new Set(['role', 'scope', 'title', 'type', 'colspan', 'min', 'max', 'id', 'tabindex']);
 
 /** Event kinds a page may listen for on an element. `keydown` (the kit's tablist) and `input` (its search box): W0, the same port. */
-const ELEMENT_EVENTS = new Set(['click', 'keydown', 'input', 'blur']);
+const ELEMENT_EVENTS = new Set(['click', 'keydown', 'input']);
 
 type Handler = (event: unknown) => void;
 
@@ -124,8 +124,6 @@ export interface Page {
   key(element: Element, key: string): DispatchedEvent;
   /** Types into an INPUT of the page: sets its value, then dispatches `input` the way a click bubbles. */
   type(element: Element, text: string): DispatchedEvent;
-  /** The person leaves an element. */
-  leave(element: Element): void;
   /** The person moves the focus to an element, as with the Tab key. */
   focus(element: Element): void;
   /** The element the page last gave focus to — `document.activeElement` — or undefined while none has. */
@@ -451,7 +449,6 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
     ids,
     message: (data) => runBounded(context, sandbox, () => listeners.window.forEach((run) => run({ data }))),
     click: (element) => { deliver(element, 'click'); },
-    leave: (element) => { deliver(element, 'blur'); },
     focus: (element) => { membrane.focus(element); },
     key: (element, key) => deliver(element, 'keydown', key),
     type: (element, text) => {

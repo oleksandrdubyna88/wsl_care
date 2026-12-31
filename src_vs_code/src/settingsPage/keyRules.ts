@@ -53,8 +53,19 @@ export function isUnusedKey(key: string): boolean {
 
 export type Edit = { readonly value: SettingValue; readonly text: string } | { readonly problem: string };
 
-/** Lists that the page can not write: one is read from a file, one belongs to the Windows program. */
-const ELSEWHERE: ReadonlySet<string> = new Set(['worktrees.roots']);
+const WINDOWS_ONLY = 'Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.';
+
+/** Settings that this page shows and does not write, by the start of the key, with the reason. */
+const ELSEWHERE: readonly (readonly [string, string])[] = [
+  ['auto.A12', 'The timer never does it. Only the button for a cleanup does.'],
+  ['auto.A23', WINDOWS_ONLY], ['temp.', WINDOWS_ONLY], ['windowsTasks.', WINDOWS_ONLY],
+  [BASE_FOLDER, ''], ['worktrees.roots', 'It is not changed on this page.'],
+];
+
+/** Why the page only shows this setting, or `undefined` when it can change it. */
+export function elsewhere(key: string): string | undefined {
+  return ELSEWHERE.find(([start]) => key.startsWith(start))?.[1];
+}
 
 type Shape = 'switch' | 'number' | 'choice' | 'checks' | 'list' | 'none';
 
@@ -63,10 +74,6 @@ function textShape(rule: KeyRule): Shape {
 }
 
 function listShape(rule: KeyRule): Shape {
-  if (ELSEWHERE.has(rule.name)) {
-    return 'none';
-  }
-
   return (rule.allowed ?? []).length > 0 ? 'checks' : 'list';
 }
 
@@ -74,7 +81,7 @@ const SHAPES: Readonly<Record<string, (rule: KeyRule) => Shape>> = { bool: () =>
 
 /** Which control changes this setting on the page; `none` for one that is only shown. */
 export function shapeOf(rule: KeyRule): Shape {
-  return SHAPES[rule.shape]?.(rule) ?? 'none';
+  return elsewhere(rule.name) === undefined ? (SHAPES[rule.shape]?.(rule) ?? 'none') : 'none';
 }
 
 function numberEdit(rule: KeyRule, raw: string): Edit {
@@ -92,9 +99,12 @@ function membersOf(raw: string): readonly string[] {
   return [...new Set(raw.split(',').map((member) => member.trim()).filter((member) => member !== ''))];
 }
 
+/** An agent that a person described in `aiAgents.extra`; the daemon judges the rest of the name, and refuses it in any other list. */
+const MANUAL_AGENT = 'manual:';
+
 function listEdit(raw: string, allowed?: readonly string[]): Edit {
   const value = membersOf(raw);
-  const unknown = allowed === undefined ? undefined : value.find((member) => !allowed.includes(member));
+  const unknown = allowed === undefined ? undefined : value.find((member) => !allowed.includes(member) && !member.startsWith(MANUAL_AGENT));
 
   return unknown === undefined ? { value, text: value.join(',') } : { problem: `Only these are possible: ${(allowed ?? []).join(', ')}.` };
 }
@@ -113,7 +123,7 @@ export function editOf(rule: KeyRule, raw: string): Edit {
   return EDITS[shapeOf(rule)](rule, raw);
 }
 
-/** The place of a value on the way to "safer": a larger number, or a later word of a fixed list. */
+/** The place of a value in its order: its number (0 is above all where it means "no limit"), or its place in the fixed list. */
 function rank(rule: KeyRule, value: SettingValue): number {
   if (rule.oneOf !== undefined) {
     return rule.oneOf.indexOf(String(value));

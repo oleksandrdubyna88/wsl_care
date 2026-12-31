@@ -1,16 +1,17 @@
 import type { JudgedFolder } from '../archive/judgedFolder';
 import { ceilingMs } from '../client/ceilings';
 import { DAEMON_EXIT } from '../client/exitCodes';
-import { classifyExit, launchFailure } from '../client/failures';
+import { classifyExit, daemonMessages, launchFailure } from '../client/failures';
 import type { Failure } from '../client/outcome';
 import { DAEMON_PATH, daemonArgv } from '../client/WslCareClient';
 import type { ProcessRequest, ProcessResult, Runner } from '../process/runner';
 import type { SettingKey } from '../settingsPage/keyRules';
 import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
+import { safeText } from '../text/safeText';
 
 /**
- * THE user-layer writer (E10.S1, plan §15s): the ONE module of the extension that spells the daemon's settings verb. It writes
+ * THE user-layer writer (E10.S1, plan §15s): the ONE module of the extension that spells `config set` and `config reset`. It writes
  * the archive folder, which must be a folder that the daemon's `archive check-base` accepted (`JudgedFolder`: nothing else
  * type-checks), or the empty value that stops the archive; and for the Settings page one key of the compiled table
  * (`SettingKey`), set or reset. Never `-u`: the user layer is the person's own. Its argv is built by the client's `daemonArgv`, as
@@ -38,8 +39,8 @@ export interface ConfigTarget {
   readonly distro: string;
 }
 
-/** What one config call ends in: written (with the daemon's one line), or the client's reading of why not. */
-export type ConfigOutcome = { readonly kind: 'written'; readonly line: string } | Failure;
+/** What one config call ends in: written (with the daemon's one line, and what it noted, or `''`), or the client's reading of why not. */
+export type ConfigOutcome = { readonly kind: 'written'; readonly line: string; readonly notes: string } | Failure;
 
 const BASE_FOLDER_KEY = 'archive.baseFolder';
 
@@ -50,10 +51,10 @@ const TAILS: Tails = {
   setBaseFolder: (op) => ['set', BASE_FOLDER_KEY, op.folder],
   clearBaseFolder: () => ['set', BASE_FOLDER_KEY, ''],
   setKey: (op) => ['set', settable(op.key), op.value],
-  resetKey: (op) => ['reset', op.key],
+  resetKey: (op) => ['reset', settable(op.key)],
 };
 
-/** The archive folder is set only after the daemon judged it, so never as plain text. */
+/** The archive folder is set only after the daemon judged it, and taken away only by *Stop archiving*. */
 function settable(key: SettingKey): string {
   if (key === BASE_FOLDER_KEY) {
     throw new RangeError(`${BASE_FOLDER_KEY} is set by its own flow`);
@@ -79,11 +80,16 @@ export async function callConfig(runner: Runner, target: ConfigTarget, op: Confi
   return configOutcomeOf(await runner(configRequest(target, op, numbers, limits)), target.distro);
 }
 
+/** What the daemon noted although it wrote: a setting that it dropped, or a timer that it set back to counting. */
+function notesOf(stderr: Buffer): string {
+  return safeText(daemonMessages(stderr.toString('utf8')).map((line) => line.replace(/^wsl-care:\s*/, '')).join(' '), 1024);
+}
+
 /** A config call's ending. Pure. */
 export function configOutcomeOf(result: ProcessResult, distro: string): ConfigOutcome {
   if (result.kind !== 'exited') {
     return launchFailure(result, 'daemonCall');
   }
 
-  return result.code === DAEMON_EXIT.ok ? { kind: 'written', line: result.stdout.toString('utf8').trim() } : classifyExit(result.code, result.stdout, result.stderr, distro, DAEMON_PATH);
+  return result.code === DAEMON_EXIT.ok ? { kind: 'written', line: result.stdout.toString('utf8').trim(), notes: notesOf(result.stderr) } : classifyExit(result.code, result.stdout, result.stderr, distro, DAEMON_PATH);
 }

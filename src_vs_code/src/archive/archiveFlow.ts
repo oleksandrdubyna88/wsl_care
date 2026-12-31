@@ -112,29 +112,37 @@ async function told(deps: ArchiveFlowDeps, op: ArchiveOp, outcome: ConfigOutcome
   return 'failed';
 }
 
-async function writeOnce(deps: ArchiveFlowDeps, op: ArchiveOp): Promise<ConfigOutcome> {
+function isAnother(distro: string, judgedBy: string | undefined): boolean {
+  return judgedBy !== undefined && judgedBy !== distro;
+}
+
+/** `distro` is the one that judged the folder: another one, chosen while the question was open, is not written. */
+async function writeOnce(deps: ArchiveFlowDeps, op: ArchiveOp, distro?: string): Promise<ConfigOutcome> {
   const target = await deps.target();
+  if (!('kind' in target) && isAnother(target.distro, distro)) {
+    return { kind: 'refused', messages: ['another distribution was chosen while the question was open'] };
+  }
 
   return 'kind' in target ? target : callConfig(deps.runner, target, op, deps.numbers(), deps.limits());
 }
 
-async function write(deps: ArchiveFlowDeps, op: ArchiveOp): Promise<ArchiveFlowOutcome> {
+async function write(deps: ArchiveFlowDeps, op: ArchiveOp, distro?: string): Promise<ArchiveFlowOutcome> {
   deps.busy('Writing the archive setting…');
   try {
-    return await told(deps, op, await writeOnce(deps, op));
+    return await told(deps, op, await writeOnce(deps, op, distro));
   } finally {
     deps.busy('');
   }
 }
 
-async function judged(deps: ArchiveFlowDeps, report: JsonObject): Promise<ArchiveFlowOutcome> {
+async function judged(deps: ArchiveFlowDeps, report: JsonObject, distro: string): Promise<ArchiveFlowOutcome> {
   const folder = judgedFolderOf(report);
   if (folder === undefined) {
     await deps.ui.notify('warn', refusedSentence(report));
     return 'refused';
   }
 
-  return (await deps.ui.confirm(useFolderModal(report, folder))) ? write(deps, { op: 'setBaseFolder', folder }) : 'cancelled';
+  return (await deps.ui.confirm(useFolderModal(report, folder))) ? write(deps, { op: 'setBaseFolder', folder }, distro) : 'cancelled';
 }
 
 async function checkOnce(deps: ArchiveFlowDeps, path: string): Promise<ReadOutcome> {
@@ -149,7 +157,7 @@ async function checkOnce(deps: ArchiveFlowDeps, path: string): Promise<ReadOutco
 async function checked(deps: ArchiveFlowDeps, path: string): Promise<ArchiveFlowOutcome> {
   const outcome = await checkOnce(deps, path);
   if (outcome.kind === 'read') {
-    return judged(deps, outcome.body);
+    return judged(deps, outcome.body, outcome.distro);
   }
   await deps.ui.notify('error', `The folder could not be checked: ${failureText(outcome).sentence}`);
 

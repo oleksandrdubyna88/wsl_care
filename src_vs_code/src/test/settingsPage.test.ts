@@ -32,7 +32,7 @@ class World {
   readonly writes: string[][] = [];
   readonly views: SettingsView[] = [];
   extra: Record<string, unknown> = {};
-  runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
+  runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T18:00:00Z', wouldFreeBytes: null }, { trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
   distro = 'Ubuntu';
   server: string | undefined;
   /** What the person answers; it may change the world while the question is open. */
@@ -50,7 +50,7 @@ class World {
     post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
   });
 
-  private written([verb, key = '', value = '']: readonly string[]): ProcessResult {
+  written([verb, key = '', value = '']: readonly string[]): ProcessResult {
     const known = CONTRACT.find((k) => k.name === key) ?? assert.fail(key);
     const spelt: unknown = known.shape === 'textList' ? value.split(',').filter((m) => m !== '') : known.shape === 'text' ? value : JSON.parse(value === '' ? 'null' : value);
     this.values.set(key, verb === 'reset' ? known.default : spelt);
@@ -101,11 +101,11 @@ critical('a safe change is written at once, with exactly one key and one value, 
 
 critical('each change that lets more be removed is asked first, and a no writes nothing', async () => {
   const w = await World.open((world) => { world.answer = () => false; world.mine.add('auto.A6'); });
-  for (const [key, value] of [['dryRun', 'false'], ['auto.A5', 'true'], ['volumes.anonymousOlderThanDays', '0'], ['thresholds.memAvailableActPercent', '40'], ['temp.allowGlobs', 'coai-*, *'], ['processes.families', 'testhost,node']] as const) {
+  for (const [key, value] of [['dryRun', 'false'], ['auto.A5', 'true'], ['volumes.anonymousOlderThanDays', '0'], ['thresholds.memAvailableActPercent', '40'], ['processes.families', 'testhost,node']] as const) {
     await w.set(key, value);
   }
   await w.reset('auto.A6');
-  assert.equal(w.modals.length, 7);
+  assert.equal(w.modals.length, 6);
   assert.deepEqual(w.writes, []);
   assert.equal(w.view().notice, 'Nothing was saved.');
   const swap = ruleOf('processes.families') ?? assert.fail();
@@ -123,17 +123,50 @@ critical('the question before the timer cleans names what is switched on and the
   }
   assert.match(texts[0] ?? '', /Every 4 hours[^]*Docker volumes without a container[^]*counted 41\.0 GB/);
   assert.ok(!/Stopped containers/.test(texts[0] ?? ''), 'a cleanup that is off is not named');
-  assert.match(texts[1] ?? '', /No run has counted yet\.$/);
+  assert.ok(!/NuGet|Windows temp/.test(texts[0] ?? ''), 'nor one that this timer never does');
+  assert.match(texts[0] ?? '', /In the first 7 days after its first run it still only counts/);
+  assert.match(texts[1] ?? '', /No timer run of the last 7 days has counted\.$/);
   assert.match(texts[2] ?? '', /could not be read\.$/);
+});
+
+critical('the way back to only counting says so, and never that the timer will clean', async () => {
+  const w = await World.open((world) => { world.values.set('dryRun', false); world.mine.add('dryRun'); });
+  assert.match(w.view().timerLine, /removes what[^]*In the first 7 days/);
+  await w.reset('dryRun');
+  assert.match(w.modals[0]?.detail ?? '', /will only count and remove nothing/);
+  assert.deepEqual([w.modals[0]?.confirm, w.writes], ['Reset', [['reset', 'dryRun']]]);
+});
+
+critical('a list keeps the members that this extension does not know, and what the daemon dropped with a write is said', async () => {
+  const w = await World.open((world) => { world.values.set('archive.agents', ['claude-code', 'codex', 'manual:mine']); });
+  const { control } = w.row('archive.agents');
+  assert.ok(control.kind === 'checks' && control.options.some(({ value, on }) => value === 'manual:mine' && on));
+  await w.set('archive.agents', 'claude-code,manual:mine');
+  assert.deepEqual([w.writes, w.modals], [[['set', 'archive.agents', 'claude-code,manual:mine']], []]);
+  w.ending = (args) => ({ ...w.written(args), stderr: Buffer.from('wsl-care: dropped from the user layer because they did not validate: mcpServers.programs.\n') }) as ProcessResult;
+  await w.set('auto.A6', 'false');
+  assert.deepEqual([w.view().noticeLevel, /The daemon says: dropped from the user layer/.test(w.view().notice)], ['warn', true]);
+});
+
+critical('a page that was closed during a write and opened again reads the settings', async () => {
+  const w = await World.open();
+  w.ending = async (args) => { w.controller.closed(); await w.controller.receive({ type: 'ready' }); return w.written(args); };
+  await w.set('auto.A6', 'false');
+  assert.deepEqual([w.view().editable, w.row('auto.A6').control], [true, { kind: 'switch', on: false }]);
 });
 
 critical('a value that breaks its rule, an unknown key and the archive folder start nothing', async () => {
   const w = await World.open();
-  for (const [key, value] of [['volumes.anonymousOlderThanDays', '9999'], ['volumes.anonymousOlderThanDays', '-1'], ['volumes.anonymousOlderThanDays', ''], ['auto.A4', 'yes'], ['processes.families', 'bash'], ['timer.periodHours', '1'], ['no.such', '1'], ['archive.baseFolder', '/mnt/v/a'], ['aiAgents.extra', '[]']] as const) {
+  for (const [key, value] of [['volumes.anonymousOlderThanDays', '9999'], ['volumes.anonymousOlderThanDays', '-1'], ['volumes.anonymousOlderThanDays', ''], ['auto.A4', 'yes'], ['processes.families', 'bash'], ['timer.periodHours', '1'], ['no.such', '1'], ['archive.baseFolder', '/mnt/v/a'], ['aiAgents.extra', '[]'], ['auto.A12', 'true'], ['auto.A23', 'false'], ['temp.olderThanDays', '9']] as const) {
     await w.set(key, value);
     assert.match(w.view().notice, /Nothing was saved\.$/, `${key}=${value}`);
   }
   assert.deepEqual([w.writes, w.modals], [[], []]);
+  w.mine.add('archive.baseFolder');
+  await w.controller.receive({ type: 'refresh' });
+  assert.deepEqual([w.row('archive.baseFolder').own, w.row('archive.baseFolder').folder], [false, true], 'only Stop archiving takes the folder away');
+  await w.reset('archive.baseFolder');
+  assert.deepEqual(w.writes, []);
   await w.controller.receive({ type: 'set', key: 'auto.A6', value: 'false', generation: w.view().generation, more: 1 });
   await w.set('auto.A5', 'true', w.view().generation - 1);
   assert.deepEqual([w.writes, w.modals], [[], []], 'nor a message of another shape, nor a change made on an older view');
@@ -198,7 +231,7 @@ critical('one change at a time: a second message starts nothing while a question
     for (let i = 0; i < 10; i += 1) { await Promise.resolve(); }
     assert.equal(w.view().editable, false);
     await w.set('auto.A6', 'false');
-    await w.controller.receive({ type: 'chooseArchiveFolder' });
+    await w.controller.receive({ type: 'chooseArchiveFolder', generation: w.view().generation });
     w.server = 'web-1';
     await w.controller.machineChanged();
     w.server = undefined;
@@ -237,7 +270,7 @@ critical('every cleanup has its sentence, every setting of the page is one that 
   assert.match(JSON.stringify(w.row('timer.periodHours').control), /Only an administrator/);
 });
 
-critical('the page: a number is sent once, a half-typed one is dropped with its view, and the focus stays on the setting', async () => {
+critical('the page: a number is sent only when it changed, and the focus stays on the setting', async () => {
   const w = await World.open();
   const root = new Element('MAIN');
   const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'settings.js'), 'utf8'), { settings: root });
@@ -246,19 +279,27 @@ critical('the page: a number is sent once, a half-typed one is dropped with its 
   show(w.view());
   const { generation } = w.view();
   const days = root.one('input[data-control="volumes.anonymousOlderThanDays"]');
+  const apply = root.one('button[data-apply="volumes.anonymousOlderThanDays"]');
   page.focus(days);
-  page.leave(days);
-  assert.deepEqual(sent(), [], 'an unchanged number is not sent');
-  page.type(days, '5');
   page.key(days, 'Enter');
-  page.leave(days);
+  assert.deepEqual([sent(), apply.hidden], [[], true], 'an unchanged number is not sent');
+  page.type(days, '5');
+  assert.equal(apply.hidden, false);
+  page.click(apply);
   assert.deepEqual(sent(), [{ type: 'set', key: 'volumes.anonymousOlderThanDays', value: '5', generation }]);
   show({ ...w.view(), editable: false });
   assert.ok(root.all('button[data-control]').every((b) => b.disabled));
   show(w.view());
   assert.equal(page.activeElement?.dataset.control, 'volumes.anonymousOlderThanDays');
+  assert.equal(root.one('input[data-control="volumes.anonymousOlderThanDays"]').value, '1', 'a new view shows the setting, not what was typed');
   page.click(root.one('button[data-timer="clean"]'));
   assert.deepEqual(sent().at(-1), { type: 'set', key: 'dryRun', value: 'false', generation });
+  w.values.set('dryRun', false);
+  w.mine.add('dryRun');
+  await w.controller.receive({ type: 'refresh' });
+  page.focus(root.one('button[data-timer="clean"]'));
+  show({ ...w.view(), generation });
+  assert.equal(page.activeElement?.dataset.timer, 'count', 'the pressed button is greyed now, so its neighbour has the focus');
   page.click(root.one('button[data-option="processes.families=node"]'));
   page.click(root.one('button[data-apply="processes.families"]'));
   assert.deepEqual(sent().at(-1), { type: 'set', key: 'processes.families', value: 'dotnet-build-servers,testhost,language-servers,node', generation });

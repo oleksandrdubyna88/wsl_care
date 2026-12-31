@@ -28,7 +28,7 @@ you confirm it. **Windows with WSL only**; the daemon is installed separately, i
 - **The Settings page** (the gear in the panel's title) — the settings of the chosen machine's `wsl-care` daemon, on one page:
   whether the timer only counts or cleans, then every cleanup, when to clean, when to warn, and all other settings with a search.
   Each shows where its value comes from, and your own can be reset. A change that lets more be removed is asked first. The settings
-  of a server are shown and not changed. **Settings of the extension** opens the table under *Settings* below in VS Code.
+  of a server are shown and not changed, and so are the few that only the Windows program uses. **Settings of the extension** opens the table under *Settings* below in VS Code.
 - **The Archive page** (**Open archive…** in *AI agents*, or *AI OS Care: Open the AI-session archive*) — what this
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is

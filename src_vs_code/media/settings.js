@@ -33,8 +33,8 @@
     return node;
   }
 
-  function send(key, value, generation) {
-    vscode.postMessage({ type: 'set', key: key, value: value, generation: typeof generation === 'number' ? generation : view.generation });
+  function send(key, value) {
+    vscode.postMessage({ type: 'set', key: key, value: value, generation: view.generation });
   }
 
   function labelled(node, row) {
@@ -49,20 +49,17 @@
     return [labelled(node, row)];
   }
 
-  /**
-   * A typed value is sent once: with Enter, or when the person leaves the field. A browser also tells a field that it is left when a
-   * new view replaces it, so the value goes with the generation of its OWN view, and the host drops a half-typed one.
-   */
+  /** A typed value, sent with Enter or with *Apply*. The button shows only while the field holds something else than the setting. */
   function field(row, value, type) {
     const node = labelled(element('input', '', { control: row.key }), row);
-    const generation = view.generation;
-    let sent = value;
     function commit() {
-      if (!node.disabled && node.value !== sent) {
-        sent = node.value;
-        send(row.key, node.value, generation);
+      if (!node.disabled && node.value !== value) {
+        send(row.key, node.value);
       }
     }
+    const apply = button('Apply', { apply: row.key }, view.editable, commit);
+    apply.hidden = true;
+    node.addEventListener('input', function () { apply.hidden = node.value === value; });
     node.setAttribute('type', type);
     node.value = value;
     node.disabled = !view.editable;
@@ -71,15 +68,14 @@
         commit();
       }
     });
-    return { node: node, commit: commit };
+    return { node: node, apply: apply };
   }
 
   function numberControl(row, control) {
     const input = field(row, control.value, 'number');
     input.node.setAttribute('min', control.min);
     input.node.setAttribute('max', control.max);
-    input.node.addEventListener('blur', input.commit);
-    return [input.node, element('span', ' ' + control.unit + ' (' + control.min + ' to ' + control.max + ')', { hint: '' })];
+    return [input.node, element('span', ' ' + control.unit + ' (' + control.min + ' to ' + control.max + ') ', { hint: '' }), input.apply];
   }
 
   function choiceControl(row, control) {
@@ -108,7 +104,7 @@
 
   function listControl(row, control) {
     const input = field(row, control.value, 'text');
-    return [input.node, button('Apply', { apply: row.key }, view.editable, input.commit)];
+    return [input.node, input.apply];
   }
 
   function noControl(row, control) {
@@ -119,7 +115,7 @@
 
   function controls(row) {
     const made = CONTROLS[row.control.kind](row, row.control);
-    return row.folder ? made.concat([button('Choose archive folder…', { folder: '' }, view.editable, function () { vscode.postMessage({ type: 'chooseArchiveFolder' }); })]) : made;
+    return row.folder ? made.concat([button('Choose archive folder…', { folder: '' }, view.editable, function () { vscode.postMessage({ type: 'chooseArchiveFolder', generation: view.generation }); })]) : made;
   }
 
   function reset(row) {
@@ -184,7 +180,7 @@
 
   function timer(row) {
     const warning = row.warning === '' ? [] : [element('p', row.warning, { warning: '' })];
-    return box('div', { 'timer-box': '' }, [element('strong', 'The timer: '), timerButton(row, 'Only count', 'count', 'true'), timerButton(row, 'Clean', 'clean', 'false')]
+    return box('div', { 'timer-box': '', row: row.key }, [element('strong', 'The timer: '), timerButton(row, 'Only count', 'count', 'true'), timerButton(row, 'Clean', 'clean', 'false')]
       .concat(origin(row), [element('p', view.timerLine, { hint: '' })], warning));
   }
 
@@ -200,7 +196,7 @@
       .concat(view.stops.map(function (stop) { return element('p', stop, { stop: '' }); })));
   }
 
-  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search'];
+  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension'];
 
   /** The selector of what has the focus, or ''. A render replaces every element, and the focus must stay where it was. */
   function focused() {
@@ -209,18 +205,40 @@
     return key === undefined ? '' : '[data-' + key + '="' + data[key] + '"]';
   }
 
-  let last = '';
+  /** The setting whose control it is: a reset is gone after the reset, and a chosen option is greyed. */
+  function settingOf(selector) {
+    return selector.startsWith('[data-timer=') ? view.timer.key : (/^\[data-(?:control|option|apply|reset)="([^"=]+)/.exec(selector) || ['', ''])[1];
+  }
+
+  let last = { selector: '', setting: '' };
+
+  function isFree(node) {
+    return node !== null && !node.disabled && !node.hidden;
+  }
+
+  /** The first control of the setting that can hold the focus. */
+  function firstOf(setting) {
+    const row = setting === '' ? null : root.querySelector('[data-row="' + setting + '"]');
+    const places = row === null ? [] : ['control', 'option', 'timer'].flatMap(function (kind) { return Array.from(row.querySelectorAll('[data-' + kind + ']')); });
+    return places.find(isFree) || null;
+  }
+
+  function placeOfFocus() {
+    const same = last.selector === '' ? null : root.querySelector(last.selector);
+    return isFree(same) || !view.editable ? same : firstOf(last.setting);
+  }
 
   /** While a change runs its control is greyed and holds no focus, so the last one that had it is remembered. */
   function restoreFocus() {
-    const node = last === '' ? null : root.querySelector(last);
-    if (node !== null) {
-      node.focus();
+    const node = placeOfFocus();
+    if (isFree(node)) {
+      node.focus({ preventScroll: true });
     }
   }
 
   function render(next) {
-    last = focused() || last;
+    const selector = focused();
+    last = selector === '' ? last : { selector: selector, setting: settingOf(selector) };
     view = next;
     const body = box('div', { part: 'body' }, [box('div', { part: 'jumps' }, view.parts.map(jump)), box('div', { part: 'settings' }, view.parts.map(section))]);
     root.replaceChildren(header(), box('div', {}, view.timer === undefined ? [] : [timer(view.timer)]), body);

@@ -30,7 +30,7 @@ export const CLEANING: readonly KeyText[] = texts([
   ['auto.A3', '.NET build servers', 'Stops build servers that do nothing.'],
   ['auto.A19', 'Idle MCP servers', 'Ends MCP servers that do nothing.'],
   ['auto.A21', 'Relays without a client', 'Ends relays whose Windows program is gone.'],
-  ['auto.A15', 'Disk trim', 'Gives the free blocks of the disk back to Windows.'],
+  ['auto.A15', 'Disk trim', 'Marks the free blocks of the disk, so that Windows can make its file smaller later.'],
   ['auto.A16', 'Clock correction', 'Sets the clock of WSL when it is wrong.'],
   ['auto.A1', 'Page cache', 'Drops cached files when there is little free memory.'],
   ['auto.A2', 'Memory compaction', 'Joins free memory when no large block is left.'],
@@ -45,7 +45,6 @@ export const LIMITS: readonly KeyText[] = texts([
   ['images.unusedOlderThanDays', 'Unused images: older than', 'days'],
   ['images.unusedMaxGb', 'Unused images: together above', 'GB'],
   ['buildCache.maxGb', 'Build cache: above', 'GB'],
-  ['buildCache.olderThanDays', 'Build cache: older than', 'days'],
   ['npm.maxCacheGb', 'npm cache: above', 'GB'],
   ['toolCaches.triggerGb', 'pnpm, uv and pip caches: above', 'GB'],
   ['aptCache.triggerMb', 'apt packages: above', 'MB'],
@@ -53,11 +52,12 @@ export const LIMITS: readonly KeyText[] = texts([
   ['journal.maxGb', 'Journal: above', 'GB'],
   ['editorServers.keepNewest', 'Editor servers: keep the newest', 'versions'],
   ['archive.olderThanDays', 'AI sessions: older than', 'days'],
-  ['temp.olderThanDays', 'Windows temp files: older than', 'days'],
-  ['processes.idleOlderThanHours', 'Dev processes: idle for', 'hours'],
+  ['processes.idleOlderThanHours', 'Dev processes: started more than', 'hours ago'],
+  ['buildServers.idleHours', '.NET build servers: started more than', 'hours ago'],
   ['buildServers.idleMinutes', '.NET build servers: idle for', 'minutes'],
   ['mcpWatchdog.idleMinutes', 'MCP servers: idle for', 'minutes'],
   ['thresholds.memAvailableActPercent', 'Page cache: free memory below', '%'],
+  ['thresholds.pageCacheActGib', 'Page cache: larger than', 'GiB'],
   ['idle.minutes', 'Heavy cleanups: the computer is idle for', 'minutes'],
 ]);
 
@@ -66,6 +66,8 @@ export const WARNINGS: readonly KeyText[] = texts([
   ['thresholds.swapWarnGb', 'Swap in use above', 'GB'],
   ['thresholds.swapFreeWarnGb', 'Free swap below', 'GB'],
   ['thresholds.cpuPressureWarnPercent', 'Programs wait for the CPU above', '%'],
+  ['thresholds.ioPressureWarnPercent', 'Programs wait for the disk above', '%'],
+  ['thresholds.pageCacheWarnGib', 'Page cache above', 'GiB'],
   ['thresholds.rootUsedWarnPercent', 'Disk used above', '%'],
   ['thresholds.buildOutputWarnGb', 'Build folders together above', 'GB'],
   ['disk.hostFreeWarnGib', 'Free space on the Windows system disk below', 'GiB'],
@@ -73,6 +75,7 @@ export const WARNINGS: readonly KeyText[] = texts([
   ['disk.wslcWarnGib', 'Disk of the WSL containers above', 'GiB'],
   ['thresholds.hostCommitWarnPercent', 'Windows memory in use above', '%'],
   ['aiAgents.warnGb', 'Memory of the AI agents above', 'GB'],
+  ['aiAgents.sessionWarnMb', 'Memory of one AI session above', 'MB'],
 ]);
 
 const LABELS: ReadonlyMap<string, string> = new Map([...CLEANING, ...LIMITS, ...WARNINGS].map(({ key, label }) => [key, label]));

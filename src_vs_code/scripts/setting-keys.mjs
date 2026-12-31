@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Writes src/settingsPage/settingKeys.json: the part of contracts/config-keys.json that the Settings page needs. The keys that only
- * an administrator sets are there by name alone, and a key that no daemon code reads is left out.
+ * an administrator sets, and the keys that no daemon code reads, are there by name alone.
  *
  *   node scripts/setting-keys.mjs           writes the file
  *   node scripts/setting-keys.mjs --check   fails when the file does not follow the contract
