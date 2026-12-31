@@ -9,9 +9,11 @@ using WslCare.Core.Collect;
 using WslCare.Core.Collectors;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
+using WslCare.Core.Hosting;
 using WslCare.Core.Json;
 using WslCare.Core.Processes.Policy;
 using WslCare.Core.Records;
+using WslCare.Core.Status;
 using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Actions;
@@ -404,26 +406,31 @@ public sealed class ActionEngineTests : IDisposable
 
     // Retro gate over PR #7 (plan round, accepted): with no single target user the user layer is not read, so a switch the
     // person turned OFF there is invisible to root — and the timer ran machine-scoped cleanups on the defaults anyway.
-    [Fact]
+    // On a server (#255) nobody's own layer speaks for the machine, so the machine layer decides about the machine's own cleanups.
+    [Theory]
     [Critical]
-    public async Task While_the_user_layer_is_not_read_the_timer_runs_no_action_and_a_button_still_does()
+    [InlineData("6.18.33.2-microsoft-standard-WSL2", "A4:skipped A10:skipped A8:skipped", "A4,A10,A8")]
+    [InlineData("6.8.0-88-generic", "A4:skipped A10:ran A8:skipped", "A8")]
+    public async Task While_the_user_layer_is_not_read_the_timer_runs_at_most_the_cleanups_of_a_server_itself_and_a_button_still_does(string kernel, string expected, string left)
     {
+        _sandbox.Write("/proc/sys/kernel/osrelease", kernel + "\n");
         _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\nuser:x:1001:1001::/home/user:/bin/bash\n");
-        _sandbox.Write("/etc/wsl-care/config.json", """{ "dryRun": false }""");
+        _sandbox.Write("/etc/wsl-care/config.json", """{ "dryRun": false, "auto": { "A4": false } }""");
         Directory.CreateDirectory(_sandbox.Paths.StateDirectory);
         File.WriteAllText(DryRunWindow.File(_sandbox.Paths), $$"""{ "schemaVersion": 1, "at": "{{FixedTimeProvider.DefaultNow.AddDays(-30):O}}" }""");
         var skipped = new UserLayerTrust(0, ForRoot: true, string.Empty, "the user layer is not read: no single target user (two login accounts)");
         EngineContext Skipping(params ICleanupAction[] actions) => Context(actions) with { Loaded = ConfigLoader.Load(_sandbox.Paths, _sandbox.Files, skipped) };
 
-        var timer = await new ActionEngine(Skipping(Action("A4"), Action("A10"), Action("A8"), Action("A11"))).ExecuteAsync(Run(RunTrigger.Timer, "A4", "A10", "A8", "A11"), CancellationToken.None);
-        var timerJournal = _journal.ToList();
+        var ofAUser = new ScriptedAction("A8", _journal) { Scope = CommandScope.User };
+        var timer = await new ActionEngine(Skipping(Action("A4"), Action("A10"), ofAUser)).ExecuteAsync(Run(RunTrigger.Timer, "A4", "A10", "A8"), CancellationToken.None);
         _clock.Advance(TimeSpan.FromSeconds(1));
         var button = await new ActionEngine(Skipping(Action("A10"))).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
 
-        Statuses(timer).Should().OnlyContain(s => s.EndsWith(":skipped", StringComparison.Ordinal), "any auto switch may be off in a user layer root cannot read")
-            .And.HaveCount(4, "machine-scoped (A4, A10) and user-scoped (A8, A11) alike");
-        Done(timer).Detail.Actions.Should().OnlyContain(a => a.Reason.Contains("user layer is not read"));
-        timerJournal.Should().BeEmpty("the timer neither previewed nor ran any action");
+        Statuses(timer).Should().BeEquivalentTo(expected.Split(' '));
+        TimerSkips.From(_sandbox.Paths, _sandbox.Files, new ActionRegistry([Action("A4"), Action("A10"), ofAUser]))!.Actions.Should().BeEquivalentTo(left.Split(','));
         Statuses(button).Should().Equal("A10:ran");
+        ActionRegistry.Product.Find(ActionId.Find("A11")!)!.RunsWithoutTargetUser(HostKind.Linux).Should().BeFalse("it ends the target user's processes");
+        _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\n");
+        TimerSkips.From(_sandbox.Paths, _sandbox.Files, new ActionRegistry([ofAUser])).Should().BeNull("one account is the target user");
     }
 }

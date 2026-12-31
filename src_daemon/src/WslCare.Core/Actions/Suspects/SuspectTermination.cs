@@ -47,6 +47,8 @@ public sealed class SuspectTermination : ICleanupAction
 
     public CommandScope Scope => CommandScope.Machine;
 
+    public bool NeedsTargetUser => true;
+
     public IdleRule Idle => IdleRule.Never;
 
     public IReadOnlyList<HostSide> Sides { get; } = [HostSide.Wsl];

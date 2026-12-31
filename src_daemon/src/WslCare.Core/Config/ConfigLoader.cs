@@ -59,7 +59,7 @@ public static class ConfigLoader
 
     /// <summary>The three layers — or, when <paramref name="trust"/> names why the user layer is skipped (root with an ambiguous
     /// target user), the embedded defaults and the machine layer only. That is not an error: a button's machine-scoped actions still
-    /// run, every user-scoped one is refused by the engine's target-user gate (plan §15c #2, gate finding #2), and the TIMER runs no
+    /// run, every user-scoped one is refused by the engine's target-user gate (plan §15c #2, gate finding #2), and in WSL the TIMER runs no
     /// action at all (retro gate over PR #7 — a switch turned off in the unread layer must not be overridden by a default).</summary>
     public static ConfigLoadResult Load(IHostPaths paths, IFileSystem files, UserLayerTrust trust)
     {
