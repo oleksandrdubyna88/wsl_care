@@ -74,6 +74,7 @@ public sealed class ServerChecksTests : IDisposable
     [Critical]
     public void Old_versions_warn_with_their_folder_and_a_folder_that_was_not_read_is_never_fine()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the folders are those of a Linux home, and only the Linux daemon lists them");
         var paths = (LinuxHostPaths)_sandbox.Paths;
         var home = Path.GetRelativePath(_sandbox.Root.Path, paths.Home);
         void Versions(string folder, int count) => Enumerable.Range(0, count).ToList().ForEach(i => _sandbox.Root.File(Path.Combine(home, folder, folder.Contains("claude") ? $"1.{i}" : $"1.{i}/bin"), string.Empty));
