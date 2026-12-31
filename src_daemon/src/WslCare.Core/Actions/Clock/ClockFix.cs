@@ -59,7 +59,7 @@ public sealed class ClockFix : ICleanupAction
 
     public static readonly CommandTemplate ChronyMakestep = new("chronyc-makestep", CommandScope.Machine, "chronyc", [new ArgPart.Literal("makestep")], ConfigKeys.Clock.StepTimeoutSeconds, ConfigKeys.Commands.OutputCapBytes);
 
-    private const string NoWindowsClock = "this machine has no Windows clock to follow: its own time service keeps the clock";
+    private const string NoWindowsClock = "the clock fix is for a WSL distro: this machine is not one";
 
     public ActionId Id { get; } = ActionId.Find("A16")!;
 
