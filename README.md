@@ -924,10 +924,13 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   distribution is validated first (the setting's pattern, then `wsl.exe --list`); a modal shows the exact command and
   what the distribution needs (systemd, Ubuntu 24.04 / glibc 2.39, `gh` 2.56.0 or newer, `sudo`); on confirmation a
   terminal opens in that distribution, in your home folder, with the command TYPED, never run — `curl -fsSL
-  https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/refs/tags/daemon-v0.1.2/install.sh | sudo sh -s -- --version 0.1.2`,
-  pinned to `INSTALL_DAEMON` (0.1.2 — 0.1.0's act unit carries the CollectMode defect), a value of its own never below the
+  https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/refs/tags/daemon-v0.6.0/install.sh | sudo sh -s -- --version 0.6.0 --distro-name "$WSL_DISTRO_NAME"`,
+  pinned to `INSTALL_DAEMON` (the newest release that `POST_DEPLOY.md` records as verified), a value of its own never below the
   minimum the extension renders (`MIN_DAEMON_FOR_RENDER`) nor the one it acts with (`MIN_DAEMON_FOR_ACTIONS`, since
   E6.S2; both 0.1.0), never `--skip-attestation`.
+- **Reminders.** When the installed daemon is older than `INSTALL_DAEMON`, the panel says so and shows *Update daemon* (the
+  same command, typed, never run), the status bar adds "update daemon", and one notification comes for each pair of versions.
+  When the timer's newest run of the last week was a dry run, the panel says that nothing is cleaned and how much would be freed.
 - **The package** is ONE `win32-x64` `.vsix` (`npm run package` is `vsce package --target win32-x64`, named
   `ai-os-care-win32-x64-<version>.vsix`; E7.S5a — Linux, macOS and Windows on Arm keep the last universal release on
   the Marketplace, 0.5.0 or earlier) holding exactly `vsix-files.txt` (`.vscodeignore` is an allowlist), the bundled Windows daemon

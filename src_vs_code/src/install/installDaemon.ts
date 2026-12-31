@@ -56,7 +56,7 @@ export const CONFIRM_LABEL = 'Open a terminal and type it';
  * reported, taken as it is (anything not starting with `-`, §15h #4); it reaches VS Code's modal as text, never a shell. */
 export function installPrompt(distro: string): InstallPrompt {
   return {
-    message: `Install the wsl-care daemon ${INSTALL_VERSION} in "${distro}"?`,
+    message: `Install or update to the wsl-care daemon ${INSTALL_VERSION} in "${distro}"?`,
     detail: [
       `A terminal opens in "${distro}" with this command TYPED, not run. Read it, then press Enter to run it:`,
       '',

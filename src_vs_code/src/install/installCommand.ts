@@ -9,8 +9,7 @@ import { INSTALL_DAEMON } from '../client/handshake';
  *
  * <p>What is fixed, and why:</p>
  * <ul>
- *   <li>the version is the compiled `INSTALL_DAEMON` — the release a new install gets (0.1.2 since #37, 2026-10-06:
- *       0.1.0's act unit is defective), never below the minimum this extension renders (`MIN_DAEMON_FOR_RENDER`) nor the
+ *   <li>the version is the compiled `INSTALL_DAEMON` — the release a new install and an update get, never below the minimum this extension renders (`MIN_DAEMON_FOR_RENDER`) nor the
  *       one it acts with (`MIN_DAEMON_FOR_ACTIONS`, plan §15j M5) — checked against a strict `x.y.z` pattern when the
  *       module loads; a constant outside it is a defect, refused loudly, never typed;</li>
  *   <li>the script is fetched from the TAG `daemon-v&lt;MIN&gt;`, not from `main`, so the installer is the one released
@@ -19,6 +18,8 @@ import { INSTALL_DAEMON } from '../client/handshake';
  *       answers that form — observed 2026-10-04: 200 for an existing tag of cli/cli, 404 for a missing one);</li>
  *   <li>never `--skip-attestation`: the installer verifies the archive's build-provenance attestation (plan §15e A1–A3),
  *       which is why `gh` 2.56.0 or newer is a prerequisite;</li>
+ *   <li>`--distro-name "$WSL_DISTRO_NAME"`: WSL sets the variable in the terminal's shell, which expands it — the timer's
+ *       runs do not have it, and without the name the daemon can not find the distribution's disk file on Windows;</li>
  *   <li>no value from the page, a setting or the daemon reaches the text — it takes no argument at all.</li>
  * </ul>
  */
@@ -40,7 +41,7 @@ function pinnedVersion(version: string): string {
 export const INSTALL_VERSION = pinnedVersion(INSTALL_DAEMON);
 
 /** The command typed into the terminal, verbatim. */
-export const INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/${REPOSITORY}/refs/tags/daemon-v${INSTALL_VERSION}/install.sh | sudo sh -s -- --version ${INSTALL_VERSION}`;
+export const INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/${REPOSITORY}/refs/tags/daemon-v${INSTALL_VERSION}/install.sh | sudo sh -s -- --version ${INSTALL_VERSION} --distro-name "$WSL_DISTRO_NAME"`;
 
 /**
  * What the distribution must have, shown as TEXT in the modal. Nothing here is probed: `gh --version` and the like are
