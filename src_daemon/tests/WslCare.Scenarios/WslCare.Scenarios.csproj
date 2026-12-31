@@ -28,7 +28,6 @@
     <!-- Paths the build resolved, read back by the tests instead of walking up from the test binary
          (a guess that breaks in a relocated build): the flow catalogue the derived register checks,
          and the daemon's version file the version flow compares against. -->
-    <AssemblyMetadata Include="WslCare.ModuleTests" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\research\module_tests.md'))" />
     <AssemblyMetadata Include="WslCare.VersionFile" Value="$(WslCareVersionFile)" />
     <!-- E4.S1: the installer and what it ships — run and read where they live, never copied, so a test
          always exercises the files a release packs. -->

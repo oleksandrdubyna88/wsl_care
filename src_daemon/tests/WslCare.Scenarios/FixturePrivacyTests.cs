@@ -38,7 +38,7 @@ public sealed class FixturePrivacyTests
         var files = FixturePrivacy.RepositoryTextFiles(ReleaseFiles.Root);
         var findings = FixturePrivacy.RepositoryFindings(ReleaseFiles.Root, FixturePrivacy.MachineNameCandidates());
 
-        files.Should().Contain(f => f.Path == "README.md").And.Contain(f => f.Path == "todo/PLAN_wsl_care_daemon.md")
+        files.Should().Contain(f => f.Path == "README.md").And.Contain(f => f.Path == "ARCHITECTURE.md")
             .And.Contain(f => f.Path == ".github/workflows/release-extension.yml").And.Contain(f => f.Path == "src_vs_code/src/extension.ts")
             .And.Contain(f => f.Path == "contracts/golden/head/status.json", "the walk reaches every kind of tracked text file");
         findings.Should().BeEmpty("no tracked text file of this public repository may carry a person — {0} finding(s), by file and rule:\n{1}",

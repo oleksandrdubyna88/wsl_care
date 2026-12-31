@@ -5,9 +5,8 @@
 **wsl_care** keeps one developer workstation from degrading over the working day: a C# Native-AOT
 daemon/CLI (`src_daemon/`) run on a schedule inside WSL Ubuntu (systemd timer) and on the Windows host
 (Task Scheduler), and a VS Code extension (`src_vs_code/`) that shows its state, its logs and its help
-and runs cleanups on demand. New tasks are GitHub issues (AGENTS.md); the earlier plans
-are in `todo/` (start at `todo/PLAN_wsl_care_daemon.md`), the measurements that motivated them in `research/`, and the
-architecture in `research/architecture.md` with its `architecture-*.md` parts.
+and runs cleanups on demand. Tasks are GitHub issues (AGENTS.md). How the
+system is built, its invariants and the measured facts it rests on are in `ARCHITECTURE.md`.
 
 ## Commands (as the code lands)
 
@@ -20,14 +19,14 @@ cd src_vs_code && npm ci && npm test
 ## Non-negotiables
 
 - **It changes a person's machine.** Every cleanup has a preview, a measured result, a run record, and
-  a switch; the *never* lists in the plans are tested, not trusted. Nothing under an AI agent's folder
+  a switch; the *never* lists are tested, not trusted. Nothing under an AI agent's folder
   is ever deleted (the archive MOVES, verified by hash); nothing under `%TEMP%\claude\` is cleaned.
 - **`git worktree prune` is never run from WSL** — it unregisters every worktree created from Windows.
 - **The daemon runs unattended**, so every wait has a
   ceiling, every child process is killed with its tree on timeout, one failed action never ends a run,
   and a run that dies leaves a state the next one sweeps.
 - **Measured before recommended.** A threshold or a setting the extension advises carries the
-  measurement it came from (`research/`), and a claim about this machine is re-measured, not
+  measurement it came from (`ARCHITECTURE.md` or the issue), and a claim about this machine is re-measured, not
   remembered.
 - **Every extension action has a button in the panel UI** (owner, 2026-10-09). A command-palette
   entry may duplicate a button; it is never the only way. Where each contributed command's button
