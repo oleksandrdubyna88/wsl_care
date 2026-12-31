@@ -36,7 +36,7 @@ critical('a folder walk that was cut shows a lower bound, and the worktrees name
     { id: 'user-cache', path: '/c', size: size(1e9), complete: true, growthSincePrevious: size(1e9) },
   ];
   const view = buildPanelView(snapshot({ ...goldenOutcomes(), status: answered('status', setAt(headBody('status'), 'folders.folders', rows)) }));
-  assert.deepEqual(rowOf(view, 'folders.sizes').items.map((item) => item[2]), ['at least 5.0 GB (build output 2.0 GB)', '1.0 GB']);
+  assert.deepEqual(rowOf(view, 'folders.sizes').items.map((item) => item[2]), ['at least 5.0 GB (build output at least 2.0 GB)', '1.0 GB']);
 });
 
 critical('an unavailable PARENT reads "unavailable — <its reason>" on every row under it, never "update the daemon"', () => {

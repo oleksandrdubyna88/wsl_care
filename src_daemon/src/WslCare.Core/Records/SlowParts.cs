@@ -57,10 +57,14 @@ public sealed record FolderSize(string Id, string Path, long Bytes, long Files, 
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Measured => string.IsNullOrEmpty(Unavailable);
 
-    /// <summary><c>git-worktrees</c> only: the part of <see cref="Bytes"/> in <c>bin</c> and <c>obj</c> folders. Absent on a line written before
-    /// it, whose <c>git-build-output</c> held this part (#219).</summary>
+    /// <summary><c>git-worktrees</c> only: the part of <see cref="Bytes"/> in <c>bin</c> and <c>obj</c> folders.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? BuildBytes { get; init; }
+
+    /// <summary><c>git-build-output</c> only: the walk did not enter the worktrees folder, which has a row of its own (#219). Absent on a line
+    /// written before that, whose size holds the worktrees' part.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? WithoutWorktrees { get; init; }
 
     /// <summary>There is no such folder: nothing is left to measure, so the answer is complete without a size.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

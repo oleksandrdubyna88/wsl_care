@@ -74,13 +74,13 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         ];
     }
 
-    /// <summary>All build output below <c>~/git</c>: its own row, and the part in the worktrees' row. A lower bound when either walk was cut
-    /// or the worktrees could not be read.</summary>
+    /// <summary>All build output below <c>~/git</c>: its own row, and the worktrees' part when that row does not hold it. A lower bound when
+    /// either walk was cut or the worktrees could not be read.</summary>
     public static Reading<FolderSize> AllBuildOutput(FolderSizesSample sample) => (sample.Find(BuildOutput), sample.Find(Worktrees)) switch
     {
         (null, _) => Reading.Missing<FolderSize>("the newest folder sample has no build output"),
-        ({ Measured: true } own, { Measured: true, BuildBytes: { } bytes } worktrees) => Reading.Of(own with { Bytes = own.Bytes + bytes, Complete = own.Complete && worktrees.Complete }),
-        ({ Measured: true } own, { Measured: false, DoesNotExist: false }) => Reading.Of(own with { Complete = false }),
+        ({ Measured: true, WithoutWorktrees: true } own, { DoesNotExist: false } worktrees) =>
+            Reading.Of(own with { Bytes = own.Bytes + (worktrees.BuildBytes ?? 0), Complete = own.Complete && worktrees.Complete }),
         ({ } own, _) => Reading.Of(own),
     };
 
@@ -128,7 +128,11 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
 
     private static FolderSize Sized(FolderTarget target, TreeMeasure measure) => measure switch
     {
-        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty) { BuildBytes = target.WithBuildOutput ? m.Tallied : null },
+        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty) 
+        {
+            BuildBytes = target.WithBuildOutput ? m.Tallied : null,
+            WithoutWorktrees = target.Except.Length > 0 ? true : null,
+        },
         TreeMeasure.Missing => new FolderSize(target.Id, target.Path, 0, 0, true, $"{target.Path} does not exist"),
         TreeMeasure.Unreadable u => new FolderSize(target.Id, target.Path, 0, 0, false, u.Reason),
         _ => throw new System.Diagnostics.UnreachableException("TreeMeasure is a closed set"),

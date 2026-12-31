@@ -75,9 +75,10 @@ function disk(value: unknown): Rendered {
 
 /** A walk that was cut at its limit knows only a lower bound; the worktrees' row names its part of build output. */
 function folderSize(folder: Json): string {
-  const size = `${folder.complete === false ? 'at least ' : ''}${sized(folder.size, gb)}`;
+  const least = folder.complete === false ? 'at least ' : '';
+  const size = `${least}${sized(folder.size, gb)}`;
 
-  return folder.buildOutput === undefined ? size : `${size} (build output ${sized(folder.buildOutput, gb)})`;
+  return folder.buildOutput === undefined ? size : `${size} (build output ${least}${sized(folder.buildOutput, gb)})`;
 }
 
 function folders(value: unknown): Rendered {
