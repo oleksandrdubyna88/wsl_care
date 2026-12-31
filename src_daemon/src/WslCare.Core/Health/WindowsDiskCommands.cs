@@ -38,6 +38,13 @@ public static class WindowsDiskCommands
     public const string DistrosErrorTag = "distros.error=";
     public const string DockerTag = "docker=";
     public const string DockerErrorTag = "docker.error=";
+    public const string WslcDiskTag = "wslc.disk=";
+
+    /// <summary>How many container disks were printed: the section's own end, so none and "not read" are two answers.</summary>
+    public const string WslcDisksTag = "wslc.disks=";
+    public const string WslcDisksErrorTag = "wslc.disks.error=";
+    public const string WslcVmsTag = "wslc.vms=";
+    public const string WslcVmsErrorTag = "wslc.vms.error=";
     public const string VolumeTag = "volume=";
     public const string VolumesErrorTag = "volumes.error=";
     public const string DiskTag = "disk=";
@@ -132,7 +139,7 @@ public static class WindowsDiskCommands
         var groups = Math.Clamp(groupsMax, ConfigKeys.Disk.EventGroupsMax.Min, ConfigKeys.Disk.EventGroupsMax.Max).ToString(CultureInfo.InvariantCulture);
         var days = Math.Clamp(sinceDays, ConfigKeys.Disk.EventsSinceDays.Min, ConfigKeys.Disk.EventsSinceDays.Max).ToString(CultureInfo.InvariantCulture);
         var max = Math.Clamp(maxRead, ConfigKeys.Disk.EventsMaxRead.Min, ConfigKeys.Disk.EventsMaxRead.Max).ToString(CultureInfo.InvariantCulture);
-        return string.Join("; ", [Prelude, Distros, Docker, Volumes, Disks, Reliability, .. Events(days, max, groups), Commit, Compression, Identity, Machine, Adapters, Print]);
+        return string.Join("; ", [Prelude, Distros, Docker, WslcDisks, WslcVms, Volumes, Disks, Reliability, .. Events(days, max, groups), Commit, Compression, Identity, Machine, Adapters, Print]);
     }
 
     private static int Clamped(ConfigKey.IntKey key) => (int)Math.Clamp(Tuning.Current.Int(key), key.Min, key.Max);
@@ -170,6 +177,15 @@ public static class WindowsDiskCommands
     /// <summary>Docker Desktop's data disk at its default path — it is no registered distro, so Lxss does not list it (D10).</summary>
     private static readonly string Docker =
         $$"""try { $o.Add('{{DockerTag}}'+(V ([IO.Path]::Combine([string]$env:LOCALAPPDATA,'Docker\wsl\disk\docker_data.vhdx')))) } catch { $o.Add('{{DockerErrorTag}}'+$_.Exception.GetType().Name) }""";
+
+    /// <summary>The disk of each WSL containers session (#272), found as a FILE: <c>wslc.exe</c> itself is never started, because a
+    /// question to it can start a virtual machine of several GB. The folder is judged by the file helper before it is listed.</summary>
+    private static readonly string WslcDisks =
+        $$"""try { $s=[IO.Path]::Combine([string]$env:LOCALAPPDATA,'wslc\sessions'); $n=0; if((V $s).StartsWith('{{NotLocalMark}}')){ throw [IO.IOException]::new('{{NotLocalMark}}') }; if([IO.Directory]::Exists($s)){ foreach($p in [IO.Directory]::GetDirectories($s)){ foreach($f in [IO.Directory]::GetFiles($p,'storage.vhdx')){ $o.Add('{{WslcDiskTag}}'+(V $f)+'|'+[IO.Path]::GetFileName($p)); $n++ } } }; $o.Add('{{WslcDisksTag}}'+$n) } catch { $o.Add('{{WslcDisksErrorTag}}'+$_.Exception.GetType().Name) }""";
+
+    /// <summary>The virtual machines of WSL containers that run now, and the memory they hold: <c>count|bytes</c>.</summary>
+    private static readonly string WslcVms =
+        $$"""try { $w=@(Get-Process | Where-Object { $_.ProcessName -like 'vmmemwslc*' }); $b=[long]0; foreach($q in $w){ $b+=$q.WorkingSet64 }; $o.Add('{{WslcVmsTag}}'+$w.Count+'|'+$b) } catch { $o.Add('{{WslcVmsErrorTag}}'+$_.Exception.GetType().Name) }""";
 
     /// <summary>Each lettered volume: letter, disk number (<c>Get-Partition</c>; empty when it has none), filesystem, size, free,
     /// label LAST.</summary>

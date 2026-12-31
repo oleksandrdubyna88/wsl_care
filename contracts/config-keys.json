@@ -2725,6 +2725,19 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "disk.wslcWarnGib",
+      "shape": "int",
+      "min": 0,
+      "max": 10240,
+      "default": 200,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "disk.growthMinHours",
       "shape": "int",
       "min": 1,

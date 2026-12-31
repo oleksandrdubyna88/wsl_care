@@ -412,7 +412,7 @@ file); `dockerDf` — Docker's data disk, by the `docker system df` the run alre
 filesystem); `none` — another distro, whose filesystem is not mounted here. This distro is found by its NAME, never by size: a
 root `collect` started through `wsl.exe` (the panel's *Run full check now*) carries `WSL_DISTRO_NAME` and records it in
 `/var/lib/wsl-care/distro-name.json`; the timer's run, a systemd unit without that variable, reads it back. Until the name is
-recorded no distro is mapped, and the reason says how it becomes known. Four verdicts (only a CRITICAL `disk.volumeFree` marks the status bar, below; the other three never colour it):
+recorded no distro is mapped, and the reason says how it becomes known. Five verdicts (only a CRITICAL `disk.volumeFree` marks the status bar, below; the other four never colour it):
 - `disk.vhdxGap` warns when a mapped file is more than `disk.vhdxGapWarnGib` (1–1024, 20) GiB larger than its guest uses. Its
   value reads "file − guest = gap"; a distro file that is not sparse gets the advice, as TEXT, of compaction with WSL stopped (`wsl --shutdown`, then `Optimize-VHD` or `diskpart compact vdisk`, as an administrator — wsl-care never compacts) and the warning that sparse VHD is NOT advised (WSL disabled it after data-corruption reports, and a sparse VHDX cannot be compacted).
 - `disk.vhdxGrowth` warns when a file grows faster than `disk.vhdxGrowthWarnGibPerDay` (1–1024, 10) GiB a day. Growth is the
@@ -422,6 +422,10 @@ recorded no distro is mapped, and the reason says how it becomes known. Four ver
 - `disk.hostFree` warns when a volume that holds virtual disks has less free than `disk.hostFreeWarnGib` (1–10240, 100) GiB, or
   less than the KNOWN possible growth of its files. While the possible growth of any file on it is unknown it is `unknown`, never
   `ok`: the value still shows the free space, and the reason counts the files whose growth is not known.
+- `disk.wslc` (#272) warns when the disk file of a WSL containers session (`wslc`, containers without Docker) has
+  `disk.wslcWarnGib` (0–10240, 200; 0 = never) GiB or more. Its value names every session's file and the memory of the container
+  machine. The daemon finds the files on the Windows drive and never starts `wslc.exe`, because a question to it can start a virtual
+  machine of several GB; so how full the disk is inside is not known here. Nothing is ever removed from it.
 - `disk.volumeFree` (E19.S1) judges EVERY lettered Windows volume — not only the ones that hold virtual disks — from the same Windows
   disk sample, so D: running out of room is seen even when no VHDX lives there. Per volume it is an OR, critical first: **critical**
   when less than `disk.volumeFreeCriticalGib` (1–10240, 10) GiB is free or less than `disk.volumeFreeCriticalPercent` (1–90, 3) %,

@@ -165,6 +165,7 @@ public static class ThresholdRules
         Discard(inputs.Health),
         .. DiskRules.Evaluate(inputs.Disk, config),
         VolumeFreeRules.From(inputs.Health, config).Verdict,
+        WslcVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Map(f => f.Wslc), config),
         BuildOutputVerdict.Evaluate(inputs.BuildOutput, config),
         TempEntriesVerdict.Evaluate(inputs.Health.Temp, config),
         .. HostRules.FullRunVerdicts(HostMemoryFacts.FromWindowsDisk(inputs.Health.WindowsDisk, inputs.Health.WslConfig), config),

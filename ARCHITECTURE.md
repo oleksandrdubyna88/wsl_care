@@ -359,6 +359,7 @@ before you change a rule that depends on one of them.
 | Text of `wsl.exe --list` | UTF-16LE; UTF-8 with `WSL_UTF8=1` | 2026-10-03 | `wsl/` decides from the bytes |
 | `wsl.exe -- <cmd>` expands `$`; `--exec` does not | — | 2026-10-03 | always `--exec` |
 | Virtual disk file larger than its content | 43.7 GiB | 2026-10-10 | `disk.vhdxGapWarnGib` 20 |
+| Disk file of WSL containers that no check named | 930 GiB | 2026-12-31 | `disk.wslcWarnGib` 200 |
 | Windows commit charge / compressed memory, busy day | 68.8 % / 6.0 GiB | 2026-10-12 | `hostCommitWarnPercent` 80, `hostCompressionWarnGb` 8 |
 | Entries in one Windows `%TEMP%` | 165 579; 138 790 folders older than 7 days | 2026-10-11 | A23 limits, `temp.*` |
 | A file that is open can still be deleted on Windows | yes, with share-delete | 2026-10-11 | A23 uses age and names, not "locked" |

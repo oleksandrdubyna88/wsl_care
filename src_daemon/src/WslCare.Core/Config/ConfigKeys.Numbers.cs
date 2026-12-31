@@ -133,6 +133,7 @@ public static partial class ConfigKeys
         Disk.VhdxGapWarnGib,
         Disk.VhdxGrowthWarnGibPerDay,
         Disk.HostFreeWarnGib,
+        Disk.WslcWarnGib,
         Disk.GrowthMinHours,
         Disk.VolumeFreeWarnGib,
         Disk.VolumeFreeCriticalGib,

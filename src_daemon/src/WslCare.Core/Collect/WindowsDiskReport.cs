@@ -51,6 +51,10 @@ public sealed record DisplayAdaptersReport(bool Available, string? Reason, IRead
 /// from the system drive (the MSI pwsh as the drive's mount names it), else the bare program — and the sentence the choice rested on.</summary>
 public sealed record InteropEngineReport(string Program, string Reason);
 
+/// <summary>What WSL containers hold on the Windows side (#272).</summary>
+/// <param name="RunningMachines">The virtual machines that ran when the script looked; 0 = none, not "not read".</param>
+public sealed record WslcReport(VirtualDisksReport Disks, CountFigure RunningMachines, ByteFigure MachineMemory);
+
 /// <summary>The Windows disk facts one full run read through the second fixed script (E15.S1).</summary>
 /// <param name="ElapsedSeconds">How long the script ran — present only for an answer that was read.</param>
 /// <param name="MalformedLines">Lines the parser counted and skipped.</param>
@@ -76,6 +80,10 @@ public sealed record WindowsDiskReport(
     /// before the story.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public InteropEngineReport? Engine { get; init; }
+
+    /// <summary>WSL containers; absent on a detail written before #272 and when the whole sample was not read.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public WslcReport? Wslc { get; init; }
 }
 
 /// <summary>The domain sample turned into its wire shape — the one place it becomes available + value or reason.</summary>
@@ -94,7 +102,7 @@ public static class WindowsDiskReports
         return sample.Facts is Reading<WindowsDiskFacts>.Available { Value: var f }
             ? new(true, null, sample.SampledAt, elapsed, f.MalformedLines, Disks(f.Distros), Docker(f.DockerDataDisk), Volumes(f.Volumes), Physical(f.PhysicalDisks),
                 Reliability(f.Reliability), Events(f.Events), StatusReports.Bytes(f.CommitBytes), StatusReports.Bytes(f.CommitLimitBytes), StatusReports.Bytes(f.CompressionBytes),
-                Identity(f.Identity), Adapters(f.Adapters))
+                Identity(f.Identity), Adapters(f.Adapters)) { Wslc = Wslc(f.Wslc) }
             : new(false, sample.Facts.ReasonOrEmpty, sample.SampledAt, elapsed, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
@@ -103,6 +111,9 @@ public static class WindowsDiskReports
 
     private static VirtualDisksReport Disks(Reading<IReadOnlyList<WindowsVirtualDisk>> disks) =>
         disks is Reading<IReadOnlyList<WindowsVirtualDisk>>.Available { Value: var list } ? new(true, null, [.. list.Select(Disk)]) : new(false, disks.ReasonOrEmpty, null);
+
+    private static WslcReport Wslc(WslcFacts facts) =>
+        new(Disks(facts.Disks), Count(facts.Machines.Map(m => m.Count)), StatusReports.Bytes(facts.Machines.Map(m => m.WorkingSetBytes)));
 
     private static DockerDataDiskReport Docker(Reading<WindowsVirtualDisk> disk) =>
         disk is Reading<WindowsVirtualDisk>.Available { Value: var d } ? new(true, null, Disk(d)) : new(false, disk.ReasonOrEmpty, null);

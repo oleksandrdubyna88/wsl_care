@@ -53,6 +53,13 @@ public sealed record DisplayAdapter(Reading<int> ProblemCode, string PnpDeviceId
 /// plan round).</param>
 public sealed record WindowsIdentity(Reading<string> Edition, Reading<string> DisplayVersion, Reading<string> Build, Reading<DateTimeOffset> InstalledAt, Reading<string> MachineGuid, Reading<string> Account);
 
+/// <summary>The virtual machines of WSL containers that ran when the script looked.</summary>
+public sealed record WslcMachines(int Count, long WorkingSetBytes);
+
+/// <summary>What WSL containers (<c>wslc</c>) hold on the Windows side (#272).</summary>
+/// <param name="Disks">Each session's disk file, named by its session; empty when there is no session.</param>
+public sealed record WslcFacts(Reading<IReadOnlyList<WindowsVirtualDisk>> Disks, Reading<WslcMachines> Machines);
+
 /// <summary>
 /// Everything one answer of the Windows disk script said (<see cref="WindowsDiskCommands"/>) — every figure a
 /// <see cref="Reading{T}"/>, so a part the script could not read is unavailable WITH the reason, never 0.
@@ -76,7 +83,10 @@ public sealed record WindowsDiskFacts(
     Reading<long> CompressionBytes,
     WindowsIdentity Identity,
     Reading<IReadOnlyList<DisplayAdapter>> Adapters,
-    int MalformedLines);
+    int MalformedLines)
+{
+    public required WslcFacts Wslc { get; init; }
+}
 
 /// <summary>
 /// One full run's look at the Windows disk facts (E15.S1): when it was taken, how long the script ran, and what it said — or
