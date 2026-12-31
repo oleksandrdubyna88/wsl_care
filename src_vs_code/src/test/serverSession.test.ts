@@ -57,6 +57,8 @@ class World {
   readonly recorder = newCleanRecorder();
   readonly timers = new ManualTimers();
   now = 0;
+  /** While set, what a preview of all rows waits for. */
+  slow: Promise<ProcessResult> | undefined;
   onQuestion: () => void = () => undefined;
   readonly servers: ServersHost;
   sessions: ServerSessions;
@@ -65,7 +67,7 @@ class World {
   constructor(names: readonly string[] = ['web-1'], private readonly durable = new MapStore(), wallNow = Date.parse(SERVER_NOW)) {
     this.names = [...names];
     this.recorder.answer = true;
-    const runner: Runner = (request) => Promise.resolve(this.reply(request));
+    const runner: Runner = (request) => { const now = this.reply(request); return this.slow !== undefined && request.args.includes('--all') ? this.slow : Promise.resolve(now); };
     const ssh = new SshCareClient({ runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000, previewTimeoutMs: () => 60_000 });
     this.servers = new ServersHost({ hosts: () => sshHostsOf(this.names), read: (alias) => ssh.status(alias), focused: () => true, now: () => this.now, refreshMs: () => 300_000, every: () => () => undefined, log: assert.fail });
     const ui = recordingCleanUi(this.recorder);
@@ -145,22 +147,22 @@ critical('the acting module builds only check, preview, confirm and stop for a s
   assert.match(tail({ op: 'fullCheck' }) ?? '', /web-1 \/opt\/wsl-care\/bin\/wsl-care collect --detach --json$/);
   const refused: readonly unknown[] = [
     { op: 'preview', ids: ['A4'] }, { op: 'preview', ids: ['A7', 'A4'] }, { op: 'confirm', ids: ['A4'], shown: ['a'.repeat(64)] }, { op: 'preview', ids: ['A13'] }, { op: 'preview', ids: ['A21'] }, { op: 'preview', ids: ['A7;id'] },
-    { op: 'confirm', ids: ['A21'], shown: undefined, processes: ['1:1'] }, { op: 'restorePreview', entries: ['0'.repeat(16)] }, { op: 'restoreConfirm', entries: ['0'.repeat(16)] }, { op: 'rootCheck' },
+    { op: 'confirm', ids: ['A21'], shown: undefined, processes: ['1:1'] },
+    { op: 'confirm', ids: ['A7'], shown: ['a'.repeat(64)] }, { op: 'confirm', ids: ['A7'], shown: undefined, processes: ['1:1'] }, { op: 'restorePreview', entries: ['0'.repeat(16)] }, { op: 'restoreConfirm', entries: ['0'.repeat(16)] }, { op: 'rootCheck' },
   ];
   assert.deepEqual(refused.map(tail), refused.map(() => undefined));
 });
 
-critical('a server that leaves the setting while the question is open: nothing is confirmed there, also when its alias comes back', async () => {
+critical('a server that leaves the setting while the question is open: nothing more is sent there', async () => {
   const w = new World();
   const session = await w.ready();
   w.onQuestion = () => {
     w.names.length = 0;
     w.servers.hostsChanged();
-    w.names.push('web-1');
-    w.servers.hostsChanged();
+    w.calls.length = 0;
   };
   await session.clean(['A7']);
-  assert.deepEqual(w.acts(), [`web-1 ${PREVIEW}`]);
+  assert.deepEqual(w.calls, [], 'the removed server is not contacted at all');
   assert.match(w.sentences(), /not in the setting wslCare\.sshHosts any more; nothing was started/);
 });
 
@@ -239,4 +241,42 @@ critical('a run of one server is never followed, shown or stopped as another one
   assert.deepEqual(w.acts(), []);
   await w.of('web-1').stop(0);
   assert.deepEqual(w.acts(), [`web-1 act --stop ${RUN_ID} --json`]);
+});
+
+critical('a server that stops answering while its run is followed is asked less and less often, not every ten seconds without end', async () => {
+  const w = new World();
+  const session = await w.ready();
+  await session.runFullCheck();
+  w.replies.set('status --json', exited(255, '', 'Permission denied (publickey)'));
+  const first = w.timers.armed.length;
+  for (let i = 0; i < 12; i += 1) {
+    w.timers.fire();
+    await settle();
+  }
+  const waits = w.timers.armed.slice(first).map((t) => t.ms / 1000);
+  assert.deepEqual([waits.slice(-1), waits.every((ms, i) => ms >= (waits[i - 1] ?? 0))], [[300], true], waits.join(' '));
+});
+
+critical('a preview asked before a run ended is asked again after it, and nothing is offered meanwhile', async () => {
+  const w = new World();
+  const session = await w.ready();
+  await session.clean(['A7']);
+  const line = { ...(golden('runs-local-day.json').runs as Body[])[1], runId: RUN_ID, startedAt: SERVER_NOW, endedAt: SERVER_NOW, actions: [{ id: 'A7', status: 'ran', count: 2, freedBytes: 5 }] };
+  w.replies.set(`runs show ${RUN_ID} --json`, json({ ...golden('runs-show-done.json'), runId: RUN_ID, run: line }));
+  const previews = (): number => w.calls.filter((c) => c.tail === 'preview --all --json').length;
+  const before = previews();
+  let answer: (result: ProcessResult) => void = () => undefined;
+  w.slow = new Promise((resolve) => { answer = resolve; });
+  const early = session.refreshPreview();
+  assert.equal(session.snapshot().checking, true);
+  for (let i = 0; i < 5 && session.controls().results.length === 0; i += 1) {
+    w.timers.fire();
+    await settle();
+  }
+  assert.equal(session.controls().results.length, 1, 'the run ended while the preview was asked');
+  w.slow = undefined;
+  answer(json(headBody('preview')));
+  await early;
+  await settle();
+  assert.deepEqual([previews(), session.snapshot().checking], [before + 2, false]);
 });

@@ -693,6 +693,7 @@ export function activate(context: vscode.ExtensionContext): WslCareTestApi | und
   const { bar, panel, logs, archivePage } = wire(context, parts);
   parts.poller.start();
   parts.host.start();
+  parts.sessions.start();
   parts.gpu.host.start();
 
   return context.extensionMode === vscode.ExtensionMode.Test ? testApi(parts, bar, panel, logs, archivePage) : undefined;

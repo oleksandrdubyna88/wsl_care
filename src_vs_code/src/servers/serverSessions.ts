@@ -6,10 +6,12 @@ import type { SshAlias } from './sshHosts';
 export class ServerSessions {
   private sessions: ReadonlyMap<SshAlias, { readonly session: ServerSession; readonly stop: () => void }> = new Map();
   private readonly listeners = new Set<() => void>();
+  private started = false;
+  private following = false;
   private readonly unsubscribe: () => void;
 
   constructor(private readonly servers: Pick<ServersHost, 'view' | 'onChange'>, private readonly options: SessionOptions) {
-    this.unsubscribe = servers.onChange(() => { this.follow(); });
+    this.unsubscribe = servers.onChange(() => { this.following = true; try { this.follow(); } finally { this.following = false; } });
     this.follow();
   }
 
@@ -17,7 +19,9 @@ export class ServerSessions {
     return this.sessions.get(alias)?.session;
   }
 
+  /** Also for the servers that enter the setting later. */
   start(): void {
+    this.started = true;
     this.sessions.forEach(({ session }) => { session.start(); });
   }
 
@@ -43,8 +47,18 @@ export class ServerSessions {
 
   private made(alias: SshAlias): { readonly session: ServerSession; readonly stop: () => void } {
     const session = new ServerSession(alias, this.options);
+    if (this.started) {
+      session.start();
+    }
 
-    return { session, stop: session.onChange(() => { this.listeners.forEach((listener) => { listener(); }); }) };
+    return { session, stop: session.onChange(() => { this.tell(); }) };
+  }
+
+  /** Not while a change of the servers is taken over: the pages hear of that one from the servers' host. */
+  private tell(): void {
+    if (!this.following) {
+      this.listeners.forEach((listener) => { listener(); });
+    }
   }
 }
 

@@ -1,7 +1,7 @@
 import { CleanupHost } from '../cleanup/cleanupHost';
 import type { CleanUi, FlowOutcome } from '../cleanup/cleanFlow';
 import type { DurableStore } from '../cleanup/journal';
-import type { RowId } from '../cleanup/rowIds';
+import { SERVER_ROW_IDS, type RowId } from '../cleanup/rowIds';
 import type { OneShot } from '../cleanup/runFollower';
 import type { Failure, ReadOutcome, VerbOutcome } from '../client/outcome';
 import type { HistoryRead, RunRead } from '../client/verbs';
@@ -10,11 +10,11 @@ import type { CleanupControls } from '../panel/view';
 import { eligibleRows } from '../panel/timerRows';
 import type { Runner } from '../process/runner';
 import { CleanupController, type CleanupClient } from '../root/cleanupController';
-import { serverExitFailure } from '../root/serverFailures';
 import type { Numbers } from '../settings/numbers';
 import { OutcomeStore, type Snapshot } from '../state/outcomeStore';
 import { DEFAULT_TARGET } from '../wsl/distroTarget';
-import type { ServerState } from './serversHost';
+import { PATIENT_FAILURES, type ServerState } from './serversHost';
+import { serverExitFailure } from './serverFailures';
 import { newestOf, outcomeOfRead } from './serversView';
 import type { SshAlias } from './sshHosts';
 import type { ServerRead } from './sshStatus';
@@ -46,16 +46,22 @@ export interface SessionOptions {
 /** Each poll is a new connection, so a server is asked less often than this WSL. */
 export const SERVER_POLL_SECONDS = 10;
 
-/** Volumes can hold a database: on a server a person removes them, so they are not offered here. */
-const NOT_ON_A_SERVER: ReadonlySet<unknown> = new Set(['A4']);
+/** The longest wait between two looks at a run whose server does not answer. */
+export const LONGEST_POLL_SECONDS = 300;
 
-function withoutVolumes(outcome: VerbOutcome): VerbOutcome {
+/** Doubled from the third failure on: a refused key asked every 10 s would get this computer banned there. */
+function pollSeconds(set: number, failures: number): number {
+  return Math.max(set, Math.min(LONGEST_POLL_SECONDS, set * 2 ** Math.max(0, failures - PATIENT_FAILURES + 1)));
+}
+
+/** Only the rows that may be cleaned on a server are offered: no volumes. */
+function forServer(outcome: VerbOutcome): VerbOutcome {
   if (outcome.kind !== 'answered' || outcome.answer.verb !== 'preview') {
     return outcome;
   }
   const { answer } = outcome;
 
-  return { ...outcome, answer: { ...answer, body: { ...answer.body, rows: list(answer.body, 'rows').filter((row) => !NOT_ON_A_SERVER.has(row.id)) } } };
+  return { ...outcome, answer: { ...answer, body: { ...answer.body, rows: list(answer.body, 'rows').filter((row) => SERVER_ROW_IDS.includes(String(row.id))) } } };
 }
 
 function keyedBy(durable: DurableStore, alias: SshAlias): DurableStore {
@@ -85,6 +91,7 @@ export class ServerSession {
   private readonly host: CleanupHost;
   private readonly ui: CleanUi;
   private known: Known = { good: undefined, failure: undefined };
+  private failures = 0;
   private clockOffsetMs = 0;
   private clockOf: ServerState['good'];
   private previewing: Promise<void> | undefined;
@@ -95,15 +102,16 @@ export class ServerSession {
     const numbers = (): Numbers => this.numbers();
     this.ui = namedBy(options.ui, alias);
     this.host = new CleanupHost({
-      durable: keyedBy(options.durable, alias), outcomes: this.store, ui: this.ui, timers, focused, now, wallNow: () => options.wallNow() + this.clockOffsetMs, numbers,
+      durable: keyedBy(options.durable, alias), outcomes: this.store, ui: this.ui, timers, focused, now, wallNow: () => options.wallNow() + this.clockOffsetMs, numbers: () => this.patientNumbers(),
       controller: new CleanupController({ client: this.client(), runner, now, sleep, numbers, readExit: serverExitFailure }),
-      askStatus: () => this.status(), read: (request) => this.read(request), refreshPanel: () => this.refreshPreview(), log: (line) => log(`${alias}: ${line}`),
+      askStatus: () => this.status(), read: (request) => this.read(request), refreshPanel: () => this.previewAfterRun(), log: (line) => log(`${alias}: ${line}`),
     });
   }
 
   /** The newest state of this server; the buttons are greyed with the reason while its newest read failed. */
   take(state: ServerState): void {
     const known = this.known;
+    this.failures = state.failures;
     this.known = { good: state.good, failure: state.failure };
     if (!same(known, state)) {
       this.takeClock(state.good);
@@ -163,10 +171,21 @@ export class ServerSession {
     this.host.dispose();
   }
 
+  /** A preview asked before the run ended may still count what the run removed, so its answer is not enough. */
+  private async previewAfterRun(): Promise<void> {
+    await this.previewing;
+    await this.refreshPreview();
+  }
+
   private async askPreview(): Promise<void> {
+    if (this.disposed) {
+      return;
+    }
+    this.store.setChecking(true);
     const outcome = await this.options.ssh.preview(this.alias);
     if (!this.disposed) {
-      this.store.set('preview', withoutVolumes(outcome));
+      this.store.set('preview', forServer(outcome));
+      this.store.setChecking(false);
     }
   }
 
@@ -180,7 +199,12 @@ export class ServerSession {
   }
 
   private async status(): Promise<VerbOutcome> {
-    const read = await this.options.ssh.status(this.alias);
+    const gone = this.gone();
+
+    return gone === undefined ? this.taken(await this.options.ssh.status(this.alias)) : { ...gone, verb: 'status' };
+  }
+
+  private taken(read: ServerRead): VerbOutcome {
     const gone = this.gone();
     if (gone !== undefined) {
       return { ...gone, verb: 'status' };
@@ -213,5 +237,12 @@ export class ServerSession {
     const numbers = this.options.numbers();
 
     return { ...numbers, followPollSeconds: Math.max(SERVER_POLL_SECONDS, numbers.followPollSeconds) };
+  }
+
+  /** For following a run, which has no end while the server does not answer. */
+  private patientNumbers(): Numbers {
+    const numbers = this.numbers();
+
+    return { ...numbers, followPollSeconds: pollSeconds(numbers.followPollSeconds, this.failures) };
   }
 }

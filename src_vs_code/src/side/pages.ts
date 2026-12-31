@@ -12,7 +12,7 @@ import type { ServerState } from '../servers/serversHost';
 import { outcomeOf, serverNotice, serverPage } from '../servers/serversView';
 import type { SshAlias } from '../servers/sshHosts';
 import { switchView, type LogsTab, type SwitchView } from '../servers/switchView';
-import type { OutcomeStore, Snapshot } from '../state/outcomeStore';
+import { EMPTY, type OutcomeStore, type Snapshot } from '../state/outcomeStore';
 import type { SideView } from './sideView';
 import { buildSideView, type SideInput } from './sideViewModel';
 import { TotalsHost } from './totalsHost';
@@ -173,7 +173,12 @@ export class Pages {
   private snapshot(): Snapshot {
     const server = this.options.choice.server();
 
-    return server === undefined ? this.options.store.snapshot() : { status: outcomeOf(server), preview: this.session()?.snapshot().preview, doctor: undefined, checking: server.reading };
+    if (server === undefined) {
+      return this.options.store.snapshot();
+    }
+    const { preview, checking } = this.session()?.snapshot() ?? EMPTY;
+
+    return { status: outcomeOf(server), preview, doctor: undefined, checking };
   }
 
   private sideMachine(): SideMachine {

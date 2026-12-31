@@ -1,3 +1,4 @@
+import { SERVER_ROW_IDS } from '../cleanup/rowIds';
 import { daemonArgv } from '../client/WslCareClient';
 import { ceilingMs, rootOpCall } from '../client/ceilings';
 import { VERBS } from '../client/verbs';
@@ -73,16 +74,17 @@ export interface ServerTarget {
 
 export type RootTarget = WslTarget | ServerTarget;
 
-/** What may be cleaned on a server. A4 is not here: an unattached volume there can hold a database. */
-export const SERVER_IDS: readonly string[] = ['A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9'];
-
 /** The connection's own time, on top of the ceiling of the same call in this WSL. */
 const CONNECT_MS = 10_000;
 
+function forServer(ids: readonly string[]): boolean {
+  return ids.every((id) => SERVER_ROW_IDS.includes(id));
+}
+
 /** The ops that exist on a server; the others start nothing there. The server's shell reads their words again, so they are fixed words, ids of the closed list and a run id. */
 const ON_A_SERVER: { readonly [K in RootOpName]?: (op: Extract<RootOp, { op: K }>) => boolean } = {
-  preview: (op) => op.ids.every((id) => SERVER_IDS.includes(id)),
-  confirm: (op) => op.ids.every((id) => SERVER_IDS.includes(id)),
+  preview: (op) => forServer(op.ids),
+  confirm: (op) => forServer(op.ids) && op.shown === undefined && op.processes === undefined,
   stop: () => true,
   fullCheck: () => true,
 };

@@ -1,8 +1,8 @@
 import { DAEMON_EXIT } from '../client/exitCodes';
 import type { ProcessResult } from '../process/runner';
-import { exitReason } from '../servers/sshStatus';
-import { ownExit } from './rootFailures';
-import type { RootFailure } from './rootOutcome';
+import { exitReason } from './sshStatus';
+import { ownExit } from '../root/rootFailures';
+import type { RootFailure } from '../root/rootOutcome';
 
 /** How an acting call to a SERVER that did not answer is read: the daemon's own codes, else the words of `ssh`. Pure. */
 export function serverExitFailure(result: Extract<ProcessResult, { kind: 'exited' }>, server: string): RootFailure {

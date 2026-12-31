@@ -60,8 +60,8 @@ function totalsRow(period: string, totals: Known<PeriodTotals>): SideTotals {
 }
 
 /** Why *Clean…* is greyed while nothing else holds it: what can be cleaned is not known, or there is nothing. */
-function nothingToClean({ preview }: Snapshot): string {
-  if (preview === undefined) {
+function nothingToClean({ preview, checking }: Snapshot): string {
+  if (preview === undefined || checking) {
     return 'Asking what can be cleaned…';
   }
 
@@ -82,7 +82,8 @@ function pastOf(input: SideInput, answer: StatusAnswer | undefined): Totals {
 function cleanupOf(input: SideInput, answer: StatusAnswer | undefined): SideCleanup {
   const { controls, wallNow } = input;
   const totals = pastOf(input, answer);
-  const cleanRows = eligibleRows(controls, input.snapshot);
+  // A server's preview takes up to a minute, and until it is there the figures can be from before a cleanup.
+  const cleanRows = input.server && input.snapshot.checking ? [] : eligibleRows(controls, input.snapshot);
 
   return {
     state: controls.state, stateLevel: controls.stateLevel, reason: controls.reason, check: controls.fullCheck, cleanRows,

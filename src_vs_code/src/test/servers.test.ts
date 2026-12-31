@@ -83,6 +83,16 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   assert.match(machine?.line ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
 });
 
+critical('a read that started before a newer one does not replace it with its late answer', async () => {
+  let late: (read: ServerRead) => void = () => undefined;
+  const { host } = hostOf(['web'], () => new Promise((resolve) => { late = resolve; }));
+  host.look();
+  host.seen(sshHostsOf(['web'])[0] ?? assert.fail(), serverReadOf(exited(255, '', 'Connection refused')));
+  late(serverReadOf(exited(0, answer())));
+  await settle();
+  assert.deepEqual([host.view()[0]?.good, host.view()[0]?.failures], [undefined, 1]);
+});
+
 critical('a critical server leaves the status bar when its newest read failed: the last state is not the state now', async () => {
   const reads = [serverReadOf(exited(0, answer('critical'))), serverReadOf(exited(255, '', 'Connection refused'))];
   const { host, clock } = hostOf(['web'], () => Promise.resolve(reads.shift() ?? assert.fail()));
