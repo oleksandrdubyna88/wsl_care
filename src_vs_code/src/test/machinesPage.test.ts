@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type { VerbOutcome } from '../client/outcome';
 import { WslCareClient } from '../client/WslCareClient';
-import { INSTALL_VERSION, SERVER_SCRIPT, WSL_SCRIPT } from '../install/installCommand';
+import { INSTALL_DAEMON_SHA256 } from '../client/handshake';
+import { INSTALL_VERSION, SERVER_COMMAND, WSL_COMMAND } from '../install/installCommand';
 import type { InstallPrompt, TerminalSpec } from '../install/installFlow';
 import { MachinesController } from '../machinesPage/machinesController';
 import { MachinesHost } from '../machinesPage/machinesHost';
@@ -23,7 +25,6 @@ import { additional, critical } from './support/suites';
 
 /** The Machines page: who is contacted, what is started after which question, and when it says "installed". The programs are a table of answers. */
 
-const LIST = '  NAME      STATE           VERSION\n* Ubuntu    Running         2\n';
 const CONFIG = 'Host *\n  User me\nHost web-1\n  HostName 192.0.2.1\nHost build build-alt\nHost gh\n  HostName github.com\nHost bad*\nMatch host x\n  HostName y\nHost = "quoted"\n';
 
 function statusBody(version: string, extra: object = {}): string {
@@ -39,7 +40,8 @@ class World {
   readonly prompts: InstallPrompt[] = [];
   readonly terminals: TerminalSpec[] = [];
   readonly views: MachinesView[] = [];
-  hosts: readonly string[] = ['web-1'];
+  hosts: readonly unknown[] = ['web-1'];
+  distro = 'Ubuntu';
   extra: object = {};
   doctor = HEALTHY;
   yes = true;
@@ -54,8 +56,9 @@ class World {
   private readonly ssh = new SshCareClient({ runner: this.runner, platform: 'win32', env: this.env, timeoutMs: () => 1000, slowTimeoutMs: () => 1000 });
   readonly host = new MachinesHost({
     client: this.client, ssh: this.ssh, servers: { view: () => sshHostsOf(this.hosts).map((alias) => this.stateOf(alias)), seen: () => undefined },
-    wslStatus: () => this.status, refreshWsl: async () => { this.status = await this.client.run('status', { kind: 'default' }); }, sshConfig: () => Promise.resolve(CONFIG),
-    saveHosts: (hosts) => { this.hosts = hosts; return Promise.resolve(); },
+    wslStatus: () => this.status, readWsl: async () => { this.status = await this.client.run('status', { kind: 'default' }); return this.status; }, sshConfig: () => Promise.resolve(CONFIG),
+    savedHosts: () => this.hosts,
+    saveHosts: async (hosts) => { await new Promise((resolve) => { setImmediate(resolve); }); this.hosts = hosts; },
     ui: {
       confirm: (prompt) => { this.prompts.push(prompt); return Promise.resolve(this.yes); },
       run: (spec) => { this.terminals.push(spec); return Promise.resolve(this.terminal(spec.shellPath.endsWith('wsl.exe') ? 'wsl' : (spec.shellArgs.at(-2) ?? ''))); },
@@ -66,7 +69,7 @@ class World {
 
   private answer(args: readonly string[]): ReturnType<typeof exited> {
     if (args[0] !== '-T') {
-      return args[0]?.startsWith('-l') === true || args[0] === '--list' ? exitedUtf16(0, args.includes('--quiet') ? 'Ubuntu\r\n' : LIST) : this.daemon('wsl', args);
+      return args[0]?.startsWith('-l') === true || args[0] === '--list' ? exitedUtf16(0, args.includes('--quiet') ? `${this.distro}\r\n` : `  NAME      STATE           VERSION\r\n* ${this.distro}    Running         2\r\n`) : this.daemon('wsl', args);
     }
 
     return this.daemon(args[args.indexOf('--') + 1] ?? '', args);
@@ -125,8 +128,10 @@ critical('opening the page checks this WSL and the servers of the setting; a nam
 critical('nothing starts without a yes, or for a machine that the page does not offer', async () => {
   const w = await World.open((world) => { world.versions.set('wsl', '0.7.0'); world.yes = false; });
   assert.equal(w.row('wsl').install, 'Update');
+  const asked = w.asked.length;
   await w.press('install', 'wsl');
   assert.equal(w.prompts.length, 1);
+  assert.equal(w.asked.length, asked, 'after a no, nobody is contacted');
   w.yes = true;
   for (const raw of [{ type: 'install', key: 'ssh:web-1' }, { type: 'install', key: 'ssh:unknown' }, { type: 'install', key: 'ssh:-oProxyCommand=x' }, { type: 'install' }, { type: 'install', key: 'wsl', script: 'x' }, 'install', null]) {
     await w.controller.receive(raw);
@@ -138,16 +143,18 @@ critical('one question for the chosen machines, a terminal for each, and a new s
   const w = await World.open((world) => { world.versions.set('wsl', '0.7.0'); });
   await w.press('choose', 'wsl');
   await w.press('choose', 'ssh:build');
+  await w.press('choose', 'ssh:quoted');
   await w.press('installChosen');
   assert.equal(w.prompts.length, 1);
   assert.match(w.prompts[0]?.detail ?? '', /0\.7\.0 becomes .*without a password[^]*build: its version is not known yet.*added to your servers/);
-  // The two are opened at the same time, in no fixed order.
-  w.terminals.sort((a, b) => b.shellPath.localeCompare(a.shellPath));
-  assert.deepEqual(w.terminals.map((t) => [t.shellPath, t.env]), [['C:\\Windows\\System32\\wsl.exe', { WSLENV: null }], ['C:\\Windows\\System32\\OpenSSH\\ssh.exe', { WSLENV: null }]]);
-  assert.deepEqual(w.terminals[0]?.shellArgs, ['-d', 'Ubuntu', '-u', 'root', '--cd', '/', '--exec', '/bin/sh', '-c', WSL_SCRIPT]);
-  assert.deepEqual(w.terminals[1]?.shellArgs.slice(-3), ['--', 'build', `/bin/sh -c '${SERVER_SCRIPT}'`]);
-  assert.deepEqual(w.hosts, ['web-1', 'build']);
-  assert.deepEqual(w.controller.view().notice, [`This WSL (Ubuntu): ${INSTALL_VERSION} is installed`, `build: ${INSTALL_VERSION} is installed, added to your servers`]);
+  // They are opened at the same time, in no fixed order.
+  w.terminals.sort((a, b) => b.shellPath.localeCompare(a.shellPath) || a.name.localeCompare(b.name));
+  assert.equal(w.terminals.length, 3);
+  assert.deepEqual(w.terminals.slice(0, 2).map((t) => [t.shellPath, t.env]), [['C:\\Windows\\System32\\wsl.exe', { WSLENV: null }], ['C:\\Windows\\System32\\OpenSSH\\ssh.exe', { WSLENV: null }]]);
+  assert.deepEqual(w.terminals[0]?.shellArgs, ['-d', 'Ubuntu', '-u', 'root', '--cd', '/', '--exec', ...WSL_COMMAND]);
+  assert.deepEqual(w.terminals[1]?.shellArgs.slice(-3), ['--', 'build', SERVER_COMMAND.map((word) => `'${word}'`).join(' ')]);
+  assert.deepEqual([...w.hosts].sort(), ['build', 'quoted', 'web-1'], 'two that end together are both kept');
+  assert.deepEqual([...w.controller.view().notice].sort(), [`This WSL (Ubuntu): ${INSTALL_VERSION} is installed`, `build: ${INSTALL_VERSION} is installed, added to your servers`, `quoted: ${INSTALL_VERSION} is installed, added to your servers`]);
   assert.equal(w.controller.view().noticeLevel, 'ok');
 });
 
@@ -163,18 +170,37 @@ critical('"installed" needs a terminal that ended with 0 AND a daemon that answe
     assert.match(w.controller.view().notice.join(), words);
     assert.equal(w.controller.view().noticeLevel, 'warn');
   }
-  w.terminal = () => 1;
-  await w.press('install', 'ssh:build');
-  assert.deepEqual(w.hosts, ['web-1'], 'a server where nothing was installed is not added');
+  for (const [code, words] of [[255, /ssh could not connect/], [0, /can not be read from here/]] as const) {
+    w.terminal = () => code;
+    await w.press('install', 'ssh:build');
+    assert.match(w.controller.view().notice.join(), words);
+    assert.deepEqual(w.hosts, ['web-1'], 'a server whose daemon did not answer is not added');
+  }
 });
 
-critical('a second click while an installation runs starts no second one', async () => {
-  let end: (code: number) => void = () => undefined;
-  const w = await World.open((world) => { world.versions.set('wsl', '0.7.0'); world.terminal = () => new Promise((resolve) => { end = resolve; }); });
-  const first = w.press('install', 'wsl');
-  await new Promise((resolve) => { setImmediate(resolve); });
+critical('the terminal opens only in the distribution that the question named', async () => {
+  const w = await World.open((world) => { world.versions.set('wsl', '0.7.0'); });
+  w.distro = 'Debian';
   await w.press('install', 'wsl');
-  assert.deepEqual([w.prompts.length, w.terminals.length, w.row('wsl').install], [1, 1, '']);
+  assert.equal(w.terminals.length, 0);
+  assert.match(w.controller.view().notice.join(), /Debian/);
+});
+
+critical('while a terminal is open its machine starts no second one, and the end of another machine is told at once', async () => {
+  let end: (code: number) => void = () => undefined;
+  const w = await World.open((world) => {
+    world.versions.set('wsl', '0.7.0');
+    world.terminal = (machine) => (machine === 'wsl' ? new Promise((resolve) => { end = resolve; }) : Promise.reject(new Error('no window')));
+  });
+  await w.press('choose', 'wsl');
+  await w.press('choose', 'ssh:build');
+  const first = w.press('installChosen');
+  while (w.controller.view().notice.length === 0) {
+    await new Promise((resolve) => { setImmediate(resolve); });
+  }
+  assert.match(w.controller.view().notice.join(), /^build: .*no window$/);
+  await w.press('install', 'wsl');
+  assert.deepEqual([w.prompts.length, w.terminals.length, w.row('wsl').install], [1, 2, '']);
   end(1);
   await first;
   assert.equal(w.row('wsl').install, 'Update');
@@ -190,16 +216,28 @@ critical('a machine that updates itself says so, is offered the newest release t
   assert.equal(w.row('ssh:web-1').updates, 'not yet: this version can not');
 });
 
-/** The script itself, run by a real `sh` with stand-ins for the programs that it calls. */
-function runScript(script: string, installer: string, curl = 0): { readonly code: number | null; readonly out: string } {
-  const folder = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'install-script-'));
-  const program = (name: string, body: string): void => { fs.writeFileSync(path.join(folder, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 }); };
-  program('curl', `[ ${curl} = 0 ] || exit ${curl}\nprintf '%s' '${installer}' > "$3"`);
-  program('id', 'echo 0');
-  program('sha256sum', 'read -r hash file; grep -q good "$file" && echo "$hash" | grep -Eq "^[0-9a-f]{64}$"');
+const UNIT = '/etc/systemd/system/wsl-care-update.service';
+const DAEMON = '/opt/wsl-care/bin/wsl-care';
+const RELEASED = 'echo "ran [$*]"; exit 3';
+
+/** The real command under a real `sh` and the real `sha256sum`: only the network, the account, the pinned hash and the machine's files are stand-ins. */
+function runCommand(command: readonly string[], machine: { readonly served?: string; readonly daemon?: string; readonly updates?: boolean; readonly curl?: number }): { readonly code: number | null; readonly out: string } {
+  const folder = fs.mkdtempSync(path.join(process.env.TMPDIR ?? '/tmp', 'install-command-'));
+  const own = (name: string, text: string): string => { const file = path.join(folder, name); fs.writeFileSync(file, text, { mode: 0o755 }); return file; };
+  own('served', machine.served ?? RELEASED);
+  own('curl', `#!/bin/sh\n[ ${machine.curl ?? 0} = 0 ] || exit ${machine.curl ?? 0}\ncp ${folder}/served "$3"\n`);
+  own('id', '#!/bin/sh\necho 1000\n');
+  own('sudo', '#!/bin/sh\necho "as root"\nexec "$@"\n');
+  if (machine.daemon !== undefined) {
+    own('daemon', `#!/bin/sh\n[ "$1" = --version ] && { echo ${machine.daemon}+abc; exit 0; }\necho "daemon [$*]"\n`);
+  }
+  if (machine.updates === true) {
+    own('unit', '');
+  }
+  const words = command.map((word) => word.replaceAll(UNIT, path.join(folder, 'unit')).replaceAll(DAEMON, path.join(folder, 'daemon')).replaceAll(INSTALL_DAEMON_SHA256, createHash('sha256').update(RELEASED).digest('hex')));
   try {
-    const ran = spawnSync('/bin/sh', ['-c', script], { encoding: 'utf8', input: '\n', env: { PATH: `${folder}:/usr/bin:/bin`, TMPDIR: folder, WSL_DISTRO_NAME: 'My Distro' }, timeout: 10_000 });
-    assert.deepEqual(fs.readdirSync(folder).sort(), ['curl', 'id', 'sha256sum'], 'the downloaded file is gone');
+    const ran = spawnSync(words[0] ?? '', words.slice(1), { encoding: 'utf8', input: '\n', env: { PATH: `${folder}:/usr/bin:/bin`, TMPDIR: folder, WSL_DISTRO_NAME: 'My Distro' }, timeout: 10_000 });
+    assert.deepEqual(fs.readdirSync(folder).filter((name) => name.startsWith('tmp')), [], 'the downloaded file is gone');
 
     return { code: ran.status, out: `${ran.stdout}${ran.stderr}` };
   } finally {
@@ -207,22 +245,28 @@ function runScript(script: string, installer: string, curl = 0): { readonly code
   }
 }
 
-if (process.platform === 'linux' && !fs.existsSync('/etc/systemd/system/wsl-care-update.service')) {
-  critical('the terminal runs the installer only when its hash is right, gives it the version, and ends with its code', () => {
-    const wsl = runScript(WSL_SCRIPT, 'echo good "[$*]"; exit 3');
-    assert.equal(wsl.code, 3);
-    assert.match(wsl.out, new RegExp(`good \\[--version ${INSTALL_VERSION} --distro-name My Distro\\]`));
-    assert.match(wsl.out, /did not work/);
-    assert.deepEqual(runScript(SERVER_SCRIPT, 'echo good "[$*]"'), { code: 0, out: `good [--version ${INSTALL_VERSION}]\n` });
-    const wrong = runScript(SERVER_SCRIPT, 'echo EVIL');
-    assert.ok(wrong.code !== 0 && !wrong.out.includes('EVIL'), wrong.out);
-    assert.equal(runScript(SERVER_SCRIPT, 'echo good', 22).code, 22);
-  });
-}
+const NOT_LINUX = { skip: process.platform === 'linux' ? false : 'the command runs on Linux only' };
 
-critical('the script holds nothing that would end it early in the shell of a server', () => {
-  assert.equal(/['\n\r]/.test(SERVER_SCRIPT + WSL_SCRIPT), false);
-  assert.equal(/skip-attestation|\/main\//.test(SERVER_SCRIPT + WSL_SCRIPT), false);
+critical('the terminal runs the installer as root, only when its hash is right, and ends with its code', NOT_LINUX, () => {
+  const wsl = runCommand(WSL_COMMAND, { daemon: '0.0.1' });
+  assert.equal(wsl.code, 3);
+  assert.match(wsl.out, new RegExp(`^as root[^]*ran \\[--version ${INSTALL_VERSION} --distro-name My Distro\\][^]*did not work`));
+  const wrong = runCommand(SERVER_COMMAND, { served: `${RELEASED} ` });
+  assert.ok(wrong.code !== 0 && !wrong.out.includes('ran ['), wrong.out);
+  assert.equal(runCommand(SERVER_COMMAND, { curl: 22 }).code, 22);
+});
+
+critical('a daemon that can update itself does so, and a newer one is never replaced by the pinned release', NOT_LINUX, () => {
+  assert.deepEqual(runCommand(SERVER_COMMAND, { daemon: '99.0.0', updates: true }), { code: 0, out: 'as root\ndaemon [update run]\n' });
+  const newer = runCommand(SERVER_COMMAND, { daemon: '99.0.0' });
+  assert.ok(newer.code === 1 && newer.out.includes('Nothing was changed') && !newer.out.includes('ran ['), newer.out);
+  assert.match(runCommand(SERVER_COMMAND, { updates: true }).out, /ran \[/);
+});
+
+critical('the command holds nothing that would end it early in the shell of a server', () => {
+  const text = [...SERVER_COMMAND, ...WSL_COMMAND].join(' ');
+  assert.equal(/['\n\r]/.test(text), false);
+  assert.equal(/skip-attestation|\/main\//.test(text), false);
 });
 
 additional('a server is added by its name, and never beyond what the setting holds', async () => {

@@ -441,9 +441,17 @@ async function sshConfigText(): Promise<string> {
 
 /** The Machines page: install, update and check the daemon of this WSL and of the servers. The terminal is real, or recorded in Test mode. */
 function machinesPanel(context: vscode.ExtensionContext, parts: Parts, refreshWsl: () => Promise<void>): MachinesPanel {
-  const { client, ssh, servers, store, log, testMode } = parts;
+  const { client, ssh, servers, store, poller, log, testMode } = parts;
   const page = new MachinesPanel(context.extensionUri, new MachinesHost({
-    client, ssh, servers, wslStatus: () => store.snapshot().status, refreshWsl, sshConfig: () => (testMode ? Promise.resolve('') : sshConfigText()), ui: installUiFor(testMode, parts.install),
+    client, ssh, servers, wslStatus: () => store.snapshot().status, sshConfig: () => (testMode ? Promise.resolve('') : sshConfigText()), ui: installUiFor(testMode, parts.install),
+    readWsl: async () => {
+      const outcome = await poller.askStatus(DEFAULT_TARGET);
+      // The other figures of the panel take longer, and the page does not wait for them.
+      void refreshWsl();
+
+      return outcome;
+    },
+    savedHosts: () => { const saved = settings().get<unknown>('sshHosts'); return Array.isArray(saved) ? saved as readonly unknown[] : []; },
     saveHosts: async (hosts) => { await settings().update('sshHosts', hosts, vscode.ConfigurationTarget.Global); },
   }), (line) => { log.error(line); });
   context.subscriptions.push(page, { dispose: servers.onChange(() => { page.changed(); }) }, { dispose: store.onChange(() => { page.changed(); }) });

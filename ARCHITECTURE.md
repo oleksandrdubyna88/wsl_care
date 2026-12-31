@@ -111,7 +111,7 @@ and compute nothing. A page can send only messages of a closed set.
 
 - Every command has a button in the panel (`panel/commandButtons.ts`).
 - Only the focused window polls. The default is 120 seconds and the minimum is 30.
-- A stopped distro is never started, unless a person presses *Start WSL and check*.
+- A stopped distro is never started, unless a person presses *Start WSL and check* or confirms an installation there.
 - A cleanup button always shows a preview first. The confirm sends only what the person saw.
 - The Machines page installs or updates a daemon only after a question, in a terminal that the person sees. A name that is
   only in the SSH configuration is not contacted before that.

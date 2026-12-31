@@ -982,7 +982,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   through `ssh -t`, where `ssh` and `sudo` may ask for a password. The extension never sees it. A daemon that can update itself runs
   `wsl-care update run`. Otherwise the terminal downloads `install.sh` from the tag of `INSTALL_DAEMON` (the newest release that
   `POST_DEPLOY.md` records as verified), compares it with the SHA-256 that the extension carries, and runs it, never with
-  `--skip-attestation`. The page says "installed" only when the terminal ended well and the daemon answers with the version. A server
+  `--skip-attestation`. All of that runs as root in one shell, and a daemon that is newer than the pinned release stays. The page says "installed" only when the terminal ended well and the daemon answers with the version. A server
   that was new is then added to `wslCare.sshHosts`.
 - **Reminders.** When the installed daemon is older than `INSTALL_DAEMON`, the panel says so and shows *Update daemon* (it
   opens the Machines page), the status bar adds "update daemon", and one notification comes for each pair of versions.

@@ -1,8 +1,8 @@
 import { ownVersion } from '../client/handshake';
 import type { DaemonVersion, Failure, StatusAnswer, VerbOutcome } from '../client/outcome';
-import type { WslCareClient } from '../client/WslCareClient';
+import type { TerminalTarget, WslCareClient } from '../client/WslCareClient';
 import { failureText } from '../failureText';
-import { SERVER_SCRIPT, WSL_SCRIPT, WSL_USER } from '../install/installCommand';
+import { SERVER_COMMAND, WSL_COMMAND, WSL_USER } from '../install/installCommand';
 import type { TerminalSpec } from '../install/installFlow';
 import type { InstallUi } from '../install/installUi';
 import { serverKey, THIS_WSL, type MachineKey } from '../servers/machines';
@@ -21,11 +21,13 @@ export interface MachinesHostOptions {
   readonly ssh: Pick<SshCareClient, 'status' | 'body' | 'terminal'>;
   readonly servers: Pick<ServersHost, 'view' | 'seen'>;
   readonly wslStatus: () => VerbOutcome | undefined;
-  /** Reads this WSL again for every page. */
-  readonly refreshWsl: () => Promise<void>;
+  /** `status` of this WSL, read now and shown by every page. */
+  readonly readWsl: () => Promise<VerbOutcome>;
   /** The text of the person's SSH configuration; `''` when there is none. */
   readonly sshConfig: () => Promise<string>;
-  readonly saveHosts: (hosts: readonly string[]) => Promise<void>;
+  /** The setting as it is now, also with what this extension can not use in it. */
+  readonly savedHosts: () => readonly unknown[];
+  readonly saveHosts: (hosts: readonly unknown[]) => Promise<void>;
   readonly ui: InstallUi;
 }
 
@@ -37,17 +39,30 @@ function versionText(version: DaemonVersion | undefined): string | undefined {
   return version.kind === 'release' ? version.parts.join('.') : 'built from source';
 }
 
-function statusOf(outcome: VerbOutcome | undefined): StatusAnswer | undefined {
-  return outcome?.kind === 'answered' && outcome.answer.verb === 'status' ? outcome.answer : undefined;
+function statusOf(outcome: VerbOutcome): StatusAnswer | undefined {
+  return outcome.kind === 'answered' && outcome.answer.verb === 'status' ? outcome.answer : undefined;
 }
 
-function wslFacts(outcome: VerbOutcome | undefined): MachineFacts {
-  const facts = { key: THIS_WSL, name: 'This WSL', known: true, status: statusOf(outcome) } as const;
-  if (outcome?.kind !== 'answered') {
-    return { ...facts, version: undefined, failure: outcome === undefined ? undefined : failureText(outcome).sentence };
-  }
+const THIS = 'This WSL';
 
-  return { ...facts, name: `This WSL (${outcome.distro})`, version: versionText(outcome.daemonVersion), failure: undefined };
+function wslName(distro: string): string {
+  return `${THIS} (${distro})`;
+}
+
+/** The distribution that the default is NOW, when it is not the one that the person was asked about. */
+function changed(asked: string, distro: string): string | undefined {
+  return asked === THIS || asked === wslName(distro) ? undefined : `the default distribution is now ${distro}, and you were asked about ${asked}`;
+}
+
+const UNREAD: MachineFacts = { key: THIS_WSL, name: THIS, known: true, status: undefined, version: undefined, failure: undefined };
+
+function wslFacts(outcome: VerbOutcome | undefined): MachineFacts {
+  if (outcome === undefined) {
+    return UNREAD;
+  }
+  const named = { ...UNREAD, name: 'distro' in outcome ? wslName(outcome.distro) : THIS };
+
+  return outcome.kind === 'answered' ? { ...named, status: statusOf(outcome), version: versionText(outcome.daemonVersion) } : { ...named, failure: failureText(outcome).sentence };
 }
 
 function serverFacts({ alias, good, failure }: ServerState): MachineFacts {
@@ -68,6 +83,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly run: MachinesControllerOptions['run'];
 
   private found: readonly SshAlias[] = [];
+  private saving: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: MachinesHostOptions) {
     this.confirm = options.ui.confirm;
@@ -87,15 +103,15 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly doctor = (key: MachineKey): Promise<VerbOutcome> => (key === THIS_WSL ? this.options.client.run('doctor', DEFAULT_TARGET) : this.options.ssh.body(aliasOf(key), 'doctor'));
 
   readonly terminal = async ({ key, name }: Target): Promise<TerminalSpec | Failure> => {
-    const target = key === THIS_WSL ? await this.options.client.terminalTarget(DEFAULT_TARGET, { asUser: WSL_USER, script: WSL_SCRIPT }) : this.options.ssh.terminal(aliasOf(key), SERVER_SCRIPT);
+    const target = key === THIS_WSL ? await this.wslTerminal(name) : this.options.ssh.terminal(aliasOf(key), SERVER_COMMAND);
 
     return target.kind === 'terminal' ? { name: `AI OS Care: ${name}`, shellPath: target.shellPath, shellArgs: target.shellArgs, env: { WSLENV: null } } : target;
   };
 
   readonly remember = ({ key }: Target): Promise<string | undefined> => this.save(aliasOf(key));
 
-  readonly version = async ({ key }: Target): Promise<{ readonly version: string } | { readonly reason: string }> => {
-    const read = key === THIS_WSL ? await this.wslAgain() : await this.serverAgain(aliasOf(key));
+  readonly version = async ({ key, name }: Target): Promise<{ readonly version: string } | { readonly reason: string }> => {
+    const read = key === THIS_WSL ? await this.wslAgain(name) : await this.serverAgain(aliasOf(key));
 
     return read.version === undefined ? { reason: read.failure ?? 'it names no version' } : { version: read.version };
   };
@@ -107,23 +123,40 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
     return alias === undefined ? undefined : this.save(alias);
   };
 
-  private async save(alias: SshAlias): Promise<string | undefined> {
-    const hosts = this.options.servers.view().map((state) => state.alias);
+  /** One after the other: two servers that end together must not write over each other. */
+  private save(alias: SshAlias): Promise<string | undefined> {
+    const saved = this.saving.then(() => this.saveNow(alias)).catch((error: unknown) => `the setting could not be written (${String(error)})`);
+    this.saving = saved;
+
+    return saved;
+  }
+
+  private async saveNow(alias: SshAlias): Promise<string | undefined> {
+    const saved = this.options.savedHosts();
+    const hosts = sshHostsOf(saved);
     if (hosts.includes(alias)) {
       return undefined;
     }
     if (hosts.length >= MAX_HOSTS) {
       return `the setting wslCare.sshHosts holds ${MAX_HOSTS} servers already`;
     }
-    await this.options.saveHosts([...hosts, alias]);
+    await this.options.saveHosts([...saved, alias]);
 
     return undefined;
   }
 
-  private async wslAgain(): Promise<Pick<MachineFacts, 'version' | 'failure'>> {
-    await this.options.refreshWsl();
+  private async wslTerminal(name: string): Promise<TerminalTarget | Failure> {
+    const target = await this.options.client.terminalTarget(DEFAULT_TARGET, { asUser: WSL_USER, command: WSL_COMMAND });
+    const reason = target.kind === 'terminal' ? changed(name, target.distro) : undefined;
 
-    return wslFacts(await this.options.client.run('status', DEFAULT_TARGET));
+    return target.kind === 'terminal' && reason !== undefined ? { kind: 'distroRefused', distro: target.distro, reason } : target;
+  }
+
+  private async wslAgain(name: string): Promise<Pick<MachineFacts, 'version' | 'failure'>> {
+    const outcome = await this.options.readWsl();
+    const reason = outcome.kind === 'answered' ? changed(name, outcome.distro) : undefined;
+
+    return reason === undefined ? wslFacts(outcome) : { version: undefined, failure: reason };
   }
 
   private async serverAgain(alias: SshAlias): Promise<Pick<MachineFacts, 'version' | 'failure'>> {

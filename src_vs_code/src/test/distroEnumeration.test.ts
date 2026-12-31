@@ -294,9 +294,9 @@ critical('RED 20 · every verb, run read, root op, config op, the terminal and e
     await drive(world, drives, 'archive:archiveNow', () => archive.archiveNow(picked));
     await settled(host);
     answers.set('archive:archiveNow', handedOff(archivedNow.at(-1)));
-    const terminal = await drive(world, drives, 'install', () => client.terminalTarget(picked, { asUser: [], script: 'exit 0' })) as { kind: string; shellPath: string; shellArgs: readonly string[] };
+    const terminal = await drive(world, drives, 'install', () => client.terminalTarget(picked, { asUser: [], command: ['/bin/true'] })) as { kind: string; shellPath: string; shellArgs: readonly string[] };
     answers.set('install', terminal.kind);
-    assert.deepEqual([terminal.shellPath, ...terminal.shellArgs], [WINDOWS, '-d', 'Debian', '--cd', '/', '--exec', '/bin/sh', '-c', 'exit 0']);
+    assert.deepEqual([terminal.shellPath, ...terminal.shellArgs], [WINDOWS, '-d', 'Debian', '--cd', '/', '--exec', '/bin/true']);
     await drive(world, drives, 'start', () => poller.readPicked(picked.distro, { startIfStopped: true }));
     answers.set('start', store.snapshotOf(picked.distro).status?.kind ?? 'nothing stored');
 

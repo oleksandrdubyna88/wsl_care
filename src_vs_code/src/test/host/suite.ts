@@ -103,7 +103,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
   },
   STAMPED,
   {
-    name: 'the Machines page opens, checks this WSL, and installs in ONE root terminal of it only after a yes',
+    name: 'the Machines page opens, and installs in ONE root terminal of it only after a yes',
     run: (api) => asRelease('0.0.1', async () => {
       scenario(RUNNING);
       await api.refreshPanel();

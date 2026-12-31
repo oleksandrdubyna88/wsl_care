@@ -54,7 +54,7 @@ export interface InstallEnd {
 
 function lineOf(machine: InstallMachine): string {
   const versions = machine.version === undefined ? 'its version is not known yet' : `${machine.version} becomes ${machine.target}`;
-  const way = machine.wsl ? 'It runs as root through wsl.exe, without a password.' : 'It runs over ssh, and asks for a password there when the account is not root.';
+  const way = machine.wsl ? 'It runs as root through wsl.exe, without a password, and starts the distribution when it is stopped.' : 'It runs over ssh, and asks for a password there when the account is not root.';
 
   return `• ${machine.name}: ${versions}. ${way}${machine.added ? ' It is then added to your servers.' : ''}`;
 }
@@ -82,31 +82,33 @@ function bad(line: string): InstallEnd {
   return { good: false, line };
 }
 
-function unfinished(name: string, code: number | undefined): InstallEnd {
-  return bad(code === undefined ? `${name}: its terminal was closed before the end, so it is not known if it is installed` : `${name}: not installed, the terminal ended with code ${code}`);
-}
-
-function installed({ name, added }: InstallMachine, version: string, notAdded: string): InstallEnd {
-  const good = notAdded === '';
-
-  return { good, line: `${name}: ${version} is installed${added && good ? ', added to your servers' : ''}${notAdded}` };
-}
-
-async function readBack<M extends InstallMachine>(deps: InstallDeps<M>, machine: M, notAdded: string): Promise<InstallEnd> {
-  const read = await deps.version(machine);
-  if ('reason' in read) {
-    return bad(`${machine.name}: the installation ended well, but the daemon can not be read from here: ${read.reason}${notAdded}`);
+function unfinished({ name, wsl }: InstallMachine, code: number | undefined): InstallEnd {
+  if (code === undefined) {
+    return bad(`${name}: its terminal was closed before the end, so it is not known if it is installed`);
   }
 
-  return versionAtLeast(read.version, machine.target)
-    ? installed(machine, read.version, notAdded)
-    : bad(`${machine.name}: the terminal ended well, but the daemon is still ${read.version}${notAdded}`);
+  // `ssh` ends with 255 when it could not connect or log in, and its terminal is gone at once.
+  return bad(code === 255 && !wsl ? `${name}: not installed, ssh could not connect or log in. Run "ssh ${name}" in a terminal to see why` : `${name}: not installed, the terminal ended with code ${code}`);
 }
 
-async function finished<M extends InstallMachine>(deps: InstallDeps<M>, machine: M): Promise<InstallEnd> {
-  const reason = machine.added ? await deps.remember(machine) : undefined;
+/** Only a server whose new daemon answered is added to the setting. */
+async function installed<M extends InstallMachine>(deps: InstallDeps<M>, machine: M, version: string): Promise<InstallEnd> {
+  const line = `${machine.name}: ${version} is installed`;
+  if (!machine.added) {
+    return { good: true, line };
+  }
+  const problem = await deps.remember(machine);
 
-  return readBack(deps, machine, reason === undefined ? '' : `. It was not added to your servers: ${reason}`);
+  return problem === undefined ? { good: true, line: `${line}, added to your servers` } : bad(`${line}, but it was not added to your servers: ${problem}`);
+}
+
+async function readBack<M extends InstallMachine>(deps: InstallDeps<M>, machine: M): Promise<InstallEnd> {
+  const read = await deps.version(machine);
+  if ('reason' in read) {
+    return bad(`${machine.name}: the installation ended well, but the daemon can not be read from here: ${read.reason}`);
+  }
+
+  return versionAtLeast(read.version, machine.target) ? installed(deps, machine, read.version) : bad(`${machine.name}: the terminal ended well, but the daemon is still ${read.version}`);
 }
 
 async function installOne<M extends InstallMachine>(deps: InstallDeps<M>, machine: M): Promise<InstallEnd> {
@@ -116,15 +118,14 @@ async function installOne<M extends InstallMachine>(deps: InstallDeps<M>, machin
   }
   const code = await deps.run(spec);
 
-  return code === 0 ? finished(deps, machine) : unfinished(machine.name, code);
+  return code === 0 ? readBack(deps, machine) : unfinished(machine, code);
 }
 
-/** `undefined` when the person said no. `started` is called after the yes. */
-export async function installOn<M extends InstallMachine>(deps: InstallDeps<M>, machines: readonly M[], started: () => void): Promise<readonly InstallEnd[] | undefined> {
+/** Asks once for all of them; `undefined` when the person said no. Each machine then has an end of its own, and none waits for another. */
+export async function installOn<M extends InstallMachine>(deps: InstallDeps<M>, machines: readonly M[]): Promise<ReadonlyMap<M, Promise<InstallEnd>> | undefined> {
   if (!(await deps.confirm(installPrompt(machines)))) {
     return undefined;
   }
-  started();
 
-  return Promise.all(machines.map((machine) => installOne(deps, machine)));
+  return new Map(machines.map((machine) => [machine, installOne(deps, machine).catch((error: unknown) => bad(`${machine.name}: ${String(error)}`))]));
 }

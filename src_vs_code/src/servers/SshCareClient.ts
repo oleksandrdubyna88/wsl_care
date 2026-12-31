@@ -47,13 +47,13 @@ export function sshArgs(alias: SshAlias, tail: readonly string[]): readonly stri
   return ['-T', ...flags([...UNSEEN, ...OPTIONS]), '--', alias, DAEMON_PATH, ...tail];
 }
 
-/** A script in a terminal that the person sees: `ssh` may ask there for a password, or if a new host key is right. */
-export function sshTerminalArgs(alias: SshAlias, script: string): readonly string[] {
-  if (script.includes("'")) {
-    throw new Error('sshTerminalArgs: a single quote would end the script for the shell of the server');
+/** A command in a terminal that the person sees: `ssh` may ask there for a password, or if a new host key is right. */
+export function sshTerminalArgs(alias: SshAlias, command: readonly string[]): readonly string[] {
+  if (command.some((word) => word.includes("'"))) {
+    throw new Error('sshTerminalArgs: a single quote would end the word for the shell of the server');
   }
 
-  return ['-t', ...flags(OPTIONS), '--', alias, `/bin/sh -c '${script}'`];
+  return ['-t', ...flags(OPTIONS), '--', alias, command.map((word) => `'${word}'`).join(' ')];
 }
 
 export interface SshClientOptions {
@@ -102,11 +102,11 @@ export class SshCareClient {
     return ssh === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH } : { ssh, distro: alias };
   }
 
-  /** A terminal on the server that runs `script`: nothing is started here. */
-  terminal(alias: SshAlias, script: string): { readonly kind: 'terminal'; readonly shellPath: string; readonly shellArgs: readonly string[] } | Failure {
+  /** A terminal on the server that runs `command`: nothing is started here. */
+  terminal(alias: SshAlias, command: readonly string[]): { readonly kind: 'terminal'; readonly shellPath: string; readonly shellArgs: readonly string[] } | Failure {
     const ssh = this.file();
 
-    return ssh === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH } : { kind: 'terminal', shellPath: ssh, shellArgs: sshTerminalArgs(alias, script) };
+    return ssh === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH } : { kind: 'terminal', shellPath: ssh, shellArgs: sshTerminalArgs(alias, command) };
   }
 
   private file(): string | undefined {

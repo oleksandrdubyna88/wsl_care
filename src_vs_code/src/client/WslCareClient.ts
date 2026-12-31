@@ -1,4 +1,5 @@
 import type { ProcessResult, Runner } from '../process/runner';
+import type { WSL_USER } from '../install/installCommand';
 import { DISTRO_NAME, defaultRow, distroSettingText, isDistroName, parseQuietList, parseVerboseTable } from '../wsl/distros';
 import { distroListOf, namesOf } from '../wsl/distroList';
 import { targetKey, type DistroList, type DistroName, type DistroTarget } from '../wsl/distroTarget';
@@ -30,7 +31,7 @@ import { PREVIEW_CONTAINER_ASSUMPTION, RUN_READ_CALLS, runReadTail, VERBS, type 
  *   <instant> --json` (`read`, `RUN_READ_NAMES`) — values checked before any spawn, never `-u`.
  *
  * <p>It also builds the one other `wsl.exe` argv the extension has: the terminal that installs or updates the daemon
- * (`terminalTarget`) — built here so this stays the only module that spells a `wsl.exe` argument; the
+ * (`terminalTarget`) — built here, and only its `-u root` comes from `install/installCommand.ts`; the
  * client never starts that terminal itself.</p>
  *
  * <p><b>Which distribution (E18.W1a).</b> Every public road — `run`, `read`, `terminalTarget`, `rootTarget` — takes a
@@ -562,14 +563,14 @@ function versionJudged(distro: string, version: 1 | 2 | undefined): Step<string>
   return fail(version === 1 ? { kind: 'wsl1', distro } : { kind: 'versionUnknown', distro });
 }
 
-/** What a terminal runs: a script of `install/installCommand.ts`, and as which user. */
+/** What a terminal runs (`install/installCommand.ts`): a program with its arguments, as the person or as root. */
 export interface TerminalCommand {
-  readonly asUser: readonly string[];
-  readonly script: string;
+  readonly asUser: readonly [] | typeof WSL_USER;
+  readonly command: readonly string[];
 }
 
-function terminalOf(wsl: string, distro: string, { asUser, script }: TerminalCommand): TerminalTarget {
-  return { kind: 'terminal', shellPath: wsl, shellArgs: ['-d', distro, ...asUser, '--cd', '/', '--exec', '/bin/sh', '-c', script], distro };
+function terminalOf(wsl: string, distro: string, { asUser, command }: TerminalCommand): TerminalTarget {
+  return { kind: 'terminal', shellPath: wsl, shellArgs: ['-d', distro, ...asUser, '--cd', '/', '--exec', ...command], distro };
 }
 
 /** A copy of `entries` with `key` set — the maps are replaced, never edited (the repository's immutability rule). */

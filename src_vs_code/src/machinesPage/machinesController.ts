@@ -113,19 +113,25 @@ export class MachinesController {
     const taken = targets.map(({ key }) => key);
     // Taken before the question: a second click while it is open asks nothing.
     this.put({ installing: including(this.state.installing, taken), notice: [], noticeLevel: 'none' });
-    try {
-      const ends = await installOn(this.options, targets, () => { this.put({ chosen: without(this.state.chosen, taken) }); });
-      this.told(ends ?? []);
-    } finally {
-      this.put({ installing: without(this.state.installing, taken) });
+    const ends = await installOn(this.options, targets).catch((error: unknown) => { this.release(taken); throw error; });
+    if (ends === undefined) {
+      this.release(taken);
+      return;
     }
-    await this.check(taken);
+    this.put({ chosen: without(this.state.chosen, taken) });
+    await Promise.all([...ends].map(async ([{ key }, end]) => {
+      this.told(await end);
+      this.release([key]);
+      await this.check([key]);
+    }));
   }
 
-  private told(ends: readonly InstallEnd[]): void {
-    if (ends.length > 0) {
-      this.put({ notice: [...this.state.notice, ...ends.map((end) => end.line)], noticeLevel: ends.every((end) => end.good) && this.state.noticeLevel !== 'warn' ? 'ok' : 'warn' });
-    }
+  private release(keys: readonly MachineKey[]): void {
+    this.put({ installing: without(this.state.installing, keys) });
+  }
+
+  private told({ good, line }: InstallEnd): void {
+    this.put({ notice: [...this.state.notice, line], noticeLevel: good && this.state.noticeLevel !== 'warn' ? 'ok' : 'warn' });
   }
 
   private async add(): Promise<void> {
