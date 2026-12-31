@@ -8,10 +8,9 @@ name: release-please
 # (release-please-config.json: `draft` + `force-tag-creation`), and that tag starts release.yml, which builds every RID,
 # attests, fills the draft and publishes it.
 #
-# ON A BUTTON, NOT ON `push: main`, until the first release pull request has been READ (the family's order: the
-# credential-store repository runs it the same way). Turning it on is one line — add `push: branches: [main]` below.
-# Until then: dispatch → read and merge the pull request → dispatch AGAIN. The tag is cut by that second run, never by
-# the merge, and the first dispatch after a merge looking like "nothing happened" is the trap this sentence is for.
+# WHEN IT RUNS. After a merge, when a release line has FIVE merged changes that are not released (release-waiting.mjs): it
+# opens or updates the release pull request, and that pull request runs both test suites in CI. After the merge of a release
+# pull request: this run cuts the tag. By hand at any time, for a release that should not wait for five.
 #
 # WHY A GITHUB APP TOKEN AND NOT `GITHUB_TOKEN`. From release-please's README: "all resources created by release-please
 # (release tag or release pull request) will not trigger future GitHub actions workflows". With the default token the
@@ -28,6 +27,8 @@ name: release-please
 # ---------------------------------------------------------------------------
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -38,8 +39,40 @@ permissions:
   contents: read
 
 jobs:
+  due:
+    name: release · due
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.decide.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+          persist-credentials: false
+
+      - id: count
+        name: Count the merged changes that are not released
+        run: node .github/scripts/release-waiting.mjs
+
+      - id: decide
+        name: Is it time
+        env:
+          DUE: ${{ steps.count.outputs.due }}
+        run: |
+          go=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || [ "$DUE" = true ]; then go=true; fi
+          # The merge of a release pull request changes the manifest: the tag is cut now, however few changes wait.
+          if ! git diff --quiet HEAD^ HEAD -- .release-please-manifest.json; then go=true; fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "release-please runs: $go"
+
   release-please:
     name: release · propose
+    needs: due
+    if: needs.due.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # `contents: read` and nothing more. Every write — the release branch, the pull request, its labels, the tag, the

@@ -6,10 +6,7 @@ what the Marketplace serves; `$TARGET` is the DAEMON release version (`0.1.0`), 
 and 10 (item 6 reads the extension's version from the Marketplace and the newest `extension-v*` release itself). Run it
 from the repository root INSIDE WSL `Ubuntu` (`node .github/scripts/post-deploy-check.mjs --target 0.1.0
 --timeout 180000`): the commands are POSIX sh, and `wsl.exe` reaches the distro through interop.
-VSCE_PAT expires: 2026-12-01 — effectively: the token itself expires 2027-10-08, but it is a global PAT and Azure DevOps stops
-honouring global PATs on 2026-12-01 (global PAT retirement — see issue #238). Item 12 reads the
-first date, so it fails from 2026-11-01: rotate to an organization-scoped PAT, or move to OIDC or the manual upload
-(`VSCE_PAT expires: none — OIDC` / `none — manual upload`; docs/repo-settings.md, step 9).
+VSCE_PAT expires: none — OIDC (Trusted Publishing, no stored credential; docs/repo-settings.md, step 9).
 Last verified: 2026-10-21 · the owner's installation (WSL Ubuntu) · daemon 0.6.0
 — the release, then items 1, 2, 5, 7, 8 and 11, against the attested `daemon-v0.6.0` install of 2026-10-21, 20:30–20:31:39Z, from the
 tag's `install.sh` (the owner's go of 2026-10-22 for 0.6.0; items 4 and 10 were not re-run for this release).

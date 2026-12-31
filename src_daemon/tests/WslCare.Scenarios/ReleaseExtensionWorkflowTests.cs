@@ -29,7 +29,7 @@ public sealed partial class ReleaseExtensionWorkflowTests
 
     [Fact]
     [Additional]
-    public void The_marketplace_secret_lives_in_one_Environment_on_one_job_and_nowhere_else()
+    public void Only_the_job_behind_the_marketplace_Environment_publishes_and_no_token_is_stored()
     {
         foreach (var (id, job) in Jobs(Load()).Entries.Select(e => (e.Key, e.Value.Map)))
         {
@@ -43,13 +43,12 @@ public sealed partial class ReleaseExtensionWorkflowTests
             }
         }
 
-        var holders = ReleaseFiles.AllWorkflows.SelectMany(path => Jobs(WorkflowYaml.Load(path)).Entries
-                .Where(e => JobText(path, e.Key).Contains("VSCE_PAT", StringComparison.Ordinal))
+        ReleaseFiles.AllWorkflows.Where(path => File.ReadAllText(path).Contains("secrets.VSCE_PAT", StringComparison.Ordinal)).Should().BeEmpty("no publishing token is stored");
+        var publishers = ReleaseFiles.AllWorkflows.SelectMany(path => Jobs(WorkflowYaml.Load(path)).Entries
+                .Where(e => JobText(path, e.Key).Contains("vsce publish", StringComparison.Ordinal))
                 .Select(e => $"{Path.GetFileName(path)}/{e.Key}"))
             .ToList();
-        holders.Should().Equal([$"{Workflow}/publish-marketplace"], "only the Marketplace job names the secret — never a daemon job, never a pull request");
-        Steps(Job("publish-marketplace")).Single(s => s.Find("env") is YamlMap env && env.Has("VSCE_PAT"))["env"].Map["VSCE_PAT"].Text
-            .Should().Be("${{ secrets.VSCE_PAT }}", "reaches the step through env:, never pasted into the shell");
+        publishers.Should().Equal([$"{Workflow}/publish-marketplace"], "one job publishes, behind the Environment's approval");
     }
 
     /// <summary>The source text of one job — from its key line to the next job's, so a secret named in any form is seen.</summary>

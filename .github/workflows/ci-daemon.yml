@@ -11,17 +11,14 @@ name: ci · daemon
 # skips the job silently, which looks exactly like a pass. The repository is public, the runners are
 # free, and a required check that a pull request can skip protects nothing.
 #
-# Shipped binary -> what a pull request runs for it. A platform that is only BUILT during a release
-# is an untested platform: every shipped binary-and-platform pair runs its tests on a pull request.
+# FAST AND FULL. A pull request checks what is quick and what only a runner can tell: format, build without warnings, the
+# units read by systemd, the AOT publish on every platform that ships, a smoke of that program, the archive. The two test
+# suites run in a FULL run: release-please's pull request, the daily run (daily-full.yml), a run by hand, and release.yml
+# on the tag itself. Every leg runs all of it for its own RID, because Native AOT does not cross-compile.
 #
-#   - wsl-care linux-x64   (the daemon in WSL Ubuntu)       -> ubuntu-24.04
-#   - wsl-care linux-arm64 (the daemon on arm64 distros)    -> ubuntu-24.04-arm (free: public repository)
-#   - wsl-care win-x64     (the Windows probe in the .vsix) -> windows-latest
-#
-# Each leg runs ALL of it: format, build, the three test executables (Core, CLI, Scenarios), the AOT
-# publish for its own RID (Native AOT does not cross-compile), and the smoke of the published binary.
-# Every component (WslCare.Core, WslCare.Cli) links into every binary, so no component is left out of
-# any leg; the test-only projects (TestSupport, FakeTool) ship in no binary.
+#   - wsl-care linux-x64   -> ubuntu-24.04
+#   - wsl-care linux-arm64 -> ubuntu-24.04-arm
+#   - wsl-care win-x64     -> windows-latest
 #
 # The runners are the RELEASE runners (release.yml builds each RID on exactly these — ReleaseWorkflowTests holds the two
 # matrices equal). ubuntu-24.04 by name, not ubuntu-latest: the Linux binaries link against the runner glibc (2.39
@@ -33,13 +30,29 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      full:
+        description: run both test suites
+        type: boolean
+        default: true
 
+# A daily run is never cancelled by a push, so the workflow that started this one and its event are in the group.
 concurrency:
-  group: ci-daemon-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-daemon-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
+
+env:
+  # FAST on a pull request and on a push to main: no test suite. FULL (both suites) when this file is called (the daily run),
+  # started by hand, or for release-please's own pull request. One value, so no step can disagree with another.
+  FULL: >-
+    ${{ inputs.full == true || github.event_name == 'workflow_dispatch'
+        || (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dew-flow-release-please[bot]'
+            && github.event.pull_request.head.repo.full_name == github.repository
+            && startsWith(github.head_ref, 'release-please--branches--main--')) }}
 
 jobs:
   build-test-publish:
@@ -99,36 +112,27 @@ jobs:
       - name: Build
         run: dotnet build wsl_care.slnx -c Release --no-restore -m:4
 
-      # xUnit v3 on Microsoft Testing Platform: each test project is its own runner executable.
-      # `dotnet test` has no VSTest host here and would abort with a tooling error, not a result.
-      - name: Test the core
-        run: |
-          "./src_daemon/tests/WslCare.Core.Tests/bin/Release/net10.0/WslCare.Core.Tests$EXE"
+      # Both suites of the three test programs. A pull request runs neither: they run before a release and once a day.
+      - name: Test · critical
+        if: env.FULL == 'true'
+        run: bash .github/scripts/run-daemon-suite.sh critical "$EXE"
 
-      - name: Test the CLI
-        run: |
-          "./src_daemon/tests/WslCare.Cli.Tests/bin/Release/net10.0/WslCare.Cli.Tests$EXE"
-
-      # The scenario harness: the BUILT CLI as a child process over a
-      # temporary WSL_CARE_ROOT, fake docker/systemctl/journalctl/powershell alone on its PATH. Since E4.S1 it also runs install.sh end to
-      # end (Install*Flows: the real script under /bin/sh over a temporary prefix, curl / gh / systemctl / apt-get faked)
-      # — on the two Linux legs; the Windows leg skips those flows with the reason (POSIX sh, GNU coreutils and tar).
-      - name: Test the scenarios
-        run: |
-          "./src_daemon/tests/WslCare.Scenarios/bin/Release/net10.0/WslCare.Scenarios$EXE"
+      - name: Test · additional
+        if: ${{ !cancelled() && env.FULL == 'true' }}
+        run: bash .github/scripts/run-daemon-suite.sh additional "$EXE"
 
       # The golden contracts are the LINUX binary's answers (GoldenContractTests skips elsewhere), so a contract change made
       # on a Windows workstation cannot be written there. When the scenarios failed on the linux-x64 leg, this writes the
       # goldens as THIS build answers them and uploads them, to be READ as a contract diff and taken into the branch by hand.
       # Nothing is committed from here, and the step cannot turn the job green: it runs only after a failure.
       - name: Write the goldens this build answers (linux-x64, after a failure)
-        if: failure() && matrix.rid == 'linux-x64'
+        if: failure() && env.FULL == 'true' && matrix.rid == 'linux-x64'
         run: |
           WSL_CARE_WRITE_GOLDENS=1 "./src_daemon/tests/WslCare.Scenarios/bin/Release/net10.0/WslCare.Scenarios$EXE" --filter-class "*GoldenContractTests" || true
           git diff --stat -- contracts/golden
 
       - name: Upload the written goldens (linux-x64, after a failure)
-        if: failure() && matrix.rid == 'linux-x64'
+        if: failure() && env.FULL == 'true' && matrix.rid == 'linux-x64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: goldens-linux-x64

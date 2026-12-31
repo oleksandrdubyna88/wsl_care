@@ -1097,6 +1097,11 @@ something and that a person can work around. In C# a test carries `[Critical]` o
 declared with `critical(…)` or `additional(…)`. What a rule can hold, a rule holds: `scripts/source-rules.mjs` and
 `src_vs_code/eslint.config.mjs`.
 
+**When they run.** A pull request runs neither suite: it checks format, build, types, lint, the rules, the AOT publish with a
+smoke run, and the `.vsix`. Both suites run on release-please's pull request, on the release tag, and once a day on `main`
+while a merged change waits for a release (`daily-full.yml`; a red run opens one issue). *Actions → ci · daemon* or
+*ci · extension → Run workflow* runs them for a branch.
+
 `docs/test-triage-2026-12-31.tsv` records the decision for each of the 4,794 tests that existed on 2026-12-31: kept, removed
 or turned into a rule, why, and which test covers a removed one.
 
@@ -1117,11 +1122,12 @@ and `win-x64`, an archive and its `.sha256`, each archive with a build-provenanc
 1. Conventional commits land on `main`: under `src_daemon/`, `feat:` makes a minor release, `fix:` a patch (before 1.0.0
    a breaking change is a minor too); `ci:`, `chore:`, `docs:`, `test:` make none, and a commit touching nothing under
    `src_daemon/` — only `.github/` or root files — is never a daemon release.
-2. Someone runs **release-please** (*Actions → release-please → Run workflow*, or `gh workflow run release-please.yml`).
-   It opens one pull request bumping `src_daemon/version.txt` and the manifest and writing `src_daemon/CHANGELOG.md`.
-   Merging it is the decision to release.
-3. The **next** run of release-please (dispatch it again — the merge itself cuts nothing) creates the tag and a DRAFT
-   release, with the release App's token so that the tag starts `release.yml`. The first release is `0.1.0` exactly.
+2. When a release line has **five** merged changes that are not released, **release-please** opens one pull request bumping
+   `src_daemon/version.txt` and the manifest and writing `src_daemon/CHANGELOG.md`, and keeps it up to date. To release
+   sooner, run it by hand (`gh workflow run release-please.yml`). On that pull request CI runs both test suites. Merging it
+   is the decision to release.
+3. The run that the merge starts creates the tag and a DRAFT release, with the release App's token so that the tag starts
+   `release.yml`.
 4. **`release.yml`**, on that tag alone: a guard (the tag is `daemon-v<version>`, `version.txt` at the tag agrees, the
    commit is on `main`); per RID on its own runner (`ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-latest` — Native AOT
    does not cross-compile) the three test executables, the AOT publish, the same smoke every pull request runs, the
@@ -1149,14 +1155,14 @@ publish) first runs on a release day.
   then `sonarcloud.yml` skips with a warning;
 - the CodeRabbit App enabled for this repository (`.coderabbit.yaml` is read from then on);
 - for the extension (the E5 live gate): the Marketplace publisher (done 2026-10-06: `remsoftdev`), the `marketplace` Environment (a required reviewer,
-  `extension-v*` tags only) with `VSCE_PAT` — or OIDC through `--azure-credential`, recommended because global Azure
-  DevOps PATs stop working on 2026-12-01 — and the tag ruleset `.github/rulesets/tags-extension.json` (steps 9–11).
+  `extension-v*` tags only) and the Trusted Publishing policy of the publisher (no
+  stored token), and the tag ruleset `.github/rulesets/tags-extension.json` (steps 9–11).
 
 ### The extension's release
 
 An extension release is the tag `extension-v<version>`: release-please's `extension` package (the `node` strategy over
 `src_vs_code/package.json`; the first release is `0.1.0`) cuts it with a DRAFT release, and the tag starts
-**`release-extension.yml`** — a file of its own, so the Marketplace secret is never in a workflow a daemon release runs:
+**`release-extension.yml`** — a file of its own, so no daemon release can reach the Marketplace:
 
 1. **guard** — the tag matches `package.json`'s version, the publisher is real, the commit is on `main`, and the
    **daemon versions** of `src_vs_code/min-daemon.json`, as the bundle step emits them — the minimum the extension renders

@@ -181,7 +181,7 @@ internal sealed partial class WorkflowYaml
         }
 
         return rest[0] == '|' ? ParseLiteral(rest, indent)
-            : rest[0] == '>' ? throw Unsupported("a folded scalar")
+            : rest[0] == '>' ? ParseFolded(rest, indent)
             : Scalar(rest);
     }
 
@@ -191,6 +191,11 @@ internal sealed partial class WorkflowYaml
         { } next when next.Indent == indent && IsSequenceItem(next.Content) => ParseSequence(indent),
         _ => new YamlScalar(string.Empty),
     };
+
+    /// <summary>A folded block without blank or deeper lines: its lines joined by a space. Only <c>&gt;-</c> is in the subset.</summary>
+    private YamlScalar ParseFolded(string header, int indent) => StripComment(header).Trim() == ">-"
+        ? new YamlScalar(string.Join(' ', LiteralLines(indent).Select(l => l.Trim()).Where(l => l.Length > 0)))
+        : throw Unsupported($"the block scalar header '{header}'");
 
     private YamlScalar ParseLiteral(string header, int indent)
     {
