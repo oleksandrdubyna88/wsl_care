@@ -2,6 +2,8 @@
 "unused": ["distro", "refreshSeconds"],
 "machine": [
 "update.check",
+"update.auto",
+"update.minAgeHours",
 "worktrees.buildArtifactPatterns",
 "worktrees.wslAutomountRoots",
 "clock.referenceUrl",

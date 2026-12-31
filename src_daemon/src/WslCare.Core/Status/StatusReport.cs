@@ -105,6 +105,9 @@ public sealed record StatusReport(
     /// absent from the sample a run detail embeds.</summary>
     public Collect.DiskReport? Disk { get; init; }
 
+    /// <summary>Whether this machine's daemon updates itself, and how its last update ended (#257); the distro's binary only. Additive.</summary>
+    public Updates.UpdateReport? Update { get; init; }
+
     /// <summary>E19.S3: the last worktree scan (<c>worktrees.json</c>), summarised, with its basis and age; the Windows binary only. Additive.</summary>
     public WslCare.Core.Worktrees.WorktreesSection? Worktrees { get; init; }
 }

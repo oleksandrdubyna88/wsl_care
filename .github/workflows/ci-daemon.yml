@@ -151,6 +151,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo install -D -m 0755 /bin/true /opt/wsl-care/bin/wsl-care
+          sudo install -D -m 0755 /bin/true /opt/wsl-care/previous/wsl-care
           bash .github/scripts/verify-systemd-units.sh src_daemon/systemd "./src_daemon/src/WslCare.Cli/bin/Release/net10.0/wsl-care"
 
       # TreatWarningsAsErrors reaches the AOT compiler too, so a trim or AOT warning fails here.

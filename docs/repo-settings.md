@@ -244,8 +244,8 @@ pull request merged to `main` and CI green there:
 5. `release.yml`: the guard → three build legs (tests, AOT publish, the smoke, the archive, its attestation) → publish
    (completeness checked before upload and again from the draft, then the draft goes public).
 6. `POST_DEPLOY.md` items 8 and 10 against the published release; then install it here
-   (`curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh` — gh 2.56.0 or
-   newer from GitHub's apt repository, no gh login needed).
+   (`curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh`; no gh login is
+   needed).
 7. `POST_DEPLOY.md` items 1–2, 4–5 and 7–11 against the installation (inside WSL: `node .github/scripts/post-deploy-check.mjs
    --target 0.1.0`, plus the manual items; 3, 6 and 12 are the extension's, at the E5 live gate), and its `Last verified:` line
    stamped `Last verified: <YYYY-MM-DD> · <target> · daemon 0.1.0` — `release-extension.yml`'s guard reads that shape, from

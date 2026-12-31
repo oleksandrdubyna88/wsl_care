@@ -70,6 +70,14 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private static int KernelLinesKept => Tuning.Current.Int(ConfigKeys.Health.KernelLinesKept);
     private static int KernelLineChars => Tuning.Current.Int(ConfigKeys.Health.KernelLineChars);
 
+    /// <summary>What the update after this run does with the answer: the same decision, from the same facts.</summary>
+    private Updates.UpdateDecision Automatic(UpdateCheck check, LinuxHostPaths linux) => Updates.UpdateChoice.Decide(
+        Reading.Of(check),
+        Tuning.Current.Config,
+        Updates.UpdateFiles.Read(files, new Updates.UpdateLayout(linux).Record, Json.WslCareJsonContext.Default.UpdateRecord),
+        clock.GetUtcNow(),
+        byHand: false);
+
     public async Task<HealthSample> CollectAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
         if (paths is not LinuxHostPaths linux)
@@ -124,7 +132,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             Reboot = RebootNotice.Read(files, linux),
             Temp = TempEntries.Read(files, linux.TempDirectory, clock, cancellationToken),
             Versions = Reading.Of(ToolVersions.Read(files, linux, clock, cancellationToken)),
-            Update = await update.ConfigureAwait(false),
+            Update = (await update.ConfigureAwait(false)).Map(check => check with { Automatic = Automatic(check, linux) }),
             JournalReadAt = Reading.Of(journalReadAt),
         };
     }

@@ -57,6 +57,7 @@ public sealed class InstallFlows
         world.CallsOf("systemctl").Select(c => string.Join(' ', c.Argv)).Should().Equal(
             "daemon-reload",
             string.Join(' ', EnableOurUnits),
+            "enable wsl-care-recover.service",
             "enable --now sysstat.service atop.service",
             "is-active --quiet wsl-care.timer",
             "is-active --quiet wsl-care-watch.timer",

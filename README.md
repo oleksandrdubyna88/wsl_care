@@ -49,11 +49,9 @@ argument. The VS Code extension's install command adds the argument only after a
   snappy-compressed and is decompressed with `od` and `awk`) and runs `gh attestation verify --bundle` with gh's
   configuration, cache and home inside its own temporary folder and no token — **no gh login is needed**, and nobody's
   gh login or settings take part in the verdict. gh still fetches Sigstore's trusted root over the network. It needs
-  the [GitHub CLI](https://cli.github.com) **2.56.0 or newer** from GitHub's apt repository
-  ([cli.github.com/packages](https://cli.github.com/packages)): Ubuntu 24.04's own `gh` is 2.45.0, which has no
-  `gh attestation`, and 2.49.0–2.55.0 cannot read Sigstore's current trusted root (measured 2026-10-03). Without a
-  usable `gh` the installer stops **before downloading anything** and says how to install one. To proceed knowingly
-  without it — printed loudly, and the checksum still applies:
+  the [GitHub CLI](https://cli.github.com) **2.56.0 or newer** (Ubuntu 24.04's own is older). Without a usable one on the
+  machine the installer downloads the `gh` whose SHA-256 it knows into its own temporary folder, uses it for this check and
+  removes it with that folder. To proceed knowingly without the check — printed loudly, and the checksum still applies:
 
   ```bash
   curl -fsSL …/install.sh | sudo sh -s -- --skip-attestation
@@ -71,6 +69,7 @@ folder (no `..`, no link) stops it with nothing installed.
 | `/etc/systemd/system/wsl-care.timer` | every 4 hours on the clock (00:00, 04:00, …), catching up ONCE after a night the VM was off; enabled and started |
 | `/etc/systemd/system/wsl-care-events.service` | the container-start follower, `wsl-care events follow`, `Restart=always` after 30 s; enabled and started |
 | `/etc/systemd/system/wsl-care-watch.service`, `wsl-care-watch.timer` | the watch (E14 S2b): `wsl-care watch --timer` every `mcpWatchdog.periodMinutes` (5) after the timer starts (at boot, or at install) and after each run — the full run's hardening, ended at `mcpWatchdog.runLimitMinutes` (10); enabled and started. Installed only when the release ships them; installing a release from before the watch over one that has it stops and removes them |
+| `/etc/systemd/system/wsl-care-update.service`, `wsl-care-recover.service` | the [automatic update](#automatic-updates): the first starts after each full run that ended well, the second at the start of the machine and only when an update was cut |
 | `/etc/systemd/system/<unit>.d/50-wsl-care-config.conf` | each unit's configured values — the timer's period, the services' `Nice`, `MemoryMax`, `TimeoutStopSec`, the follower's `RestartSec` — rendered from the machine layer by the installed binary (`wsl-care units dropin <unit>`); written on every install, so running the installer again after editing the machine layer applies it; `wsl-care doctor` says when one no longer matches |
 | `/etc/wsl-care/config.json` | the machine configuration layer — written **only when none exists**, and empty (comments only: every value stays the binary's default); an existing one is never overwritten |
 | `/var/lib/wsl-care`, `/var/log/wsl-care` | the state and the run logs, root's, 0755 |
@@ -119,6 +118,26 @@ every user's `~/.config/wsl-care`.
 `WSL_CARE_INSTALL_STATUS_SECONDS` (30) for one status question during that wait. Each wait ends on the wall clock; a
 command that ignores SIGTERM at its ceiling is killed 10 s later (30 s for the first full run, which may take several
 minutes and is announced before it starts).
+
+### Automatic updates
+
+After a full run the daemon of a distro or a server looks for its own newer release and installs it (`wsl-care update run`). It needs
+no command from you after the first installation. The Windows program comes with the VS Code extension and is updated with it.
+
+- **When.** The release must have been out for `update.minAgeHours` (0–720, 24), so a bad one can be withdrawn before most machines take
+  it. A release that did not work on this machine is tried again after 7 days, one that could not be downloaded or checked after one day.
+- **Check first.** The archive must match its `.sha256` and carry the attestation of this repository's release workflow for that very tag,
+  the same two checks as `install.sh`, with a GitHub CLI whose SHA-256 is built in. Then the new program must start here and accept the
+  machine's configuration. Until all of that passed, nothing is replaced.
+- **Way back.** The old program and units are kept in `/opt/wsl-care/previous`. The new version gets two minutes to answer, and to be healthy when
+  the old one was; otherwise every old file is put back. After a power failure in the middle, `wsl-care-recover.service` does it at the
+  next start. Your configuration is never changed.
+- **See and change it.** `wsl-care status` and the `daemon.update` figure say what is installed, what is waiting and how the last update
+  ended. `sudo wsl-care update auto off` turns it off (`update.auto`, default `true`), `sudo wsl-care update run` installs the newest release
+  now, `wsl-care update next` only says what would happen.
+
+It asks `api.github.com` and downloads from `github.com` and GitHub's own store, with the fixed user agent `wsl-care` and nothing about
+the machine.
 
 ## Configuration
 
@@ -380,11 +399,12 @@ Eight of those verdicts report what a person otherwise finds by hand; none of th
 - `tools.oldVersions` warns when one folder holds more than `thresholds.toolVersionsWarn` (1–1000, 5) versions of an agent CLI or an
   editor server (Claude Code, Codex, VS Code Server, Cursor Server). It names the folder and deletes nothing.
 
-`daemon.update` warns when a newer daemon release is published, with both versions. It installs nothing. For it a full run asks
+`daemon.update` names a newer published daemon release with both versions. It warns when this machine does not install that release by
+itself: automatic updates are off, or the last one failed ([Automatic updates](#automatic-updates)). For it a full run asks
 GitHub once (`api.github.com/repos/oleksandrdubyna88/wsl_care/releases`: no login, the fixed user agent `wsl-care`, nothing about
 the machine). A request that failed is `unknown`, never "up to date"; a build without a release version is `unknown` too and asks
 nothing. To turn the request off, set `update.check` to `false` (default `true`). `update.timeoutSeconds` (1–30, 10) and
-`update.outputCapBytes` (262144–4194304, 4194304) bound it. All three are read from the machine configuration only.
+`update.outputCapBytes` (262144–4194304, 4194304) bound it. All `update.*` keys are read from the machine configuration only.
 
 Since E15.S1 the full run also starts a second fixed Windows PowerShell script (after the clock probe; never `status`, never the
 watch) and records in the run detail's `health.windowsDisk` what it read: each distro's virtual disk and Docker's data disk

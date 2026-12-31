@@ -108,6 +108,9 @@ public sealed class HostileInputs(int seed)
         SlotKind.RelativeName => Pick<string>(["bin", "obj/", "node_modules", "src/App/bin", "résumé/obj", "my project/bin", "cleaner", "prune/bin", "worktrees"]),
         SlotKind.AdminFolder => Pick<string>([@"C:\repo\.git", "D:/rsd/x/.git", @"E:\a b\.git"]),
 
+        SlotKind.OwnUnit => Pick<string>(["wsl-care.service", "wsl-care-act@.service", "wsl-care-watch.timer"]),
+        SlotKind.UpdateAddress => Pick<string>([WslCare.Core.Updates.UpdateSource.GhUrl, WslCare.Core.Updates.UpdateSource.ArchiveUrl("0.9.0"), WslCare.Core.Updates.UpdateSource.DigestUrl("1.20.3"), WslCare.Core.Updates.UpdateSource.AttestationsUrl(new string('a', 64)), "https://store.blob.core.windows.net/a/b.json.sn?sig=x%3D"]),
+        SlotKind.ReleaseIdentity => WslCare.Core.Updates.UpdateSource.Identity(Pick<string>(["0.9.0", "10.0.12"])),
         SlotKind.OneOf o => Pick(o.Values),
         SlotKind.Prefixed p => p.Prefix + Valid(p.Inner),
         SlotKind.AnyOf a => Valid(Pick(a.Kinds)),

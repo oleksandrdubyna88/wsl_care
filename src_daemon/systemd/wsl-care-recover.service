@@ -1,0 +1,24 @@
+# wsl-care-recover — puts the previous release back when an update was cut, for example by a power failure (#257).
+# Installed by install.sh to /etc/systemd/system/ and enabled. It runs only when /var/lib/wsl-care/update-pending.json is
+# there: an update writes that file before it replaces anything and removes it when its outcome is known.
+#
+# Before= the daemon's other units: none of them may run the version whose installation was cut.
+#
+# It starts the PREVIOUS program, which worked on this machine, and not the one whose installation was cut.
+[Unit]
+Description=wsl-care: put the previous release back after a cut update
+Documentation=https://github.com/oleksandrdubyna88/wsl_care
+Before=wsl-care.timer wsl-care.service wsl-care-events.service wsl-care-watch.timer wsl-care-watch.service
+ConditionPathExists=/var/lib/wsl-care/update-pending.json
+
+[Service]
+Type=oneshot
+ExecStart=/opt/wsl-care/previous/wsl-care update recover
+MemoryMax=1G
+NoNewPrivileges=yes
+KillMode=control-group
+TimeoutStartSec=infinity
+SuccessExitStatus=75
+
+[Install]
+WantedBy=multi-user.target

@@ -26,5 +26,10 @@ public sealed record ToolCommand(string Executable, string Name, IReadOnlyList<s
     /// <summary>What a reason quotes: <see cref="Summary"/>, or the whole command.</summary>
     public string Shown => Summary.Length > 0 ? Summary : Display;
 
-    public CommandRequest ToRequest() => new(Argv, Ceiling) { OutputCapChars = OutputCapChars };
+    /// <summary>Empty means the daemon's own working directory.</summary>
+    public string WorkingDirectory { get; init; } = string.Empty;
+
+    public CommandEnvironment Environment { get; init; } = CommandEnvironment.Inherited;
+
+    public CommandRequest ToRequest() => new(Argv, Ceiling, WorkingDirectory) { OutputCapChars = OutputCapChars, Environment = Environment };
 }

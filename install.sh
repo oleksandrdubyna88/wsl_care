@@ -52,8 +52,10 @@
 #      Sigstore's trusted root over the network (TUF, from tuf-repo-cdn.sigstore.dev, unauthenticated).
 #   3. gh must be 2.56.0 or newer: older releases cannot read today's public-good trusted root (gh 2.49.0 to
 #      2.55.0 fail with "unsupported tlog public key type: PKIX_ED25519"), and Ubuntu 24.04's own gh is
-#      2.45.0, which has no `gh attestation` at all. Checked BEFORE anything is downloaded.
-# Without a usable `gh` the installer stops before downloading anything; `--skip-attestation` proceeds
+#      2.45.0, which has no `gh attestation` at all.
+#   4. A machine without such a gh needs no hand-made step (#257): the installer fetches ONE fixed gh release, checks it against the
+#      SHA-256 written in this file, uses it for this run only and removes it. Nothing of it stays, and no gh is installed.
+# When that is not possible either, the installer stops before it downloads the archive; `--skip-attestation` proceeds
 # knowingly, says so loudly, and still checks the .sha256.
 #
 # `sh`, not `bash`: POSIX only, no eval, every expansion quoted. It needs root and says so; it never calls
@@ -71,6 +73,11 @@ readonly SIGNER_WORKFLOW="$REPO/.github/workflows/release.yml"
 # The oldest gh whose `attestation verify --bundle` verifies a public-good attestation today (bisected over the
 # gh releases on 2026-10-03: 2.55.0 fails on the trusted root's Ed25519 tlog key, 2.56.0 verifies).
 readonly GH_MIN_VERSION="2.56.0"
+# The gh this run brings along when the machine has none that can verify (#257), and the SHA-256 of its two archives. The three
+# values change together; `gh_<version>_checksums.txt` of that release holds the sums.
+readonly GH_OWN_VERSION="2.103.2"
+readonly GH_OWN_SHA256_AMD64="62ccf747115ddc61237efffdde66a3c8f70ba249433dc64f70801089b59c59c8"
+readonly GH_OWN_SHA256_ARM64="4c3e99a50bd8b181a3fe9d69b25dd978bac768148d88f01507c6b4d1ef61a443"
 # The REST API version the attestation request asks for (2022-11-28 answers with a deprecation date).
 readonly GITHUB_API_VERSION="2026-03-10"
 # Bounds on what an attestation download may be: bundles per archive, compressed and decompressed bytes.
@@ -82,14 +89,19 @@ readonly BIN_DIR="/opt/wsl-care/bin"
 readonly BIN_PATH="$BIN_DIR/wsl-care"
 readonly LINK_PATH="/usr/local/bin/wsl-care"
 readonly UNIT_DIR="/etc/systemd/system"
-readonly UNITS="wsl-care.service wsl-care.timer wsl-care-events.service wsl-care-act@.service wsl-care-watch.timer wsl-care-watch.service"
-# E14 S2b: the watch's two units are installed and enabled only when the release ships them. This installer (main) installs the
+readonly UNITS="wsl-care.service wsl-care.timer wsl-care-events.service wsl-care-act@.service wsl-care-watch.timer wsl-care-watch.service wsl-care-update.service wsl-care-recover.service"
+# E14 S2b, #257: the units of the watch and of the automatic update are installed and enabled only when the release ships them. This installer (main) installs the
 # NEWEST daemon release, and a release from before the watch has none — it must still install.
-readonly OPTIONAL_UNITS="wsl-care-watch.timer wsl-care-watch.service"
+readonly OPTIONAL_UNITS="wsl-care-watch.timer wsl-care-watch.service wsl-care-update.service wsl-care-recover.service"
+# What an automatic update keeps beside the program, and the file that says one is not finished (src_daemon, UpdateLayout).
+readonly UPDATE_FOLDERS="/opt/wsl-care/update /opt/wsl-care/previous"
 readonly DROPIN_NAME="50-wsl-care-config.conf"
 readonly CONFIG_DIR="/etc/wsl-care"
 readonly CONFIG_FILE="$CONFIG_DIR/config.json"
 readonly STATE_DIR="/var/lib/wsl-care"
+readonly UPDATE_MARKER="$STATE_DIR/update-pending.json"
+# Held by the daemon while it updates itself, and by this script while it replaces or removes the same files.
+readonly UPDATE_LOCK="/run/wsl-care-update.lock"
 readonly LOG_DIR="/var/log/wsl-care"
 readonly LOCK_FILE="/run/wsl-care.lock"
 readonly WSL_CONF="/etc/wsl.conf"
@@ -138,6 +150,9 @@ readonly APT_UPDATE_SECONDS=600
 export DEBIAN_FRONTEND=noninteractive
 
 WORK=""
+# The gh that verifies: the machine's own, or the one this run brings along (GH_FOLDER, when it can not run from WORK).
+GH="gh"
+GH_FOLDER=""
 WAIT_DEADLINE=0
 DRY_RUN=0
 CHANGED=0
@@ -197,6 +212,9 @@ cleanup() {
   if [ -n "$WORK" ] && [ -d "$WORK" ]; then
     rm -rf -- "$WORK"
   fi
+  if [ -n "$GH_FOLDER" ] && [ -d "$GH_FOLDER" ]; then
+    rm -rf -- "$GH_FOLDER"
+  fi
 }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT
@@ -210,7 +228,7 @@ Install wsl-care into this WSL distro or this Linux server (run as root).
 
   --version <x.y.z>           install this daemon release instead of the newest daemon-v* release
   --skip-attestation          do not verify the build-provenance attestation (no `gh` needed — otherwise
-                              gh 2.56.0 or newer, no login); printed loudly — the .sha256 integrity check
+                              the machine's gh, or one fetched for this check); printed loudly — the .sha256 integrity check
                               still applies
   --set-default-user <name>   add `[user] default=<name>` to /etc/wsl.conf, only when it names no default
                               user yet — the user wsl-care's per-user cleanups act for (WSL also logs in
@@ -420,7 +438,7 @@ gh_isolated() {
     GH_NO_UPDATE_NOTIFIER=1
     GH_PROMPT_DISABLED=1
     export HOME GH_CONFIG_DIR XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_STATE_HOME GH_NO_UPDATE_NOTIFIER GH_PROMPT_DISABLED
-    exec timeout -k "$KILL_GRACE_SECONDS" "$GH_CALL_SECONDS" gh "$@"
+    exec timeout -k "$KILL_GRACE_SECONDS" "$GH_CALL_SECONDS" "$GH" "$@"
   )
 }
 
@@ -511,6 +529,15 @@ shipped() {
   esac
 }
 
+# Ends the update unit, which puts back what it replaced, and keeps every other update away until this script ends: two
+# installations never write the same files. $1 is the step that asks.
+stop_update() {
+  if [ -f "$ROOT$UNIT_DIR/wsl-care-update.service" ]; then systemctl_job "$1" stop wsl-care-update.service; fi
+  if [ "$DRY_RUN" = 1 ] || ! have flock; then return 0; fi
+  exec 8> "$ROOT$UPDATE_LOCK"
+  flock -n 8 || fail "$1" "\`wsl-care update\` is running (it holds $UPDATE_LOCK); run this again when it has ended"
+}
+
 # The watch timer's name — or $1 when given — when the release ships it; nothing otherwise (E14 S2b).
 watch_timer() {
   if shipped wsl-care-watch.timer; then printf '%s' "${1:-wsl-care-watch.timer}"; fi
@@ -521,7 +548,7 @@ watch_timer() {
 # before its service), then the service stopped; the unit file and its drop-in go. Nothing when the unit is not there.
 retire() {
   if [ ! -f "$ROOT$UNIT_DIR/$1" ]; then
-    say "this release ships no $1 (a release before the watch, E14 S2b): not installed"
+    say "this release ships no $1: not installed"
     return 0
   fi
   case "$1" in
@@ -533,7 +560,7 @@ retire() {
     run rm -f -- "$ROOT$UNIT_DIR/$1.d/$DROPIN_NAME" || fail install-units "could not remove $UNIT_DIR/$1.d/$DROPIN_NAME"
   fi
   if [ -d "$ROOT$UNIT_DIR/$1.d" ] && [ -z "$(ls -A "$ROOT$UNIT_DIR/$1.d")" ]; then run rmdir -- "$ROOT$UNIT_DIR/$1.d"; fi
-  say "removed $UNIT_DIR/$1: this release ships no watch, and its binary has no watch verb"
+  say "removed $UNIT_DIR/$1: this release does not ship it, and its binary does not know it"
 }
 
 # --- uninstall -----------------------------------------------------------------------------------------
@@ -544,7 +571,7 @@ uninstall() {
   fi
   say "uninstalling wsl-care"
   enabled=""
-  for unit in wsl-care.timer wsl-care-watch.timer wsl-care-events.service; do
+  for unit in wsl-care.timer wsl-care-watch.timer wsl-care-events.service wsl-care-recover.service; do
     if [ -f "$ROOT$UNIT_DIR/$unit" ]; then enabled="$enabled $unit"; fi
   done
   if [ -n "$enabled" ]; then
@@ -557,6 +584,7 @@ uninstall() {
   if [ -f "$ROOT$UNIT_DIR/wsl-care-watch.service" ]; then
     systemctl_job units stop wsl-care-watch.service
   fi
+  stop_update units
   if [ -f "$ROOT$UNIT_DIR/wsl-care-act@.service" ]; then
     # Every detached run still loaded (E6.S1): its unit file is about to go. systemctl matches the pattern against loaded
     # units only, so none loaded is no error. Quoted: the pattern is systemctl's, never the shell's.
@@ -577,6 +605,9 @@ uninstall() {
   if [ -e "$ROOT$BIN_PATH" ]; then run rm -f -- "$ROOT$BIN_PATH"; fi
   # A .new an interrupted install left beside it (E6.S1 review).
   if [ -e "$ROOT$BIN_PATH.new" ] || [ -h "$ROOT$BIN_PATH.new" ]; then run rm -f -- "$ROOT$BIN_PATH.new"; fi
+  for dir in $UPDATE_FOLDERS; do
+    if [ -d "$ROOT$dir" ]; then run rm -rf -- "$ROOT$dir"; fi
+  done
   for dir in "$BIN_DIR" /opt/wsl-care; do
     if [ -d "$ROOT$dir" ] && [ -z "$(ls -A "$ROOT$dir")" ]; then run rmdir -- "$ROOT$dir"; fi
   done
@@ -687,37 +718,80 @@ wsl_conf_preflight() {
   fi
 }
 
-# How to get a gh that can verify, said once for every refusal below: GitHub's own apt repository — Ubuntu's
-# package (2.45.0 on 24.04) is the one that is too old. The skip line is the LAST resort and names the SAME installer
-# and release this run was started with (E5 code round, security #3): an install pinned with --version — what the
+# What is left when no gh can verify, said once for every refusal below. The skip line is the LAST resort and names the SAME
+# installer and release this run was started with (E5 code round, security #3): an install pinned with --version — what the
 # extension's *Install daemon* types — is never pointed at main's installer and the newest daemon, unverified.
 gh_advice() {
-  printf '%s' "Nothing was installed. Install gh $GH_MIN_VERSION or newer from GitHub's apt repository
-(https://cli.github.com/packages; the steps: https://github.com/cli/cli/blob/trunk/docs/install_linux.md) —
-Ubuntu's own gh package is older than that — and run this again; no gh login is needed.
+  printf '%s' "Nothing was installed. Run this again when the network answers, or install gh $GH_MIN_VERSION or newer from GitHub's
+apt repository (https://cli.github.com/packages; the steps: https://github.com/cli/cli/blob/trunk/docs/install_linux.md); no gh login is needed.
 LAST RESORT, knowingly WITHOUT the attestation (the .sha256 integrity check still applies) — the same installer and
 release you started, with --skip-attestation added:
   $(rerun_command --skip-attestation)"
 }
 
-# BEFORE anything is downloaded: a gh that can verify a bundle against today's trusted root, with the flags the
-# verification uses. Its version alone is not enough (gh 2.49 to 2.55 have the command and cannot verify), nor is
-# the command's presence alone (Ubuntu's 2.45.0 lacks it): both are asked.
-gh_preflight() {
-  [ "$SKIP_ATTESTATION" = 0 ] || return 0
-  have gh || fail preflight "the GitHub CLI (gh) is not installed, and it is what verifies that this
-repository's release workflow built the archive (its build-provenance attestation). $(gh_advice)"
-  mkdir -m 0700 "$WORK/gh" "$WORK/gh/home" "$WORK/gh/config" "$WORK/gh/cache" "$WORK/gh/data" "$WORK/gh/state"
+# Whether $GH can verify a bundle against today's trusted root, with the flags the verification uses. Its version alone is not
+# enough (gh 2.49 to 2.55 have the command and cannot verify), nor is the command's presence alone (Ubuntu's 2.45.0 lacks it):
+# both are asked. GH_WHY says why not.
+gh_can_verify() {
+  if ! have "$GH"; then
+    GH_WHY="the GitHub CLI (gh) is not installed"
+    return 1
+  fi
   gh_version=$(gh_isolated --version 2>/dev/null | sed -n '1s/^gh version \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p') || gh_version=""
-  version_at_least "$gh_version" "$GH_MIN_VERSION" || fail preflight "gh ${gh_version:-of an unknown version} is older than $GH_MIN_VERSION,
-the oldest that verifies a release attestation today. $(gh_advice)"
-  gh_help=$(gh_isolated attestation verify --help 2>&1) || fail preflight "this gh ($gh_version) has no working \`gh attestation verify\`. $(gh_advice)"
+  if ! version_at_least "$gh_version" "$GH_MIN_VERSION"; then
+    GH_WHY="gh ${gh_version:-of an unknown version} is older than $GH_MIN_VERSION, the oldest that verifies a release attestation today"
+    return 1
+  fi
+  if ! gh_help=$(gh_isolated attestation verify --help 2>&1); then
+    GH_WHY="this gh ($gh_version) has no working \`gh attestation verify\`"
+    return 1
+  fi
   for flag in --bundle --cert-identity --deny-self-hosted-runners --repo; do
     case "$gh_help" in
       *"$flag "*) ;;
-      *) fail preflight "this gh ($gh_version) offers no $flag for \`gh attestation verify\`. $(gh_advice)" ;;
+      *) GH_WHY="this gh ($gh_version) offers no $flag for \`gh attestation verify\`"; return 1 ;;
     esac
   done
+}
+
+# BEFORE the archive is downloaded: a gh that can verify it — the machine's own, or the fixed release this run brings along.
+gh_preflight() {
+  [ "$SKIP_ATTESTATION" = 0 ] || return 0
+  mkdir -m 0700 "$WORK/gh" "$WORK/gh/home" "$WORK/gh/config" "$WORK/gh/cache" "$WORK/gh/data" "$WORK/gh/state"
+  gh_can_verify && return 0
+  say "$GH_WHY: using gh $GH_OWN_VERSION for this run only"
+  bring_gh
+  gh_can_verify || fail preflight "$GH_WHY. $(gh_advice)"
+}
+
+# The fixed gh release into this run's temporary folder. Its bytes are checked against the sum in THIS file before anything reads
+# them, and only the program is taken out of the archive. A /tmp mounted noexec can not start it: then it goes beside the
+# installation, into a folder that is removed with this run too. A dry run changes nothing there and says what is missing.
+bring_gh() {
+  case "$RID" in
+    linux-x64) gh_name="gh_${GH_OWN_VERSION}_linux_amd64"; gh_sum=$GH_OWN_SHA256_AMD64 ;;
+    *) gh_name="gh_${GH_OWN_VERSION}_linux_arm64"; gh_sum=$GH_OWN_SHA256_ARM64 ;;
+  esac
+  gh_url="https://github.com/cli/cli/releases/download/v$GH_OWN_VERSION/$gh_name.tar.gz"
+  fetch "$gh_url" "$WORK/gh/gh.tar.gz" 300 || fail preflight "could not download $gh_url. $(gh_advice)"
+  gh_actual=$(sha256sum "$WORK/gh/gh.tar.gz" | cut -d' ' -f1)
+  [ "$gh_actual" = "$gh_sum" ] || fail preflight "$gh_name.tar.gz is not the file this installer knows, so it is not used.
+  expected $gh_sum
+  actual   $gh_actual
+$(gh_advice)"
+  mkdir -m 0700 "$WORK/gh/bin"
+  tar -xzOf "$WORK/gh/gh.tar.gz" "$gh_name/bin/gh" > "$WORK/gh/bin/gh" || fail preflight "$gh_name.tar.gz holds no $gh_name/bin/gh. $(gh_advice)"
+  chmod 0700 "$WORK/gh/bin/gh"
+  GH="$WORK/gh/bin/gh"
+  if gh_isolated --version >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "$DRY_RUN" = 1 ]; then
+    fail preflight "gh can not start from ${TMPDIR:-/tmp} (mounted noexec?). A real run would start it from a folder in /opt; for a dry run set TMPDIR to a folder that may start programs"
+  fi
+  GH_FOLDER=$(mktemp -d "$ROOT/opt/wsl-care-gh.XXXXXX") || fail preflight "gh can not run from ${TMPDIR:-/tmp} and no folder could be made in /opt. $(gh_advice)"
+  mv "$GH" "$GH_FOLDER/gh" || fail preflight "could not move gh to $GH_FOLDER. $(gh_advice)"
+  GH="$GH_FOLDER/gh"
 }
 
 resolve_version() {
@@ -922,7 +996,10 @@ wait_for_runs() {
 install_files() {
   UPGRADE=0
   if [ -e "$ROOT$BIN_PATH" ]; then UPGRADE=1; fi
-  if [ "$UPGRADE" = 1 ]; then wait_for_runs; fi
+  if [ "$UPGRADE" = 1 ]; then
+    wait_for_runs
+    stop_update install-binary
+  fi
   run install -d -m 0755 "$ROOT/opt/wsl-care" "$ROOT$BIN_DIR" "$ROOT/usr/local/bin" \
     || fail install-binary "could not create $BIN_DIR"
   # Never over the running binary (plan §15k #16): a run in flight keeps its file, a new one starts the new file — the binary
@@ -966,6 +1043,8 @@ install_files() {
 write_dropins() {
   for unit in $UNITS; do
     shipped "$unit" || continue
+    # The two units of the automatic update have no value that comes from the configuration.
+    case "$unit" in wsl-care-update.service | wsl-care-recover.service) continue ;; esac
     dir="$UNIT_DIR/$unit.d"
     if [ "$DRY_RUN" = 1 ]; then
       say "would write $dir/$DROPIN_NAME from: $BIN_PATH units dropin $unit"
@@ -1069,6 +1148,9 @@ enable_units() {
   fi
   # shellcheck disable=SC2046 # the watch timer's name or nothing, split on purpose
   systemctl_job enable-units enable --now wsl-care.timer $(watch_timer) wsl-care-events.service
+  if shipped wsl-care-recover.service; then systemctl_job enable-units enable wsl-care-recover.service; fi
+  # Only now is everything replaced that a cut update left half done: until here a power cut still leads to the recovery.
+  if [ -e "$ROOT$UPDATE_MARKER" ]; then run rm -f -- "$ROOT$UPDATE_MARKER"; fi
   systemctl_job enable-units enable --now sysstat.service atop.service
 }
 

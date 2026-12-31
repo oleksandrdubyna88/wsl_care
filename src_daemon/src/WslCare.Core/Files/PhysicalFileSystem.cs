@@ -408,12 +408,14 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
     /// the threat model (the policy guards against this product's own mistakes and against links planted
     /// where a cleanup walks, not against the account it runs as).</para>
     /// </remarks>
-    public DeletionVerdict WriteFileAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope) => WriteAtomically(path, content, scope, readable: true);
+    public DeletionVerdict WriteFileAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope) => WriteAtomically(path, content, scope, RegularFiles.MakeReadable);
 
     /// <summary>The atomic write, the file kept 0600 (it is created so and never widened).</summary>
-    public DeletionVerdict WritePrivateFileAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope) => WriteAtomically(path, content, scope, readable: false);
+    public DeletionVerdict WritePrivateFileAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope) => WriteAtomically(path, content, scope, static _ => { });
 
-    private DeletionVerdict WriteAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope, bool readable)
+    public DeletionVerdict WriteProgramAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope) => WriteAtomically(path, content, scope, RegularFiles.MakeStartable);
+
+    private DeletionVerdict WriteAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope, Action<string> setMode)
     {
         var target = Judge(FileOperation.Delete, path, string.Empty, scope);
         if (!target.Verdict.IsAllowed)
@@ -430,10 +432,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
 
         WriteNew(temp.RealPath, content);
         _onAtomicWriteStep(AtomicWriteStep.TempWritten, temp.RealPath);
-        if (readable)
-        {
-            RegularFiles.MakeReadable(temp.RealPath);
-        }
+        setMode(temp.RealPath);
 
         var recheck = Revalidate(path, target, scope);
         if (!recheck.IsAllowed)

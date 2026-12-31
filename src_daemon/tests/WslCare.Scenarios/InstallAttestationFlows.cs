@@ -109,4 +109,43 @@ public sealed class InstallAttestationFlows
             NothingChanged(world, before);
         }
     }
+
+    /// <summary>#257: no hand-made step before an installation. The second case is a <c>/tmp</c> that starts no programs.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Without_a_gh_the_installer_brings_its_own_verifies_with_it_and_leaves_nothing_of_it(bool temporaryFolderStartsNothing)
+    {
+        Linux();
+        using var world = new InstallWorld($"own-gh-{temporaryFolderStartsNothing}", withoutTools: ["gh"]);
+        world.ServeOwnGh(temporaryFolderStartsNothing ? $"case \"$0\" in '{world.Temp}'/*) exit 126 ;; esac\n" : string.Empty);
+        Directory.CreateDirectory(world.At("/opt"));
+
+        var result = await world.RunAsync();
+
+        Succeeded(result);
+        result.Stdout.Should().Contain("for this run only");
+        Verifications(world).Should().ContainSingle();
+        Directory.EnumerateFileSystemEntries(world.Temp).Should().BeEmpty();
+        Directory.EnumerateFileSystemEntries(world.At("/opt")).Select(Path.GetFileName).Should().Equal("wsl-care");
+    }
+
+    [Fact]
+    [Critical]
+    public async Task A_gh_with_other_bytes_than_the_known_ones_is_never_started_and_nothing_is_installed()
+    {
+        Linux();
+        using var world = new InstallWorld("other-gh", withoutTools: ["gh"]);
+        world.ServeAnotherGh();
+        var before = world.Tree();
+
+        var result = await world.RunAsync();
+
+        FailedAt(result, "preflight");
+        result.Stderr.Should().Contain("is not the file this installer knows");
+        world.CallsOf("gh").Should().BeEmpty();
+        world.CallsOf("curl").Should().ContainSingle("the archive is not even asked for");
+        NothingChanged(world, before);
+    }
 }

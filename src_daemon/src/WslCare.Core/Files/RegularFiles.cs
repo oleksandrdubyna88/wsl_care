@@ -117,6 +117,15 @@ public static partial class RegularFiles
         }
     }
 
+    /// <summary>0755 on Linux; nothing on Windows.</summary>
+    internal static void MakeStartable(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        }
+    }
+
     /// <summary>Why a state file with this owner and mode may not be trusted; empty when it may (pure, so it is a unit test).</summary>
     public static string OwnershipProblem(uint fileOwner, int mode, uint owner) =>
         fileOwner != owner ? $"owned by uid {fileOwner}, not uid {owner}"

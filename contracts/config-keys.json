@@ -841,6 +841,30 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "update.auto",
+      "shape": "bool",
+      "default": true,
+      "safeDirection": "none",
+      "rootEffective": true,
+      "tightenOnlyForRoot": false,
+      "machineOnly": true,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
+      "name": "update.minAgeHours",
+      "shape": "int",
+      "min": 0,
+      "max": 720,
+      "default": 24,
+      "safeDirection": "none",
+      "rootEffective": true,
+      "tightenOnlyForRoot": false,
+      "machineOnly": true,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "disk.volumeFreeIgnoreLetters",
       "shape": "textList",
       "allowed": [],

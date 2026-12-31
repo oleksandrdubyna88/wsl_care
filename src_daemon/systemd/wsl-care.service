@@ -60,9 +60,14 @@
 #                         the reliability rule asks of the CLI's own ceilings too
 #   TimeoutStopSec=90     (E6.S1, plan §15k #18) `act --stop` of a wedged timer run: SIGTERM, the run records itself
 #                         interrupted; past 90 s systemd SIGKILLs it and the next root run's sweep records why
+#   OnSuccess=            after a run that ended well the daemon looks for its own newer release (wsl-care-update.service)
+#   OnFailure=            a program that cannot run after a cut update is replaced by the previous one; without such an
+#                         update the unit's condition is not met and nothing happens
 [Unit]
 Description=wsl-care: record this machine's state and run the switched-on cleanups
 Documentation=https://github.com/oleksandrdubyna88/wsl_care
+OnSuccess=wsl-care-update.service
+OnFailure=wsl-care-recover.service
 
 [Service]
 Type=oneshot

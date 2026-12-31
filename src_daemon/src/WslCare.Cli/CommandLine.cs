@@ -146,6 +146,19 @@ internal abstract record Request
         public bool Timer { get; init; }
     }
 
+    /// <summary><c>update next [--json]</c>: which release this machine would install now, or why none (#257); changes nothing.</summary>
+    internal sealed record UpdateNext(bool Json) : Request;
+
+    /// <summary><c>update run [--timer]</c>: as root, install the newest release now; with <c>--timer</c> (the update unit's mark) only when
+    /// automatic updates are on and the release is old enough.</summary>
+    internal sealed record UpdateRun(bool Timer) : Request;
+
+    /// <summary><c>update recover</c>: as root, put the previous release back when an update was cut.</summary>
+    internal sealed record UpdateRecover : Request;
+
+    /// <summary><c>update auto on|off</c>: as root, whether this machine installs new releases by itself.</summary>
+    internal sealed record UpdateAuto(bool On) : Request;
+
     /// <summary><c>events follow [--once]</c>: the container-start follower (plan §4.3); <c>--once</c> catches up and stops.</summary>
     internal sealed record EventsFollow(bool Once) : Request;
 
@@ -298,6 +311,10 @@ internal static class CommandLine
         new([["doctor"]], "doctor [--json]", "is the installation doing its job: units, collectors, configuration, last run, versions", ["doctor", "--json"], rest => JsonOnly("doctor", rest, json => new Request.Doctor(json))),
         new([["busy"]], "busy [--json]", "is the machine too busy to start heavy work now: cpu, io and memory pressure (PSI some avg60) against their keys; exit 83 busy (wait), 0 calm or unknown (go); reads /proc/pressure and /proc/loadavg only", ["busy", "--json"], rest => JsonOnly("busy", rest, json => new Request.Busy(json))),
         new([["watch"]], "watch [--timer] [--json]", "the watch timer's run, every mcpWatchdog.periodMinutes. The distro's binary, as root (wsl-care-watch.timer): records the MCP servers' CPU ledger and the agents' CPU history under the run lock; with --timer, A19 may then stop the MCP servers idle or busy without a log write, under the dry-run rules, as a recorded act (a watch that stops nothing writes no history line). The Windows binary, as the user and never elevated (the \\wsl-care\\watch task, through tasks run watch): records this user's Windows MCP CPU ledger under the run lock and sweeps the run records' retention; nothing acts yet (A22 is not built), so it writes no history line", ["watch", "--json"], ParseWatch),
+        new([["update", "next"]], "update next [--json]", "which release of the daemon this machine would install by itself now, or why none (read-only)", ["update", "next", "--json"], rest => JsonOnly("update next", rest, json => new Request.UpdateNext(json))),
+        new([["update", "run"]], "update run [--timer]", "as root: download the newest release, check who built it, install it, and put the old one back when the new one is not healthy; --timer is the update unit's mark, which obeys update.auto and update.minAgeHours", ["update", "run"], ParseUpdateRun),
+        new([["update", "recover"]], "update recover", "as root: put the previous release back when an update was cut (wsl-care-recover.service)", ["update", "recover"], NoMore("update recover", new Request.UpdateRecover())),
+        new([["update", "auto"]], "update auto <on or off>", "as root: whether this machine installs new releases of the daemon by itself (update.auto in the machine layer)", ["update", "auto", "on"], ParseUpdateAuto),
         new([["events", "follow"]], "events follow [--once]", "record every container start under the state directory (the wsl-care-events unit); --once catches up and stops", ["events", "follow", "--once"], ParseEventsFollow),
         new([["act"]], "act <A#>[,<A#>...] (--preview or --confirm) [--manual or --timer] [--detach] [--volume <name>]... [--only <file or ->] [--process <pid:start>]... [--entry <id>]... [--json]", "as root: preview the actions from live state, or run them (--confirm), one run at a time, recorded; --manual marks the panel's button, --timer the systemd timer, --detach runs a confirm in its own unit and answers accepted at once, --volume / --only (- = stdin) the volumes A4's preview showed, --process the processes A18's or A19's preview showed", ["act", "A10", "--preview", "--json"], ParseAct),
         new([["act", "--request"]], "act --request <runId>", "as root, the template unit's start: run the request --detach wrote, recorded under its run id (refused, recorded, when another run holds the lock)", ["act", "--request", "20261002T120000Z-123"], ParseActFromRequest),
@@ -473,6 +490,20 @@ internal static class CommandLine
         _ => new Request.Failed(takesJson
             ? $"\"{BinaryName} {verb}\" needs exactly one <runId> and optionally {JsonFlag}: {BinaryName} {verb} <runId> [{JsonFlag}]."
             : $"\"{BinaryName} {verb}\" needs exactly one <runId>: {BinaryName} {verb} <runId>."),
+    };
+
+    private static Request ParseUpdateRun(IReadOnlyList<string> rest) => rest switch
+    {
+        [] => new Request.UpdateRun(Timer: false),
+        [TimerFlag] => new Request.UpdateRun(Timer: true),
+        _ => new Request.Failed($"\"{BinaryName} update run\" takes only {TimerFlag}; got \"{Printable(string.Join(' ', rest))}\"."),
+    };
+
+    private static Request ParseUpdateAuto(IReadOnlyList<string> rest) => rest switch
+    {
+        ["on"] => new Request.UpdateAuto(On: true),
+        ["off"] => new Request.UpdateAuto(On: false),
+        _ => new Request.Failed($"\"{BinaryName} update auto\" needs on or off; got \"{Printable(string.Join(' ', rest))}\"."),
     };
 
     private static Request ParseEventsFollow(IReadOnlyList<string> rest) => rest switch
