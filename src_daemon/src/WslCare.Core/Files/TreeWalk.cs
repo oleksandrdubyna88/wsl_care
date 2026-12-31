@@ -38,7 +38,7 @@ public sealed record TreeRules(IReadOnlySet<string> CountOnlyUnder, IReadOnlySet
     /// <summary>The most paths <see cref="ReportNames"/> reports — a bound on the answer, not on the walk.</summary>
     public int ReportNamesMax { get; init; } = 1;
 
-    /// <summary>Files below a folder of one of these names, and below none of <see cref="TallyNotUnder"/>, are also summed on their own
+    /// <summary>Counted files below a folder of one of these names, and below none of <see cref="TallyNotUnder"/>, are also summed on their own
     /// (<see cref="TreeMeasure.Measured.Tallied"/>): a part of the measure, from the same walk.</summary>
     public IReadOnlySet<string> TallyUnder { get; init; } = NoNames;
 
@@ -133,7 +133,7 @@ internal static class TreeWalk
 
     /// <summary>The entries of the walk: today's ignoring enumeration for every caller that did not ask to count what it could not open,
     /// the counting one for the caller that did (<see cref="TreeRules.CountDenied"/>).</summary>
-    private static IEnumerable<(long Length, bool Counted, TreeFile? File)> Entries(string root, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken)
+    private static IEnumerable<Seen> Entries(string root, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken)
     {
         var options = new EnumerationOptions
         {
@@ -142,38 +142,37 @@ internal static class TreeWalk
             AttributesToSkip = FileAttributes.ReparsePoint,
             ReturnSpecialDirectories = false,
         };
+        var places = new Places(root, rules);
         return NeedsTheCountingWalk(rules)
             ? new CountingEntries(root, options, rules, state, excluded, probe, cancellationToken)
-            : new FileSystemEnumerable<(long Length, bool Counted, TreeFile? File)>(
+            : new FileSystemEnumerable<Seen>(
                 root,
-                (ref FileSystemEntry e) =>
-                {
-                    probe.Tally(root, ref e);
-                    return (e.Length, rules.CountOnlyUnder.Count == 0 || IsUnderNamed(root, e.Directory.ToString(), rules.CountOnlyUnder), rules.ListFiles ? new TreeFile(e.ToFullPath(), e.Length, e.LastWriteTimeUtc) : null);
-                },
+                (ref FileSystemEntry e) => places.See(ref e),
                 options)
             {
                 ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
-                ShouldRecursePredicate = (ref FileSystemEntry e) => !state.Stopped && !rules.SkipDirectory(e.ToFullPath(), e.FileName.ToString()) && excluded.MayEnter(rules, e.FileName.ToString(), e.ToFullPath()),
+                ShouldRecursePredicate = (ref FileSystemEntry e) => !state.Stopped && MayEnter(rules, excluded, ref e),
             };
     }
 
     /// <summary>The walks that count, track or report something ride the subclass; every other walk keeps today's delegate enumerable.</summary>
     private static bool NeedsTheCountingWalk(TreeRules rules) => rules.CountDenied || rules.TrackNewest || rules.ReportNames.Count > 0;
 
-    private static TreeMeasure Consume(IEnumerable<(long Length, bool Counted, TreeFile? File)> entries, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken)
+    private static TreeMeasure Consume(IEnumerable<Seen> entries, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken)
     {
         long bytes = 0;
         long files = 0;
+        long tallied = 0;
         long visited = 0;
         var listed = new List<TreeFile>();
-        foreach (var (length, counted, file) in entries)
+        foreach (var (length, counted, tally, file) in entries)
         {
             visited++;
             if (counted)
             {
                 bytes += length;
                 files++;
+                tallied += tally ? length : 0;
                 Keep(listed, file);
             }
 
@@ -188,18 +187,18 @@ internal static class TreeWalk
             if (state.Exhausted(visited + probe.Directories) is { Length: > 0 } why)
             {
                 state.Stopped = true;
-                return Measured(bytes, files, false, why, rules, excluded, listed, probe);
+                return Measured(bytes, files, false, why, rules, excluded, listed, probe, tallied);
             }
         }
 
         // A counting walk that stopped recursing because its budget ran out while only FOLDERS were left to enter (a tree of empty folders) yields no
         // file to stop on: it ends here, and says so.
         return state.Stopped
-            ? Measured(bytes, files, false, state.Why, rules, excluded, listed, probe)
-            : Measured(bytes, files, true, string.Empty, rules, excluded, listed, probe);
+            ? Measured(bytes, files, false, state.Why, rules, excluded, listed, probe, tallied)
+            : Measured(bytes, files, true, string.Empty, rules, excluded, listed, probe, tallied);
     }
 
-    private static TreeMeasure.Measured Measured(long bytes, long files, bool complete, string note, TreeRules rules, Exclusions excluded, List<TreeFile> listed, Probe probe) =>
+    private static TreeMeasure.Measured Measured(long bytes, long files, bool complete, string note, TreeRules rules, Exclusions excluded, List<TreeFile> listed, Probe probe, long tallied) =>
         new(bytes, files, complete, note)
         {
             Excluded = excluded.Named,
@@ -208,7 +207,7 @@ internal static class TreeWalk
             Found = probe.Found,
             NewestWriteUtc = probe.Newest,
             Folders = probe.Directories,
-            Tallied = probe.Tallied,
+            Tallied = tallied,
         };
 
     private static void Keep(List<TreeFile> listed, TreeFile? file)
@@ -223,6 +222,36 @@ internal static class TreeWalk
     private static bool IsUnderNamed(string root, string directory, IReadOnlySet<string> names) =>
         directory.Length > root.Length
         && directory[root.Length..].Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Any(names.Contains);
+
+    private static bool MayEnter(TreeRules rules, Exclusions excluded, ref FileSystemEntry entry)
+    {
+        var (full, name) = (entry.ToFullPath(), entry.FileName.ToString());
+        return !rules.SkipDirectory(full, name) && excluded.MayEnter(rules, name, full);
+    }
+
+    /// <summary>One file of the walk: whether the rules count it, and whether its bytes also belong to the tally.</summary>
+    private readonly record struct Seen(long Length, bool Counted, bool Tallied, TreeFile? File);
+
+    /// <summary>Judges each file by its folder. The files of a folder come one after another, so the folder is judged once.</summary>
+    private sealed class Places(string root, TreeRules rules)
+    {
+        private readonly bool _byFolder = rules.CountOnlyUnder.Count + rules.TallyUnder.Count > 0;
+        private string _folder = string.Empty;
+        private bool _counted = rules.CountOnlyUnder.Count == 0;
+        private bool _tallied;
+
+        public Seen See(ref FileSystemEntry entry)
+        {
+            if (_byFolder && !entry.Directory.SequenceEqual(_folder))
+            {
+                _folder = entry.Directory.ToString();
+                _counted = rules.CountOnlyUnder.Count == 0 || IsUnderNamed(root, _folder, rules.CountOnlyUnder);
+                _tallied = _counted && IsUnderNamed(root, _folder, rules.TallyUnder) && !IsUnderNamed(root, _folder, rules.TallyNotUnder);
+            }
+
+            return new(entry.Length, _counted, _tallied, rules.ListFiles ? new TreeFile(entry.ToFullPath(), entry.Length, entry.LastWriteTimeUtc) : null);
+        }
+    }
 
     /// <summary>What the walk declined to enter, each named once: by name, by prefix, or as another filesystem.</summary>
     private sealed class Exclusions(string root, (uint, uint)? device, Func<string, (uint, uint)?> deviceOf)
@@ -282,23 +311,6 @@ internal static class TreeWalk
 
         public IReadOnlyList<string> Found => _found.Count == 0 ? Array.Empty<string>() : [.. _found];
 
-        /// <summary>The bytes of <see cref="TreeRules.TallyUnder"/>.</summary>
-        public long Tallied { get; private set; }
-
-        public void Tally(string root, ref FileSystemEntry entry)
-        {
-            if (rules.TallyUnder.Count == 0)
-            {
-                return;
-            }
-
-            var directory = entry.Directory.ToString();
-            if (IsUnderNamed(root, directory, rules.TallyUnder) && !IsUnderNamed(root, directory, rules.TallyNotUnder))
-            {
-                Tallied += entry.Length;
-            }
-        }
-
         public void See(ref FileSystemEntry entry)
         {
             if (rules.TrackNewest && entry.LastWriteTimeUtc > Newest)
@@ -316,15 +328,15 @@ internal static class TreeWalk
     /// <summary>The walk that COUNTS (<see cref="TreeRules.CountDenied"/>): <see cref="EnumerationOptions.IgnoreInaccessible"/> is off and
     /// <see cref="FileSystemEnumerator{TResult}.ContinueOnError"/> counts each entry the enumeration could not open and goes on — an
     /// unreadable subtree is reported, never passed over in silence. Every entry is seen (<see cref="Probe"/>) before it is judged.</summary>
-    private sealed class CountingEntries(string root, EnumerationOptions options, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken) : IEnumerable<(long Length, bool Counted, TreeFile? File)>
+    private sealed class CountingEntries(string root, EnumerationOptions options, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken) : IEnumerable<Seen>
     {
-        public IEnumerator<(long Length, bool Counted, TreeFile? File)> GetEnumerator() => new Enumerator(root, options, rules, state, excluded, probe, cancellationToken);
+        public IEnumerator<Seen> GetEnumerator() => new Enumerator(root, options, rules, state, excluded, probe, cancellationToken);
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        private sealed class Enumerator(string directory, EnumerationOptions options, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken) : FileSystemEnumerator<(long Length, bool Counted, TreeFile? File)>(directory, options)
+        private sealed class Enumerator(string directory, EnumerationOptions options, TreeRules rules, WalkState state, Exclusions excluded, Probe probe, CancellationToken cancellationToken) : FileSystemEnumerator<Seen>(directory, options)
         {
-            private readonly string _root = directory;
+            private readonly Places _places = new(directory, rules);
 
             protected override bool ShouldIncludeEntry(ref FileSystemEntry entry)
             {
@@ -339,11 +351,7 @@ internal static class TreeWalk
                 return !state.Stopped && Within(state, probe, cancellationToken) && !rules.SkipDirectory(full, name) && excluded.MayEnter(rules, name, full);
             }
 
-            protected override (long Length, bool Counted, TreeFile? File) TransformEntry(ref FileSystemEntry entry)
-            {
-                probe.Tally(_root, ref entry);
-                return (entry.Length, rules.CountOnlyUnder.Count == 0 || IsUnderNamed(_root, entry.Directory.ToString(), rules.CountOnlyUnder), rules.ListFiles ? new TreeFile(entry.ToFullPath(), entry.Length, entry.LastWriteTimeUtc) : null);
-            }
+            protected override Seen TransformEntry(ref FileSystemEntry entry) => _places.See(ref entry);
 
             protected override bool ContinueOnError(int error)
             {

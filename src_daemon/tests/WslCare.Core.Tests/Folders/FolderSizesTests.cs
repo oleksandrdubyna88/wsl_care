@@ -68,13 +68,14 @@ public sealed class FolderSizesTests : IDisposable
 
         All(Of(old, absent with { Complete = false, Unavailable = "denied" })).Should().Be((40, true), "it holds what the old walk found");
         All(Of(own, absent with { Complete = false, Unavailable = "denied" })).Should().Be((10, false), "worktrees that could not be read may hold more");
+        All(Of(own)).Should().Be((10, false), "a row that is not there says nothing");
         All(Of(own, absent)).Should().Be((10, true));
 
         var growth = FoldersReports.From(Reading.Of(new AgedPart<FolderSizesSample>(Of(own), RunId.New(Now, 1), Now, TimeSpan.Zero)), Reading.Of(Of(old)), measuredThisRun: true).Folders!.Single().GrowthSincePrevious;
-        growth.Should().Match<Core.Status.ByteFigure>(g => !g.Available && g.Reason!.Contains("also counted the worktrees"));
+        growth.Should().Match<Core.Status.ByteFigure>(g => !g.Available && g.Reason!.Contains("only one of the two walks"));
     }
 
-    /// <summary>Every walk is cut at its fourth file.</summary>
+    /// <summary>Every walk may meet three files; a fourth cuts it.</summary>
     private sealed class FourEntries(IFileSystem inner) : DelegatingFileSystem(inner)
     {
         public override TreeMeasure WalkTree(string path, TreeLimits limits, TreeRules rules, CancellationToken cancellationToken) =>

@@ -122,7 +122,7 @@ public static class FoldersReports
     private static Reading<long> Comparable(FolderSize folder, FolderSize? earlier) => earlier switch
     {
         not { Measured: true } => Reading.Missing<long>($"{folder.Id} was not measured by the sample before"),
-        _ when earlier.WithoutWorktrees != folder.WithoutWorktrees => Reading.Missing<long>("the walk before also counted the worktrees, which have a row of their own now"),
+        _ when earlier.WithoutWorktrees != folder.WithoutWorktrees => Reading.Missing<long>("only one of the two walks counted the worktrees in this row"),
         { Complete: false } => Reading.Missing<long>("the walk before was cut at its limit, so its size is only a lower bound"),
         _ when !folder.Complete => Reading.Missing<long>("the walk was cut at its limit, so the size is only a lower bound"),
         _ => Reading.Of(earlier.Bytes),

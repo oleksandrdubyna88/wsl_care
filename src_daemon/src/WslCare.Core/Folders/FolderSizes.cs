@@ -79,8 +79,9 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
     public static Reading<FolderSize> AllBuildOutput(FolderSizesSample sample) => (sample.Find(BuildOutput), sample.Find(Worktrees)) switch
     {
         (null, _) => Reading.Missing<FolderSize>("the newest folder sample has no build output"),
-        ({ Measured: true, WithoutWorktrees: true } own, { DoesNotExist: false } worktrees) =>
-            Reading.Of(own with { Bytes = own.Bytes + (worktrees.BuildBytes ?? 0), Complete = own.Complete && worktrees.Complete }),
+        ({ Measured: true, WithoutWorktrees: true } own, { Measured: true, BuildBytes: { } bytes } worktrees) =>
+            Reading.Of(own with { Bytes = own.Bytes + bytes, Complete = own.Complete && worktrees.Complete }),
+        ({ Measured: true, WithoutWorktrees: true } own, not { DoesNotExist: true }) => Reading.Of(own with { Complete = false }),
         ({ } own, _) => Reading.Of(own),
     };
 
@@ -118,13 +119,17 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         })];
     }
 
-    private FolderSize Measure(FolderTarget target, CancellationToken cancellationToken) =>
-        Sized(target, files.WalkTree(target.Path, Limits, new TreeRules(target.CountOnlyUnder, target.NeverEnter)
-        {
-            SkipDirectory = (path, name) => name == Path.GetFileName(target.Except) && Path.GetFullPath(path) == Path.GetFullPath(target.Except),
-            TallyUnder = target.WithBuildOutput ? BuildFolders : None,
-            TallyNotUnder = NotBuilt,
-        }, cancellationToken));
+    private FolderSize Measure(FolderTarget target, CancellationToken cancellationToken)
+    {
+        var rules = new TreeRules(target.CountOnlyUnder, target.NeverEnter) { TallyUnder = target.WithBuildOutput ? BuildFolders : None, TallyNotUnder = NotBuilt };
+        return Sized(target, files.WalkTree(target.Path, Limits, target.Except.Length == 0 ? rules : Without(rules, Path.GetFullPath(target.Except)), cancellationToken));
+    }
+
+    private static TreeRules Without(TreeRules rules, string except)
+    {
+        var leaf = Path.GetFileName(except);
+        return rules with { SkipDirectory = (path, name) => name == leaf && Path.GetFullPath(path) == except };
+    }
 
     private static FolderSize Sized(FolderTarget target, TreeMeasure measure) => measure switch
     {
