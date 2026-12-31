@@ -11,6 +11,7 @@ import { NO_WINDOWS_DAEMON, type WindowsDaemonView } from '../bundled/bundledVie
 import type { GpuView } from '../gpu/gpuState';
 import { NO_RELAYS, type RelaysControls } from '../relays/relaysView';
 import { NO_WINDOWS_TASKS, type WindowsTasksView } from '../windowsTasks/tasksView';
+import type { Reminder } from '../reminders/reminders';
 import type { GuardView } from '../windowsTime/guardState';
 import { windowsTimeNeedsFix } from '../windowsTime/windowsTimeNeed';
 
@@ -99,6 +100,8 @@ const FIRST_ACTION: Partial<Record<VerbOutcome['kind'], PanelView['actions'][num
   notInstalled: { id: 'installDaemon', label: 'Install daemon' },
 };
 
+const UPDATE_DAEMON: PanelView['actions'][number] = { id: 'installDaemon', label: 'Update daemon' };
+
 /** PLAN_windows_time_guard.md D7: offered while the newest status carries the daemon's verdict that Windows' clock needs it. */
 const WINDOWS_TIME: PanelView['actions'][number] = { id: 'startWindowsTime', label: 'Start Windows Time' };
 
@@ -110,10 +113,11 @@ function windowsTimeAction(snapshot: Snapshot): PanelView['actions'] {
   return windowsTimeNeedsFix(statusBody(snapshot.status)) ? [WINDOWS_TIME] : [];
 }
 
-function actions(snapshot: Snapshot): PanelView['actions'] {
+function actions(snapshot: Snapshot, reminders: readonly Reminder[]): PanelView['actions'] {
+  const update = reminders.some((r) => r.id === 'oldDaemon') ? [UPDATE_DAEMON] : [];
   const first = snapshot.status === undefined ? undefined : FIRST_ACTION[snapshot.status.kind];
 
-  return [...(first === undefined ? [] : [first]), ...windowsTimeAction(snapshot), { id: 'refresh', label: 'Refresh' }, { id: 'openSettings', label: 'Settings' }];
+  return [...(first === undefined ? [] : [first]), ...update, ...windowsTimeAction(snapshot), { id: 'refresh', label: 'Refresh' }, { id: 'openSettings', label: 'Settings' }];
 }
 
 /** The controls before the host has derived any (the page greys every cleanup button). */
@@ -138,8 +142,8 @@ function sideParts(archive: ArchiveControls = NO_ARCHIVE, gpu: GpuView = NO_GPU)
 /** `cleanup` is the host's derivation (`cleanup/cleanupView.ts`) — this module reads nothing of the root paths; `guard` is the
  * Windows Time guard host's (`windowsTime/guardHost.ts`); `archive` the archive host's (`archive/archiveHost.ts`, E10.S1); `gpu` the
  * GPU host's (`gpu/gpuHost.ts`, PLAN_gpu_health.md); `relays` the cleanup host's relays part (S7b.2b). Each absent one is its "not yet" value. */
-export function buildPanelView(snapshot: Snapshot, cleanup?: CleanupControls, guard?: GuardView, archive?: ArchiveControls, gpu?: GpuView, relays?: RelaysControls, windowsDaemon?: WindowsDaemonView, windowsTasks?: WindowsTasksView): PanelView {
-  return { heading: `AI OS Care${distroOf(snapshot)}`, ...notice(snapshot), actions: actions(snapshot), sections: sections(snapshot), ...hostParts(cleanup, guard), ...sideParts(archive, gpu), relays: relaysOr(relays), windowsDaemon: windowsDaemon ?? NO_WINDOWS_DAEMON, windowsTasks: windowsTasks ?? NO_WINDOWS_TASKS };
+export function buildPanelView(snapshot: Snapshot, cleanup?: CleanupControls, guard?: GuardView, archive?: ArchiveControls, gpu?: GpuView, relays?: RelaysControls, windowsDaemon?: WindowsDaemonView, windowsTasks?: WindowsTasksView, reminders: readonly Reminder[] = []): PanelView {
+  return { heading: `AI OS Care${distroOf(snapshot)}`, ...notice(snapshot), reminders, actions: actions(snapshot, reminders), sections: sections(snapshot), ...hostParts(cleanup, guard), ...sideParts(archive, gpu), relays: relaysOr(relays), windowsDaemon: windowsDaemon ?? NO_WINDOWS_DAEMON, windowsTasks: windowsTasks ?? NO_WINDOWS_TASKS };
 }
 
 /** S7b.2b: the relays' part, or none (a caller that derives no relays — the tests of other parts). */

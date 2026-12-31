@@ -57,7 +57,9 @@ critical('the command never skips the attestation, never fetches from main, and 
   assert.equal(INSTALL_COMMAND.includes('--skip-attestation'), false);
   assert.equal(INSTALL_COMMAND.includes('/main/'), false);
   assert.equal(INSTALL_COMMAND.split('|').length, 2, 'exactly one pipe');
-  assert.equal(/[;&`$<>\n\r]/.test(INSTALL_COMMAND), false, 'no ;, &, backtick, $, redirection or newline');
+  const fixed = INSTALL_COMMAND.replace(/ --distro-name "\$WSL_DISTRO_NAME"$/, '');
+  assert.notEqual(fixed, INSTALL_COMMAND, 'the one variable is the quoted name WSL sets');
+  assert.equal(/[;&`$<>\n\r]/.test(fixed), false, 'no ;, &, backtick, other $, redirection or newline');
 });
 
 critical('confirmed: the distribution is resolved first, then the modal, then ONE terminal in it — and the command is typed, NOT executed', async () => {

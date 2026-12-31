@@ -41,6 +41,7 @@ import { sweepPending } from './windowsTime/guardPending';
 import type { GuardOptions } from './windowsTime/guardTask';
 import { QUERY_SCRIPT } from './windowsTime/guardScripts';
 import { guardUiFor, newGuardRecorder, recordingQuery, type GuardRecorder } from './windowsTime/guardUi';
+import { RemindersHost } from './reminders/remindersHost';
 import { startWindowsTime } from './windowsTime/windowsTimeFix';
 import { newWindowsTimeRecorder, windowsTimeUiFor, type WindowsTimeRecorder } from './windowsTime/windowsTimeUi';
 import { distroSettingText } from './wsl/distros';
@@ -426,6 +427,18 @@ function logsPanel(context: vscode.ExtensionContext, parts: Parts): LogsPanel {
   }, (line) => log.error(line));
 }
 
+/** The reminders (#216): an old daemon and dry run left on. In Test mode the notification is not shown and counts as dismissed. */
+function remindersOf(context: vscode.ExtensionContext, parts: Parts, update: () => void): RemindersHost {
+  const host = new RemindersHost({
+    read: (request) => parts.client.read(request, DEFAULT_TARGET), status: () => parts.store.snapshot().status, wallNow: () => Date.now(), seen: context.globalState, update,
+    offer: async (old) => !parts.testMode
+      && (await vscode.window.showInformationMessage(`AI OS Care: daemon ${old.installed} is installed, ${old.available} is available.`, 'Update', 'Later')) === 'Update',
+  });
+  context.subscriptions.push({ dispose: parts.store.onChange(() => { void host.statusChanged().catch((e: unknown) => { parts.log.error(`reminders: ${String(e)}`); }); }) });
+
+  return host;
+}
+
 /**
  * The panel's refresh: the ONE shared Task Scheduler read — the guard host and the Windows tasks' host both FOLLOW its change, neither
  * asks it itself (WR-E2, the coai code round finding 0) — and the tasks' probe of the staged copy, the panel round (`status`,
@@ -433,7 +446,7 @@ function logsPanel(context: vscode.ExtensionContext, parts: Parts): LogsPanel {
  * reads (E10.S1) — never more often. These are the ONE call sites of the shared read and of the probe: they run when the panel
  * opens, becomes visible or is refreshed, and nowhere else (an elevated guard run answering reads once more, through the guard).
  */
-function panelRefresh(parts: Parts): (options?: RunOptions) => Promise<void> {
+function panelRefresh(parts: Parts, reminders: RemindersHost): (options?: RunOptions) => Promise<void> {
   return (options) => {
     void parts.scheduler.refresh();
     void parts.tasks.refresh();
@@ -441,6 +454,7 @@ function panelRefresh(parts: Parts): (options?: RunOptions) => Promise<void> {
     void parts.bundled.refresh();
     void parts.gpu.host.refresh();
     const round = parts.poller.refreshPanel(options);
+    void round.then(() => reminders.refresh()).catch((e: unknown) => { parts.log.error(`reminders: the refresh failed: ${String(e)}`); });
     void round.then(() => parts.archive.refresh()).catch((e: unknown) => { parts.log.error(`archive: the refresh failed: ${String(e)}`); });
 
     return round;
@@ -526,14 +540,14 @@ function logsSubscriptions(logs: LogsPanel, store: OutcomeStore): vscode.Disposa
 
 function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar; panel: PanelProvider; logs: LogsPanel; archivePage: ArchivePanel } {
   const { poller, store, focus, host } = parts;
-  const install = installer(parts, DEFAULT_TARGET);
-  const windowsTime = windowsTimeFixer(parts);
+  const [install, windowsTime] = [installer(parts, DEFAULT_TARGET), windowsTimeFixer(parts)];
   const logs = logsPanel(context, parts);
   const archivePage = archivePanel(context, parts);
   const bar = new StatusBar(store, OPEN_PANEL, { mark: () => parts.gpu.host.barMark(), onChange: (listener) => parts.gpu.host.onChange(listener) });
   const [installGuard, removeGuard] = [guardFlow(parts, 'install'), guardFlow(parts, 'remove')];
-  const refreshAll = panelRefresh(parts);
-  const extras = panelExtras(parts, archivePage);
+  const reminders = remindersOf(context, parts, install);
+  const refreshAll = panelRefresh(parts, reminders);
+  const extras = { ...panelExtras(parts, archivePage), ...reminders.panelPart() };
   const panel = new PanelProvider(context.extensionUri, store, {
     refresh: refreshAll,
     openSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', 'wslCare'); },

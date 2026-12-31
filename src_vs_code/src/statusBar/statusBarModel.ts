@@ -2,6 +2,7 @@ import type { StatusAnswer, Verdict, VerbOutcome } from '../client/outcome';
 import { failureText } from '../failureText';
 import type { GpuBarMark } from '../gpu/gpuState';
 import { at, unavailableAncestor } from '../panel/jsonPath';
+import { oldDaemonOf } from '../reminders/reminders';
 import type { VolumeBarMark } from './volumeMark';
 
 export { NO_VOLUME_MARK, volumeMarkOf, volumeMarkOfOutcome, type VolumeBarMark } from './volumeMark';
@@ -140,6 +141,13 @@ export function withVolumeMark(view: BarView, mark: VolumeBarMark): BarView {
   return withMark(view, mark);
 }
 
+/** An old daemon shows with the panel closed; it is no danger, so it colours nothing. */
+function oldDaemonMark(status: VerbOutcome): BarMark {
+  const old = oldDaemonOf(status);
+
+  return old === undefined ? { text: '', level: 'none', lines: [] } : { text: ' · update daemon', level: 'none', lines: [`Daemon ${old.installed} is installed, ${old.available} is available.`] };
+}
+
 export function barView(status: VerbOutcome | undefined): BarView {
   if (status === undefined) {
     return CHECKING;
@@ -148,5 +156,5 @@ export function barView(status: VerbOutcome | undefined): BarView {
     return failureView(status);
   }
 
-  return status.answer.verb === 'status' ? answeredView(status.answer, status.distro) : CHECKING;
+  return status.answer.verb === 'status' ? withMark(answeredView(status.answer, status.distro), oldDaemonMark(status)) : CHECKING;
 }

@@ -53,6 +53,9 @@
     top.appendChild(element('h1', view.heading, { heading: '' }));
     updateNotice(view);
     top.appendChild(notice);
+    (Array.isArray(view.reminders) ? view.reminders : []).forEach(function (reminder) {
+      top.appendChild(element('p', reminder.text, { reminder: reminder.id, level: 'warn' }));
+    });
     const bar = element('div', undefined, { part: 'actions' });
     view.actions.forEach(function (action) {
       bar.appendChild(button(action));
