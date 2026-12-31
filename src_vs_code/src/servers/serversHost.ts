@@ -51,6 +51,7 @@ export class ServersHost {
   private readonly outdated = new Set<SshAlias>();
   private readonly listeners = new Set<() => void>();
   private readonly stopLooking: () => void;
+  private disposed = false;
 
   constructor(private readonly options: ServersOptions) {
     this.stopLooking = options.every(LOOK_MS, () => this.look());
@@ -69,11 +70,13 @@ export class ServersHost {
 
   /** Reads each server that is due, and tells the listeners when a shown age went on; nothing while the window has no focus. */
   look(): void {
-    if (!this.options.focused()) {
-      return;
+    if (!this.disposed && this.options.focused() && !this.ask((state) => waitMs(this.options.refreshMs(), state.failures))) {
+      this.tellAges();
     }
-    const asked = this.ask((state) => waitMs(this.options.refreshMs(), state.failures));
-    if (!asked && this.view().some((state) => state.good !== undefined)) {
+  }
+
+  private tellAges(): void {
+    if (this.view().some((state) => state.good !== undefined)) {
       this.tell();
     }
   }
@@ -94,6 +97,7 @@ export class ServersHost {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.stopLooking();
     this.queue = [];
     this.listeners.clear();

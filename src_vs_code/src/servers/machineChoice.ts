@@ -35,6 +35,13 @@ export class MachineChoice {
     Promise.resolve(this.options.durable.update(MACHINE_CHOICE_KEY, key)).catch((e: unknown) => { this.options.log(`the chosen machine was not kept: ${String(e)}`); });
   }
 
+  /** The chosen server left the setting: this WSL is chosen, so the server does not take the pages back when its alias returns. */
+  serversChanged(): void {
+    if (this.chosen !== this.key()) {
+      this.choose(THIS_WSL);
+    }
+  }
+
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
 

@@ -47,6 +47,7 @@ export class Pages {
     this.stops = [
       ...[store, choice, servers].map((source) => source.onChange(() => this.follow(this.totals.statusChanged()))),
       choice.onChange(() => { this.readChosen(); }),
+      servers.onChange(() => { choice.serversChanged(); }),
     ];
   }
 
@@ -54,9 +55,17 @@ export class Pages {
     this.stops.forEach((stop) => stop());
   }
 
+  /** Every change that the side panel shows. */
   onChange(listener: () => void): () => void {
+    const stops = [this.onMachineChange(listener), this.totals.onChange(listener)];
+
+    return () => { stops.forEach((stop) => stop()); };
+  }
+
+  /** The same without the totals, which the Logs page does not show. */
+  onMachineChange(listener: () => void): () => void {
     const { store, actions, choice, servers } = this.options;
-    const stops = [onPanelChange(store, actions, listener), choice.onChange(listener), servers.onChange(listener), this.totals.onChange(listener)];
+    const stops = [onPanelChange(store, actions, listener), choice.onChange(listener), servers.onChange(listener)];
 
     return () => { stops.forEach((stop) => stop()); };
   }

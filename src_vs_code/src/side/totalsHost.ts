@@ -84,14 +84,17 @@ function pastOf(outcome: ReadOutcome): Pick<Totals, 'lastCheck' | 'wouldFreeByte
   return body === undefined ? { lastCheck: 'notRead', wouldFreeBytes: undefined } : { lastCheck: lastCheckOf(runs), wouldFreeBytes: wouldFreeOf(runs) };
 }
 
-/** What a finished run changes in a machine's `status`: the last cleanup and the last full run. */
+/** Where `status` names the run that a part is from: the last cleanup, and the parts that a full run measures. A server has no Windows clock. */
+const RUN_PARTS: readonly string[] = ['lastCleanup', 'slow.windowsClock', 'slow.containerStats', 'folders'];
+
+/** What a finished run changes in a machine's `status`. */
 function markOf(machine: string, status: VerbOutcome | undefined): string | undefined {
   if (status?.kind !== 'answered' || status.answer.verb !== 'status') {
     return undefined;
   }
   const { body } = status.answer;
 
-  return `${machine}|${status.distro}|${text(at(body, 'lastCleanup'), 'runId')}|${text(at(body, 'slow.windowsClock'), 'runId')}`;
+  return [machine, status.distro, ...RUN_PARTS.map((part) => text(at(body, part), 'runId'))].join('|');
 }
 
 export class TotalsHost {

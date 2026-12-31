@@ -58,7 +58,7 @@ class World {
   } }) as PanelActions;
   answer: (machine: string, request: HistoryRead) => Promise<ReadOutcome> = (machine, request) => Promise.resolve(history(machine, request));
   readonly pages = new Pages({
-    store: this.store, actions: this.actions, choice: this.choice, servers: { view: () => this.servers, refresh: () => { this.done.push('servers'); }, onChange: (listener) => { this.serversChanged = listener; return () => undefined; } },
+    store: this.store, actions: this.actions, choice: this.choice, servers: { view: () => this.servers, refresh: () => { this.done.push('servers'); }, onChange: (listener) => { const before = this.serversChanged; this.serversChanged = () => { before(); listener(); }; return () => undefined; } },
     readWsl: (request) => this.read('wsl', request), readServer: (alias, request) => this.read(alias, request),
     visible: () => true, now: () => 0, wallNow: () => Date.parse('2026-10-05T09:00:00Z'), log: assert.fail,
   });
@@ -198,6 +198,9 @@ critical('the choice outlives a reload, and a server taken out of the setting gi
   assert.equal(again.key(), 'ssh:web-1');
   w.servers = [];
   assert.deepEqual([again.key(), w.pages.sideView().figures.length], ['wsl', 10]);
+  w.serversChanged();
+  w.servers = [server('web-1')];
+  assert.equal(w.choice.key(), 'wsl', 'a server that comes back does not take the pages back');
 });
 
 critical('the switch: a problem on a machine that is not open shows on its button, and only a key, a tab or the open request comes back', () => {

@@ -121,6 +121,13 @@ critical('three reads at once, one for each server; a server taken out of the se
   done.get('a')?.();
   await settle();
   assert.deepEqual([asked.at(-1), host.view().find((s) => s.alias === 'a')?.failure], ['a', undefined], 'a is asked again');
+  names.splice(names.indexOf('c'), 1);
+  host.hostsChanged();
+  host.dispose();
+  const before = asked.length;
+  done.get('c')?.();
+  await settle();
+  assert.equal(asked.length, before, 'a host that was closed starts no read');
 });
 
 additional('the schedule: nothing without focus, not before the interval, less often after three failures, at most an hour', async () => {

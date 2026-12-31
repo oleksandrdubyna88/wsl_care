@@ -22,7 +22,7 @@ import { cleanUiFor } from './cleanup/cleanUi';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { LogsPanel } from './logsPage/logsPanel';
 import type { PanelActions } from './panel/panelPart';
-import { PanelProvider } from './panel/panelProvider';
+import { PanelProvider } from './side/panelProvider';
 import { Poller, type Timers } from './poll/poller';
 import { chooseRunner, runnerFor, type RunnerChoice } from './process/runnerSelection';
 import { CleanupController } from './root/cleanupController';
@@ -545,7 +545,7 @@ function logsSubscriptions(logs: LogsPanel, pages: Pages): vscode.Disposable[] {
   return [
     logs,
     vscode.commands.registerCommand('wslCare.openLogs', () => logs.show()),
-    { dispose: pages.onChange(() => logs.changed()) },
+    { dispose: pages.onMachineChange(() => logs.changed()) },
     vscode.window.registerWebviewPanelSerializer(LogsPanel.viewType, { deserializeWebviewPanel: (restored) => { logs.restore(restored); return Promise.resolve(); } }),
   ];
 }
