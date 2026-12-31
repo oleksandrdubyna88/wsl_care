@@ -166,6 +166,20 @@ critical('a server that leaves the setting while the question is open: nothing m
   assert.match(w.sentences(), /not in the setting wslCare\.sshHosts any more; nothing was started/);
 });
 
+critical('a server that leaves the setting right after a start that was cut is not contacted again', async () => {
+  const w = new World();
+  const session = await w.ready();
+  w.replies.set(CONFIRM, () => {
+    w.names.length = 0;
+    w.servers.hostsChanged();
+    w.calls.length = 0;
+    return exited(255, '', 'Connection reset');
+  });
+  await session.clean(['A7']);
+  while (w.timers.fire()) { await settle(); }
+  assert.deepEqual(w.calls.map((c) => c.tail), []);
+});
+
 critical('a server that does not answer its status starts nothing, and an account that may not clean is named at every step', async () => {
   const w = new World();
   const session = await w.ready();

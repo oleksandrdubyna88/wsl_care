@@ -84,7 +84,7 @@ function forServer(ids: readonly string[]): boolean {
 /** The ops that exist on a server; the others start nothing there. The server's shell reads their words again, so they are fixed words, ids of the closed list and a run id. */
 const ON_A_SERVER: { readonly [K in RootOpName]?: (op: Extract<RootOp, { op: K }>) => boolean } = {
   preview: (op) => forServer(op.ids),
-  confirm: (op) => forServer(op.ids) && op.shown === undefined && op.processes === undefined,
+  confirm: (op) => forServer(op.ids),
   stop: () => true,
   fullCheck: () => true,
 };
