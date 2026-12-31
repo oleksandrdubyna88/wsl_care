@@ -63,6 +63,8 @@ export type RootFailure =
   | { readonly kind: 'wedged'; readonly messages: readonly string[]; readonly running: RunningBlock | undefined }
   /** 77: the daemon says it needs root. */
   | { readonly kind: 'needsRoot'; readonly messages: readonly string[] }
+  /** The same exit on a server: the account of its alias may not clean there. */
+  | { readonly kind: 'accountRefused'; readonly server: string }
   /** 78: the installation is observe-only. */
   | { readonly kind: 'observeOnly'; readonly messages: readonly string[] }
   /** 79: the daemon's running state cannot be read. */

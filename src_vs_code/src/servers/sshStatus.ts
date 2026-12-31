@@ -1,6 +1,6 @@
 import { classifyDirectExit } from '../client/failures';
 import { checkedBody, ownVersion, parseAnswer, versionRefusal } from '../client/handshake';
-import type { DaemonVersion, JsonObject, ReadOutcome, StatusAnswer } from '../client/outcome';
+import type { BodyAnswer, DaemonVersion, JsonObject, ReadOutcome, StatusAnswer, VerbOutcome } from '../client/outcome';
 import { answerExitsOf } from '../client/runReadChecks';
 import type { HistoryRead } from '../client/verbs';
 import { endingReason } from '../client/windowsTasks';
@@ -19,6 +19,8 @@ const SSH_FAILED = 255;
 const NO_PROGRAM: ReadonlySet<number> = new Set([126, 127]);
 
 const REASON_CHARS = 200;
+
+const NO_VERSION: DaemonVersion = { kind: 'notRead', reason: 'no version' };
 
 /** The words of OpenSSH's own refusals, the first match wins. */
 const SSH_WORDS: readonly (readonly [RegExp, string])[] = [
@@ -40,7 +42,8 @@ function sshReason(stderr: Buffer): string {
   return SSH_WORDS.find(([words]) => words.test(said))?.[1] ?? `ssh failed: ${safeText(lines.at(-1) ?? 'it gave no reason', REASON_CHARS)}`;
 }
 
-function exitReason(code: number, stderr: Buffer): string {
+/** Why a command on a server ended with this code: `ssh`'s own words, a missing daemon, or the daemon's. */
+export function exitReason(code: number, stderr: Buffer): string {
   if (code === SSH_FAILED) {
     return sshReason(stderr);
   }
@@ -83,6 +86,27 @@ function bodyOrReason(code: number, stdout: Buffer, stderr: Buffer, read: Histor
   }
 
   return 'kind' in checked ? safeText(failureText(checked).sentence, REASON_CHARS) : checked.body;
+}
+
+function previewOrReason(result: ProcessResult): BodyAnswer | string {
+  if (result.kind !== 'exited') {
+    return endingReason(result, 'wslCare.timeouts.previewSeconds');
+  }
+  if (result.code !== 0) {
+    return exitReason(result.code, result.stderr);
+  }
+  const parsed = parseAnswer('preview', result.stdout.toString('utf8'));
+
+  return 'kind' in parsed ? safeText(failureText(parsed).sentence, REASON_CHARS) : (parsed as BodyAnswer);
+}
+
+/** The preview of a server, in the shape of this WSL's. */
+export function serverPreviewOf(result: ProcessResult, server: string): VerbOutcome {
+  const answer = previewOrReason(result);
+
+  return typeof answer === 'string'
+    ? { kind: 'serverFailed', verb: 'preview', server, reason: answer }
+    : { kind: 'answered', verb: 'preview', distro: server, answer, daemonVersion: ownVersion(answer) ?? NO_VERSION };
 }
 
 /** One read of a server's run history. A server that did not answer is a failure with its reason, never an empty history. */

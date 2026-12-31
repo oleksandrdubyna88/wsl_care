@@ -1,11 +1,12 @@
-import { rowIdOf } from '../cleanup/rowIds';
 import type { StatusAnswer } from '../client/outcome';
+import { failureText } from '../failureText';
 import { age } from '../panel/format';
 import { amount, isJson, text } from '../panel/read';
+import { eligibleRows } from '../panel/timerRows';
 import type { CleanupControls, GpuView, PanelView } from '../panel/view';
 import type { Snapshot } from '../state/outcomeStore';
 import { sizeText } from '../text/format';
-import { figuresOf, timerRows } from './figures';
+import { figuresOf } from './figures';
 import type { SideCleanup, SideTotals, SideView } from './sideView';
 import type { Known, PeriodTotals, Totals } from './totalsHost';
 
@@ -58,18 +59,17 @@ function totalsRow(period: string, totals: Known<PeriodTotals>): SideTotals {
   return { period, runs: word, cleanups: word, freed: word };
 }
 
-function cleanRowsOf(input: SideInput): SideCleanup['cleanRows'] {
-  const timer = timerRows(input.snapshot);
+/** Why *Clean…* is greyed while nothing else holds it: what can be cleaned is not known, or there is nothing. */
+function nothingToClean({ preview, checking }: Snapshot): string {
+  if (preview === undefined || checking) {
+    return 'Asking what can be cleaned…';
+  }
 
-  return input.controls.rows.filter((row) => row.enabled && timer.has(row.rowId)).flatMap((row) => rowIdOf(row.rowId) ?? []);
+  return preview.kind === 'answered' ? 'Docker has nothing to clean now. The other cleanups run by the timer.' : `What can be cleaned was not read: ${failureText(preview).sentence}`;
 }
 
 function cleanNote(input: SideInput, cleanable: number): string {
-  if (input.server) {
-    return 'Check now and Clean… work on this WSL only.';
-  }
-
-  return input.controls.enabled && cleanable === 0 ? 'Docker has nothing to clean now. The other cleanups run by the timer.' : '';
+  return input.controls.enabled && cleanable === 0 ? nothingToClean(input.snapshot) : '';
 }
 
 /** A daemon that did not answer `status` was not asked for its history either. */
@@ -82,7 +82,8 @@ function pastOf(input: SideInput, answer: StatusAnswer | undefined): Totals {
 function cleanupOf(input: SideInput, answer: StatusAnswer | undefined): SideCleanup {
   const { controls, wallNow } = input;
   const totals = pastOf(input, answer);
-  const cleanRows = controls.enabled ? cleanRowsOf(input) : [];
+  // A server's preview takes up to a minute, and until it is there the figures can be from before a cleanup.
+  const cleanRows = input.server && input.snapshot.checking ? [] : eligibleRows(controls, input.snapshot);
 
   return {
     state: controls.state, stateLevel: controls.stateLevel, reason: controls.reason, check: controls.fullCheck, cleanRows,

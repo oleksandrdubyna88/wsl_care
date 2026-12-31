@@ -12,6 +12,7 @@ import type { PanelActions } from '../panel/panelPart';
 import type { CleanupControls } from '../panel/view';
 import { NO_CLEANUP, NO_GPU } from '../panel/viewModel';
 import { MachineChoice } from '../servers/machineChoice';
+import type { ServerSession } from '../servers/serverSession';
 import type { ServerState } from '../servers/serversHost';
 import { sshHostsOf } from '../servers/sshHosts';
 import { serverReadOf } from '../servers/sshStatus';
@@ -59,12 +60,20 @@ class World {
   answer: (machine: string, request: HistoryRead) => Promise<ReadOutcome> = (machine, request) => Promise.resolve(history(machine, request));
   readonly pages = new Pages({
     store: this.store, actions: this.actions, choice: this.choice, servers: { view: () => this.servers, refresh: () => { this.done.push('servers'); }, onChange: (listener) => { const before = this.serversChanged; this.serversChanged = () => { before(); listener(); }; return () => undefined; } },
+    sessions: { of: (alias) => this.session(alias), onChange: () => () => undefined },
     readWsl: (request) => this.read('wsl', request), readServer: (alias, request) => this.read(alias, request),
     visible: () => true, now: () => 0, wallNow: () => Date.parse('2026-10-05T09:00:00Z'), log: assert.fail,
   });
 
   constructor(outcomes: Partial<Record<'status' | 'preview', VerbOutcome>> = goldenOutcomes()) {
     (['status', 'preview'] as const).forEach((verb) => { const outcome = outcomes[verb]; if (outcome !== undefined) { this.store.set(verb, outcome); } });
+  }
+
+  /** A server's session that records what it is asked. */
+  private session(alias: string): ServerSession {
+    const did = (what: string) => (...given: unknown[]) => { this.done.push([alias, what, ...given].join(' ')); return Promise.resolve(undefined); };
+
+    return { controls: () => ({ ...ROWS, rows: ROWS.rows.slice(1) }), snapshot: () => this.store.snapshot(), refreshPreview: did('preview'), runFullCheck: did('check'), clean: did('clean'), stop: did('stop') } as unknown as ServerSession;
   }
 
   private read(machine: string, request: HistoryRead): Promise<ReadOutcome> {
@@ -142,7 +151,7 @@ critical('a server whose first read failed says "not read", and one that has the
   assert.equal(w.pages.sideView().cleanup.totals[0]?.freed, '7.0 kB');
 });
 
-critical('a chosen server: its history over its own road, none of the figures of this WSL, and no button acts on this WSL', async () => {
+critical('a chosen server: its history over its own road, none of the figures of this WSL, and its buttons act on that server alone', async () => {
   const w = new World();
   w.pages.refresh();
   await settle();
@@ -154,7 +163,7 @@ critical('a chosen server: its history over its own road, none of the figures of
   assert.deepEqual([...new Set(w.asked)].sort(), ['web-1 logs', 'web-1 runs']);
   const { figures, cleanup } = w.pages.sideView();
   assert.equal(cleanup.totals[0]?.freed, '7.0 kB');
-  assert.deepEqual([figures.some((f) => f.id === 'volumes' || f.id === 'vhdx'), cleanup.check, cleanup.cleanRows], [false, false, []]);
+  assert.deepEqual([figures.some((f) => f.id === 'volumes' || f.id === 'vhdx'), cleanup.check, cleanup.cleanRows], [false, true, ['A7']]);
   for (const type of ['clean', 'cleanSelected'] as const) {
     w.pages.page({ type, rowIds: ['A4'] });
   }
@@ -164,7 +173,7 @@ critical('a chosen server: its history over its own road, none of the figures of
   w.pages.page({ type: 'stop', index: 0 });
   w.pages.page({ type: 'enableGpu', index: 0, readAt: 0 });
   w.pages.page({ type: 'refresh' });
-  assert.deepEqual(w.done, ['servers', 'servers'], 'the choice and Refresh ask the server; this WSL is left alone');
+  assert.deepEqual(w.done, ['servers', 'web-1 preview', 'web-1 clean A4', 'web-1 clean A4', 'web-1 check', 'web-1 stop 0', 'servers', 'web-1 preview'], 'everything goes to the server; this WSL is left alone');
   assert.ok(w.pages.nowView().sections.every((s) => s.id.startsWith('server-')), 'the page hangs its buttons on the section ids of this WSL');
 });
 

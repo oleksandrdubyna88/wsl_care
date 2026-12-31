@@ -4,6 +4,7 @@ import { at } from '../panel/jsonPath';
 import type { PanelView, ViewLevel, ViewRow, ViewSection } from '../panel/view';
 import { buildServerPage } from '../panel/viewModel';
 import type { ServerState } from './serversHost';
+import type { ServerRead } from './sshStatus';
 
 /**
  * One server's page and the status bar's mark, from the servers' states. A server that never answered says why; one that
@@ -56,15 +57,26 @@ function findingsSection(answer: StatusAnswer): ViewSection {
   return { id: 'server-findings', title: 'Findings', rows: [row] };
 }
 
-function noAnswer(state: ServerState): VerbOutcome | undefined {
+type Reading = Pick<ServerState, 'alias' | 'good' | 'failure'>;
+
+function noAnswer(state: Reading): VerbOutcome | undefined {
   return state.failure === undefined ? undefined : { kind: 'serverFailed', verb: 'status', server: state.alias, reason: state.failure };
 }
 
 /** A server's reading in the shape the shared views take: its alias stands where a distribution's name stands. `undefined` before its first read ended. */
-export function outcomeOf(state: ServerState): VerbOutcome | undefined {
-  return state.good === undefined
-    ? noAnswer(state)
-    : { kind: 'answered', verb: 'status', distro: state.alias, answer: state.good.read.answer, daemonVersion: state.good.read.version ?? { kind: 'notRead', reason: 'no version' } };
+export function outcomeOf(state: Reading): VerbOutcome | undefined {
+  return state.good === undefined ? noAnswer(state) : outcomeOfRead(state.alias, state.good.read);
+}
+
+export function outcomeOfRead(server: string, read: ServerRead): VerbOutcome {
+  return read.kind === 'failed'
+    ? { kind: 'serverFailed', verb: 'status', server, reason: read.reason }
+    : { kind: 'answered', verb: 'status', distro: server, answer: read.answer, daemonVersion: read.version ?? { kind: 'notRead', reason: 'no version' } };
+}
+
+/** What the NEWEST read ended in: old figures may be shown, but no action starts from them. */
+export function newestOf(state: Reading): VerbOutcome | undefined {
+  return noAnswer(state) ?? outcomeOf(state);
 }
 
 function sentenceOf(state: ServerState, now: number): string {

@@ -1,7 +1,8 @@
 import type { StatusAnswer, Verdict } from '../client/outcome';
 import { at } from '../panel/jsonPath';
 import { safeText } from '../panel/format';
-import { list, num, text } from '../panel/read';
+import { list, num } from '../panel/read';
+import { previewBody } from '../panel/timerRows';
 import { findingsOf, ofServer } from '../servers/serversView';
 import type { Snapshot } from '../state/outcomeStore';
 import { sizeText } from '../text/format';
@@ -93,17 +94,6 @@ const FIGURES: readonly FigureRow[] = [
   { id: 'canFree', label: 'A cleanup can free', of: canFree },
   { id: 'others', label: 'Other findings', of: others },
 ];
-
-function previewBody(snapshot: Snapshot): unknown {
-  const { preview } = snapshot;
-
-  return preview?.kind === 'answered' && preview.answer.verb === 'preview' ? preview.answer.body : undefined;
-}
-
-/** The rows a button may clean and the timer may clean too, by the daemon's own `auto`. */
-export function timerRows(snapshot: Snapshot): ReadonlySet<string> {
-  return new Set(list(previewBody(snapshot), 'rows').filter((row) => row.auto === true).map((row) => text(row, 'id')));
-}
 
 function labelled(server: boolean): readonly FigureRow[] {
   return server ? FIGURES.map((row) => ({ ...row, label: row.server ?? row.label })).filter((row) => row.label !== '') : FIGURES;

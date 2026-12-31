@@ -40,11 +40,11 @@ critical('a setting value that is an option, names an account or holds a command
 
 critical('one read is Windows OpenSSH by its absolute path, with no question, no unknown host key, no forwarding, and the one read-only command', async () => {
   const recorded = recordingRunner({});
-  const client = new SshCareClient({ runner: recorded.runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000 });
+  const client = new SshCareClient({ runner: recorded.runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000, previewTimeoutMs: () => 60_000 });
   await client.status(sshHostsOf(['web-1'])[0] ?? assert.fail());
   assert.equal(recorded.requests[0]?.file, 'C:\\Windows\\System32\\OpenSSH\\ssh.exe');
-  assert.equal(recorded.argvs()[0], '-T -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o PermitLocalCommand=no -o RemoteCommand=none -o ControlMaster=no -o ControlPath=none -- web-1 /opt/wsl-care/bin/wsl-care status --json');
-  const nowhere = new SshCareClient({ runner: recorded.runner, platform: 'win32', env: { SystemRoot: '\\\\share\\x' }, timeoutMs: () => 1 });
+  assert.equal(recorded.argvs()[0], '-T -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=2 -o StrictHostKeyChecking=yes -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o PermitLocalCommand=no -o RemoteCommand=none -o ControlMaster=no -o ControlPath=none -- web-1 /opt/wsl-care/bin/wsl-care status --json');
+  const nowhere = new SshCareClient({ runner: recorded.runner, platform: 'win32', env: { SystemRoot: '\\\\share\\x' }, timeoutMs: () => 1, previewTimeoutMs: () => 1 });
   assert.equal((await nowhere.status(sshHostsOf(['web-1'])[0] ?? assert.fail())).kind, 'failed');
   assert.equal(recorded.requests.length, 1, 'nothing is started without a drive-absolute SystemRoot');
 });
@@ -81,6 +81,16 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   assert.equal(machine?.level, 'unknown');
   assert.match(serverPage(host.view()[0] ?? assert.fail(), clock.now).notice, /^Not read now: .* These figures are from 6 min ago\.$/);
   assert.match(machine?.line ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
+});
+
+critical('a read that started before a newer one does not replace it with its late answer', async () => {
+  let late: (read: ServerRead) => void = () => undefined;
+  const { host } = hostOf(['web'], () => new Promise((resolve) => { late = resolve; }));
+  host.look();
+  host.seen(sshHostsOf(['web'])[0] ?? assert.fail(), serverReadOf(exited(255, '', 'Connection refused')));
+  late(serverReadOf(exited(0, answer())));
+  await settle();
+  assert.deepEqual([host.view()[0]?.good, host.view()[0]?.failures], [undefined, 1]);
 });
 
 critical('a critical server leaves the status bar when its newest read failed: the last state is not the state now', async () => {
@@ -156,7 +166,7 @@ critical('the run history of a server: the same ssh, only checked values, and a 
   const answers = [exited(0, JSON.stringify({ schemaVersion: 1, freedBytes: 5 })), exited(255, '', 'Connection refused'), exited(0, 'Welcome!')];
   const argvs: string[] = [];
   const runner: Runner = (request) => { argvs.push(request.args.join(' ')); return Promise.resolve(answers.shift() ?? assert.fail()); };
-  const client = new SshCareClient({ runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000 });
+  const client = new SshCareClient({ runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000, previewTimeoutMs: () => 60_000 });
   const web = sshHostsOf(['web-1'])[0] ?? assert.fail();
   const day = { read: 'logs', from: '2026-10-01T00:00:00Z', to: '2026-10-02T00:00:00Z' } as const;
   assert.deepEqual(await client.read(web, day), { kind: 'read', read: 'logs', distro: 'web-1', body: { schemaVersion: 1, freedBytes: 5 } });

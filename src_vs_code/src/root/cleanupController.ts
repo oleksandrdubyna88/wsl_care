@@ -70,6 +70,8 @@ export interface CleanupOptions {
   readonly sleep: (ms: number) => Promise<void>;
   /** The number settings, read at each call (`settings/numbers.ts`): the root ceilings and the unknown-detach follow; the defaults when absent. */
   readonly numbers?: () => Numbers;
+  /** How a call that ended in an exit code is read; a server has its own words (`serverFailures.ts`). */
+  readonly readExit?: typeof exitFailure;
 }
 
 /** Following an unknown detach — the DEFAULTS: `status` every `wslCare.cleanup.followPollSeconds` (4 s, plan §15j M6's 3–5 s), for at most `wslCare.cleanup.unknownDetachFollowSeconds` (a minute). */
@@ -158,6 +160,8 @@ interface Call {
 
 type Prepared = RootOp | RootFailure;
 
+const SERVER_ACCOUNT = { kind: 'rootOk' } as const;
+
 /** An op that could not be built: nothing was started (a defect, never a daemon answer). */
 const NOT_BUILT: Failure = { kind: 'unparseable', detail: 'the call could not be built; nothing was started' };
 
@@ -172,6 +176,10 @@ export class CleanupController {
   /** WSL's list no longer holds these distributions' names: their remembered root check goes (a distribution registered again under the name is asked afresh). */
   forgetUnlisted(listed: readonly string[]): void {
     this.rootOk = new Map([...this.rootOk].filter(([name]) => listed.includes(name)));
+  }
+
+  private readExit(result: Extract<ProcessResult, { kind: 'exited' }>, distro: string, shownOnStdin: boolean): RootFailure {
+    return (this.options.readExit ?? exitFailure)(result, distro, shownOnStdin);
   }
 
   /** The number settings as they are now. */
@@ -266,7 +274,7 @@ export class CleanupController {
     if (!('op' in op)) {
       return op;
     }
-    const root = await this.checkedRoot(target);
+    const root = await this.mayAct(target);
 
     return root.kind === 'rootOk' ? { op, result: await callRoot(this.options.runner, target, op, this.numbers(), gate.limits), limits: gate.limits } : root;
   }
@@ -279,6 +287,11 @@ export class CleanupController {
     const body = statusBody(outcome);
 
     return outcome.distro === target.distro ? actionGate(body, outcome.daemonVersion, required) : { kind: 'distroChanged', previewed: target.distro, now: outcome.distro };
+  }
+
+  /** Over SSH the call itself says whether the account may do it: `--version` answers any account there. */
+  private mayAct(target: RootTarget): Promise<RootCheckOutcome | typeof SERVER_ACCOUNT> {
+    return 'ssh' in target ? Promise.resolve(SERVER_ACCOUNT) : this.checkedRoot(target);
   }
 
   private async checkedRoot(target: RootTarget): Promise<RootCheckOutcome> {
@@ -320,12 +333,24 @@ export class CleanupController {
   /** A preview's answer, held and registered — or why not. */
   private held(call: Call, target: RootTarget, aim: DistroTarget): PreviewOutcome {
     const ids = previewIds(call.op);
-    const answer = answerOf(call.result, target.distro);
+    const answer = this.answerOf(call.result, target.distro);
     if (ids === undefined || typeof answer !== 'string') {
       return typeof answer === 'string' ? NOT_BUILT : answer;
     }
 
     return this.registered(parsePreview(answer, { distro: target.distro, ids, takenAtMs: this.options.now(), maxShownNames: call.limits.maxShownNames, asked: askedOf(call.op), target: aim } satisfies PreviewContext));
+  }
+
+  /** A root answer's text (exit 0), or why there is none. */
+  private answerOf(result: ProcessResult | undefined, distro: string): string | RootFailure {
+    if (result === undefined) {
+      return NOT_BUILT;
+    }
+    if (result.kind !== 'exited') {
+      return launchFailure(result, 'daemonCall');
+    }
+
+    return result.code === 0 ? result.stdout.toString('utf8') : this.readExit(result, distro, false);
   }
 
   private registered(preview: HeldPreview | RootFailure): PreviewOutcome {
@@ -352,8 +377,8 @@ export class CleanupController {
   /** A non-zero exit: certain when the daemon guarantees nothing was written — for a detach, otherwise unknown (review M1). */
   private refusedOrUnknown(call: Call, result: Extract<ProcessResult, { kind: 'exited' }>, expected: Expected, follows: boolean): Promise<HandOffOutcome> {
     return follows && !CERTAIN_DETACH_EXITS.has(result.code)
-      ? this.follow(`the detach exited ${result.code} (${exitFailure(result, expected.distro, false).kind}) — it may have written its request`, expected)
-      : this.withRunning(exitFailure(result, expected.distro, pipedShown(call.op)), expected.distro, expected.aim);
+      ? this.follow(`the detach exited ${result.code} (${this.readExit(result, expected.distro, false).kind}) — it may have written its request`, expected)
+      : this.withRunning(this.readExit(result, expected.distro, pipedShown(call.op)), expected.distro, expected.aim);
   }
 
   /** Not a refusal: a launcher that never started (certain), or an answer — read, or none at all (a timeout, a kill). */
@@ -556,18 +581,6 @@ function wholeSelection(selection: RestoreSelection | undefined): RestoreSelecti
 /** A confirm that piped A4's list (`--only -`): its exit 2 is a refusal of that list, with a retry offered. */
 function pipedShown(op: RootOp): boolean {
   return op.op === 'restoreConfirm' || (op.op === 'confirm' && op.shown !== undefined);
-}
-
-/** A root answer's text (exit 0), or why there is none. */
-function answerOf(result: ProcessResult | undefined, distro: string): string | RootFailure {
-  if (result === undefined) {
-    return NOT_BUILT;
-  }
-  if (result.kind !== 'exited') {
-    return launchFailure(result, 'daemonCall');
-  }
-
-  return result.code === 0 ? result.stdout.toString('utf8') : exitFailure(result, distro, false);
 }
 
 /** Review L2: only an EXIT of the root check (not 0, not wsl.exe's own -1) is "needs root"; a launcher failure is itself. */

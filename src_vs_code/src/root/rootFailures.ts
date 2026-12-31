@@ -33,13 +33,17 @@ const ROOT_CODES: ReadonlyMap<number, ByMessages> = new Map<number, ByMessages>(
   [DAEMON_EXIT.taskEnded, (messages) => ({ kind: 'taskEnded', messages })],
 ]);
 
+/** One of the daemon's own codes, or `undefined`. */
+export function ownExit(result: Extract<ProcessResult, { kind: 'exited' }>): RootFailure | undefined {
+  return ROOT_CODES.get(result.code)?.(daemonMessages(stripAnsi(decodeWslText(result.stderr))));
+}
+
 /** How a root call that ended in an exit code other than 0 is read. `shownOnStdin`: the call piped A4's list (`--only -`). */
 export function exitFailure(result: Extract<ProcessResult, { kind: 'exited' }>, distro: string, shownOnStdin: boolean): RootFailure {
-  const messages = daemonMessages(stripAnsi(decodeWslText(result.stderr)));
-  const own = ROOT_CODES.get(result.code);
+  const own = ownExit(result);
   if (own !== undefined) {
-    return own(messages);
+    return own;
   }
 
-  return shownOnStdin && result.code === DAEMON_EXIT.usage ? { kind: 'shownListRefused', messages } : classifyExit(result.code, result.stdout, result.stderr, distro, DAEMON_PATH);
+  return shownOnStdin && result.code === DAEMON_EXIT.usage ? { kind: 'shownListRefused', messages: daemonMessages(stripAnsi(decodeWslText(result.stderr))) } : classifyExit(result.code, result.stdout, result.stderr, distro, DAEMON_PATH);
 }

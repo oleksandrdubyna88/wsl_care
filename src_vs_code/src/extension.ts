@@ -30,6 +30,7 @@ import { readNumbers, type Numbers } from './settings/numbers';
 import { OutcomeStore } from './state/outcomeStore';
 import { daemonLimitsOf, type DaemonLimits } from './shared/daemonLimits';
 import { ServersHost } from './servers/serversHost';
+import { ServerSessions } from './servers/serverSessions';
 import { MachineChoice } from './servers/machineChoice';
 import { serversMark } from './servers/serversView';
 import { SshCareClient } from './servers/SshCareClient';
@@ -150,6 +151,7 @@ interface Parts {
   readonly poller: Poller;
   readonly servers: ServersHost;
   readonly ssh: SshCareClient;
+  readonly sessions: ServerSessions;
   readonly focus: { override: boolean | undefined };
   readonly log: vscode.LogOutputChannel;
 }
@@ -172,7 +174,8 @@ function build(context: vscode.ExtensionContext): Parts {
   const store = new OutcomeStore();
   const focus: { override: boolean | undefined } = { override: undefined };
   const windowsClient = windowsClientOf(context, runner);
-  const ssh = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000 });
+  const ssh = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000, previewTimeoutMs: () => ceilingMs(numbers(), { call: 'preview' }) + 10_000 });
+  const servers = serversHostOf(ssh, focus, (line) => { log.error(line); });
   const poller = pollerOf(client, cleanup, windowsClient, store, focus);
 
   const cleanRecorder = newCleanRecorder();
@@ -197,7 +200,7 @@ function build(context: vscode.ExtensionContext): Parts {
 
   return {
     testMode, client, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, log,
-    ssh, servers: serversHostOf(ssh, focus, (line) => log.error(line)),
+    ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
     gpu: gpuParts(context, testMode, numbers, (line) => log.error(line)),
@@ -227,6 +230,20 @@ function serversHostOf(client: SshCareClient, focus: { readonly override: boolea
   return new ServersHost({
     hosts: () => sshHostsOf(settings().get<unknown>('sshHosts')), read: (alias) => client.status(alias), focused: () => focus.override ?? vscode.window.state.focused,
     now: () => performance.now(), refreshMs: () => numbers().serversRefreshMinutes * 60_000, every: REAL_TIMERS.every, log,
+  });
+}
+
+interface SessionParts extends Pick<Parts, 'ssh' | 'servers' | 'focus' | 'log'> {
+  readonly runner: ReturnType<typeof clientRunner>;
+  readonly ui: ReturnType<typeof cleanUiFor>;
+}
+
+/** Check, clean and stop on the servers, on the same runner and with the same questions as in this WSL. */
+function sessionsOf(context: vscode.ExtensionContext, { ssh, servers, runner, focus, log, ui }: SessionParts): ServerSessions {
+  return new ServerSessions(servers, {
+    ssh, runner, durable: context.globalState, ui, timers: ONE_SHOT, sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+    focused: () => focus.override ?? vscode.window.state.focused, now: () => performance.now(), wallNow: () => Date.now(), numbers,
+    log: (line) => { log.error(line); }, seen: (alias, read) => { servers.seen(alias, read); },
   });
 }
 
@@ -595,7 +612,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const refreshAll = panelRefresh(parts, reminders);
   const actions = panelActions(parts, { refresh: refreshAll, install, openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
-    store, actions, choice, servers: parts.servers, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
+    store, actions, choice, servers: parts.servers, sessions: parts.sessions, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
     visible: () => panel.isVisible(), now: () => performance.now(), wallNow: () => Date.now(), log: (line) => parts.log.error(line),
   });
   const panel: PanelProvider = sidePanel(context, pages, choice);
@@ -604,12 +621,12 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     panel,
     pages,
     { dispose: () => poller.dispose() },
-    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.servers.dispose(); } },
+    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.sessions.dispose(); parts.servers.dispose(); } },
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
     ...commandsOf(actions, () => pages.refresh()),
     ...logsSubscriptions(logs, pages), ...archivePageSubscriptions(archivePage, store, host),
-    vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); parts.servers.look(); } }),
+    vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); parts.sessions.start(); parts.servers.look(); } }),
     ...settingsListeners(parts, panel, refreshAll),
   );
 
@@ -676,6 +693,7 @@ export function activate(context: vscode.ExtensionContext): WslCareTestApi | und
   const { bar, panel, logs, archivePage } = wire(context, parts);
   parts.poller.start();
   parts.host.start();
+  parts.sessions.start();
   parts.gpu.host.start();
 
   return context.extensionMode === vscode.ExtensionMode.Test ? testApi(parts, bar, panel, logs, archivePage) : undefined;

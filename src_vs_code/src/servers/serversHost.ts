@@ -47,7 +47,7 @@ export class ServersHost {
   private queue: readonly SshAlias[] = [];
   /** The servers whose `ssh` runs now, one read for each at most, also when an alias leaves the setting and comes back. */
   private readonly inFlight = new Set<SshAlias>();
-  /** The reads whose alias left the setting meanwhile: the alias can name another server when it comes back, so their answer is dropped. */
+  /** The reads whose answer is dropped: a newer one is there, or the alias left the setting meanwhile and can name another server now. */
   private readonly outdated = new Set<SshAlias>();
   private readonly listeners = new Set<() => void>();
   private readonly stopLooking: () => void;
@@ -84,6 +84,22 @@ export class ServersHost {
   /** The person asked: every server that was not asked a moment ago, also one with a long wait. */
   refresh(): void {
     this.ask(() => RECENT_MS);
+  }
+
+  /** A status that somebody else read just now: the state of a server is one, whoever asked. */
+  seen(alias: SshAlias, read: ServerRead): void {
+    if (this.options.hosts().includes(alias)) {
+      this.forgetOlder(alias);
+      this.put({ ...this.after(this.stateOf(alias), read), startedAt: this.options.now() });
+      this.tell();
+    }
+  }
+
+  /** A read that started before this one: its late answer would be shown as the newest. */
+  private forgetOlder(alias: SshAlias): void {
+    if (this.inFlight.has(alias)) {
+      this.outdated.add(alias);
+    }
   }
 
   /** The setting changed: a server taken out is forgotten, a new one is read. */
