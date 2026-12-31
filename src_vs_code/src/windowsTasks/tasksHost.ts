@@ -5,8 +5,9 @@ import type { EngineSource } from '../powershell/engineSource';
 import { Listeners } from '../shared/listeners';
 import { SingleFlight } from '../shared/singleFlight';
 import type { SchedulerHost } from '../scheduler/schedulerHost';
+import { ceilingPassed } from '../state/pendingRun';
 import { runTasksOp, type TasksOp, type TasksOutcome, type TasksUi } from './tasksFlow';
-import { ceilingPassed, clearPending, readPending, type PendingRecord } from './tasksPending';
+import { clearPending, readPending, type PendingRecord } from './tasksPending';
 import { finishedBy, NOT_PROBED, windowsTasksState, type CopyState, type WindowsTasksState } from './tasksState';
 import { windowsTasksView, type WindowsTasksView } from './tasksView';
 
