@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Config;
 using System.Globalization;
 
@@ -94,7 +95,7 @@ public static class RequestSweep
         {
             CommandOutcome.Exited { ExitCode: 0 } exited when UnitCommands.Busy(exited.Stdout.Text) => new UnitState.Busy(),
             CommandOutcome.Exited { ExitCode: 0 } exited => new UnitState.Done(UnitCommands.ActiveState(exited.Stdout.Text)),
-            CommandOutcome.Exited other => new UnitState.Unread($"systemctl show exited {other.ExitCode}: {other.Stderr.Text.Trim()}"),
+            CommandOutcome.Exited other => new UnitState.Unread($"systemctl show exited {other.ExitCode}: {FreeText.Shown(other.Stderr.Text.Trim())}"),
             CommandOutcome.TimedOut => new UnitState.Unread("systemctl show timed out"),
             CommandOutcome.FailedToStart failed => new UnitState.Unread(failed.Reason),
             CommandOutcome.Refused refused => new UnitState.Unread(refused.Reason),

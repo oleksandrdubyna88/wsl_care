@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
 
@@ -31,7 +32,7 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         var refusal = request is UserCommand.Refused refused ? refused.Reason : CeilingRefusal(template, stream.Ceiling);
         if (refusal.Length > 0)
         {
-            return Record(template, $"{template.Shape} ({string.Join(' ', values)})", new CommandOutcome.Refused(refusal));
+            return Record(template, $"{template.Shape} ({ShownValues(template, values)})", new CommandOutcome.Refused(refusal));
         }
 
         var ready = Limited(((UserCommand.Ready)request).Request, stream);
@@ -62,7 +63,7 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         var request = Request(template, values);
         if (request is UserCommand.Refused refused)
         {
-            return Record(template, $"{template.Shape} ({string.Join(' ', values)})", new CommandOutcome.Refused(refused.Reason));
+            return Record(template, $"{template.Shape} ({ShownValues(template, values)})", new CommandOutcome.Refused(refused.Reason));
         }
 
         var ready = ((UserCommand.Ready)request!).Request with { OnStarted = hooks.OnStarted, OnKilling = hooks.OnKilling };
@@ -161,7 +162,7 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         display = outcome.StartedFrom.Length > 0 ? $"{display} (started from {outcome.StartedFrom})" : display;
         _ran.Add(outcome switch
         {
-            CommandOutcome.Exited e => new ActionCommandRecord(template.Name, display, "exited", e.ExitCode, FirstLine(e.Stderr.Text)),
+            CommandOutcome.Exited e => new ActionCommandRecord(template.Name, display, "exited", e.ExitCode, FreeText.Shown(FirstLine(e.Stderr.Text))),
             CommandOutcome.TimedOut t => new ActionCommandRecord(template.Name, display, "timedOut", null, $"killed after {t.Timeout.TotalSeconds:0} s"),
             CommandOutcome.FailedToStart f => new ActionCommandRecord(template.Name, display, "failedToStart", null, f.Reason),
             CommandOutcome.Refused r => new ActionCommandRecord(template.Name, display, "refused", null, r.Reason),
@@ -169,6 +170,10 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         });
         return outcome;
     }
+
+    /// <summary>The values that were refused, judged as the arguments of the template's program.</summary>
+    private static string ShownValues(CommandTemplate template, IReadOnlyList<string> values) =>
+        string.Join(' ', CommandLineRedaction.Redact([template.Executable, .. values], RedactionLimits.Current).Skip(1));
 
     private static string FirstLine(string text) => text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? string.Empty;
 }

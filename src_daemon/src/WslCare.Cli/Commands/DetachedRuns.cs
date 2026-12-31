@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using System.Text.Json;
 
 using Serilog;
@@ -382,7 +383,7 @@ internal static class DetachedRuns
 
     internal static string Describe(CommandOutcome outcome) => outcome switch
     {
-        CommandOutcome.Exited exited => $"exit {exited.ExitCode}: {exited.Stderr.Text.Trim()}",
+        CommandOutcome.Exited exited => $"exit {exited.ExitCode}: {FreeText.Shown(exited.Stderr.Text.Trim())}",
         CommandOutcome.TimedOut timedOut => $"timed out after {timedOut.Timeout.TotalSeconds:0} s",
         CommandOutcome.FailedToStart failed => failed.Reason,
         CommandOutcome.Refused refused => $"refused by the command policy: {refused.Reason}",

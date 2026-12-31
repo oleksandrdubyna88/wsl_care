@@ -336,6 +336,12 @@ public sealed class DetachedRunsTests : IDisposable
         Runner.Requests.Should().BeEmpty();
     }
 
+    [Fact]
+    [Critical]
+    public void The_error_of_systemctl_is_told_without_a_secret() =>
+        DetachedRuns.Describe(new CommandOutcome.Exited(1, CapturedText.Empty, new CapturedText("Failed to connect, password: hunter2", false), TimeSpan.Zero))
+            .Should().Contain("Failed to connect").And.NotContain("hunter2");
+
     private static FakeProcessTable WedgedTable(int pid) => new FakeProcessTable().Alive(pid, Now.AddHours(-1));
 
     private void PlantWedged(RunId runId, int pid)

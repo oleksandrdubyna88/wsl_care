@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Policy;
 using WslCare.Core.Config;
 namespace WslCare.Core.Processes;
 
@@ -73,8 +74,8 @@ public sealed record CommandRequest
     /// other command keeps the decoding it always had.</summary>
     public bool Utf8Output { get; init; }
 
-    /// <summary>The command as a person would read it in a log — for messages only, never executed.</summary>
-    public string Display => string.Join(' ', Argv);
+    /// <summary>The command as a person would read it in a log — for messages and records only, never executed: redacted by the one rule.</summary>
+    public string Display => OwnCommandText.Of(Argv);
 }
 
 /// <summary>The environment a child starts with — a closed set, so the runner's choice is complete by inspection.</summary>

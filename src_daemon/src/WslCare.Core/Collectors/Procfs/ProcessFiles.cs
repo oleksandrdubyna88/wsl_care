@@ -125,15 +125,10 @@ public static class CommandLineText
     public static IReadOnlyList<string> Arguments(ReadOnlySpan<byte> cmdline) =>
         Encoding.UTF8.GetString(cmdline).Split('\0').SkipLast(cmdline.Length > 0 && cmdline[^1] == 0 ? 1 : 0).ToList();
 
-    /// <summary>The limits of the one redaction rule, read from the keys in force: the entropy floor, the longest argument judged, the
-    /// cut of a shown line (E15.S7). The rule itself reads no configuration; this is where its arguments come from.</summary>
-    public static RedactionLimits Limits() =>
-        new(Tuning.Current.Int(ConfigKeys.Processes.SecretMinChars), Tuning.Current.Int(ConfigKeys.Processes.MaxJudgedArgChars), ShownLength);
-
     /// <summary>The argv as one line: redacted by <see cref="CommandLineRedaction"/>, then cut to <see cref="ShownLength"/> (E15.S7: the
     /// one rule every road R1–R4 of the design's inventory reaches through here).</summary>
-    public static string Shown(IReadOnlyList<string> argv) => CommandLineRedaction.Shown(argv, Limits());
+    public static string Shown(IReadOnlyList<string> argv) => CommandLineRedaction.Shown(argv, RedactionLimits.Current);
 
     /// <summary>The arguments after the one rule (a delegation: <see cref="CommandLineRedaction.Redact"/>).</summary>
-    public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv) => CommandLineRedaction.Redact(argv, Limits());
+    public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv) => CommandLineRedaction.Redact(argv, RedactionLimits.Current);
 }
