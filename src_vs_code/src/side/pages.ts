@@ -2,6 +2,8 @@ import type { ReadOutcome, VerbOutcome } from '../client/outcome';
 import type { HistoryRead } from '../client/verbs';
 import type { PageMessage } from '../panel/messages';
 import { allowedOn, onPanelChange, panelViewOf, runPageMessage, type PanelActions } from '../panel/panelPart';
+import type { ServerSessions } from '../servers/serverSessions';
+import type { ServerSession } from '../servers/serverSession';
 import type { PanelView } from '../panel/view';
 import { NO_CLEANUP, NO_GPU, repairActions, statusNotice } from '../panel/viewModel';
 import type { MachineChoice } from '../servers/machineChoice';
@@ -25,6 +27,8 @@ export interface PagesOptions {
   readonly actions: PanelActions;
   readonly choice: MachineChoice;
   readonly servers: { readonly view: () => readonly ServerState[]; readonly refresh: () => void; readonly onChange: (listener: () => void) => () => void };
+  /** Check, clean and stop on a server; its changes also redraw the pages. */
+  readonly sessions: Pick<ServerSessions, 'of' | 'onChange'>;
   readonly readWsl: (request: HistoryRead) => Promise<ReadOutcome>;
   readonly readServer: (alias: SshAlias, request: HistoryRead) => Promise<ReadOutcome>;
   /** Whether the side panel is seen: only it shows the totals. */
@@ -33,6 +37,20 @@ export interface PagesOptions {
   readonly now: () => number;
   readonly wallNow: () => number;
   readonly log: (line: string) => void;
+}
+
+type ServerActions = { readonly [K in PageMessage['type']]?: (session: ServerSession, message: Extract<PageMessage, { type: K }>) => Promise<unknown> };
+
+/** The buttons that act on a chosen server. */
+const ON_THE_SERVER: ServerActions = {
+  runFullCheck: (session) => session.runFullCheck(),
+  clean: (session, { rowIds }) => session.clean(rowIds),
+  cleanSelected: (session, { rowIds }) => session.clean(rowIds),
+  stop: (session, { index }) => session.stop(index),
+};
+
+function serverAction(message: PageMessage, session: ServerSession): Promise<unknown> | undefined {
+  return (ON_THE_SERVER[message.type] as ((session: ServerSession, message: PageMessage) => Promise<unknown>) | undefined)?.(session, message);
 }
 
 type SideMachine = Omit<SideInput, 'totals' | 'wallNow'>;
@@ -64,8 +82,8 @@ export class Pages {
 
   /** The same without the totals, which the Logs page does not show. */
   onMachineChange(listener: () => void): () => void {
-    const { store, actions, choice, servers } = this.options;
-    const stops = [onPanelChange(store, actions, listener), choice.onChange(listener), servers.onChange(listener)];
+    const { store, actions, choice, servers, sessions } = this.options;
+    const stops = [onPanelChange(store, actions, listener), choice.onChange(listener), servers.onChange(listener), sessions.onChange(listener)];
 
     return () => { stops.forEach((stop) => stop()); };
   }
@@ -113,9 +131,26 @@ export class Pages {
   page(message: PageMessage): void {
     if (message.type === 'refresh') {
       this.refresh();
-    } else if (allowedOn(message, this.options.choice.server() !== undefined)) {
+    } else if (!this.onServer(message) && allowedOn(message, this.options.choice.server() !== undefined)) {
       runPageMessage(message, this.options.actions);
     }
+  }
+
+  /** A button that acts on the chosen SERVER: its own session does it. The page names only rows and an index. */
+  private onServer(message: PageMessage): boolean {
+    const session = this.session();
+    const act = session === undefined ? undefined : serverAction(message, session);
+    if (act !== undefined) {
+      this.follow(act.then(() => undefined));
+    }
+
+    return act !== undefined;
+  }
+
+  private session(): ServerSession | undefined {
+    const server = this.options.choice.server();
+
+    return server === undefined ? undefined : this.options.sessions.of(server.alias);
   }
 
   /** This WSL's round also asks the servers (`panelRefresh` in `extension.ts`); a chosen server's leaves this WSL alone. */
@@ -124,6 +159,7 @@ export class Pages {
       this.follow(this.options.actions.refresh());
     } else {
       this.options.servers.refresh();
+      this.follow(this.session()?.refreshPreview() ?? Promise.resolve());
     }
   }
 
@@ -137,14 +173,14 @@ export class Pages {
   private snapshot(): Snapshot {
     const server = this.options.choice.server();
 
-    return server === undefined ? this.options.store.snapshot() : { status: outcomeOf(server), preview: undefined, doctor: undefined, checking: server.reading };
+    return server === undefined ? this.options.store.snapshot() : { status: outcomeOf(server), preview: this.session()?.snapshot().preview, doctor: undefined, checking: server.reading };
   }
 
   private sideMachine(): SideMachine {
     const { actions, choice, now } = this.options;
     const [server, snapshot] = [choice.server(), this.snapshot()];
     if (server !== undefined) {
-      return { server: true, snapshot, ...serverNotice(server, now()), reminders: [], actions: [], gpu: NO_GPU, controls: { ...NO_CLEANUP, reason: '' } };
+      return { server: true, snapshot, ...serverNotice(server, now()), reminders: [], actions: [], gpu: NO_GPU, controls: this.session()?.controls() ?? NO_CLEANUP };
     }
     const reminders = actions.reminders();
 

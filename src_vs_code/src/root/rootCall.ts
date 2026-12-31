@@ -3,6 +3,8 @@ import { ceilingMs, rootOpCall } from '../client/ceilings';
 import { VERBS } from '../client/verbs';
 import type { ProcessRequest, ProcessResult, Runner } from '../process/runner';
 import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
+import { sshArgs } from '../servers/SshCareClient';
+import type { SshAlias } from '../servers/sshHosts';
 import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
 import { MAX_PROCESS_ARGS, MAX_RESTORE_ENTRIES, shownCap, type ActionIds, type EntryIds, type RunId, type ShownProcess, type VolumeName } from './rootIds';
 
@@ -58,9 +60,37 @@ export type RootOp =
   | { readonly op: 'restoreConfirm'; readonly entries: EntryIds };
 
 /** The launcher and the validated, listed, running distribution — `WslCareClient.rootTarget()`'s answer. */
-export interface RootTarget {
+export interface WslTarget {
   readonly wsl: string;
   readonly distro: string;
+}
+
+/** A server of `wslCare.sshHosts`: Windows' `ssh.exe`, and the alias where a distribution's name stands. */
+export interface ServerTarget {
+  readonly ssh: string;
+  readonly distro: SshAlias;
+}
+
+export type RootTarget = WslTarget | ServerTarget;
+
+/** What may be cleaned on a server. A4 is not here: an unattached volume there can hold a database. */
+export const SERVER_IDS: readonly string[] = ['A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9'];
+
+/** The connection's own time, on top of the ceiling of the same call in this WSL. */
+const CONNECT_MS = 10_000;
+
+/** The ops that exist on a server; the others start nothing there. The server's shell reads their words again, so they are fixed words, ids of the closed list and a run id. */
+const ON_A_SERVER: { readonly [K in RootOpName]?: (op: Extract<RootOp, { op: K }>) => boolean } = {
+  preview: (op) => op.ids.every((id) => SERVER_IDS.includes(id)),
+  confirm: (op) => op.ids.every((id) => SERVER_IDS.includes(id)),
+  stop: () => true,
+  fullCheck: () => true,
+};
+
+function onServer(op: RootOp): boolean {
+  const allowed = ON_A_SERVER[op.op] as ((op: RootOp) => boolean) | undefined;
+
+  return allowed !== undefined && allowed(op);
 }
 
 /** An op's ceiling under `numbers` — see the header. */
@@ -179,7 +209,16 @@ function listsFit(shown: number, processes: number, cap: number): boolean {
 export function rootRequest(target: RootTarget, op: RootOp, numbers: Numbers = DEFAULT_NUMBERS, limits: DaemonLimits = FALLBACK_LIMITS): ProcessRequest | undefined {
   const tail = tailOf(op, limits);
 
-  return tail === undefined ? undefined : { file: target.wsl, args: daemonArgv(target.distro, tail, AS_ROOT), timeoutMs: rootTimeoutMs(op, numbers, limits), withoutEnv: NOT_FOR_ROOT, ...stdinOf(op) };
+  return tail === undefined ? undefined : requestIn(target, op, tail, rootTimeoutMs(op, numbers, limits));
+}
+
+function requestIn(target: RootTarget, op: RootOp, tail: readonly string[], timeoutMs: number): ProcessRequest | undefined {
+  return 'ssh' in target ? serverRequest(target, op, tail, timeoutMs) : { file: target.wsl, args: daemonArgv(target.distro, tail, AS_ROOT), timeoutMs, withoutEnv: NOT_FOR_ROOT, ...stdinOf(op) };
+}
+
+/** No `sudo` and no password: the account of the alias may do it, or the daemon refuses. */
+function serverRequest(target: ServerTarget, op: RootOp, tail: readonly string[], timeoutMs: number): ProcessRequest | undefined {
+  return !onServer(op) ? undefined : { file: target.ssh, args: sshArgs(target.distro, tail), timeoutMs: timeoutMs + CONNECT_MS, stdin: Buffer.alloc(0) };
 }
 
 /** Start `op` through `runner` — or nothing, when it cannot be built. */

@@ -130,8 +130,14 @@ knows already. The buttons at the top of the panel and of the Logs page then cho
 below them shows its state, memory, swap, disk and the age of the reading. The panel shows the figures and the totals of the chosen
 machine, and the Logs page all its rows and its history. The status bar shows a server only when it is critical.
 
-The extension runs four commands there, and each only reads: `wsl-care status --json` every few minutes, and `logs`, `runs` and
-`runs show` for the server that you chose. They change nothing on the server except the daemon's own log of the call. It reads and stores no key or password and never accepts an unknown host key of the server. A jump host (`ProxyJump`)
+The extension runs five commands there by itself, and each only reads: `wsl-care status --json` every few minutes, and `logs`, `runs`,
+`runs show` and `preview` for the server that you chose. They change nothing on the server except the daemon's own log of the call.
+
+*Check now*, *Clean…* and *Stop* work on the chosen server too. *Clean…* shows what the `wsl-care` daemon of that server would remove and
+asks first. For these three the alias must log in as root on the server; another account can only read, and the panel says so. Volumes are
+never cleaned on a server, because a volume without a container can hold a database.
+
+The extension reads and stores no key or password and never accepts an unknown host key of the server. A jump host (`ProxyJump`)
 follows your own OpenSSH configuration: set `BatchMode yes` and `StrictHostKeyChecking yes` for it there.
 
 ## Settings

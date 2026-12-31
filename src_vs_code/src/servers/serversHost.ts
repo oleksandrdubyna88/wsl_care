@@ -86,6 +86,14 @@ export class ServersHost {
     this.ask(() => RECENT_MS);
   }
 
+  /** A status that somebody else read just now: the state of a server is one, whoever asked. */
+  seen(alias: SshAlias, read: ServerRead): void {
+    if (this.options.hosts().includes(alias)) {
+      this.put({ ...this.after(this.stateOf(alias), read), startedAt: this.options.now() });
+      this.tell();
+    }
+  }
+
   /** The setting changed: a server taken out is forgotten, a new one is read. */
   hostsChanged(): void {
     const hosts = new Set(this.options.hosts());

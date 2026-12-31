@@ -86,7 +86,7 @@ export function onPanelChange(store: OutcomeStore, actions: PanelActions, listen
   return () => { stops.forEach((stop) => stop()); };
 }
 
-/** What a page may ask while a SERVER is chosen: every other action acts on this WSL or on this computer, which the page does not show then. */
+/** What reaches the actions of this WSL and this computer while a SERVER is chosen; check, clean and stop go to the server's session (`side/pages.ts`). */
 const ON_A_SERVER: ReadonlySet<PageMessage['type']> = new Set(['refresh', 'openSettings', 'openRunLogs']);
 
 export function allowedOn(message: PageMessage, serverChosen: boolean): boolean {

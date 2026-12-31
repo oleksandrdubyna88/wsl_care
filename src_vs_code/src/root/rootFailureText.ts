@@ -46,6 +46,7 @@ const WORDS: Words = {
   busy: (f) => ({ label: 'a run is in flight', sentence: `Another run holds the daemon; nothing was written.${runningText(f)}${lines(f.messages)}` }),
   wedged: (f) => ({ label: 'a run is wedged', sentence: `A wedged run holds the daemon; nothing was written.${runningText(f)}${lines(f.messages)}` }),
   needsRoot: (f) => ({ label: 'needs root', sentence: `The daemon answered that this needs root.${lines(f.messages)}` }),
+  accountRefused: (f) => ({ label: 'the account may not clean', sentence: `The account of "${safe(f.server)}" may not clean on that server. Use an alias that logs in as the administrator (root) there. Nothing was started.` }),
   observeOnly: (f) => ({ label: 'observe-only', sentence: `This installation is set to observe only; it runs no cleanup.${lines(f.messages)}` }),
   stateUnreadable: (f) => ({ label: 'state unreadable', sentence: `The daemon cannot read its own running state; nothing was written.${lines(f.messages)}` }),
   requestGone: (f) => ({ label: 'request gone', sentence: `No request names that run any more.${lines(f.messages)}` }),

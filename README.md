@@ -981,16 +981,20 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   *Refresh*, *Settings* and *Logs*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
   its button. A figure that could not be read says so; nothing is ever shown as a made-up 0.
 - **The full view** is on the Logs page, *Now*: Memory, Top holders, Swap, Disk, Folders, Containers, Container starts, Cleanup,
-  Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons. *Start WSL and check* and
+  Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons (*Check now* and *Clean…* are in the side panel). *Start WSL and check* and
   *Install daemon*'s terminal are the only two things in the extension that start WSL.
 - **Every number is a setting** (application scope, each with its range — `src_vs_code/README.md` lists them): the call
   ceilings (`wslCare.timeouts.*`), the durable poll (`wslCare.cleanup.*`), the Logs page's index bound. A ceiling's minimum
   is the daemon's own worst case for that call plus 10 s, derived from the daemon's per-command ceilings in ONE place
   (`src/client/worstCases.ts`); a cleanup's preview waits for one Docker snapshot PER Docker row it asks.
 - **Servers.** `wslCare.sshHosts` names up to 10 `Host` aliases of the person's OpenSSH configuration. `src/servers/` reads each with
-  Windows' `ssh.exe`, by absolute path and with fixed options (no question, no unknown host key, no forwarding), and only reads:
-  `status --json` every 5 minutes while the window has focus, 3 at once, less often after 3 failures, and `logs`, `runs` and
-  `runs show` of the chosen server. No action runs over SSH.
+  Windows' `ssh.exe`, by absolute path and with fixed options (no question, no unknown host key, no forwarding):
+  `status --json` every 5 minutes while the window has focus, 3 at once, less often after 3 failures, and `logs`, `runs`,
+  `runs show` and `preview --all` of the chosen server.
+- **Check and clean on a server.** *Check now*, *Clean…* and *Stop* act on the chosen server by the same steps as in this WSL
+  (preview, question, confirm, follow), with a session, a journal and a clock of its own for each server (`src/servers/serverSession.ts`).
+  They need an alias that logs in as root there; the extension uses no `sudo` and asks for no password. Volumes (A4), the archive and
+  the relays are never touched on a server.
 - **When it asks.** Only the focused VS Code window polls, every `wslCare.refreshSeconds` (default 120, 30 to 86 400), and only for
   `status`; the cleanup and health figures are read when the panel opens or Refresh is pressed. A stopped distribution
   is never asked anything (each `status` the daemon answers writes one run-log file).
