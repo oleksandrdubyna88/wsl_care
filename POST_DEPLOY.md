@@ -7,7 +7,21 @@ and 10 (item 6 reads the extension's version from the Marketplace and the newest
 from the repository root INSIDE WSL `Ubuntu` (`node .github/scripts/post-deploy-check.mjs --target 0.1.0
 --timeout 180000`): the commands are POSIX sh, and `wsl.exe` reaches the distro through interop.
 VSCE_PAT expires: none — OIDC (Trusted Publishing, no stored credential; docs/repo-settings.md, step 9).
-Last verified: 2026-12-31 · the owner's installation (WSL Ubuntu) · daemon 0.8.0
+Last verified: 2026-12-31 · the owner's two Linux servers (Ubuntu, over ssh) · daemon 0.9.0
+— the release, then items 1, 2, 5, 7, 8 and 11 on both servers, against the `daemon-v0.9.0` install of 2026-12-31, from the tag's
+`install.sh`, after a comparison with its SHA-256 (the way the extension's Machines page does it). The WSL installation still has
+0.8.0 at this record; items 3, 4, 6, 10 and 12 were not run for this release.
+- **The release:** #279; `release.yml` run `53047629785` succeeded, the first one that signs in a job of its own; published, not a draft.
+- **Item 8, the assets:** `verify-release-assets.sh 0.9.0` passed; `sha256sum -c` passed ×3; `gh attestation verify` passed ×3 with the
+  identity `release.yml@refs/tags/daemon-v0.9.0` and `--deny-self-hosted-runners`.
+- **Items 1, 2, 7:** the timer, the events follower and the watch timer active; `--version`
+  `0.9.0+65c061a76c6979990afe6517f3d0f60b943f7be4`; `KillMode=control-group`, `MemoryMax=1073741824`, `TimeoutStopUSec=1min 30s`,
+  `CollectMode=inactive-or-failed`. Each server has 1 failed unit, which is not one of the daemon's and was failed before.
+- **Item 5:** `doctor`, as root, said `healthy`, with no check in the state `problem`; the installation recorded a full run on each.
+- **Item 11:** no oom-kill or memory.max line of the kernel in two days.
+- **The daemon's own update** is on (`update.automatic` true). No update by itself has been seen yet: 0.9.0 is the first release that can.
+
+Earlier record — daemon 0.8.0 (2026-12-31, WSL Ubuntu):
 — the release, then items 1, 2, 5, 7, 8 and 11, against the `daemon-v0.8.0` install of 2026-12-31, from the tag's `install.sh`
 (items 4 and 10 were not re-run for this release; items 3, 6 and 12 follow the extension 0.9.0 install).
 - **The release:** #266 merged as `48e22d24`; `release.yml` run `52987943048` succeeded and the release is published, not a draft.

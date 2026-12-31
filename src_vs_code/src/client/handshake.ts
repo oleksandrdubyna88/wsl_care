@@ -22,13 +22,13 @@ export const MIN_DAEMON_FOR_RENDER = '0.1.0';
  * It is raised together with `BUNDLED_DAEMON`, once `POST_DEPLOY.md` records the release as verified; the release guard refuses
  * a value that is not published or not verified. min-daemon.json carries it as `installDaemon`.
  */
-export const INSTALL_DAEMON = '0.8.0';
+export const INSTALL_DAEMON = '0.9.0';
 
 /**
  * The SHA-256 of `install.sh` at the tag `daemon-v<INSTALL_DAEMON>`: the installation runs that file and no other. It is raised with the
  * version (`git show daemon-v<version>:install.sh | sha256sum`), and the release guard compares the two.
  */
-export const INSTALL_DAEMON_SHA256 = 'd4dd9b2404c045ab0e7937d78fd2153c2a4af9d43ba4b24cd410b7afb70bc8d3';
+export const INSTALL_DAEMON_SHA256 = 'c333c15c80366fb88977a8de6af32f674f96f76bee924a7bbb2211b1ea587844';
 
 /**
  * The daemon minor that carries the E6 contract a cleanup needs — `actions`, `capabilities`, `running`, `runs show`, the
@@ -48,7 +48,7 @@ export const MIN_DAEMON_FOR_ACTIONS = '0.1.0';
  * win-x64 zip; the fetch verifies the zip's attestation and the attest job re-derives the bytes before it signs. The WSL side
  * runs whatever the owner installed — the panel names each side's version. min-daemon.json carries it as `bundledDaemon`.
  */
-export const BUNDLED_DAEMON = '0.8.0';
+export const BUNDLED_DAEMON = '0.9.0';
 
 const MINIMUM: readonly [number, number, number] = [0, 1, 0];
 
