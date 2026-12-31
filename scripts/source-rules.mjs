@@ -66,7 +66,7 @@ function sentences(text) {
 /** The account this machine runs under, unless it is a service: found as a whole word, and never printed. */
 const SERVICE_ACCOUNTS = new Set(['runner', 'runneradmin', 'root', 'vscode', 'codespace', 'user']);
 const ME = userInfo().username.toLowerCase();
-const KNOWN_ME = ME.length >= 3 && !SERVICE_ACCOUNTS.has(ME) && !INVENTED.has(ME) ? ME : 'nobody-runs-this-here';
+const KNOWN_ME = ME.length >= 3 && !SERVICE_ACCOUNTS.has(ME) && !INVENTED.has(ME) ? ME : ['nobody', 'runs', 'this'].join('-'); // joined, so this file does not hold it
 const myName = each(new RegExp(`(?<![A-Za-z0-9])${KNOWN_ME.replace(/[^a-z0-9]/g, '\\$&')}(?![A-Za-z0-9])`, 'gi'));
 
 /** The jobs of a workflow in this repository's layout (two-space indent): name, offset and body. */
