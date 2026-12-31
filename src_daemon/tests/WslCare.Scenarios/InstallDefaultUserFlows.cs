@@ -54,10 +54,10 @@ public sealed class InstallDefaultUserFlows
         result.Stderr.Should().Contain("--set-default-user alice ignored");
     }
 
-    /// <summary>#255: on a plain Linux machine the installer says nothing that only WSL has, and refuses the name of a distribution.</summary>
+    /// <summary>#255: on a plain Linux machine the installer refuses the name of a distribution, and its advice names no command of WSL.</summary>
     [Fact]
     [Critical]
-    public async Task On_a_server_the_installer_speaks_of_no_WSL_and_refuses_a_distribution_name()
+    public async Task On_a_server_the_installer_refuses_a_distribution_name_and_gives_no_WSL_command()
     {
         Linux();
         using var world = new InstallWorld("server-words");
@@ -74,6 +74,13 @@ public sealed class InstallDefaultUserFlows
         var installed = await world.RunAsync("--distro-name", "");
 
         Succeeded(installed);
-        installed.Stdout.Should().Contain("With several login accounts the timer cleans only what belongs to the machine itself").And.NotContain("wsl --terminate").And.NotContain("wsl.exe");
+        installed.Stdout.Should().Contain("With several, only what belongs to the machine itself is cleaned").And.NotContain("wsl.exe");
+
+        using var second = new InstallWorld("server-user");
+        second.Write("/proc/sys/kernel/osrelease", "6.8.0-88-generic\n");
+        var named = await second.RunAsync("--set-default-user", "alice");
+
+        Succeeded(named);
+        named.Stdout.Should().Contain("the timer cleans for that account").And.NotContain("wsl --terminate");
     }
 }

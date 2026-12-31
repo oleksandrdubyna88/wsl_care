@@ -1,6 +1,7 @@
 using FluentAssertions;
 
 using WslCare.Core.Collectors;
+using WslCare.Core.Config;
 using WslCare.Core.Health;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
@@ -74,7 +75,14 @@ public sealed class HealthTests : IDisposable
 
         var health = await new HealthCollector(runner, sandbox.Files, sandbox.Paths, new FixedTimeProvider(HealthFixture.CapturedAt)).CollectAsync(HealthFixture.CapturedAt.AddHours(-4), TestContext.Current.CancellationToken);
 
-        runner.Requests.Select(r => string.Join(' ', r.Argv)).Any(line => line.Contains("powershell", StringComparison.OrdinalIgnoreCase) || line.Contains("wsl-pro", StringComparison.Ordinal)).Should().Be(asked);
+        string[][] questions =
+        [
+            [.. HealthCommands.WindowsClock.Argv],
+            [.. HealthCommands.ClockReference(Tuning.Current.Config.Text(ConfigKeys.Clock.ReferenceUrl), HealthCommands.ReferenceSeconds).Argv],
+            [.. WindowsDiskCommands.WindowsDisk.Argv],
+            [.. SystemdCommands.ShowUnit("wsl-pro.service").Argv],
+        ];
+        questions.Select(question => runner.Requests.Any(r => r.Argv.SequenceEqual(question))).Should().AllBeEquivalentTo(asked);
         health.FailedUnits.IsAvailable.Should().BeTrue("the machine's own health is read on both");
     }
 

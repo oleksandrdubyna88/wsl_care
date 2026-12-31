@@ -1093,8 +1093,8 @@ apply_wsl_conf() {
       ;;
     advise)
       if ! on_wsl; then
-        say "With several login accounts the timer cleans only what belongs to the machine itself. To let it clean for one"
-        say "account too, re-run with --set-default-user <name>: it is written to $WSL_CONF, which wsl-care reads on a server as well."
+        say "With one login account (uid >= 1000) the timer cleans for it too. With several, only what belongs to the machine itself is cleaned."
+        say "To name one of them: re-run with --set-default-user <name>. It is written to $WSL_CONF, which wsl-care reads on a server as well."
         return 0
       fi
       say "No default user is named in $WSL_CONF. wsl-care then acts for the single login account (uid >= 1000) and"
