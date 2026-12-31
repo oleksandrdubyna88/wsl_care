@@ -63,11 +63,11 @@ additional('Fable major 2: a record another window\'s live PowerShell holds is N
   assert.equal(readPending(store, now)?.op, 'install', 'window B settled window A\'s live record');
   assert.deepEqual(ENABLED(b), [false, false, false, false, false], 'window B\'s buttons are enabled while A\'s PowerShell may still run');
   assert.equal(await b.host.run({ kind: 'remove' }).then((o) => o?.kind), 'busy', 'B\'s Remove could run beside A\'s Register');
-  now = NOW + 59_999;
+  now = NOW + 64_999;
   await b.scheduler.refresh();
   await settle();
-  assert.equal(readPending(store, now)?.op, 'install', 'one millisecond before the ceiling it still holds');
-  now = NOW + 60_000;
+  assert.equal(readPending(store, now)?.op, 'install', 'one millisecond before the ceiling and its margin it still holds');
+  now = NOW + 65_000;
   await b.scheduler.refresh();
   await settle();
   assert.equal(store.get(PENDING_KEY), undefined, 'past the ceiling the read settles it');

@@ -11,11 +11,18 @@ namespace WslCare.Core.Folders;
 /// <summary>One folder the daily walk measures.</summary>
 /// <param name="CountOnlyUnder">Only files below a folder of one of these names count (<c>bin</c>, <c>obj</c>); empty = all.</param>
 /// <param name="NeverEnter">Folders of these names are not walked at all.</param>
-public sealed record FolderTarget(string Id, string Path, IReadOnlySet<string> CountOnlyUnder, IReadOnlySet<string> NeverEnter);
+public sealed record FolderTarget(string Id, string Path, IReadOnlySet<string> CountOnlyUnder, IReadOnlySet<string> NeverEnter)
+{
+    /// <summary>One folder below <see cref="Path"/> that another target measures, so this walk does not enter it; empty = none.</summary>
+    public string Except { get; init; } = string.Empty;
+
+    /// <summary>The walk also sums the build output in it (<see cref="FolderSize.BuildBytes"/>).</summary>
+    public bool WithBuildOutput { get; init; }
+}
 
 /// <summary>
 /// The daily folder sizes of plan §4.4 and the A8 / A9 figures of §4.3 — bounded walks through
-/// <see cref="IFileSystem.MeasureTree"/> (links never followed, contents never read, a ceiling per folder), plus
+/// <see cref="IFileSystem.WalkTree"/> (links never followed, contents never read, a ceiling per folder), plus
 /// <c>snap list --all</c> for A9's disabled revisions, whose sizes are one stat each.
 /// </summary>
 /// <remarks>
@@ -39,8 +46,11 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
     public const string AptCache = "apt-cache";
     public const string SnapDisabled = "snap-disabled";
     public const string BuildOutput = "git-build-output";
+    public const string Worktrees = "git-worktrees";
 
     private static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> BuildFolders = new HashSet<string>(["bin", "obj"], StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> NotBuilt = new HashSet<string>(["node_modules", ".git"], StringComparer.Ordinal);
 
     /// <summary>Whether a run at <paramref name="now"/> measures the folders, given the newest recorded sample.</summary>
     public static bool Due(Reading<AgedPart<FolderSizesSample>> last, DateTimeOffset now) =>
@@ -51,17 +61,29 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
     {
         var rules = paths.Rules;
         var home = paths.Home;
+        var worktrees = rules.Join(home, "git", "_wt");
         return
         [
             new(NpmCache, rules.Join(home, ".npm"), None, None),
             new(AptCache, paths.AptCacheDirectory, None, None),
-            new("git-worktrees", rules.Join(home, "git", "_wt"), None, None),
+            new(Worktrees, worktrees, None, None) { WithBuildOutput = true },
             new("nuget-packages", rules.Join(home, ".nuget", "packages"), None, None),
             new("user-cache", rules.Join(home, ".cache"), None, None),
             new("vscode-server", rules.Join(home, ".vscode-server"), None, None),
-            new(BuildOutput, rules.Join(home, "git"), new HashSet<string>(["bin", "obj"], StringComparer.Ordinal), new HashSet<string>(["node_modules", ".git"], StringComparer.Ordinal)),
+            new(BuildOutput, rules.Join(home, "git"), BuildFolders, NotBuilt) { Except = worktrees },
         ];
     }
+
+    /// <summary>All build output below <c>~/git</c>: its own row, and the worktrees' part when that row does not hold it. A lower bound when
+    /// either walk was cut or the worktrees could not be read.</summary>
+    public static Reading<FolderSize> AllBuildOutput(FolderSizesSample sample) => (sample.Find(BuildOutput), sample.Find(Worktrees)) switch
+    {
+        (null, _) => Reading.Missing<FolderSize>("the newest folder sample has no build output"),
+        ({ Measured: true, WithoutWorktrees: true } own, { Measured: true, BuildBytes: { } bytes } worktrees) =>
+            Reading.Of(own with { Bytes = own.Bytes + bytes, Complete = own.Complete && worktrees.Complete }),
+        ({ Measured: true, WithoutWorktrees: true } own, not { DoesNotExist: true }) => Reading.Of(own with { Complete = false }),
+        ({ } own, _) => Reading.Of(own),
+    };
 
     /// <summary>On a Linux server several accounts work, and the per-user folders above are one account's: there each home and the
     /// temp folder are measured whole (#255). A size and a count only; nothing in them is read, moved or deleted.</summary>
@@ -97,12 +119,25 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         })];
     }
 
-    private FolderSize Measure(FolderTarget target, CancellationToken cancellationToken) =>
-        Sized(target, files.MeasureTree(target.Path, Limits, target.CountOnlyUnder, target.NeverEnter, cancellationToken));
+    private FolderSize Measure(FolderTarget target, CancellationToken cancellationToken)
+    {
+        var rules = new TreeRules(target.CountOnlyUnder, target.NeverEnter) { TallyUnder = target.WithBuildOutput ? BuildFolders : None, TallyNotUnder = NotBuilt };
+        return Sized(target, files.WalkTree(target.Path, Limits, target.Except.Length == 0 ? rules : Without(rules, Path.GetFullPath(target.Except)), cancellationToken));
+    }
+
+    private static TreeRules Without(TreeRules rules, string except)
+    {
+        var leaf = Path.GetFileName(except);
+        return rules with { SkipDirectory = (path, name) => name == leaf && Path.GetFullPath(path) == except };
+    }
 
     private static FolderSize Sized(FolderTarget target, TreeMeasure measure) => measure switch
     {
-        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty),
+        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty)
+        {
+            BuildBytes = target.WithBuildOutput ? m.Tallied : null,
+            WithoutWorktrees = target.Except.Length > 0 ? true : null,
+        },
         TreeMeasure.Missing => new FolderSize(target.Id, target.Path, 0, 0, true, $"{target.Path} does not exist"),
         TreeMeasure.Unreadable u => new FolderSize(target.Id, target.Path, 0, 0, false, u.Reason),
         _ => throw new System.Diagnostics.UnreachableException("TreeMeasure is a closed set"),

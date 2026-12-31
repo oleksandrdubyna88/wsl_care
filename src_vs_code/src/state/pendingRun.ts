@@ -45,6 +45,19 @@ export function readPendingAt<T>(store: DurableStore, key: string, parse: Parse<
   return record !== undefined && nowUtcMs < record.deadlineUtcMs ? record : undefined;
 }
 
+/** A run that ends just at its ceiling still has its answer on the way. */
+const CEILING_MARGIN_MS = 5_000;
+
+/**
+ * Whether the PowerShell of `record` must have answered or timed out by `nowUtcMs`: its deadline is twice its own ceiling (the flows write
+ * `started + 2 × ceiling`), so the ceiling is the first half of the span. Before that, another window's run may still be registering: a read
+ * that already shows the task must not release its buttons (a second window's Remove would run beside the first one's Register). Once the
+ * ceiling and the margin of 5 s have passed, the record only waits out its second half, and a read that shows the end may settle it.
+ */
+export function ceilingPassed(record: PendingTimes, nowUtcMs: number): boolean {
+  return nowUtcMs >= record.startedAtUtcMs + (record.deadlineUtcMs - record.startedAtUtcMs) / 2 + CEILING_MARGIN_MS;
+}
+
 export async function writePendingAt<T extends object>(store: DurableStore, key: string, record: T & PendingTimes): Promise<void> {
   await store.update(key, { ...record });
 }

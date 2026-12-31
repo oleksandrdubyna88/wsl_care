@@ -197,6 +197,9 @@ public abstract record TreeMeasure
         /// <summary>Every file counted, when the rules asked to list them (<see cref="TreeRules.ListFiles"/>); empty otherwise.</summary>
         public IReadOnlyList<TreeFile> Listed { get; init; } = [];
 
+        /// <summary>The part of <see cref="Bytes"/> below the folders that <see cref="TreeRules.TallyUnder"/> names; 0 when the rules name none.</summary>
+        public long Tallied { get; init; }
+
         /// <summary>How many folders a COUNTING walk (<see cref="TreeRules.CountDenied"/>) entered — what, with <see cref="Files"/>, its entry budget
         /// counted; 0 for every other walk (E19.S3 coai code round: a scan-wide budget charges folders too).</summary>
         public long Folders { get; init; }
