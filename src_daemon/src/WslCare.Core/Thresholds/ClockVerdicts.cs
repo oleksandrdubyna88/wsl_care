@@ -92,7 +92,7 @@ public static class ClockVerdicts
                 Level.Warn,
                 string.Create(CultureInfo.InvariantCulture, $"{n} in 4 h"),
                 limit,
-                string.Create(CultureInfo.InvariantCulture, $"the distro's clock was set backwards {n} times in 4 h and journald rotated its file each time, which is why the journal history is short; {Writers(host)}{(host == Hosting.HostKind.Wsl ? "; clock.reference names the wrong clock" : string.Empty)}")),
+                string.Create(CultureInfo.InvariantCulture, $"this machine's clock was set backwards {n} times in 4 h and journald rotated its file each time, which is why the journal history is short; {Writers(host)}{(host == Hosting.HostKind.Wsl ? "; clock.reference names the wrong clock" : string.Empty)}")),
             Reading<int>.Available { Value: var n } => new(FightId, Level.Ok, string.Create(CultureInfo.InvariantCulture, $"{n} in 4 h"), limit, "journald's \"Time jumped backwards\" in the last 4 h of this boot (monotonic clock)"),
             var unknown => new(FightId, Level.Unknown, string.Empty, limit, unknown.ReasonOrEmpty),
         };

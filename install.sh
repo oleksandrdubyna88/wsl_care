@@ -1023,8 +1023,8 @@ apply_wsl_conf() {
       } > "$next" || fail wsl-conf "could not write $next"
       chmod 0644 "$next"
       mv -f "$next" "$ROOT$WSL_CONF" || fail wsl-conf "could not replace $WSL_CONF"
-      say "added [user] default=$DEFAULT_USER to $WSL_CONF (--set-default-user). WSL itself also logs in as"
-      say "$DEFAULT_USER from the next start of this distro (wsl --terminate <distro> from Windows)."
+      say "added [user] default=$DEFAULT_USER to $WSL_CONF (--set-default-user). In WSL it also becomes the login"
+      say "user from the next start of the distro (wsl --terminate <distro> from Windows)."
       ;;
   esac
 }

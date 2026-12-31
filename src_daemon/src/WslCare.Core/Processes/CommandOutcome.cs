@@ -41,7 +41,11 @@ public abstract record CommandOutcome
     public sealed record TimedOut(CapturedText Stdout, CapturedText Stderr, TimeSpan Timeout) : CommandOutcome;
 
     /// <summary>The operating system would not start it — no such executable, permission denied.</summary>
-    public sealed record FailedToStart(string Reason) : CommandOutcome;
+    public sealed record FailedToStart(string Reason) : CommandOutcome
+    {
+        /// <summary>No such program was found. False when it was found and the system did not start it (no memory, a file being replaced).</summary>
+        public bool NotFound { get; init; }
+    }
 
     /// <summary>The <see cref="ICommandPolicy"/> said no; nothing was started.</summary>
     public sealed record Refused(string Reason) : CommandOutcome;

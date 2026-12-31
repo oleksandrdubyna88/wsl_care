@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using WslCare.Core.Collectors;
 using WslCare.Core.Records;
 using WslCare.Core.Systemd;
@@ -15,13 +17,14 @@ public sealed record CollectorFreshness(string File, DateTimeOffset LastWrite, D
     /// <summary>How old the last write was when it was read; negative when the file is dated after that instant.</summary>
     public TimeSpan Age => ReadAt - LastWrite;
 
-    /// <summary>The write is dated later than two clocks may disagree (<c>clock.maxDriftSeconds</c>), so its age is not known.</summary>
-    public bool IsInTheFuture => Age < -Config.Tuning.Current.Seconds(Config.ConfigKeys.Clock.MaxDriftSeconds);
+    /// <summary>The write is dated later than two clocks may disagree (<paramref name="maxDriftSeconds"/>, <c>clock.maxDriftSeconds</c>),
+    /// so its age is not known.</summary>
+    public bool IsInTheFuture(int maxDriftSeconds) => Age.TotalSeconds < -maxDriftSeconds;
 
-    /// <summary>The age as a person reads it, with the file.</summary>
-    public string Text => IsInTheFuture
-        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"last sample dated {LastWrite.UtcDateTime:yyyy-MM-dd HH:mm}Z, {-Age.TotalMinutes:0} min in the future ({File})")
-        : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"last sample {Math.Max(0, Age.TotalMinutes):0} min ago ({File})");
+    /// <summary>The age as a person reads it, with the file; a write within the tolerance is "0 min ago".</summary>
+    public string Text(int maxDriftSeconds) => IsInTheFuture(maxDriftSeconds)
+        ? string.Create(CultureInfo.InvariantCulture, $"last sample dated {LastWrite.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z, {-Age.TotalSeconds:0} s after it was read ({File})")
+        : string.Create(CultureInfo.InvariantCulture, $"last sample {Math.Max(0, Age.TotalMinutes):0} min ago ({File})");
 }
 
 /// <summary>The <c>.wslconfig</c> audit of plan §4.5: where the file is, what it sets, and what is wrong with it.</summary>

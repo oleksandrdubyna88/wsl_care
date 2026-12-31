@@ -182,15 +182,14 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private Task<Reading<string>> RunAsync(ToolCommand command, CancellationToken cancellationToken) =>
         ToolAnswers.RunAsync(commands, command, cancellationToken);
 
-    /// <summary>The journal's oldest entry: asked for by itself, and through the list of boots only where this systemd does not
-    /// know the short question (before 254). A list of 90 boots took over 15 s on a machine that was starting (#258), so a short
-    /// question that ran out of time is not followed by the longer one.</summary>
+    /// <summary>The journal's oldest entry, by the short question where this systemd knows it, else through the list of boots, which
+    /// reads every journal file: with 90 boots it took over 15 s on a machine that was starting (#258). The version decides, not
+    /// a failure: an older journalctl takes <c>+1</c> as <c>1</c> and answers with the NEWEST entry.</summary>
     private async Task<Reading<DateTimeOffset>> OldestEntryAsync(CancellationToken cancellationToken)
     {
-        var outcome = await commands.RunAsync(SystemdCommands.OldestEntry.ToRequest(), cancellationToken).ConfigureAwait(false);
-        var oldest = ToolAnswers.Read(SystemdCommands.OldestEntry, outcome).Bind(HealthParsers.FirstJournalEntry);
-        return oldest.IsAvailable || outcome is not CommandOutcome.Exited
-            ? oldest
+        var release = (await RunAsync(SystemdCommands.Version, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.SystemdRelease);
+        return release is Reading<int>.Available { Value: >= SystemdCommands.OldestEntrySince }
+            ? (await RunAsync(SystemdCommands.OldestEntry, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FirstJournalEntry)
             : (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
     }
 
@@ -222,13 +221,15 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     /// <summary>The newest file of a collector's folder and its last write; unavailable when the folder holds none.</summary>
     public Reading<CollectorFreshness> Freshness(string directory, string tool)
     {
-        var readAt = clock.GetUtcNow();
         var stamped = files.ListFiles(directory)
-            .SelectMany(f => files.FileSize(f) is FileSizeResult.Measured m ? [new CollectorFreshness(f, m.ModifiedAt, readAt)] : Array.Empty<CollectorFreshness>())
-            .MaxBy(f => f.LastWrite);
-        return stamped is null
+            .SelectMany(f => files.FileSize(f) is FileSizeResult.Measured m ? [(File: f, LastWrite: m.ModifiedAt)] : Array.Empty<(string File, DateTimeOffset LastWrite)>())
+            .OrderByDescending(f => f.LastWrite)
+            .Take(1)
+            .ToList();
+        // The instant comes after the walk: a file written while the folder was read is not "from the future".
+        return stamped is not [var newest]
             ? Reading.Missing<CollectorFreshness>($"{directory} holds no {tool} file: {tool} is not collecting (the installer sets it up, E4)")
-            : Reading.Of(stamped);
+            : Reading.Of(new CollectorFreshness(newest.File, newest.LastWrite, clock.GetUtcNow()));
     }
 
     /// <summary>

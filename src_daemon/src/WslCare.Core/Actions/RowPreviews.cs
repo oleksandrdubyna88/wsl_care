@@ -25,7 +25,7 @@ public static class RowPreviews
     /// reason Docker did not answer stays unavailable.</summary>
     public static ActionPreview FromDocker(DockerSnapshot snapshot, CleanupRow row, IReadOnlyList<ActionItem> targets, IReadOnlyDictionary<string, long> facts) =>
         snapshot.Reachability is DockerReachability.Unreachable { Problem: { Kind: DockerFailure.NotInstalled, Reason: var reason } }
-            ? ActionPreview.Unavailable(row.What, reason) with { Skip = reason }
+            ? ActionPreview.NotHere(row.What, reason)
             : From(row, targets, facts);
 
     /// <summary>A folder row (A8, A9) as a preview: the row's own figures, and the folder as its one target.</summary>

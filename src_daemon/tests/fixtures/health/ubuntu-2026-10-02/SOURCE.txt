@@ -40,3 +40,6 @@ Measured and NOT kept as a fixture:
 Anonymised 2026-10-04 (E5 code round) through src_daemon/tests/WslCare.TestSupport/FixtureIdentity.cs, as the procfs
 tree's SOURCE.txt describes: the profile path the clock probe prints is C:\Users\user (before, it carried another
 neutral name chosen by hand; the one list makes every user name "user").
+
+journalctl-oldest-entry.out is SYNTHETIC (2026-12-31, #258): the answer of `journalctl --lines=+1 --output=json
+--output-fields=__REALTIME_TIMESTAMP`, written with the oldest first_entry of journalctl-list-boots.out.

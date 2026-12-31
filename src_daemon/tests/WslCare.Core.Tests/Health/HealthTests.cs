@@ -3,6 +3,7 @@ using FluentAssertions;
 using WslCare.Core.Collectors;
 using WslCare.Core.Health;
 using WslCare.Core.Processes;
+using WslCare.Core.Processes.Policy;
 using WslCare.Core.Systemd;
 using WslCare.TestSupport;
 
@@ -58,6 +59,24 @@ public sealed class HealthTests : IDisposable
         const string text = "Name    Version   Rev    Tracking       Publisher    Notes\ncore22  20260824  2955   latest/stable  canonical**  base\ncore22  20260701  2900   latest/stable  canonical**  base,disabled\nsnapd   2.76.3    27738  latest/stable  canonical**  snapd\n";
 
         HealthParsers.DisabledSnapRevisions(text).Should().Equal(new SnapRevision("core22", "2900"));
+    }
+
+    /// <summary>#258: before systemd 254 journalctl reads <c>+1</c> as <c>1</c> and answers with the NEWEST entry, so a journal of a month
+    /// would read as empty. The product policy judges both commands: a refused one fell back without a word.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(255, 1790892627141830)]
+    [InlineData(252, 1790000000000000)]
+    public async Task The_oldest_journal_entry_is_asked_for_in_the_way_this_systemd_understands(int release, long expectedMicros)
+    {
+        using var sandbox = new LinuxSandbox("journal-oldest");
+        var runner = HealthFixture.Script(new RecordingCommandRunner { Policy = CommandPolicy.Product })
+            .Script(SystemdCommands.Version.Argv, 0, $"systemd {release} ({release}.4-1ubuntu8)\n+PAM +AUDIT\n")
+            .Script(SystemdCommands.ListBoots.Argv, 0, """[{"index":0,"first_entry":1790000000000000,"last_entry":1790900000000000}]""");
+
+        var health = await new HealthCollector(runner, sandbox.Files, sandbox.Paths, new FixedTimeProvider(HealthFixture.CapturedAt)).CollectAsync(HealthFixture.CapturedAt.AddHours(-4), TestContext.Current.CancellationToken);
+
+        Value(health.JournalOldestEntry).Should().Be(DateTimeOffset.UnixEpoch.AddTicks(expectedMicros * 10));
     }
 
     /// <summary>

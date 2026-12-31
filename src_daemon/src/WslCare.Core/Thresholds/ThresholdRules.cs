@@ -146,8 +146,8 @@ public static class ThresholdRules
         .. ClockVerdicts.Evaluate(inputs.Health, config, inputs.Host),
         FailedUnitsVerdict.Evaluate(inputs.Health.FailedUnits, config),
         WslPro(inputs.Health.WslPro),
-        Collector("collectors.sysstat", inputs.Health.Sysstat),
-        Collector("collectors.atop", inputs.Health.Atop),
+        Collector("collectors.sysstat", inputs.Health.Sysstat, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
+        Collector("collectors.atop", inputs.Health.Atop, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
         Discard(inputs.Health),
         .. DiskRules.Evaluate(inputs.Disk, config),
         VolumeFreeRules.From(inputs.Health, config).Verdict,
@@ -206,7 +206,9 @@ public static class ThresholdRules
     /// kernel's <c>MemTotal</c> IS the ceiling <c>.wslconfig</c> sets, so the share used is 100 − MemAvailable %.</summary>
     private static Verdict WslConfigMemory(Reading<MemorySnapshot> memory, Reading<WslConfigAudit> audit)
     {
-        var limit = Invariant($"critical > {WslMemoryCriticalPercent:0} % of the VM's ceiling; recommended .wslconfig memory={RecommendedMemoryGb}GB (shown, never written)");
+        // A size the person set is their decision: the recommendation is named again only when that size proves too small (#258).
+        var chosen = audit is Reading<WslConfigAudit>.Available { Value: { Present: true, Settings.Memory.Length: > 0 } };
+        var limit = Invariant($"critical > {WslMemoryCriticalPercent:0} % of the VM's ceiling{(chosen ? string.Empty : Invariant($"; recommended .wslconfig memory={RecommendedMemoryGb}GB (shown, never written)"))}");
         var configured = audit switch
         {
             Reading<WslConfigAudit>.Available { Value: { Present: true, Settings.Memory.Length: > 0 } a } => $".wslconfig memory={a.Settings.Memory}",
@@ -221,7 +223,7 @@ public static class ThresholdRules
                 v.Used > WslMemoryCriticalPercent ? Level.Critical : Level.Ok,
                 Invariant($"{v.Used:0.0} % of {v.Total / Gib:0.0} GiB used; {configured}"),
                 limit,
-                $"the VM's ceiling against the recommendation of memory={RecommendedMemoryGb}GB"),
+                chosen && v.Used <= WslMemoryCriticalPercent ? "the VM's ceiling is the memory= .wslconfig sets" : $"the VM's ceiling against the recommendation of memory={RecommendedMemoryGb}GB"),
             var unknown => Unknown("wslconfig.memory", limit, $"{unknown.ReasonOrEmpty}; {configured}"),
         };
     }
@@ -368,13 +370,13 @@ public static class ThresholdRules
         };
     }
 
-    private static Verdict Collector(string id, Reading<CollectorFreshness> freshness) => freshness switch
+    private static Verdict Collector(string id, Reading<CollectorFreshness> freshness, int maxDriftSeconds) => freshness switch
     {
-        Reading<CollectorFreshness>.Available { Value: { IsInTheFuture: true } f } => Unknown(id, FreshLimit, $"{f.Text}: a clock was wrong, so its age is not known"),
+        Reading<CollectorFreshness>.Available { Value: var f } when f.IsInTheFuture(maxDriftSeconds) => Unknown(id, FreshLimit, $"{f.Text(maxDriftSeconds)}: a clock was wrong, so its age is not known"),
         Reading<CollectorFreshness>.Available { Value: var f } => new(
             id,
             f.Age > CollectorFreshFor ? Level.Warn : Level.Ok,
-            f.Text,
+            f.Text(maxDriftSeconds),
             FreshLimit,
             "a history collector that stopped is a gap nobody can fill later"),
         _ => new(id, Level.Warn, string.Empty, FreshLimit, freshness.ReasonOrEmpty),

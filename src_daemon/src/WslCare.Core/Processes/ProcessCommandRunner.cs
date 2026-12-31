@@ -200,7 +200,7 @@ public sealed class ProcessCommandRunner : ICommandRunner
         _resolve(request.Argv[0], cancellationToken) switch
         {
             ResolvedExecutable.Found found => StartFound(process, request, found),
-            ResolvedExecutable.NotFound missing => new Launch(new CommandOutcome.FailedToStart(missing.Reason), string.Empty, NotLaunched),
+            ResolvedExecutable.NotFound missing => new Launch(new CommandOutcome.FailedToStart(missing.Reason) { NotFound = true }, string.Empty, NotLaunched),
             _ => throw new UnreachableException("ResolvedExecutable is a closed set"),
         };
 

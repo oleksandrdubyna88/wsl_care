@@ -78,14 +78,14 @@ public sealed class ClockFix : ICleanupAction
 
     public async Task<ActionPreview> PreviewAsync(ActionContext context, ActionCommands commands, CancellationToken cancellationToken)
     {
+        if (HostKinds.Of(context.Paths, context.Files) == HostKind.Linux)
+        {
+            return ActionPreview.NotHere("the clock fix of a WSL distro", NoWindowsClock);
+        }
+
         var max = context.Config.Int(ConfigKeys.Clock.MaxDriftSeconds);
         var chrony = ChronydRuns(context, cancellationToken);
         var what = string.Create(CultureInfo.InvariantCulture, $"{Tool(chrony).Name}: step the distro's clock to the host's, once per drift of more than {max} s (clock.maxDriftSeconds)");
-        if (HostKinds.Of(context.Paths, context.Files) == HostKind.Linux)
-        {
-            return ActionPreview.Unavailable(what, NoWindowsClock) with { Skip = NoWindowsClock };
-        }
-
         var mark = ClockMark.Now(context.Clock);
         var now = await HealthCollector.MeasureWindowsClockAsync(commands.AsRunner(), context.Clock, cancellationToken).ConfigureAwait(false);
         if (!now.Measured)

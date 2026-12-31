@@ -50,7 +50,10 @@ public static class SystemdCommands
     /// oldest entry the journal holds — how long its history is (plan §4.5, F4: clock jumps erase it).</summary>
     public static ToolCommand ListBoots => new(Journalctl, "journalctl-list-boots", ["--list-boots", "--output=json", "--no-pager"], Ceiling, Cap);
 
-    /// <summary><c>journalctl --lines=+1</c> (systemd ≥ 254): the journal's oldest entry alone, as one JSON line. It reads one file
+    /// <summary>The first systemd whose journalctl knows <c>--lines=+N</c>, the oldest entries.</summary>
+    public const int OldestEntrySince = 254;
+
+    /// <summary><c>journalctl --lines=+1</c> (from <see cref="OldestEntrySince"/>): the journal's oldest entry alone, as one JSON line. It reads one file
     /// where <see cref="ListBoots"/> reads all of them (measured 2026-12-31, 90 boots, cold cache: 0.6 s against 2.4 s).</summary>
     public static ToolCommand OldestEntry =>
         new(Journalctl, "journalctl-oldest-entry", ["--lines=+1", "--output=json", "--output-fields=__REALTIME_TIMESTAMP", "--no-pager", "--quiet"], Ceiling, Cap);

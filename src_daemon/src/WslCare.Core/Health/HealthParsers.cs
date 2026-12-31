@@ -45,11 +45,14 @@ public static class HealthParsers
     public static Reading<IReadOnlyList<FailedUnit>> FailedUnits(string stdout) =>
         JsonArray(stdout, "systemctl list-units --failed", row => new FailedUnit(Text(row, "unit"), Text(row, "description")));
 
+    /// <summary>The last microsecond since the epoch a <see cref="DateTimeOffset"/> can hold: a corrupted entry may claim a later one.</summary>
+    private const long LastMicros = 253_402_300_799_999_999;
+
     /// <summary>The one entry <c>journalctl --lines=+1 --output=json</c> prints: its <c>__REALTIME_TIMESTAMP</c>, microseconds
     /// since the epoch written as a string.</summary>
     public static Reading<DateTimeOffset> FirstJournalEntry(string stdout) =>
         JsonArray($"[{stdout.Trim()}]", "journalctl --lines=+1", row => long.TryParse(Text(row, "__REALTIME_TIMESTAMP"), NumberStyles.None, CultureInfo.InvariantCulture, out var micros) ? micros : 0L)
-            .Bind(entries => entries is [> 0 and var oldest]
+            .Bind(entries => entries is [> 0 and <= LastMicros and var oldest]
                 ? Reading.Of(DateTimeOffset.UnixEpoch.AddTicks(oldest * 10))
                 : Reading.Missing<DateTimeOffset>("journalctl --lines=+1 printed no entry with a time"));
 
@@ -84,6 +87,12 @@ public static class HealthParsers
     /// <summary>The first line of <c>systemctl --version</c> (<c>systemd 255 (255.4-1ubuntu8.17)</c>).</summary>
     public static Reading<string> SystemdVersion(string stdout) =>
         ProcText.Lines(stdout).FirstOrDefault() is { } first ? Reading.Of(first.Trim()) : Reading.Missing<string>("systemctl --version printed nothing");
+
+    /// <summary>The release number in <c>systemd 255 (255.4-1ubuntu8.17)</c>.</summary>
+    public static Reading<int> SystemdRelease(string stdout) =>
+        SystemdVersion(stdout).Bind(line => line.Split(' ') is ["systemd", var number, ..] && int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var release)
+            ? Reading.Of(release)
+            : Reading.Missing<int>($"no release number in \"{line}\""));
 
     /// <summary>Whether <c>/</c> is mounted with <c>discard</c> (plan §4.5: if not, <c>fstrim.timer</c> must run).</summary>
     public static Reading<bool> RootHasDiscard(string procMounts)
