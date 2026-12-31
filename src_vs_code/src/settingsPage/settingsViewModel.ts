@@ -107,9 +107,16 @@ function cleaningRows(config: EffectiveConfig, skips: unknown): readonly Setting
   return rowsOf(CLEANING, config).map((row) => (isLeft(row) ? { ...row, warning: why } : row));
 }
 
+/** Automatic updates that are on and install nothing, because the daemon does not look for new versions. */
+function updateRows(config: EffectiveConfig): readonly SettingRow[] {
+  const blind = config.entries.get(AUTO_UPDATE)?.value === true && config.entries.get('update.check')?.value === false;
+
+  return rowsOf(UPDATES, config).map((row) => (blind && row.key === AUTO_UPDATE ? { ...row, warning: 'it does not look for new versions (update.check is off), so it installs none' } : row));
+}
+
 function partsOf(config: EffectiveConfig, skips: unknown): readonly SettingsPart[] {
   return [
-    { id: 'updates', title: 'Updates', search: false, rows: rowsOf(UPDATES, config) },
+    { id: 'updates', title: 'Updates', search: false, rows: updateRows(config) },
     { id: 'cleaning', title: 'Cleaning', search: false, rows: cleaningRows(config, skips) },
     { id: 'limits', title: 'When to clean', search: false, rows: rowsOf(LIMITS, config) },
     { id: 'warnings', title: 'When to warn', search: false, rows: rowsOf(WARNINGS, config) },

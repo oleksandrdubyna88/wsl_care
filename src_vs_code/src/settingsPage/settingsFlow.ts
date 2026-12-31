@@ -11,7 +11,7 @@ import { DAY_MS, utcInstantOf } from '../shared/instants';
 import { canWrite, configOutcome, type EffectiveConfig, type Entry } from './effectiveConfig';
 import { AUTO_UPDATE, DRY_RUN, editOf, isLooser, resetAsks, ruleOf, sameValue, settingKeyOf, shapeOf, type KeyRule, type SettingKey, type SettingValue } from './keyRules';
 import { labelOf } from './keyTexts';
-import { lastCount, looserQuestion, shown, timerQuestion, type Next } from './questions';
+import { lastCount, looserQuestion, shown, timerQuestion, updatesQuestion, type Next } from './questions';
 
 /**
  * One change of one setting in this WSL: read what counts now, ask when the change lets more be removed, look again, write, and
@@ -108,7 +108,11 @@ function currentOf(config: EffectiveConfig, distro: string, plan: Plan): Entry |
   return entry === undefined || !canWrite(config) ? 'The daemon does not take this change now.' : entry;
 }
 
-function mustAsk({ rule, next }: Plan, from: SettingValue): boolean {
+function mustAsk({ rule, next, op }: Plan, from: SettingValue): boolean {
+  if (op.op === 'autoUpdate') {
+    return true;
+  }
+
   return next === 'reset' ? resetAsks(rule) : isLooser(rule, from, next.value);
 }
 
@@ -168,7 +172,10 @@ export class SettingsFlow {
     return (await this.deps.confirm(await this.question(plan, config))) ? this.fresh(distro, plan) : { kind: 'nothing', sentence: NOT_SAVED, config };
   }
 
-  private async question({ key, rule, next }: Plan, config: EffectiveConfig): Promise<Modal> {
+  private async question({ key, rule, next, op }: Plan, config: EffectiveConfig): Promise<Modal> {
+    if (op.op === 'autoUpdate') {
+      return updatesQuestion(config, op.on);
+    }
     if (key !== DRY_RUN || next === 'reset') {
       return looserQuestion(rule, valueIn(config, key), next);
     }

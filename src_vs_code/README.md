@@ -64,7 +64,7 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   `archive list --json`, and for the Settings page `config get --json`. They run as your own user and change nothing.
 - **A setting, and only when you change it.** The Settings page writes one setting at a time, as `config set <key> <value>` or
   `config reset <key>` — as your own user, never as root. *Automatic updates* is the one exception: it is root's own setting, and its switch
-  runs `update auto on` or `update auto off` as root. Any other setting that only an administrator may change has no control there.
+  runs `update auto on` or `update auto off` as root, after a question. Any other setting that only an administrator may change has no control there.
 - **The archive folder.** **Choose archive folder…** opens a folder dialog; the daemon checks the
   folder (as your user, the one that will write the archive) and says why when it cannot hold the archive — then nothing is
   written. An accepted folder is shown with the daemon's warnings, and only **Use this folder** writes it, as
