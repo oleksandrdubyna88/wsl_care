@@ -2,6 +2,7 @@ import type { ViewLevel } from '../shared/viewLevel';
 import type { ArchiveControls } from '../archive/archiveView';
 import type { WindowsDaemonView } from '../bundled/bundledView';
 import type { GpuView } from '../gpu/gpuState';
+import type { Reminder } from '../reminders/reminders';
 import type { RelaysControls } from '../relays/relaysView';
 import type { WindowsTasksView } from '../windowsTasks/tasksView';
 import type { GuardView } from '../windowsTime/guardState';
@@ -117,6 +118,8 @@ export interface PanelView {
   /** One sentence above the sections ('' when there is nothing to say). */
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
+  /** What needs the person although nothing failed: an old daemon, dry run left on (`reminders/reminders.ts`). */
+  readonly reminders: readonly Reminder[];
   readonly actions: readonly { readonly id: PageAction; readonly label: string }[];
   readonly sections: readonly ViewSection[];
   readonly cleanup: CleanupControls;
