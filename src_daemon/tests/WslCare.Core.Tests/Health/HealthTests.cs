@@ -1,6 +1,7 @@
 using FluentAssertions;
 
 using WslCare.Core.Collectors;
+using WslCare.Core.Config;
 using WslCare.Core.Health;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
@@ -59,6 +60,30 @@ public sealed class HealthTests : IDisposable
         const string text = "Name    Version   Rev    Tracking       Publisher    Notes\ncore22  20260824  2955   latest/stable  canonical**  base\ncore22  20260701  2900   latest/stable  canonical**  base,disabled\nsnapd   2.76.3    27738  latest/stable  canonical**  snapd\n";
 
         HealthParsers.DisabledSnapRevisions(text).Should().Equal(new SnapRevision("core22", "2900"));
+    }
+
+    /// <summary>#255: on a plain Linux machine nothing asks about Windows; under WSL the same questions are asked.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("6.8.0-88-generic", false)]
+    [InlineData("6.18.33.2-microsoft-standard-WSL2", true)]
+    public async Task Only_a_WSL_machine_is_asked_about_Windows(string kernel, bool asked)
+    {
+        using var sandbox = new LinuxSandbox("health-host");
+        sandbox.Write("/proc/sys/kernel/osrelease", kernel + "\n");
+        var runner = HealthFixture.Script(new RecordingCommandRunner());
+
+        var health = await new HealthCollector(runner, sandbox.Files, sandbox.Paths, new FixedTimeProvider(HealthFixture.CapturedAt)).CollectAsync(HealthFixture.CapturedAt.AddHours(-4), TestContext.Current.CancellationToken);
+
+        string[][] questions =
+        [
+            [.. HealthCommands.WindowsClock.Argv],
+            [.. HealthCommands.ClockReference(Tuning.Current.Config.Text(ConfigKeys.Clock.ReferenceUrl), HealthCommands.ReferenceSeconds).Argv],
+            [.. WindowsDiskCommands.WindowsDisk.Argv],
+            [.. SystemdCommands.ShowUnit("wsl-pro.service").Argv],
+        ];
+        questions.Select(question => runner.Requests.Any(r => r.Argv.SequenceEqual(question))).Should().AllBeEquivalentTo(asked);
+        health.FailedUnits.IsAvailable.Should().BeTrue("the machine's own health is read on both");
     }
 
     /// <summary>#258: before systemd 254 journalctl reads <c>+1</c> as <c>1</c> and answers with the NEWEST entry, so a journal of a month

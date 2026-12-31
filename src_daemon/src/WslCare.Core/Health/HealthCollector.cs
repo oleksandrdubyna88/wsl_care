@@ -23,6 +23,10 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     public const string WindowsSide = "the WSL distro's health (systemd, the journal, the kernel's signals) is read by wsl-care inside the distro, not by wsl-care.exe";
     public const string WindowsIsTheReference = "this binary runs on Windows: its clock is the one the distro's is compared with";
 
+    /// <summary>Why a plain Linux machine has no answer about Windows (#255). It is not asked: every question would start a program or
+    /// use the network, and <see cref="HostKinds.Applying"/> would drop the verdict.</summary>
+    public const string NoWindows = "this machine has no Windows: it is a plain Linux machine";
+
     /// <summary>Why the Windows binary has no Windows disk sample (E15.S1): the full run in the distro reads it.</summary>
     public const string WindowsDiskIsTheDistros = "the Windows disk facts are read by wsl-care's full run inside the distro, through its second fixed script; wsl-care.exe does not run it";
 
@@ -90,15 +94,15 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             };
         }
 
-        var mark = ClockMark.Now(clock);
-        var (clockSample, profile) = await WindowsClockAsync(linux, cancellationToken).ConfigureAwait(false);
-        var reference = await ClockReferences.MeasureAsync(commands, clock, mark, cancellationToken).ConfigureAwait(false);
-        // E15.S1: after the clock probe and its reference, so its seconds never sit between the two clocks' readings. E15.S1b: under
-        // the engine the clock probe's look chose (PwshEngine), the MSI pwsh placed under this distro's automount root.
-        var engine = PwshEngine.Choose(clockSample);
+        var ownMachine = HostKinds.Of(paths, files) == HostKind.Linux;
+        var (clockSample, profile, reference) = ownMachine ? NoWindowsClock() : await AskWindowsClockAsync(linux, cancellationToken).ConfigureAwait(false);
         // #257: beside the slow local probes and after the clock's, whose readings a second process would disturb.
         var update = DaemonUpdates.AskAsync(commands, ProductVersion.Of(typeof(ProductVersion).Assembly).Text, cancellationToken);
-        var disk = await MeasureWindowsDiskAsync(commands, clock, engine, cancellationToken).ConfigureAwait(false);
+        // E15.S1: after the clock probe and its reference, so its seconds never sit between the two clocks' readings. E15.S1b: under
+        // the engine the clock probe's look chose (PwshEngine), the MSI pwsh placed under this distro's automount root.
+        var disk = ownMachine
+            ? WindowsDiskSample.Unavailable(clock.GetUtcNow(), NoWindows)
+            : await MeasureWindowsDiskAsync(commands, clock, PwshEngine.Choose(clockSample), cancellationToken).ConfigureAwait(false);
         var uptime = ProcText.Read(files, $"{linux.ProcRoot}/uptime").Bind(HealthParsers.Uptime);
         var jumpsBack = await TimeJumpsBackAsync(uptime, cancellationToken).ConfigureAwait(false);
         var failedUnits = (await RunAsync(SystemdCommands.FailedUnits, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FailedUnits);
@@ -114,7 +118,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             (await SearchAsync(since, new JournalScope.Unit("systemd-resolved"), ClockChange, cancellationToken).ConfigureAwait(false)).Map(lines => lines.Count),
             (await SearchAsync(since, new JournalScope.Kernel(), $"{AllocationFailure}|{OomKills.Invoked}|{OomKills.SummaryWords}", cancellationToken).ConfigureAwait(false)).Map(Kernel),
             (await RunAsync(SystemdCommands.TimeSync, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.TimeSync),
-            await UnitAsync("wsl-pro.service", cancellationToken).ConfigureAwait(false),
+            ownMachine ? Reading.Missing<SystemdUnit>(NoWindows) : await UnitAsync("wsl-pro.service", cancellationToken).ConfigureAwait(false),
             await UnitAsync("fstrim.timer", cancellationToken).ConfigureAwait(false),
             ProcText.Read(files, $"{linux.ProcRoot}/mounts").Bind(HealthParsers.RootHasDiscard),
             uptime,
@@ -135,6 +139,16 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             Update = (await update.ConfigureAwait(false)).Map(check => check with { Automatic = Automatic(check, linux) }),
             JournalReadAt = Reading.Of(journalReadAt),
         };
+    }
+
+    private (WindowsClockSample Sample, Reading<string> Profile, Reading<ClockReference> Reference) NoWindowsClock() =>
+        (ClockUnavailable(NoWindows), Reading.Missing<string>(NoWindows), Reading.Missing<ClockReference>(NoWindows));
+
+    private async Task<(WindowsClockSample Sample, Reading<string> Profile, Reading<ClockReference> Reference)> AskWindowsClockAsync(LinuxHostPaths linux, CancellationToken cancellationToken)
+    {
+        var mark = ClockMark.Now(clock);
+        var (sample, profile) = await WindowsClockAsync(linux, cancellationToken).ConfigureAwait(false);
+        return (sample, profile, await ClockReferences.MeasureAsync(commands, clock, mark, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>A Windows path (<c>C:\Users\me</c>) as the distro sees it (<c>/mnt/c/Users/me</c>), under the
