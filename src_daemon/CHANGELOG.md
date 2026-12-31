@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.9.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.8.0...daemon-v0.9.0) (2026-12-31)
+
+
+### Features
+
+* **daemon:** the `wsl-care` daemon's `status` command reports old versions that tools keep ([#280](https://github.com/oleksandrdubyna88/wsl_care/issues/280)) ([cebdbb1](https://github.com/oleksandrdubyna88/wsl_care/commit/cebdbb137589936832cd95d62dd0b6a26404316c))
+* **daemon:** the daemon installs its own newer releases ([#287](https://github.com/oleksandrdubyna88/wsl_care/issues/287)) ([edb2bd5](https://github.com/oleksandrdubyna88/wsl_care/commit/edb2bd5f3d5176c8828c57c177a2065085a379b8))
+* **extension:** a Settings page for the settings of the `wsl-care` daemon ([#278](https://github.com/oleksandrdubyna88/wsl_care/issues/278)) ([5b55cad](https://github.com/oleksandrdubyna88/wsl_care/commit/5b55cadcac717162d4d307963c207450cafc3d5a))
+* **extension:** install and bundle daemon 0.8.0, and record its installation ([#282](https://github.com/oleksandrdubyna88/wsl_care/issues/282)) ([e14a7c9](https://github.com/oleksandrdubyna88/wsl_care/commit/e14a7c9a2b4f22a5a40bef660bf03d8b5d322c5b))
+
+
+### Bug Fixes
+
+* **daemon:** no secret in the kept text of a command, its error, a refusal or a kernel line ([#286](https://github.com/oleksandrdubyna88/wsl_care/issues/286)) ([9830064](https://github.com/oleksandrdubyna88/wsl_care/commit/983006406526d394a87ae1398523f9e4446e4616))
+* **daemon:** sign the release in a job that builds nothing, and always finish putting an update back ([#290](https://github.com/oleksandrdubyna88/wsl_care/issues/290)) ([f819c27](https://github.com/oleksandrdubyna88/wsl_care/commit/f819c27dbf8da14a9148d1539f7e30f13f26702d))
+* **daemon:** the timer cleans a server with several login accounts ([#289](https://github.com/oleksandrdubyna88/wsl_care/issues/289)) ([7ace5dd](https://github.com/oleksandrdubyna88/wsl_care/commit/7ace5dde7f10261c8c2eb2a98d8e3eacfc069d35))
+
 ## [0.8.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.7.0...daemon-v0.8.0) (2026-12-31)
 
 
