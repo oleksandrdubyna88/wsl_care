@@ -75,6 +75,18 @@ public sealed class UpdateInstallation(UpdateContext context)
     /// here is tried again by the next update. The update's own two units stay, one of them is running this.</summary>
     public async Task RetireAsync(ReleaseFiles release)
     {
+        try
+        {
+            await RemoveRetiredAsync(release).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            context.Say($"a unit that this release no longer has could not be removed: {e.Message}");
+        }
+    }
+
+    private async Task RemoveRetiredAsync(ReleaseFiles release)
+    {
         var retired = InstalledUnits().Except(release.Units.Keys).Where(u => u is not (OwnUnit or RecoverUnit)).ToList();
         if (retired.Count == 0)
         {

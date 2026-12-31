@@ -100,6 +100,8 @@ readonly CONFIG_DIR="/etc/wsl-care"
 readonly CONFIG_FILE="$CONFIG_DIR/config.json"
 readonly STATE_DIR="/var/lib/wsl-care"
 readonly UPDATE_MARKER="$STATE_DIR/update-pending.json"
+# Held by the daemon while it updates itself, and by this script while it replaces or removes the same files.
+readonly UPDATE_LOCK="/run/wsl-care-update.lock"
 readonly LOG_DIR="/var/log/wsl-care"
 readonly LOCK_FILE="/run/wsl-care.lock"
 readonly WSL_CONF="/etc/wsl.conf"
@@ -527,9 +529,13 @@ shipped() {
   esac
 }
 
-# Ends an automatic update in flight: it puts back what it replaced and stops, so two installations never write the same files.
+# Ends the update unit, which puts back what it replaced, and keeps every other update away until this script ends: two
+# installations never write the same files. $1 is the step that asks.
 stop_update() {
   if [ -f "$ROOT$UNIT_DIR/wsl-care-update.service" ]; then systemctl_job "$1" stop wsl-care-update.service; fi
+  if [ "$DRY_RUN" = 1 ] || ! have flock; then return 0; fi
+  exec 8> "$ROOT$UPDATE_LOCK"
+  flock -n 8 || fail "$1" "\`wsl-care update\` is running (it holds $UPDATE_LOCK); run this again when it has ended"
 }
 
 # The watch timer's name — or $1 when given — when the release ships it; nothing otherwise (E14 S2b).
