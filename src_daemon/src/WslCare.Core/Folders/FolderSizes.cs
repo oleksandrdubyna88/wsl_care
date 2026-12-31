@@ -62,9 +62,18 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         ];
     }
 
+    /// <summary>On a Linux server several accounts work, and the per-user folders above are one account's: there each home and the
+    /// temp folder are measured whole (#255). A size and a count only; nothing in them is read, moved or deleted.</summary>
+    public static IReadOnlyList<FolderTarget> ServerTargets(LinuxHostPaths paths) =>
+    [
+        .. paths.Homes.Select(home => new FolderTarget($"home:{Path.GetFileName(Path.TrimEndingDirectorySeparator(home))}", home, None, None)),
+        new("tmp", paths.TempDirectory, None, None),
+    ];
+
     public async Task<FolderSizesSample> MeasureAsync(LinuxHostPaths paths, CancellationToken cancellationToken)
     {
-        var sizes = Targets(paths).Select(t => Measure(t, cancellationToken)).ToList();
+        var targets = HostKinds.Of(paths, files) == HostKind.Linux ? [.. Targets(paths), .. ServerTargets(paths)] : Targets(paths);
+        var sizes = targets.Select(t => Measure(t, cancellationToken)).ToList();
         sizes.Add(await SnapAsync(paths, cancellationToken).ConfigureAwait(false));
         return new FolderSizesSample(clock.GetUtcNow(), sizes);
     }

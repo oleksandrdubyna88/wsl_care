@@ -204,7 +204,7 @@ trap 'cleanup; exit 143' TERM
 
 usage() {
   cat <<'EOF'
-Install wsl-care into this WSL distro (run as root).
+Install wsl-care into this WSL distro or this Linux server (run as root).
 
   curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- [options]
 
@@ -215,7 +215,7 @@ Install wsl-care into this WSL distro (run as root).
   --set-default-user <name>   add `[user] default=<name>` to /etc/wsl.conf, only when it names no default
                               user yet — the user wsl-care's per-user cleanups act for (WSL also logs in
                               as that user from the next distro start)
-  --distro-name <name>        this distro's WSL name: the first full run records it, so the timer's runs find
+  --distro-name <name>        (WSL only) this distro's WSL name: the first full run records it, so the timer's runs find
                               this distro's own virtual disk. Pass "$WSL_DISTRO_NAME" — your shell expands it
                               before sudo, which drops the variable. WSL's rule: a letter or digit, then up to
                               63 letters, digits, '.', '_' or '-'; any other name is refused. An empty value

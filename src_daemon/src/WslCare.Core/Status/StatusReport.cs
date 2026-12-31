@@ -32,6 +32,10 @@ public sealed record StatusReport(
     HostReport Host,
     SlowReport Slow)
 {
+    /// <summary><c>wsl</c> or <c>linux</c>: what the Linux binary runs on (<see cref="Hosting.HostKind"/>, #255). On <c>linux</c> the
+    /// checks about Windows and WSL are absent. Additive; absent from the Windows binary's answer.</summary>
+    public string? HostKind { get; init; }
+
     /// <summary>User values this run did not take (plan §15q R1.2, R1.3, R1.6) — absent when there are none, so every older
     /// answer is unchanged.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

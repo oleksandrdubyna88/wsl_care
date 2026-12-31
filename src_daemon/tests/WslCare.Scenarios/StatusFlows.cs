@@ -74,4 +74,27 @@ public sealed class StatusFlows
         report.Vm.Disk!.Available.Should().BeTrue();
         home.Calls.Should().BeEmpty("status launches no docker stats and no powershell.exe Get-Date; FakeToolFlows proves this log fills when a tool IS started");
     }
+
+    /// <summary>On a server, 13 checks about Windows that can never answer hide the ones that matter; in WSL each must stay.</summary>
+    [Fact]
+    [Critical]
+    public async Task A_plain_linux_kernel_loses_the_checks_about_windows_and_no_other_check()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the Linux binary reads the kernel's release text");
+        using var home = new ScenarioHome("status-host-kind");
+        ProcfsFixture.CopyTo(home.SandboxRoot);
+        var release = Path.Combine(home.SandboxRoot, "proc", "sys", "kernel", "osrelease");
+        Directory.CreateDirectory(Path.GetDirectoryName(release)!);
+
+        await File.WriteAllTextAsync(release, "6.18.33.2-microsoft-standard-WSL2\n", TestContext.Current.CancellationToken);
+        var wsl = Report(await home.RunAsync("status", "--json"));
+        await File.WriteAllTextAsync(release, "6.8.0-88-generic\n", TestContext.Current.CancellationToken);
+        var linux = Report(await home.RunAsync("status", "--json"));
+
+        (wsl.HostKind, linux.HostKind).Should().Be(("wsl", "linux"));
+        wsl.Verdicts!.Select(v => v.Id).Except(linux.Verdicts!.Select(v => v.Id)).Should().BeEquivalentTo(
+            "wslconfig.memory", "clock.drift", "clock.timeService", "clock.reference", "clock.fight", "systemd.wslPro", "disk.discard",
+            "disk.vhdxGap", "disk.vhdxGrowth", "disk.hostFree", "disk.volumeFree", "host.commit", "host.compression");
+        linux.InteropRelays.Should().BeNull();
+    }
 }

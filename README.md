@@ -22,6 +22,10 @@ curl -fsSL …/install.sh | sudo sh -s -- --dry-run          # print every step,
 curl -fsSL …/install.sh | sudo sh -s -- --version 0.1.0    # a given release instead of the newest daemon-v*
 ```
 
+**On a Linux server** (Ubuntu 24.04 or newer, not WSL) the same command installs the daemon; leave `--distro-name` out. There
+`status` says `"hostKind": "linux"`, the checks about Windows and WSL are left out, and the daily folder walk also measures each
+account's home and the temp folder (sizes only).
+
 **`--distro-name <name>`** gives the installer this distro's WSL name. Your shell expands `"$WSL_DISTRO_NAME"` before
 `sudo` runs (sudo's default `env_reset` drops the variable itself). The installer checks the name against WSL's rule
 (a letter or digit, then up to 63 letters, digits, `.`, `_` or `-`) and refuses any other name before it changes
