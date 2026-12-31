@@ -27,6 +27,10 @@ import { CleanupController } from './root/cleanupController';
 import { readNumbers, type Numbers } from './settings/numbers';
 import { OutcomeStore } from './state/outcomeStore';
 import { daemonLimitsOf, type DaemonLimits } from './shared/daemonLimits';
+import { ServersHost } from './servers/serversHost';
+import { serversMark, serversSection } from './servers/serversView';
+import { SshCareClient } from './servers/SshCareClient';
+import { sshHostsOf } from './servers/sshHosts';
 import { StatusBar } from './statusBar/statusBar';
 import { clientRunner, readPickedBy, type WslCareTestApi } from './testApi';
 import { fileInfoOf } from './powershell/elevatedEngine';
@@ -140,6 +144,7 @@ interface Parts {
   readonly calls: string[];
   readonly store: OutcomeStore;
   readonly poller: Poller;
+  readonly servers: ServersHost;
   readonly focus: { override: boolean | undefined };
   readonly log: vscode.LogOutputChannel;
 }
@@ -186,6 +191,7 @@ function build(context: vscode.ExtensionContext): Parts {
 
   return {
     testMode, client, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, log,
+    servers: serversHostOf(runner, focus, (line) => log.error(line)),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
     gpu: gpuParts(context, testMode, numbers, (line) => log.error(line)),
@@ -208,6 +214,16 @@ function windowsPanelActions(bundled: BundledHost, windowsTasks: TasksHost): Pic
     windowsTasks: () => windowsTasks.view(),
     onWindowsTasksChange: (listener) => windowsTasks.onChange(listener),
   };
+}
+
+/** The servers read over SSH, on the same runner as every other read. */
+function serversHostOf(runner: ReturnType<typeof clientRunner>, focus: { readonly override: boolean | undefined }, log: (line: string) => void): ServersHost {
+  const client = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000 });
+
+  return new ServersHost({
+    hosts: () => sshHostsOf(settings().get<unknown>('sshHosts')), read: (alias) => client.status(alias), focused: () => focus.override ?? vscode.window.state.focused,
+    now: () => performance.now(), refreshMs: () => numbers().serversRefreshMinutes * 60_000, every: REAL_TIMERS.every, log,
+  });
 }
 
 /** WSL's list; on an answer the controller forgets the root check of every distribution it no longer holds (the client prunes its own maps). */
@@ -453,6 +469,7 @@ function panelRefresh(parts: Parts, reminders: RemindersHost): (options?: RunOpt
     void parts.engine.refresh();
     void parts.bundled.refresh();
     void parts.gpu.host.refresh();
+    parts.servers.refresh();
     const round = parts.poller.refreshPanel(options);
     void round.then(() => reminders.refresh()).catch((e: unknown) => { parts.log.error(`reminders: the refresh failed: ${String(e)}`); });
     void round.then(() => parts.archive.refresh()).catch((e: unknown) => { parts.log.error(`archive: the refresh failed: ${String(e)}`); });
@@ -481,6 +498,11 @@ function relayActions(parts: Parts): Pick<PanelActions, 'relays' | 'stopRelays'>
     relays: () => parts.host.relays(),
     stopRelays: () => { void parts.host.stopRelays(DEFAULT_TARGET); },
   };
+}
+
+/** The panel's *Servers* section and its change. */
+function serversPart(servers: ServersHost): Pick<PanelActions, 'servers' | 'onServersChange'> {
+  return { servers: () => serversSection(servers.view(), performance.now()), onServersChange: (listener) => servers.onChange(listener) };
 }
 
 /** The panel's parts beyond the cleanup and the guard: the archive's (E10.S1), the relays' (S7b.2b) and the Windows tasks' five flows (WR-E3, WR-E4). */
@@ -543,11 +565,11 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const [install, windowsTime] = [installer(parts, DEFAULT_TARGET), windowsTimeFixer(parts)];
   const logs = logsPanel(context, parts);
   const archivePage = archivePanel(context, parts);
-  const bar = new StatusBar(store, OPEN_PANEL, { mark: () => parts.gpu.host.barMark(), onChange: (listener) => parts.gpu.host.onChange(listener) });
+  const bar = new StatusBar(store, OPEN_PANEL, { mark: () => parts.gpu.host.barMark(), onChange: (listener) => parts.gpu.host.onChange(listener) }, { mark: () => serversMark(parts.servers.view()), onChange: (listener) => parts.servers.onChange(listener) });
   const [installGuard, removeGuard] = [guardFlow(parts, 'install'), guardFlow(parts, 'remove')];
   const reminders = remindersOf(context, parts, install);
   const refreshAll = panelRefresh(parts, reminders);
-  const extras = { ...panelExtras(parts, archivePage), ...reminders.panelPart() };
+  const extras = { ...panelExtras(parts, archivePage), ...reminders.panelPart(), ...serversPart(parts.servers) };
   const panel = new PanelProvider(context.extensionUri, store, {
     refresh: refreshAll,
     openSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', 'wslCare'); },
@@ -571,7 +593,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     bar,
     panel,
     { dispose: () => poller.dispose() },
-    { dispose: () => { host.dispose(); parts.archive.dispose(); } },
+    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.servers.dispose(); } },
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
     vscode.commands.registerCommand('wslCare.refresh', () => refreshAll()),
@@ -582,7 +604,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     vscode.commands.registerCommand('wslCare.removeWindowsTimeGuard', removeGuard),
     ...extraCommands(extras),
     ...logsSubscriptions(logs, store), ...archivePageSubscriptions(archivePage, store, host),
-    vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); } }),
+    vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); parts.servers.look(); } }),
     ...settingsListeners(parts, panel),
   );
 
@@ -600,12 +622,12 @@ function settingsListeners(parts: Parts, panel: PanelProvider): vscode.Disposabl
 }
 
 function configurationChanged(event: vscode.ConfigurationChangeEvent, parts: Parts, panel: PanelProvider): void {
-  if (event.affectsConfiguration('wslCare.refreshSeconds')) {
-    parts.poller.settingsChanged();
-  }
-  if (event.affectsConfiguration('wslCare.distro')) {
-    void (panel.isVisible() ? parts.poller.refreshPanel() : parts.poller.tick());
-  }
+  const changed: Readonly<Record<string, () => void>> = {
+    'wslCare.refreshSeconds': () => { parts.poller.settingsChanged(); },
+    'wslCare.sshHosts': () => { parts.servers.hostsChanged(); },
+    'wslCare.distro': () => { void (panel.isVisible() ? parts.poller.refreshPanel() : parts.poller.tick()); },
+  };
+  Object.entries(changed).filter(([key]) => event.affectsConfiguration(key)).forEach(([, apply]) => { apply(); });
 }
 
 function testApi(parts: Parts, bar: StatusBar, panel: PanelProvider, logs: LogsPanel, archivePage: ArchivePanel): WslCareTestApi {

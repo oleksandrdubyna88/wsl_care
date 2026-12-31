@@ -952,6 +952,9 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   ceilings (`wslCare.timeouts.*`), the durable poll (`wslCare.cleanup.*`), the Logs page's index bound. A ceiling's minimum
   is the daemon's own worst case for that call plus 10 s, derived from the daemon's per-command ceilings in ONE place
   (`src/client/worstCases.ts`); a cleanup's preview waits for one Docker snapshot PER Docker row it asks.
+- **Servers.** `wslCare.sshHosts` names up to 10 `Host` aliases of the person's OpenSSH configuration. `src/servers/` reads each with
+  Windows' `ssh.exe`, by absolute path and with fixed options (no question, no unknown host key, no forwarding), and the one command
+  `status --json`: every 5 minutes while the window has focus, 3 at once, less often after 3 failures. No action runs over SSH.
 - **When it asks.** Only the focused VS Code window polls, every `wslCare.refreshSeconds` (default 120, 30 to 86 400), and only for
   `status`; the cleanup and health figures are read when the panel opens or Refresh is pressed. A stopped distribution
   is never asked anything (each `status` the daemon answers writes one run-log file).

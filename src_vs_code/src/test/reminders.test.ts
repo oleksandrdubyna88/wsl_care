@@ -34,7 +34,7 @@ critical('an old daemon is told in the panel with an update button, and in one n
   const reloaded = host('0.1.2', [], first.seen);
   await reloaded.host.statusChanged();
   assert.deepEqual([first.offers, first.updates.length, reloaded.offers], [['0.1.2'], 1, []]);
-  const view = buildPanelView({ status: withDaemon('0.1.2'), preview: undefined, doctor: undefined, checking: false }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, first.host.view());
+  const view = buildPanelView({ status: withDaemon('0.1.2'), preview: undefined, doctor: undefined, checking: false }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { reminders: first.host.view(), servers: [] });
   assert.match(view.reminders[0]?.text ?? '', /0\.1\.2 is installed/);
   assert.ok(view.actions.some((a) => a.id === 'installDaemon'));
   assert.deepEqual(host('99.0.0', []).host.view(), [], 'a newer daemon is not old');

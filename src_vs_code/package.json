@@ -195,6 +195,19 @@
           "patternErrorMessage": "A WSL distribution name: letters, digits, '.', '_' and '-', not starting with '-' — or empty for WSL's default distribution.",
           "markdownDescription": "The WSL distribution whose `wsl-care` daemon is shown. Empty means WSL's default distribution (the one `wsl.exe -l -v` marks with `*`). A name that `wsl.exe --list` does not report is refused before anything is started. Application-wide: a workspace's `.vscode/settings.json` cannot change it."
         },
+        "wslCare.sshHosts": {
+          "type": "array",
+          "default": [],
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "patternErrorMessage": "A Host alias of your OpenSSH configuration: letters, digits, '.', '_' and '-', without a user or options."
+          },
+          "scope": "application",
+          "markdownDescription": "Linux servers to show in the panel beside WSL: up to 10 `Host` aliases of your own OpenSSH configuration. The extension only reads: it runs `wsl-care status --json` there with Windows' `ssh.exe`. The daemon must be installed on the server, the key must work without a question, and the host key must be known already. Application-wide: a workspace's `.vscode/settings.json` cannot change it."
+        },
         "wslCare.refreshSeconds": {
           "type": "integer",
           "default": 120,
@@ -218,6 +231,14 @@
           "maximum": 600,
           "scope": "application",
           "markdownDescription": "How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads \"timed out\", in seconds — it waits one MCP CPU window and starts no process."
+        },
+        "wslCare.timeouts.serverStatusSeconds": {
+          "type": "integer",
+          "default": 20,
+          "minimum": 12,
+          "maximum": 120,
+          "scope": "application",
+          "markdownDescription": "How long one read of a server in `wslCare.sshHosts` may take, the connection included, before `ssh.exe` is stopped, in seconds."
         },
         "wslCare.timeouts.versionSeconds": {
           "type": "integer",
@@ -456,6 +477,14 @@
           "maximum": 60,
           "scope": "application",
           "markdownDescription": "How long one run of the Windows Time guard may take before Task Scheduler stops it, in minutes. Applies when the guard is installed (again)."
+        },
+        "wslCare.servers.refreshMinutes": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 1440,
+          "scope": "application",
+          "markdownDescription": "How often the focused window reads each server in `wslCare.sshHosts`, in minutes. A server that failed three times is asked less often, at least once an hour."
         },
         "wslCare.windowsTasks.busyRetrySeconds": {
           "type": "integer",

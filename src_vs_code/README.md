@@ -113,6 +113,22 @@ The distribution needs systemd, Ubuntu 24.04 or newer (glibc 2.39), `gh` 2.56.0 
 (the installer verifies the release's build-provenance attestation with it; no `gh` login is needed) and `sudo`. The
 installer checks each of these and stops before it changes anything when one is missing.
 
+## Servers
+
+The panel can show Linux servers beside WSL, without a remote window on each. Put the `Host` aliases of your OpenSSH
+configuration (`%USERPROFILE%\.ssh\config`) into `wslCare.sshHosts`:
+
+```json
+"wslCare.sshHosts": ["my-server", "my-other-server"]
+```
+
+Each server needs three things: the `wsl-care` daemon, a key that works without a question, and a host key that this computer
+knows already. The *Servers* section then shows the worst state, memory, swap, disk, the daemon version, the age of the reading,
+and each check that warns. The status bar shows a server only when it is critical.
+
+The extension only reads: it runs one command there, `wsl-care status --json`. It reads and stores no key or password, never
+accepts an unknown host key, and starts nothing on a server.
+
 ## Settings
 
 All are user settings only (`"scope": "application"`), so a repository's `.vscode/settings.json` cannot change them:
@@ -120,6 +136,7 @@ All are user settings only (`"scope": "application"`), so a repository's `.vscod
 | Setting | Default | Meaning |
 |---|---|---|
 | `wslCare.distro` | empty | The distribution to show. Empty means WSL's default distribution. A name `wsl.exe --list` does not report is refused before anything starts. |
+| `wslCare.sshHosts` | empty | Up to 10 `Host` aliases of your own OpenSSH configuration: Linux servers to show beside WSL. See *Servers*. |
 | `wslCare.refreshSeconds` | 120 | How often the focused window asks for `status`, in seconds (at least 30). |
 
 `wslCare.timeouts.windowsTasksSeconds` (60, 10–600) bounds the ONE PowerShell of an install or removal of the Windows tasks, and `wslCare.windowsTasks.busyRetrySeconds` (3, 1–60) is the wait before the ONE retry when the daemon's run lock is busy.
@@ -131,6 +148,8 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 |---|---|---|---|
 | `wslCare.timeouts.statusSeconds` | 20 | 12–600 | How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds. |
 | `wslCare.timeouts.windowsStatusSeconds` | 20 | 12–600 | How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window and starts no process. |
+| `wslCare.timeouts.serverStatusSeconds` | 20 | 12–120 | How long one read of a server may take, the connection included, before `ssh.exe` is stopped, in seconds. |
+| `wslCare.servers.refreshMinutes` | 5 | 1–1440 | How often the focused window reads each server, in minutes. A server that failed three times is asked less often, at least once an hour. |
 | `wslCare.timeouts.versionSeconds` | 20 | 10–600 | How long `--version` may take (also the privileged check before a cleanup), in seconds. |
 | `wslCare.timeouts.doctorSeconds` | 120 | 119–3600 | How long `doctor --json` may take, in seconds — at least its worst case: four `systemctl show`, `systemctl --version` and `docker version`, each to its ceiling. |
 | `wslCare.timeouts.previewSeconds` | 350 | 340–7200 | How long `preview --all --json` (one Docker snapshot, up to 100 containers) may take, in seconds. |

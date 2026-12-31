@@ -115,7 +115,7 @@ interface BarMark {
 }
 
 /** Appends the mark's text, puts its lines first in the tooltip and raises the level — never LOWERS it; an empty mark changes nothing. */
-function withMark(view: BarView, mark: BarMark): BarView {
+export function withMark(view: BarView, mark: BarMark): BarView {
   if (mark.text === '') {
     return view;
   }

@@ -139,11 +139,21 @@ function sideParts(archive: ArchiveControls = NO_ARCHIVE, gpu: GpuView = NO_GPU)
   return { archive, gpu };
 }
 
+/** What stands above the distribution's own sections: the reminders and the servers' section. */
+export interface PanelExtra {
+  readonly reminders: readonly Reminder[];
+  readonly servers: readonly ViewSection[];
+}
+
+const NO_EXTRA: PanelExtra = { reminders: [], servers: [] };
+
 /** `cleanup` is the host's derivation (`cleanup/cleanupView.ts`) — this module reads nothing of the root paths; `guard` is the
  * Windows Time guard host's (`windowsTime/guardHost.ts`); `archive` the archive host's (`archive/archiveHost.ts`, E10.S1); `gpu` the
  * GPU host's (`gpu/gpuHost.ts`, PLAN_gpu_health.md); `relays` the cleanup host's relays part (S7b.2b). Each absent one is its "not yet" value. */
-export function buildPanelView(snapshot: Snapshot, cleanup?: CleanupControls, guard?: GuardView, archive?: ArchiveControls, gpu?: GpuView, relays?: RelaysControls, windowsDaemon?: WindowsDaemonView, windowsTasks?: WindowsTasksView, reminders: readonly Reminder[] = []): PanelView {
-  return { heading: `AI OS Care${distroOf(snapshot)}`, ...notice(snapshot), reminders, actions: actions(snapshot, reminders), sections: sections(snapshot), ...hostParts(cleanup, guard), ...sideParts(archive, gpu), relays: relaysOr(relays), windowsDaemon: windowsDaemon ?? NO_WINDOWS_DAEMON, windowsTasks: windowsTasks ?? NO_WINDOWS_TASKS };
+export function buildPanelView(snapshot: Snapshot, cleanup?: CleanupControls, guard?: GuardView, archive?: ArchiveControls, gpu?: GpuView, relays?: RelaysControls, windowsDaemon?: WindowsDaemonView, windowsTasks?: WindowsTasksView, extra: PanelExtra = NO_EXTRA): PanelView {
+  const { reminders, servers } = extra;
+
+  return { heading: `AI OS Care${distroOf(snapshot)}`, ...notice(snapshot), reminders, actions: actions(snapshot, reminders), sections: [...servers, ...sections(snapshot)], ...hostParts(cleanup, guard), ...sideParts(archive, gpu), relays: relaysOr(relays), windowsDaemon: windowsDaemon ?? NO_WINDOWS_DAEMON, windowsTasks: windowsTasks ?? NO_WINDOWS_TASKS };
 }
 
 /** S7b.2b: the relays' part, or none (a caller that derives no relays — the tests of other parts). */

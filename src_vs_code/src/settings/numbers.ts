@@ -26,6 +26,7 @@ function above(worstS: number): number {
 const TIMEOUTS = {
   statusSeconds: { key: 'timeouts.statusSeconds', default: 20, minimum: above(WORST_CASE_S.status), maximum: 600, description: 'How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds.' },
   windowsStatusSeconds: { key: 'timeouts.windowsStatusSeconds', default: 20, minimum: above(WORST_CASE_S.windowsStatus), maximum: 600, description: 'How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window and starts no process.' },
+  serverStatusSeconds: { key: 'timeouts.serverStatusSeconds', default: 20, minimum: above(WORST_CASE_S.status), maximum: 120, description: 'How long one read of a server in `wslCare.sshHosts` may take, the connection included, before `ssh.exe` is stopped, in seconds.' },
   versionSeconds: { key: 'timeouts.versionSeconds', default: 20, minimum: above(WORST_CASE_S.version), maximum: 600, description: 'How long `--version` may take (also the privileged check before a cleanup, and the bundled Windows daemon\'s `--version`), in seconds.' },
   doctorSeconds: { key: 'timeouts.doctorSeconds', default: 120, minimum: above(WORST_CASE_S.doctor), maximum: 3600, description: 'How long `doctor --json` may take, in seconds — at least its worst case: four `systemctl show`, `systemctl --version` and `docker version`, each to its ceiling.' },
   previewSeconds: { key: 'timeouts.previewSeconds', default: 350, minimum: above(WORST_CASE_S.preview), maximum: 7200, description: 'How long `preview --all --json` (one Docker snapshot, up to 100 containers) may take, in seconds.' },
@@ -85,12 +86,17 @@ const TASKS = {
   windowsTasksBusyRetrySeconds: { key: 'windowsTasks.busyRetrySeconds', default: 3, minimum: 1, maximum: 60, description: "How long a busy answer of the Windows daemon (another run holds its run lock) is waited out before the ONE retry of the stage or removal that asked, in seconds. A second busy answer is told, never looped." },
 } as const satisfies Readonly<Record<string, NumberSetting>>;
 
+/** The servers read over SSH. */
+const SERVERS = {
+  serversRefreshMinutes: { key: 'servers.refreshMinutes', default: 5, minimum: 1, maximum: 1440, description: 'How often the focused window reads each server in `wslCare.sshHosts`, in minutes. A server that failed three times is asked less often, at least once an hour.' },
+} as const satisfies Readonly<Record<string, NumberSetting>>;
+
 const LOGS = {
   maxRunIndex: { key: 'logs.maxRunIndex', default: 9_999, minimum: 100, maximum: 100_000, description: 'The largest run-list index the Logs page may name (a bound on its messages; the host still checks the index against the list it read).' },
 } as const satisfies Readonly<Record<string, NumberSetting>>;
 
 /** Every number setting, by the name the code uses. */
-export const NUMBER_SETTINGS = { ...TIMEOUTS, ...CLEANUP, ...GUARD, ...GPU, ...TASKS, ...LOGS } as const;
+export const NUMBER_SETTINGS = { ...TIMEOUTS, ...CLEANUP, ...GUARD, ...GPU, ...TASKS, ...SERVERS, ...LOGS } as const;
 
 export type NumberName = keyof typeof NUMBER_SETTINGS;
 
