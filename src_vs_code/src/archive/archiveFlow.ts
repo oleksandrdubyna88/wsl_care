@@ -2,7 +2,7 @@ import type { Failure, JsonObject, ReadOutcome } from '../client/outcome';
 import type { RunRead } from '../client/verbs';
 import type { Modal } from '../cleanup/modalText';
 import type { NoticeLevel } from '../cleanup/resultText';
-import { callConfig, type ConfigOp, type ConfigOutcome, type ConfigTarget } from '../config/configCall';
+import { callConfig, type ArchiveOp, type ConfigOutcome, type ConfigTarget } from '../config/configCall';
 import { failureText } from '../failureText';
 import type { Runner } from '../process/runner';
 import type { Numbers } from '../settings/numbers';
@@ -93,14 +93,14 @@ export function refusedSentence(report: JsonObject): string {
   return `That folder cannot hold the archive (${said(report, 'rule') || 'refused'}): ${said(report, 'refusal') || 'the daemon gave no reason'}. Nothing was written.`;
 }
 
-const WRITTEN: { readonly [K in ConfigOp['op']]: (op: Extract<ConfigOp, { op: K }>) => string } = {
+const WRITTEN: { readonly [K in ArchiveOp['op']]: (op: Extract<ArchiveOp, { op: K }>) => string } = {
   setBaseFolder: (op) => `Aged AI sessions will be archived into ${safeText(op.folder, TEXT_MAX)}.`,
   clearBaseFolder: () => 'Archiving stopped: no archive folder is set. Nothing already archived was touched.',
 };
 
-async function told(deps: ArchiveFlowDeps, op: ConfigOp, outcome: ConfigOutcome): Promise<ArchiveFlowOutcome> {
+async function told(deps: ArchiveFlowDeps, op: ArchiveOp, outcome: ConfigOutcome): Promise<ArchiveFlowOutcome> {
   if (outcome.kind === 'written') {
-    await deps.ui.notify('info', (WRITTEN[op.op] as (op: ConfigOp) => string)(op));
+    await deps.ui.notify('info', (WRITTEN[op.op] as (op: ArchiveOp) => string)(op));
     return 'written';
   }
   if (outcome.kind === 'timedOut') {
@@ -112,29 +112,42 @@ async function told(deps: ArchiveFlowDeps, op: ConfigOp, outcome: ConfigOutcome)
   return 'failed';
 }
 
-async function writeOnce(deps: ArchiveFlowDeps, op: ConfigOp): Promise<ConfigOutcome> {
+function isAnother(distro: string, judgedBy: string | undefined): boolean {
+  return judgedBy !== undefined && judgedBy !== distro;
+}
+
+/** `distro` is the one that judged the folder: another one, chosen while the question was open, is not written. */
+async function writeOnce(deps: ArchiveFlowDeps, op: ArchiveOp, distro?: string): Promise<ConfigOutcome> {
   const target = await deps.target();
+  if (!('kind' in target) && isAnother(target.distro, distro)) {
+    return { kind: 'refused', messages: ['another distribution was chosen while the question was open'] };
+  }
 
   return 'kind' in target ? target : callConfig(deps.runner, target, op, deps.numbers(), deps.limits());
 }
 
-async function write(deps: ArchiveFlowDeps, op: ConfigOp): Promise<ArchiveFlowOutcome> {
+async function write(deps: ArchiveFlowDeps, op: ArchiveOp, distro?: string): Promise<ArchiveFlowOutcome> {
   deps.busy('Writing the archive setting…');
   try {
-    return await told(deps, op, await writeOnce(deps, op));
+    return await told(deps, op, await writeOnce(deps, op, distro));
   } finally {
     deps.busy('');
   }
 }
 
-async function judged(deps: ArchiveFlowDeps, report: JsonObject): Promise<ArchiveFlowOutcome> {
+async function refusedAs(deps: ArchiveFlowDeps, sentence: string): Promise<ArchiveFlowOutcome> {
+  await deps.ui.notify('warn', sentence);
+
+  return 'refused';
+}
+
+async function judged(deps: ArchiveFlowDeps, report: JsonObject, distro: string): Promise<ArchiveFlowOutcome> {
   const folder = judgedFolderOf(report);
   if (folder === undefined) {
-    await deps.ui.notify('warn', refusedSentence(report));
-    return 'refused';
+    return refusedAs(deps, refusedSentence(report));
   }
 
-  return (await deps.ui.confirm(useFolderModal(report, folder))) ? write(deps, { op: 'setBaseFolder', folder }) : 'cancelled';
+  return (await deps.ui.confirm(useFolderModal(report, folder))) ? write(deps, { op: 'setBaseFolder', folder }, distro) : 'cancelled';
 }
 
 async function checkOnce(deps: ArchiveFlowDeps, path: string): Promise<ReadOutcome> {
@@ -146,10 +159,13 @@ async function checkOnce(deps: ArchiveFlowDeps, path: string): Promise<ReadOutco
   }
 }
 
-async function checked(deps: ArchiveFlowDeps, path: string): Promise<ArchiveFlowOutcome> {
+const MOVED = 'Another distribution was chosen meanwhile. Nothing was written.';
+
+/** `shown` is the distribution of the page that asked, when a page did. */
+async function checked(deps: ArchiveFlowDeps, path: string, shown?: string): Promise<ArchiveFlowOutcome> {
   const outcome = await checkOnce(deps, path);
   if (outcome.kind === 'read') {
-    return judged(deps, outcome.body);
+    return isAnother(outcome.distro, shown) ? refusedAs(deps, MOVED) : judged(deps, outcome.body, outcome.distro);
   }
   await deps.ui.notify('error', `The folder could not be checked: ${failureText(outcome).sentence}`);
 
@@ -157,10 +173,10 @@ async function checked(deps: ArchiveFlowDeps, path: string): Promise<ArchiveFlow
 }
 
 /** *Choose archive folder…*. */
-export async function chooseArchiveFolder(deps: ArchiveFlowDeps): Promise<ArchiveFlowOutcome> {
+export async function chooseArchiveFolder(deps: ArchiveFlowDeps, shown?: string): Promise<ArchiveFlowOutcome> {
   const picked = await deps.ui.pickFolder();
 
-  return picked === undefined ? 'cancelled' : checked(deps, pickedPath(picked));
+  return picked === undefined ? 'cancelled' : checked(deps, pickedPath(picked), shown);
 }
 
 /** *Stop archiving*. */

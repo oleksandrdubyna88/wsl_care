@@ -28,6 +28,7 @@ const READ_REFUSALS: { readonly [K in RunReadName]: (request: Extract<RunRead, {
   archivePreview: () => undefined,
   archiveCheckBase: (request) => basePathRefusal(request.path),
   archiveList: () => undefined,
+  configGet: () => undefined,
 };
 
 function instantsRefusal(from: string, to: string): string | undefined {

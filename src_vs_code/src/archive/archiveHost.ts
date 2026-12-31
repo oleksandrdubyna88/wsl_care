@@ -151,9 +151,9 @@ export class ArchiveHost {
     return this.refreshing;
   }
 
-  /** *Choose archive folder…* — never rejects: a fault is told and logged. */
-  choose(target: DistroTarget): Promise<ArchiveFlowOutcome | undefined> {
-    return this.flow('choosing the archive folder', chooseArchiveFolder, target);
+  /** *Choose archive folder…* — never rejects: a fault is told and logged. `shown`: the only distribution it may write to. */
+  choose(target: DistroTarget, shown?: string): Promise<ArchiveFlowOutcome | undefined> {
+    return this.flow('choosing the archive folder', (deps) => chooseArchiveFolder(deps, shown), target);
   }
 
   /** *Stop archiving* — never rejects. */

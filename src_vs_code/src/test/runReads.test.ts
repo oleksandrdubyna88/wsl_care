@@ -29,11 +29,11 @@ function client(script: Record<string, Scripted>): { c: WslCareClient; rec: Retu
 }
 
 const HISTORY_READS = { runsShow: { read: 'runsShow', runId: RUN }, runs: { read: 'runs', from: FROM, to: TO }, logs: { read: 'logs', from: FROM, to: TO } } as const;
-const ARCHIVE_READS = { archiveStatus: { read: 'archiveStatus' }, archivePreview: { read: 'archivePreview' }, archiveCheckBase: { read: 'archiveCheckBase', path: 'V:\\a' }, archiveList: { read: 'archiveList' } } as const;
+const ARCHIVE_READS = { archiveStatus: { read: 'archiveStatus' }, archivePreview: { read: 'archivePreview' }, archiveCheckBase: { read: 'archiveCheckBase', path: 'V:\\a' }, archiveList: { read: 'archiveList' }, configGet: { read: 'configGet' } } as const;
 
 critical('every run read\'s tail is built from its typed parts, and each has a stated ceiling', () => {
   const reads: { readonly [K in RunRead['read']]: RunRead } = { ...HISTORY_READS, ...ARCHIVE_READS };
-  assert.deepEqual(RUN_READ_NAMES.map((name) => runReadTail(reads[name])), [['runs', 'show', RUN, '--json'], ['runs', '--from', FROM, '--to', TO, '--json'], ['logs', '--from', FROM, '--to', TO, '--json'], ['archive', 'status', '--json'], ['archive', 'preview', '--json'], ['archive', 'check-base', 'V:\\a', '--json'], ['archive', 'list', '--json']]);
+  assert.deepEqual(RUN_READ_NAMES.map((name) => runReadTail(reads[name])), [['runs', 'show', RUN, '--json'], ['runs', '--from', FROM, '--to', TO, '--json'], ['logs', '--from', FROM, '--to', TO, '--json'], ['archive', 'status', '--json'], ['archive', 'preview', '--json'], ['archive', 'check-base', 'V:\\a', '--json'], ['archive', 'list', '--json'], ['config', 'get', '--json']]);
   for (const name of RUN_READ_NAMES) {
     assert.ok(RUN_READ_TIMEOUT_MS[name] > 0, name);
   }

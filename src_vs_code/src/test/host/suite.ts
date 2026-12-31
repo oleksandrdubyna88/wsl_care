@@ -232,6 +232,19 @@ const WINDOWS_FAKE: readonly Scenario[] = [
     },
   },
   {
+    name: 'the gear opens the Settings page: it reads the settings once, unprivileged, and draws its rows',
+    run: async (api) => {
+      scenario(RUNNING);
+      api.resetCalls();
+      await vscode.commands.executeCommand('wslCare.openSettings');
+      const page = api.settingsPage().controller;
+      await until('the Settings page read its answer', () => page.view().parts.length === 4);
+      const rows = page.view().parts.reduce((sum, part) => sum + part.rows.length, 0);
+      await until('the Settings page reported its rows', () => page.lastRendered() === rows);
+      assert.deepEqual(daemonCalls(api).filter((c) => / config /.test(c)), ['-d Ubuntu --cd / --exec /opt/wsl-care/bin/wsl-care config get --json']);
+    },
+  },
+  {
     name: 'E10.S2a: the Archive page opens from its command, asks archive list --json unprivileged ONCE, and the page renders its agent',
     run: async (api) => {
       scenario(RUNNING);

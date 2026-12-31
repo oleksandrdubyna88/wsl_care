@@ -11,6 +11,7 @@ media/logs.js
 media/machines.js
 media/panel.css
 media/panel.js
+media/settings.js
 media/side.js
 media/wsl-care.svg
 package.json

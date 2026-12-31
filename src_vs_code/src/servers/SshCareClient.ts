@@ -1,6 +1,6 @@
 import type { Failure, ReadOutcome, VerbOutcome } from '../client/outcome';
 import { readRefusal } from '../client/runReadChecks';
-import { runReadTail, VERBS, type HistoryRead } from '../client/verbs';
+import { runReadTail, VERBS, type MachineRead } from '../client/verbs';
 import { DAEMON_PATH } from '../client/WslCareClient';
 import type { ProcessResult, Runner } from '../process/runner';
 import { system32File } from '../wsl/wslExecutable';
@@ -11,7 +11,7 @@ import { serverHistoryOf, serverPreviewOf, serverReadOf, type ServerRead } from 
  * Reads one server's `status` and its run history with Windows' own OpenSSH, by its absolute path. Read-only.
  *
  * The server's shell reads the words after the alias again. So only fixed words, and values of one checked shape (an instant,
- * a run id: `client/runReadChecks.ts`), go there. A read that carries a path is not in {@link HistoryRead}.
+ * a run id: `client/runReadChecks.ts`), go there. A read that carries a path is not in {@link MachineRead}.
  *
  * The options win over the person's SSH configuration: nothing is asked (`BatchMode`), an unknown host key is refused, and a
  * read opens no forwarding, no agent, no shared connection and no local command. No key or password is read or stored here.
@@ -60,7 +60,7 @@ export class SshCareClient {
     return result === undefined ? { kind: 'failed', reason: NO_SSH } : serverReadOf(result);
   }
 
-  async read(alias: SshAlias, request: HistoryRead): Promise<ReadOutcome> {
+  async read(alias: SshAlias, request: MachineRead): Promise<ReadOutcome> {
     const { read } = request;
     const refusal = readRefusal(request);
     if (refusal !== undefined) {

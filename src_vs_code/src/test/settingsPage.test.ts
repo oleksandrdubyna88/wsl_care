@@ -1,0 +1,310 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import type { Modal } from '../cleanup/modalText';
+import type { ReadOutcome } from '../client/outcome';
+import type { ProcessResult } from '../process/runner';
+import { ruleOf, isLooser, type SettingValue } from '../settingsPage/keyRules';
+import { CLEANING, LIMITS, WARNINGS } from '../settingsPage/keyTexts';
+import { SettingsController } from '../settingsPage/settingsController';
+import { SettingsFlow } from '../settingsPage/settingsFlow';
+import type { SettingRow, SettingsView } from '../settingsPage/settingsView';
+import { DEFAULT_NUMBERS } from '../settings/numbers';
+import { FALLBACK_LIMITS } from '../shared/daemonLimits';
+import { Element, runPageScript } from './support/pageHarness';
+import { EXTENSION_ROOT, REPOSITORY_ROOT } from './support/paths';
+import { exited } from './support/recordingRunner';
+import { critical } from './support/suites';
+
+/** The Settings page: what it writes, what it asks first, and when it writes nothing. The daemon is a table of values. */
+
+interface ContractKey { readonly name: string; readonly default: SettingValue; readonly machineOnly: boolean; readonly daemonUnused: boolean; readonly safeDirection: string; readonly shape: string }
+
+const CONTRACT = (JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, 'contracts', 'config-keys.json'), 'utf8')) as { keys: readonly ContractKey[] }).keys;
+
+const CONFIG = ['-d', 'Ubuntu', '--cd', '/', '--exec', '/opt/wsl-care/bin/wsl-care', 'config'];
+
+class World {
+  readonly values = new Map<string, unknown>(CONTRACT.map((key) => [key.name, key.default]));
+  readonly mine = new Set<string>();
+  readonly modals: Modal[] = [];
+  readonly writes: string[][] = [];
+  readonly views: SettingsView[] = [];
+  extra: Record<string, unknown> = {};
+  runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T18:00:00Z', wouldFreeBytes: null }, { trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
+  distro = 'Ubuntu';
+  server: string | undefined;
+  /** What the person answers; it may change the world while the question is open. */
+  answer: () => boolean | Promise<boolean> = () => true;
+  ending: (args: readonly string[]) => ProcessResult | Promise<ProcessResult> = (args) => this.written(args);
+  readBack: () => ReadOutcome = () => this.config();
+  readonly controller = new SettingsController({
+    server: () => this.server, machine: () => `${this.server ?? 'wsl'}|${this.distro}`, read: () => Promise.resolve(this.config()),
+    flow: (bound) => new SettingsFlow({
+      bound, read: (request) => Promise.resolve(request.read === 'runs' ? this.runs : this.writes.length > 0 ? this.readBack() : this.config()),
+      target: () => Promise.resolve({ wsl: 'C:\\Windows\\System32\\wsl.exe', distro: this.distro }), confirm: (modal) => { this.modals.push(modal); return Promise.resolve(this.answer()); },
+      runner: (request) => { assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
+      numbers: () => DEFAULT_NUMBERS, limits: () => FALLBACK_LIMITS, wallNow: () => Date.parse('2026-12-31T12:00:00Z'),
+    }),
+    post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
+  });
+
+  written([verb, key = '', value = '']: readonly string[]): ProcessResult {
+    const known = CONTRACT.find((k) => k.name === key) ?? assert.fail(key);
+    const spelt: unknown = known.shape === 'textList' ? value.split(',').filter((m) => m !== '') : known.shape === 'text' ? value : JSON.parse(value === '' ? 'null' : value);
+    this.values.set(key, verb === 'reset' ? known.default : spelt);
+
+    return exited(0, `${key} = x\n`);
+  }
+
+  config(): ReadOutcome {
+    const values = [...this.values].map(([key, value]) => ({ key, value, layer: this.mine.has(key) ? 'user' : 'default' }));
+
+    return { kind: 'read', read: 'configGet', distro: this.distro, body: { schemaVersion: 1, observeOnly: false, configError: [], values, ...this.extra } };
+  }
+
+  static async open(change: (w: World) => void = () => undefined): Promise<World> {
+    const w = new World();
+    change(w);
+    await w.controller.receive({ type: 'ready' });
+
+    return w;
+  }
+
+  view(): SettingsView {
+    return this.controller.view();
+  }
+
+  row(key: string): SettingRow {
+    return this.view().parts.flatMap((part) => part.rows).find((row) => row.key === key) ?? assert.fail(key);
+  }
+
+  set(key: string, value: string, generation = this.view().generation): Promise<void> {
+    return this.controller.receive({ type: 'set', key, value, generation });
+  }
+
+  reset(key: string): Promise<void> {
+    return this.controller.receive({ type: 'reset', key, generation: this.view().generation });
+  }
+}
+
+critical('a safe change is written at once, with exactly one key and one value, and the page shows what the daemon reads back', async () => {
+  const w = await World.open();
+  await w.set('auto.A6', 'false');
+  await w.set('volumes.anonymousOlderThanDays', '5');
+  await w.set('processes.families', 'testhost');
+  assert.deepEqual(w.writes, [['set', 'auto.A6', 'false'], ['set', 'volumes.anonymousOlderThanDays', '5'], ['set', 'processes.families', 'testhost']]);
+  assert.deepEqual(w.modals, []);
+  assert.deepEqual([w.row('auto.A6').control, w.view().notice], [{ kind: 'switch', on: false }, 'Saved: processes.families is testhost.']);
+});
+
+critical('each change that lets more be removed is asked first, and a no writes nothing', async () => {
+  const w = await World.open((world) => { world.answer = () => false; world.mine.add('auto.A6'); });
+  for (const [key, value] of [['dryRun', 'false'], ['auto.A5', 'true'], ['volumes.anonymousOlderThanDays', '0'], ['thresholds.memAvailableActPercent', '40'], ['processes.families', 'testhost,node']] as const) {
+    await w.set(key, value);
+  }
+  await w.reset('auto.A6');
+  assert.equal(w.modals.length, 6);
+  assert.deepEqual(w.writes, []);
+  assert.equal(w.view().notice, 'Nothing was saved.');
+  const swap = ruleOf('processes.families') ?? assert.fail();
+  assert.deepEqual([isLooser(swap, ['a', 'b'], ['a', 'c']), isLooser(swap, ['a', 'b'], ['b'])], [true, false], 'a swap of one member adds one');
+  const kept = ruleOf('logging.retentionDays') ?? assert.fail();
+  assert.deepEqual([isLooser(kept, 14, 0), isLooser(kept, 0, 14)], [false, true], 'zero days means for ever');
+});
+
+critical('the question before the timer cleans names what is switched on and the last count, and never a count that nobody made', async () => {
+  const texts: string[] = [];
+  for (const runs of [undefined, { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [] } }, { kind: 'timedOut', timeoutMs: 1, read: 'runs' }] as const) {
+    const w = await World.open((world) => { world.answer = () => false; world.runs = runs ?? world.runs; });
+    await w.set('dryRun', 'false');
+    texts.push(w.modals[0]?.detail ?? '');
+  }
+  assert.match(texts[0] ?? '', /Every 4 hours[^]*Docker volumes without a container[^]*counted 41\.0 GB/);
+  assert.ok(!/Stopped containers/.test(texts[0] ?? ''), 'a cleanup that is off is not named');
+  assert.ok(!/NuGet|Windows temp/.test(texts[0] ?? ''), 'nor one that this timer never does');
+  assert.match(texts[0] ?? '', /In the first 7 days after its first run it still only counts/);
+  assert.match(texts[1] ?? '', /No timer run of the last 7 days has counted\.$/);
+  assert.match(texts[2] ?? '', /could not be read\.$/);
+});
+
+critical('the way back to only counting says so, and never that the timer will clean', async () => {
+  const w = await World.open((world) => { world.values.set('dryRun', false); world.mine.add('dryRun'); });
+  assert.match(w.view().timerLine, /removes what[^]*In the first 7 days/);
+  await w.reset('dryRun');
+  assert.match(w.modals[0]?.detail ?? '', /will only count and remove nothing/);
+  assert.deepEqual([w.modals[0]?.confirm, w.writes], ['Reset', [['reset', 'dryRun']]]);
+});
+
+critical('a list keeps the members that this extension does not know, and what the daemon dropped with a write is said', async () => {
+  const w = await World.open((world) => { world.values.set('archive.agents', ['claude-code', 'codex', 'manual:mine']); });
+  const { control } = w.row('archive.agents');
+  assert.ok(control.kind === 'checks' && control.options.some(({ value, on }) => value === 'manual:mine' && on));
+  await w.set('archive.agents', 'claude-code,manual:mine');
+  assert.deepEqual([w.writes, w.modals], [[['set', 'archive.agents', 'claude-code,manual:mine']], []]);
+  w.ending = (args) => ({ ...w.written(args), stderr: Buffer.from('wsl-care: dropped from the user layer because they did not validate: mcpServers.programs.\n') }) as ProcessResult;
+  await w.set('auto.A6', 'false');
+  assert.deepEqual([w.view().noticeLevel, /The daemon says: dropped from the user layer/.test(w.view().notice)], ['warn', true]);
+});
+
+critical('a page that was closed during a write and opened again reads the settings', async () => {
+  const w = await World.open();
+  w.ending = async (args) => { w.controller.closed(); await w.controller.receive({ type: 'ready' }); return w.written(args); };
+  await w.set('auto.A6', 'false');
+  assert.deepEqual([w.view().editable, w.row('auto.A6').control], [true, { kind: 'switch', on: false }]);
+});
+
+critical('a value that breaks its rule, an unknown key and the archive folder start nothing', async () => {
+  const w = await World.open();
+  for (const [key, value] of [['volumes.anonymousOlderThanDays', '9999'], ['volumes.anonymousOlderThanDays', '-1'], ['volumes.anonymousOlderThanDays', ''], ['auto.A4', 'yes'], ['processes.families', 'bash'], ['timer.periodHours', '1'], ['no.such', '1'], ['archive.baseFolder', '/mnt/v/a'], ['aiAgents.extra', '[]'], ['auto.A12', 'true'], ['auto.A23', 'false'], ['temp.olderThanDays', '9']] as const) {
+    await w.set(key, value);
+    assert.match(w.view().notice, /Nothing was saved\.$/, `${key}=${value}`);
+  }
+  assert.deepEqual([w.writes, w.modals], [[], []]);
+  w.mine.add('archive.baseFolder');
+  await w.controller.receive({ type: 'refresh' });
+  assert.deepEqual([w.row('archive.baseFolder').own, w.row('archive.baseFolder').folder], [false, true], 'only Stop archiving takes the folder away');
+  await w.reset('archive.baseFolder');
+  assert.deepEqual(w.writes, []);
+  await w.controller.receive({ type: 'set', key: 'auto.A6', value: 'false', generation: w.view().generation, more: 1 });
+  await w.set('auto.A5', 'true', w.view().generation - 1);
+  assert.deepEqual([w.writes, w.modals], [[], []], 'nor a message of another shape, nor a change made on an older view');
+});
+
+critical('refused keeps the old value; root may not write; any other ending is unknown and holds every control until a new read', async () => {
+  const refused = await World.open((w) => { w.ending = () => exited(2, '', 'wsl-care: too much. Nothing was written.\n'); });
+  await refused.set('auto.A6', 'false');
+  assert.match(refused.view().notice, /too much/);
+  assert.deepEqual([refused.row('auto.A6').control, refused.view().editable], [{ kind: 'switch', on: true }, true]);
+  const root = await World.open((w) => { w.ending = () => exited(81, '', 'wsl-care: run it as that user.\n'); });
+  await root.set('auto.A6', 'false');
+  assert.deepEqual([root.view().editable, root.view().stops], [false, ['The default user of this distribution may not change the settings.']]);
+  const lost: readonly ((w: World) => void)[] = [
+    (w) => { w.ending = () => ({ kind: 'timedOut', timeoutMs: 1, treeEnded: false, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) }); },
+    (w) => { w.ending = () => exited(70, '', 'wsl-care: internal error\n'); },
+    (w) => { w.readBack = () => ({ kind: 'timedOut', timeoutMs: 1, read: 'configGet' }); },
+  ];
+  for (const how of lost) {
+    const w = await World.open(how);
+    await w.set('auto.A6', 'false');
+    assert.match(w.view().notice, /^It is not known if the change was saved/);
+    await w.set('auto.A7', 'false');
+    assert.equal(w.writes.length, 1, 'the next change waits for a new read');
+    await w.controller.receive({ type: 'refresh' });
+    assert.equal(w.view().editable, true);
+  }
+});
+
+critical('an answer to an old question writes nothing: the setting changed meanwhile, so it is asked again with the new values', async () => {
+  const w = await World.open((world) => { world.answer = () => { if (world.modals.length === 1) { world.values.set('auto.A5', true); } return world.modals.length < 2; }; });
+  await w.set('dryRun', 'false');
+  assert.equal(w.modals.length, 2);
+  assert.match(w.modals[1]?.detail ?? '', /Stopped containers/, 'the second question names the cleanup that was switched on under the first');
+  assert.deepEqual(w.writes, []);
+});
+
+critical('another machine or distribution while the question is open: nothing is written, and the page shows the new one', async () => {
+  const moves: readonly ((w: World) => void)[] = [(w) => { w.server = 'web-1'; }, (w) => { w.distro = 'Debian'; }];
+  for (const move of moves) {
+    const w = await World.open();
+    w.answer = async () => { move(w); await w.controller.machineChanged(); return true; };
+    await w.set('auto.A5', 'true');
+    assert.deepEqual(w.writes, []);
+    assert.match(w.view().scope, /web-1|Debian/);
+    assert.equal(w.view().editable, w.server === undefined);
+  }
+  const silent = await World.open();
+  silent.distro = 'Debian';
+  await silent.set('auto.A6', 'false');
+  assert.deepEqual(silent.writes, [], 'also when nobody told the page of the change');
+});
+
+critical('one change at a time: a second message starts nothing while a question or a write is open', async () => {
+  for (const during of ['answer', 'ending'] as const) {
+    let go: () => void = assert.fail;
+    const open = new Promise<void>((resolve) => { go = resolve; });
+    const w = await World.open();
+    const [answer, ending] = [w.answer, w.ending];
+    w[during] = (async (args: readonly string[]) => { await open; return during === 'answer' ? answer() : ending(args); }) as never;
+    const first = w.set('auto.A5', 'true');
+    for (let i = 0; i < 10; i += 1) { await Promise.resolve(); }
+    assert.equal(w.view().editable, false);
+    await w.set('auto.A6', 'false');
+    await w.controller.receive({ type: 'chooseArchiveFolder', generation: w.view().generation });
+    w.server = 'web-1';
+    await w.controller.machineChanged();
+    w.server = undefined;
+    await w.controller.machineChanged();
+    assert.equal(w.view().editable, false, 'nor after the page went to another machine and back');
+    await w.set('auto.A6', 'false');
+    go();
+    await first;
+    assert.deepEqual([w.modals.length, w.writes.length, w.view().editable], [1, during === 'answer' ? 0 : 1, true]);
+  }
+});
+
+critical('a server\'s settings, and those of a file with an error, are shown and never changed', async () => {
+  const server = await World.open((w) => { w.server = 'web-1'; });
+  const broken = await World.open((w) => { w.extra = { observeOnly: true, configError: [{ file: '/etc/wsl-care/config.json', line: 7, message: 'unknown key "dryRunn"' }] }; });
+  for (const w of [server, broken]) {
+    await w.set('auto.A6', 'false');
+    await w.reset('auto.A6');
+    assert.deepEqual([w.writes, w.modals, w.view().editable], [[], [], false]);
+    assert.equal(w.row('auto.A6').control.kind, 'switch');
+  }
+  assert.ok(broken.view().stops.includes('/etc/wsl-care/config.json, line 7: unknown key "dryRunn"'));
+  const ignored = await World.open((w) => { w.extra = { configNotices: [{ file: 'x', line: 1, key: 'volumes.anonymousMaxGb', message: 'only stricter' }] }; });
+  assert.equal(ignored.row('volumes.anonymousMaxGb').warning, 'only stricter');
+});
+
+critical('every cleanup has its sentence, every setting of the page is one that the daemon knows, and a new one is shown but not changed', async () => {
+  const named = [...CLEANING, ...LIMITS, ...WARNINGS].map(({ key }) => key);
+  assert.deepEqual(CLEANING.map(({ key }) => key).sort(), CONTRACT.filter((key) => key.name.startsWith('auto.')).map((key) => key.name).sort());
+  assert.deepEqual(named.filter((key) => ruleOf(key) === undefined), []);
+  assert.deepEqual(CONTRACT.filter((key) => !key.machineOnly && !key.daemonUnused).filter((key) => ruleOf(key.name)?.safeDirection !== key.safeDirection).map((key) => key.name), []);
+  const w = await World.open((world) => { world.values.set('future.setting', 12); world.values.delete('disk.wslcWarnGib'); });
+  const rows = w.view().parts.flatMap((part) => part.rows.map((row) => row.key));
+  assert.deepEqual([rows.includes('future.setting'), rows.includes('disk.wslcWarnGib'), rows.includes('refreshSeconds'), new Set(rows).size === rows.length], [true, false, false, true]);
+  assert.deepEqual(w.row('future.setting').control, { kind: 'none', value: '12', why: 'A newer extension can change it.' });
+  assert.match(JSON.stringify(w.row('timer.periodHours').control), /Only an administrator/);
+});
+
+critical('the page: a number is sent only when it changed, and the focus stays on the setting', async () => {
+  const w = await World.open();
+  const root = new Element('MAIN');
+  const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'settings.js'), 'utf8'), { settings: root });
+  const show = (view: SettingsView): void => { page.message({ type: 'settings', view: structuredClone(view) }); };
+  const sent = (): unknown[] => page.posted.filter((m) => (m as { type: string }).type === 'set');
+  show(w.view());
+  const { generation } = w.view();
+  const days = root.one('input[data-control="volumes.anonymousOlderThanDays"]');
+  const apply = root.one('button[data-apply="volumes.anonymousOlderThanDays"]');
+  page.focus(days);
+  page.key(days, 'Enter');
+  assert.deepEqual([sent(), apply.hidden], [[], true], 'an unchanged number is not sent');
+  page.type(days, '5');
+  assert.equal(apply.hidden, false);
+  page.click(apply);
+  assert.deepEqual(sent(), [{ type: 'set', key: 'volumes.anonymousOlderThanDays', value: '5', generation }]);
+  show({ ...w.view(), editable: false });
+  assert.ok(root.all('button[data-control]').every((b) => b.disabled));
+  show(w.view());
+  assert.equal(page.activeElement?.dataset.control, 'volumes.anonymousOlderThanDays');
+  assert.equal(root.one('input[data-control="volumes.anonymousOlderThanDays"]').value, '1', 'a new view shows the setting, not what was typed');
+  page.click(root.one('button[data-timer="clean"]'));
+  assert.deepEqual(sent().at(-1), { type: 'set', key: 'dryRun', value: 'false', generation });
+  w.values.set('dryRun', false);
+  w.mine.add('dryRun');
+  await w.controller.receive({ type: 'refresh' });
+  page.focus(root.one('button[data-timer="clean"]'));
+  show({ ...w.view(), generation });
+  assert.equal(page.activeElement?.dataset.timer, 'count', 'the pressed button is greyed now, so its neighbour has the focus');
+  page.click(root.one('button[data-option="processes.families=node"]'));
+  page.click(root.one('button[data-apply="processes.families"]'));
+  assert.deepEqual(sent().at(-1), { type: 'set', key: 'processes.families', value: 'dotnet-build-servers,testhost,language-servers,node', generation });
+  page.type(root.one('input[data-search]'), 'archive.');
+  show(w.view());
+  const all = root.one('table[data-settings="all"]').all('tr[data-row]');
+  assert.deepEqual([all.some((r) => !r.hidden && r.dataset.row === 'archive.baseFolder'), all.some((r) => !r.hidden && !String(r.dataset.row).includes('archive.'))], [true, false], 'the search stays over a new view');
+});
