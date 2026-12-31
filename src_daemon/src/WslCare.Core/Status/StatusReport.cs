@@ -36,7 +36,8 @@ public sealed record StatusReport(
     /// checks about Windows and WSL are absent. Additive; absent from the Windows binary's answer.</summary>
     public string? HostKind { get; init; }
 
-    /// <summary>The cleanups that the timer leaves out here, and why (#255). Additive; absent when it leaves none out.</summary>
+    /// <summary>The cleanups that the timer leaves out because it cannot tell for which login account it works (#255). Additive; absent
+    /// when there are none. An action whose switch is off is not named here.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public TimerSkips? TimerSkips { get; init; }
 

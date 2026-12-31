@@ -429,7 +429,7 @@ public sealed class ActionEngineTests : IDisposable
         Statuses(timer).Should().BeEquivalentTo(expected.Split(' '));
         TimerSkips.From(_sandbox.Paths, _sandbox.Files, new ActionRegistry([Action("A4"), Action("A10"), ofAUser]))!.Actions.Should().BeEquivalentTo(left.Split(','));
         Statuses(button).Should().Equal("A10:ran");
-        TimerSkips.RunsWithoutTargetUser(ActionRegistry.Product.Find(ActionId.Find("A11")!)!, HostKind.Linux).Should().BeFalse("it ends the target user's processes");
+        ActionRegistry.Product.Find(ActionId.Find("A11")!)!.RunsWithoutTargetUser(HostKind.Linux).Should().BeFalse("it ends the target user's processes");
         _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\n");
         TimerSkips.From(_sandbox.Paths, _sandbox.Files, new ActionRegistry([ofAUser])).Should().BeNull("one account is the target user");
     }

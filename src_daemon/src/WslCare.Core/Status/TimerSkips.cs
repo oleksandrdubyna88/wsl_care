@@ -8,7 +8,7 @@ namespace WslCare.Core.Status;
 /// <param name="Actions">Their ids; a button still runs those of the machine.</param>
 public sealed record TimerSkips(IReadOnlyList<string> Actions, string Reason)
 {
-    /// <summary>Null when the root timer has its target user, so nothing is left out for this reason.</summary>
+    /// <summary>Null when the timer leaves nothing out for this reason. Asks for the ROOT timer's target user, whoever runs <c>status</c>.</summary>
     public static TimerSkips? From(IHostPaths paths, IFileSystem files, ActionRegistry registry)
     {
         if (paths is not LinuxHostPaths linux || TargetUserDiscovery.Discover(files, linux) is not TargetUserResult.Ambiguous ambiguous)
@@ -18,13 +18,8 @@ public sealed record TimerSkips(IReadOnlyList<string> Actions, string Reason)
 
         var kind = HostKinds.Of(paths, files);
         var skipped = ActionId.ExecutionOrder
-            .Where(id => id.Timer is TimerSwitch.Auto && registry.Find(id) is { } action && action.Sides.Contains(paths.Side) && !RunsWithoutTargetUser(action, kind))
-            .Select(id => id.Text);
-        return new([.. skipped], ambiguous.Reason);
+            .Where(id => id.Timer is TimerSwitch.Auto && registry.Find(id) is { } action && action.Sides.Contains(paths.Side) && !action.RunsWithoutTargetUser(kind))
+            .Select(id => id.Text).ToList();
+        return skipped.Count == 0 ? null : new(skipped, $"{ambiguous.Reason}; name one under [user] default= in {linux.WslConfFile} and the timer acts for that account");
     }
-
-    /// <summary>On a machine of its own several people log in and nobody's own settings speak for the machine: its machine layer decides
-    /// about the cleanups of the machine. In WSL the accounts belong to one person, who may have switched the cleanup off in a layer that
-    /// root cannot choose.</summary>
-    public static bool RunsWithoutTargetUser(ICleanupAction action, HostKind kind) => kind == HostKind.Linux && !action.NeedsTargetUser;
 }

@@ -141,7 +141,7 @@ internal static class StatusText
             text.AppendLine(InteropRelays(relays));
         }
 
-        if (report.TimerSkips is { Actions.Count: > 0 } skips)
+        if (report.TimerSkips is { } skips)
         {
             text.AppendLine($"the timer does not run {string.Join(", ", skips.Actions)}: {Core.Processes.Redaction.ShownText.Printable(skips.Reason)}");
         }

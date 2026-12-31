@@ -361,9 +361,9 @@ public sealed class ActionEngine(EngineContext c)
 
     /// <summary>Retro gate over PR #7: with the user layer unread, any <c>auto</c> switch may be off where root cannot see it — the
     /// timer runs nothing rather than trust a default (plan §15a #1); the reason names how to end it. Not so for the machine's own
-    /// cleanups on a server (<see cref="Status.TimerSkips.RunsWithoutTargetUser"/>).</summary>
+    /// cleanups on a server (<see cref="ICleanupAction.RunsWithoutTargetUser"/>).</summary>
     private Stop? UnseenSwitchStop(ICleanupAction action) =>
-        !c.Loaded.UserLayerUnread || Status.TimerSkips.RunsWithoutTargetUser(action, HostKinds.Of(c.Paths, c.Files))
+        !c.Loaded.UserLayerUnread || action.RunsWithoutTargetUser(HostKinds.Of(c.Paths, c.Files))
             ? null
             : new Stop(ActionStatus.Skipped, $"{c.Loaded.UserLayerSkipped}; the timer does not run {action.Id} while a switch the person turned off there cannot be seen");
 
