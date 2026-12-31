@@ -42,7 +42,7 @@
 # exact certificate identity) on a GitHub-hosted runner, built exactly these bytes. A build of release.yml
 # from any other ref — a pushed branch that edits the workflow and keeps its attest step — is refused.
 #
-# HOW THE ATTESTATION IS VERIFIED, and why that way (measured 2026-10-03, research/module_tests.md):
+# HOW THE ATTESTATION IS VERIFIED, and why that way (measured 2026-10-03):
 #   1. root fetches it ITSELF, unauthenticated, from GitHub's attestation API for the archive's digest. The
 #      API answers each attestation by a `bundle_url` only (snappy-compressed JSON); the bundle is fetched and
 #      decompressed here (awk over od: POSIX tools, no jq, no Python).

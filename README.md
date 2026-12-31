@@ -8,9 +8,7 @@ extension that shows the state and runs cleanups on demand.
 |---|---|
 | `src_daemon/` | the C# Native AOT daemon/CLI `wsl-care` — today the foundation seams, the `config` verbs, `status` (memory, processes, containers, disk), `preview` (what each Docker cleanup would free), the full run `collect`, `doctor`, the container-start follower `events follow`, and the action engine behind `act` with every cleanup — the journal vacuum, the irreversible ones (A4–A9, A11, A12, A14, A17, and the button-only A18 of E7.S2b) and A1–A3, A15, A16 — all built and shipping in `daemon-v0.1.0` |
 | `src_vs_code/` | the VS Code extension **AI OS Care** (Marketplace id `remsoftdev.ai-os-care`) — in development: its client of the daemon, the status bar and the panel, since E6.S2 the root boundary, since E6.S3 the cleanup buttons on it, since E6.S4 the Logs page, and their tests — [Extension (preview)](#extension-preview) below |
-| [todo/](todo/README.md) | open plans |
-| [research/](research/) | measurements of the system as it is — start with [the 2026-10-02 baseline](research/2026-10-02_wsl_resource_baseline.md) and [the architecture](research/architecture.md) |
-| `research/diagnostics/` | the read-only scripts that produced the baseline |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | how the system is built, its invariants, and the measured facts it rests on |
 | `install.sh`, `src_daemon/systemd/`, `src_daemon/config/machine.json` | the installer, the systemd units and the machine configuration layer it installs |
 | `release-please-config.json`, `.github/workflows/release*.yml`, `.github/scripts/`, `.github/rulesets/`, [docs/repo-settings.md](docs/repo-settings.md) | the release pipeline — [Release](#release) below |
 
@@ -410,7 +408,7 @@ recorded no distro is mapped, and the reason says how it becomes known. Four ver
   when this verdict is critical: ` · D: low space` and the error colour, the tooltip's first line giving the volume's free space, its share
   and the reading's age; a warn stays in the panel's *Disk* section (*Windows volumes: worst free*), and a mark never lowers the bar's level.
 
-The four older defaults are STARTING VALUES; only one comes from a measurement (research/2026-10-10_disk.md): 20 GiB is under half of
+The four older defaults are STARTING VALUES; only one comes from a measurement (2026-10-10): 20 GiB is under half of
 the 43.7 GiB gap measured on Ubuntu's VHDX (D2/D3), so that measured case warns; 100 GiB is about 4 % of the 2.4 TiB system
 volume (D1) — a floor, not a measured need; 10 GiB a day is not measured (D3 has only write volume, and writes are not growth —
 the first weeks of growth figures calibrate it); 1 h keeps the extrapolation factor at 24 or below. The seven `disk.volumeFree*` defaults are STARTING VALUES too: D: was 30.6 GiB free four
@@ -442,7 +440,7 @@ Windows disk script's `commit=` / `compression=` lines, so the distro's `status`
   (the full run reads no vmmem).
 
 A figure that was not read is `unknown` with its reason, never `ok`. The three defaults are PROVISIONAL starting values. Measured on
-the owner's machine 4.4 h after boot under heavy agent load (research/2026-10-12_host_memory.md): commit 68.8 % (the same on both
+the owner's machine 4.4 h after boot under heavy agent load (2026-10-12): commit 68.8 % (the same on both
 roads to 0.01 %), compression 6.0 GiB, vmmem 18.9 GiB. So the defaults stay quiet on a normal heavy day; the records of the full
 runs calibrate them later. The extension's status bar colours on the `host.*` verdicts.
 
@@ -503,7 +501,7 @@ holds for its seconds, instead of being lost to the next slot.
 wsl-care.exe tasks render watch --json     # or: archive; without --json a person reads it
 ```
 
-The first step of the Windows runner ([PLAN_windows_runner.md](todo/PLAN_windows_runner.md)): the Windows binary renders the XML
+The first step of the Windows runner: the Windows binary renders the XML
 of its two per-user scheduled tasks — `\wsl-care\watch`, at logon + `windowsTasks.watchLogonDelaySeconds` (60) and then every
 `mcpWatchdog.periodMinutes` (5), and `\wsl-care\archive`, at logon + `windowsTasks.archiveLogonDelayMinutes` (20) and then every
 `windowsTasks.archiveEveryHours` (4) — as you (`InteractiveToken`, `LeastPrivilege`, never elevated), running the staged copy
@@ -541,8 +539,7 @@ git refused, …); when the scan had no git to ask, the figures are absent, neve
 (a figure below it that a budget or a git failure may have understated is `unknown`, never `ok`). Git runs with a clean environment (no home, no user or system
 configuration, discovery stopped at the root), never changes a repository's index, and is the `git.exe` of `C:\Program Files\Git` only when no non-administrator could
 replace it (or the one an administrator names in `worktrees.gitPath`, same rule) — never one found on `PATH`. Keys: `worktrees.gitPath` (machine layer),
-`worktrees.gitTimeoutSeconds` (30), `worktrees.gitNamesPerCall` (64), `worktrees.gitCommandLineMaxChars` (7000). Measured behaviour:
-[research/2026-10-15_disk_hygiene_git_probe.md](research/2026-10-15_disk_hygiene_git_probe.md).
+`worktrees.gitTimeoutSeconds` (30), `worktrees.gitNamesPerCall` (64), `worktrees.gitCommandLineMaxChars` (7000).
 
 ## Busy — may an agent start heavy work now?
 
@@ -597,8 +594,7 @@ while true; do
 done
 ```
 
-**Then run the heavy step at low priority** (E14 S4, measured 2026-10-09 —
-[research/2026-10-09_cpu_fairness.md](research/2026-10-09_cpu_fairness.md)): `nice -n 19 <command…>`, and for `dotnet build`,
+**Then run the heavy step at low priority** (E14 S4, measured 2026-10-09): `nice -n 19 <command…>`, and for `dotnet build`,
 `publish`, `pack` or `run`, `--disable-build-servers` as well (an MSBuild worker already alive at nice 0 could otherwise do
 the build's work at normal priority). `dotnet test` under the Microsoft Testing Platform does not take that option: build
 first with it, then run the test executable (or `dotnet test --no-build`) under `nice -n 19`. In this WSL every session and everything it starts share one cgroup (`/init.scope`) and
@@ -955,8 +951,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   (`src/client/worstCases.ts`); a cleanup's preview waits for one Docker snapshot PER Docker row it asks.
 - **When it asks.** Only the focused VS Code window polls, every `wslCare.refreshSeconds` (default 120, 30 to 86 400), and only for
   `status`; the cleanup and health figures are read when the panel opens or Refresh is pressed. A stopped distribution
-  is never asked anything (each `status` the daemon answers writes one run-log file — the cost is measured in
-  [research/2026-10-04_extension_poll_churn.md](research/2026-10-04_extension_poll_churn.md)).
+  is never asked anything (each `status` the daemon answers writes one run-log file).
 
 - **Reading.** It asks the daemon, as your own user: `status --json`, `preview --all --json`, `doctor --json`,
   `--version`, and for the run history `runs show <runId> --json`, `runs --from … --to … --json` and
@@ -969,7 +964,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   elevated — Windows' UAC asks you — to set the service to start Automatic (`wslCare.windowsTime.setAutomaticStart`,
   default on), start it and run `w32tm /resync /force`; then a full check runs so the panel shows the result. Nothing
   else on Windows is changed, and nothing restarts the service if other software stops it again — that is the guard below.
-- **A GPU that is not working (2026-10-10, [PLAN_gpu_health.md](research/PLAN_gpu_health.md)).** The extension reads Windows' display
+- **A GPU that is not working (2026-10-10).** The extension reads Windows' display
   adapters itself (`Win32_VideoController`, unelevated — the Windows binary is not bundled yet), at start, on panel open
   and *Refresh*, and every `wslCare.gpu.checkMinutes` (15). An adapter at a Device Manager code other than 0 is an alert at
   the very TOP of the panel (name, code and meaning, the fix and whether it needs a restart, the consequence for local
@@ -986,12 +981,10 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   when neither is there (the owner's decision of 2026-10-10, the path of 2026-10-11; the user's alias under
   `%LOCALAPPDATA%` is never started). The button names the read it was rendered from, so a press after a newer read is
   refused and Windows read again. Nothing in `status` / `doctor` about the GPU yet (story G2).
-  Measured: [research/2026-10-10_gpu_disabled.md](research/2026-10-10_gpu_disabled.md).
 - **The Windows Time guard (2026-10-08).** *AI OS Care: Install the Windows Time guard…* (also a button on the panel's
   *Health* section) registers ONE scheduled task, `\wsl-care\windows-time-guard`, that runs as SYSTEM at startup, at logon,
   every `wslCare.windowsTime.guard.everyHours` (4) hours, when the Windows Time service logs that it is stopping (its own
-  event 258 — the Service Control Manager's 7036 is not logged on Windows 11 at all, measured in
-  [research/2026-10-08_windows_time_guard_trigger.md](research/2026-10-08_windows_time_guard_trigger.md)) and when its
+  event 258 — the Service Control Manager's 7036 is not logged on Windows 11 at all, measured 2026-10-08) and when its
   start type is changed (the Service Control Manager's 7040 for `W32Time`, so — while `wslCare.windowsTime.setAutomaticStart`
   is on — a *disabled* is undone about `…guard.delaySeconds` (60) seconds later; with it off the run cannot start a
   disabled service and its last result says so). A guard installed before that fifth trigger reads *install it again*. Each run only sets
@@ -1087,16 +1080,25 @@ npm ci --ignore-scripts               # the kit is fetched here, and no install 
 unset NODE_AUTH_TOKEN                 # PowerShell: Remove-Item Env:NODE_AUTH_TOKEN
 npm rebuild                           # the install scripts the build needs (esbuild, vsce-sign), without the token
 npm run typecheck && npm run lint   # typecheck runs the host's tsconfig and the page's (tsconfig.webview.json)
-npm test        # compile, bundle (dist/extension.js, dist/webview/full.js + full.css), then every test — no test can start the real wsl.exe
+npm test        # compile, bundle (dist/extension.js, dist/webview/full.js + full.css), then both suites — no test can start the real wsl.exe
+npm run test:critical     # one suite; npm run test:additional is the other
 npm run test:host   # the extension in a real VS Code 1.85.0 and stable (downloads into .vscode-test/; xvfb-run on Linux)
-npm run fieldmap:doc   # rewrite the panel's field-map table in research/architecture.md from src/panel/fieldMap.ts
 npm run fetch:windows-daemon   # bin/wsl-care.exe: the attested daemon-v<bundledDaemon> member (gh signed in)
 npm run package        # vsce package --target win32-x64: ai-os-care-win32-x64-<version>.vsix (runs the stamped bundle first)
 npm run check:vsix     # the leak checks on that .vsix (after npm test, which compiles the checker)
 npm run icon:make      # redraw media/icon.png from its recipe (src/test/support/iconPng.ts) — no third-party art
 ```
 
-What it measured about `wsl.exe` before the client was written: [research/2026-10-03_wsl_exe_facts.md](research/2026-10-03_wsl_exe_facts.md).
+## Tests
+
+There are two suites and no other. **Critical** holds the breaks nobody can live with: a lost file, a stopped process that
+was not chosen, a wrong command as root, an update that does not start. **Additional** holds the breaks that cost a user
+something and that a person can work around. In C# a test carries `[Critical]` or `[Additional]`; in TypeScript it is
+declared with `critical(…)` or `additional(…)`. What a rule can hold, a rule holds: `scripts/source-rules.mjs` and
+`src_vs_code/eslint.config.mjs`.
+
+`docs/test-triage-2026-12-31.tsv` records the decision for each of the 4,794 tests that existed on 2026-12-31: kept, removed
+or turned into a rule, why, and which test covers a removed one.
 
 ## Release
 
@@ -1208,8 +1210,14 @@ node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Core.Tests/bin/Release/
 node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Cli.Tests/bin/Release/net10.0/WslCare.Cli.Tests.exe
 node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Cli.Tests/bin/Release/net10.0/WslCare.Cli.Tests.exe --filter-method "*Version*"
 
+# One suite: every test carries [Critical] or [Additional] (WslCare.TestSupport/Suites)
+node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Core.Tests/bin/Release/net10.0/WslCare.Core.Tests.exe --filter-trait suite=critical
+
+# The rules a source file can break on its own: the two seams, the policy, the workflows, private data, a test without a mark
+node scripts/source-rules.mjs
+
 # The scenario harness: the BUILT wsl-care over a temp WSL_CARE_ROOT, fake docker/systemctl/journalctl/powershell
-# alone on its PATH, and the check that every CLI verb has a row in research/module_tests.md
+# alone on its PATH
 node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Scenarios/bin/Release/net10.0/WslCare.Scenarios.exe
 
 # The live contract: the REAL docker / systemctl / journalctl of this machine against the product's parsers.
@@ -1228,10 +1236,7 @@ dotnet publish src_daemon/src/WslCare.Cli/WslCare.Cli.csproj -c Release -r win-x
 
 On Linux drop the `.exe` and publish with `-r linux-x64` or `-r linux-arm64` on an arm64 host (needs
 `clang` and `zlib1g-dev`; Native AOT does not cross-compile). CI runs all of the above on `linux-x64`,
-`linux-arm64` and `win-x64`. The daemon's version is `src_daemon/version.txt`. What each test covers —
-and every CLI flow with the test that covers it — is in
-[research/module_tests.md](research/module_tests.md); a verb added to the CLI without a row there fails
-the scenario suite.
+`linux-arm64` and `win-x64`. The daemon's version is `src_daemon/version.txt`.
 
 The extension builds and tests with Node (CI: Node 22, `ci · extension` on `windows-latest` and `ubuntu-24.04`) —
 the commands are in [Extension (preview)](#extension-preview).

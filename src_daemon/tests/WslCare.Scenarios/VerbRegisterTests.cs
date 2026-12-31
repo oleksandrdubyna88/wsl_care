@@ -6,11 +6,10 @@ namespace WslCare.Scenarios;
 
 /// <summary>
 /// The register is DERIVED: the verbs come from <see cref="CommandLine.Commands"/>, never from a list
-/// typed here, and each one is run against the built CLI and looked up in the flow catalogue.
+/// typed here, and each one is run against the built CLI.
 /// </summary>
 public sealed class VerbRegisterTests
 {
-
     public static TheoryData<string> RegisteredUsages => [.. CommandLine.Commands.Select(c => c.Usage)];
 
     [Theory]

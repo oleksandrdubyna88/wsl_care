@@ -18,10 +18,7 @@ name: ci · workflows
 # Standalone shell scripts: `install.sh` (E4.S1) — the one a person pipes into `sudo sh` — is linted by
 # the pinned shellcheck image below, at its default severity (info and up), as POSIX sh (its shebang); so are the
 # release scripts under .github/scripts/ (E4.S2, bash), which PackageFlows and ReleaseScriptFlows run.
-# Its behaviour is tested by the scenario harness (ci · daemon, Install*Flows). The scripts under
-# research/diagnostics/ are the record of a measurement — they produced the 2026-10-02 baselines
-# exactly as they are — and are deliberately not linted or rewritten here (koalaman/shellcheck:v0.11.0
-# reports info/warning findings in them).
+# Its behaviour is tested by the scenario harness (ci · daemon, Install*Flows).
 on:
   push:
     branches: [main]
@@ -45,6 +42,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # The rules one source file can break on its own: which file may delete, start or signal; what the policy may not read;
+      # how a workflow is written; no private name, folder or address; one suite mark on every C# test. About a second.
+      - name: Source rules
+        run: node scripts/source-rules.mjs
 
       - name: Lint every workflow
         env:

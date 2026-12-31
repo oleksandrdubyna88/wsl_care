@@ -1,6 +1,6 @@
 # Repository settings — what the owner applies once
 
-The release pipeline (`release-please.yml` → `release.yml`, E4.S2 of `todo/PLAN_wsl_care_daemon.md`) needs a few
+The release pipeline (`release-please.yml` → `release.yml`) needs a few
 things that are **GitHub settings, not repository content**: an App installation, secrets, two rulesets, and two
 third-party apps. No workflow and no agent applies them — the owner does, once, with their own `gh` login, in the order
 below. The ruleset bodies live in `.github/rulesets/` so the intent is reviewable; `ReleaseConfigTests` keeps them in
@@ -180,7 +180,7 @@ organisation-scoped PATs for the Marketplace are an open request (microsoft/vsma
   has its protection: **required reviewer `oleksandrdubyna88`** and the `extension-v*` tag policy — so
   `publish-marketplace` publishes on its own only after that approval; the approval gate is unchanged. The token is a
   **GLOBAL PAT**, and Azure DevOps stops honouring global PATs on **2026-12-01**: the publish breaks then unless it has moved
-  to Entra by OIDC first — [todo/PLAN_marketplace_entra_publish.md](../todo/PLAN_marketplace_entra_publish.md). Record the
+  to Entra by OIDC first — issue #238. Record the
   token's own expiry in `POST_DEPLOY.md` (`VSCE_PAT expires: <YYYY-MM-DD>`, never later than 2026-12-01; item 12 fails 30
   days before it).
 - **Decided 2026-10-06 (owner), superseded 2026-10-09: the manual upload — no stored credential at all.** No `VSCE_PAT` secret and no Entra
