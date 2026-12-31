@@ -28,13 +28,16 @@ export type SettingKey = string & { readonly [KNOWN]: true };
 
 export const DRY_RUN = 'dryRun';
 export const BASE_FOLDER = 'archive.baseFolder';
+/** Root's own setting. The page changes it with a verb of its own (`update auto`), never with `config set`. */
+export const AUTO_UPDATE = 'update.auto';
+const AUTO_UPDATE_RULE: KeyRule = { name: AUTO_UPDATE, shape: 'bool', default: true, safeDirection: 'none' };
 
 const RULES: ReadonlyMap<string, KeyRule> = new Map((table.keys as readonly KeyRule[]).map((rule) => [rule.name, rule]));
 const MACHINE: ReadonlySet<string> = new Set(table.machine);
 const UNUSED: ReadonlySet<string> = new Set(table.unused);
 
 export function ruleOf(key: string): KeyRule | undefined {
-  return RULES.get(key);
+  return key === AUTO_UPDATE ? AUTO_UPDATE_RULE : RULES.get(key);
 }
 
 export function settingKeyOf(key: string): SettingKey | undefined {

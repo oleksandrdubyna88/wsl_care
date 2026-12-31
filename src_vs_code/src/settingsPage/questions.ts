@@ -73,6 +73,22 @@ export function timerQuestion(config: EffectiveConfig, count: string): Modal {
   };
 }
 
+function turnedOn(config: EffectiveConfig): string {
+  if (config.entries.get('update.check')?.value === false) {
+    return 'The wsl-care daemon does not look for new versions here (update.check is off). So it will install none until an administrator switches that on too.';
+  }
+  const hours = config.entries.get('update.minAgeHours');
+
+  return `The wsl-care daemon will install each new version of itself as root${hours === undefined ? '' : `, when it is at least ${String(hours.value)} hours old`}.`;
+}
+
+/** The question before automatic updates are switched: root's own setting, in either direction. */
+export function updatesQuestion(config: EffectiveConfig, on: boolean): Modal {
+  return on
+    ? { message: 'Turn on automatic updates?', detail: turnedOn(config), confirm: 'Turn on' }
+    : { message: 'Turn off automatic updates?', detail: 'New versions of the wsl-care daemon are then installed only when you do it, on the Machines page.', confirm: 'Turn off' };
+}
+
 const MORE = 'After this change more can be removed or stopped than before.';
 const ENDS_PROGRAMS = 'The timer may end the programs of this list when they do nothing.';
 

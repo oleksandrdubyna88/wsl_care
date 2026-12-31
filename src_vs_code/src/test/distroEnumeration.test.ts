@@ -69,6 +69,7 @@ function rootRows(): RootRows {
       stop: { op: 'stop', runId: run },
       fullCheck: { op: 'fullCheck' },
       rootCheck: { op: 'rootCheck' },
+      autoUpdate: { op: 'autoUpdate', on: true },
       restorePreview: { op: 'restorePreview', entries },
       restoreConfirm: { op: 'restoreConfirm', entries },
     },
