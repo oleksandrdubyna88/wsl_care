@@ -609,6 +609,11 @@
       "layer": "default"
     },
     {
+      "key": "thresholds.toolVersionsWarn",
+      "value": 5,
+      "layer": "default"
+    },
+    {
       "key": "containers.noLimitWarnPercent",
       "value": 25,
       "layer": "default"

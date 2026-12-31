@@ -70,6 +70,7 @@ export const WARNINGS: readonly KeyText[] = texts([
   ['thresholds.pageCacheWarnGib', 'Page cache above', 'GiB'],
   ['thresholds.rootUsedWarnPercent', 'Disk used above', '%'],
   ['thresholds.buildOutputWarnGb', 'Build folders together above', 'GB'],
+  ['thresholds.toolVersionsWarn', 'Old versions of one tool: more than', 'versions'],
   ['disk.hostFreeWarnGib', 'Free space on the Windows system disk below', 'GiB'],
   ['disk.vhdxGapWarnGib', 'Empty space in the virtual disk above', 'GiB'],
   ['disk.wslcWarnGib', 'Disk of the WSL containers above', 'GiB'],
