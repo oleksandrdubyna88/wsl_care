@@ -67,7 +67,8 @@ public sealed class DoctorRun(IHostPaths paths, IFileSystem files, ICommandRunne
         checks.AddRange(linux is null ? [.. Units.Select(u => new DoctorCheck($"unit.{u}", NotChecked, "a unit of the WSL distro: wsl-care inside it checks it"))] : await UnitsAsync(cancellationToken).ConfigureAwait(false));
         checks.Add(linux is null ? new("unitConfig", NotChecked, "a unit of the WSL distro: wsl-care inside it checks it") : UnitConfig(linux));
         checks.AddRange(linux is null ? [new("collector.sysstat", NotChecked, "Linux side"), new("collector.atop", NotChecked, "Linux side")] : Collectors(linux, loaded.Config.Int(ConfigKeys.Clock.MaxDriftSeconds)));
-        checks.Add(Follower(now));
+        var docker = DockerReachability.From(await new DockerCli(commands).RunAsync(DockerCommands.Version, cancellationToken).ConfigureAwait(false));
+        checks.Add(Follower(now, docker));
         var ownMachine = HostKinds.Of(paths, files) == HostKind.Linux;
         checks.AddRange(ownMachine ? [] : linux is null
             ? [new(ClockChecks.WindowsTimeId, NotChecked, "judged by the distro's full run"), new(ClockChecks.ClockReferenceId, NotChecked, "judged by the distro's full run")]
@@ -75,7 +76,7 @@ public sealed class DoctorRun(IHostPaths paths, IFileSystem files, ICommandRunne
         checks.AddRange(ownMachine ? [] : [new DoctorCheck("root", NotChecked, "root reachability (wsl.exe -u root -- true) is checked by the extension's root boundary (E6)")]);
         checks.Add(linux is null ? new(ArchiveRunuserId, NotChecked, "the archive's children start through runuser inside the WSL distro") : ArchiveRunuser(linux, loaded));
         var versions = new List<VersionReport> { new("wsl-care", true, version, null) };
-        versions.AddRange(await DockerVersionsAsync(cancellationToken).ConfigureAwait(false));
+        versions.AddRange(DockerVersions(docker));
         if (linux is not null)
         {
             versions.Add(Version("systemd", (await ToolAnswers.RunAsync(commands, SystemdCommands.Version, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.SystemdVersion)));
@@ -210,19 +211,22 @@ public sealed class DoctorRun(IHostPaths paths, IFileSystem files, ICommandRunne
         _ => new(id, Problem, freshness.ReasonOrEmpty),
     };
 
-    private DoctorCheck Follower(DateTimeOffset now)
+    /// <summary>Whether container starts are recorded. Without a <c>docker</c> command here the follower cannot see any, whatever an
+    /// older record says (#270): not checked, and no reason to call the machine unhealthy. The unit itself is judged with the others.</summary>
+    private DoctorCheck Follower(DateTimeOffset now, DockerReachability docker)
     {
         var covered = Coverage.LastCovered(new ContainerStartsStore(paths, files).ReadAll());
         return covered switch
         {
-            null => new("eventsFollower", Problem, "the events follower has recorded nothing (wsl-care-events.service)"),
-            { } at when now - at > Coverage.Staleness => new("eventsFollower", Problem, string.Create(CultureInfo.InvariantCulture, $"container starts recorded up to {at.UtcDateTime:yyyy-MM-dd HH:mm}Z only: the follower is not running, or Docker is unreachable")),
-            { } at => new("eventsFollower", Ok, string.Create(CultureInfo.InvariantCulture, $"container starts recorded up to {at.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z")),
+            { } at when now - at <= Coverage.Staleness => new("eventsFollower", Ok, string.Create(CultureInfo.InvariantCulture, $"container starts recorded up to {at.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z")),
+            _ when docker is DockerReachability.Unreachable { Problem.Kind: DockerFailure.NotInstalled } => new("eventsFollower", NotChecked, "there is no docker command here (not installed, or its WSL integration is off), so container starts cannot be recorded"),
+            { } at => new("eventsFollower", Problem, string.Create(CultureInfo.InvariantCulture, $"container starts recorded up to {at.UtcDateTime:yyyy-MM-dd HH:mm}Z only: the follower is not running, or Docker is unreachable")),
+            _ => new("eventsFollower", Problem, "the events follower has recorded nothing (wsl-care-events.service)"),
         };
     }
 
-    private async Task<IReadOnlyList<VersionReport>> DockerVersionsAsync(CancellationToken cancellationToken) =>
-        DockerReachability.From(await new DockerCli(commands).RunAsync(DockerCommands.Version, cancellationToken).ConfigureAwait(false)) switch
+    private static IReadOnlyList<VersionReport> DockerVersions(DockerReachability docker) =>
+        docker switch
         {
             DockerReachability.Reachable { Engine: var e } => [new("docker", true, e.ServerVersion, null), new("docker-cli", true, e.ClientVersion, null)],
             DockerReachability.Unreachable { Problem: var p } => [new("docker", false, null, $"{p.Kind}: {p.Reason}")],
