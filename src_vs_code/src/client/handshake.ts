@@ -25,6 +25,12 @@ export const MIN_DAEMON_FOR_RENDER = '0.1.0';
 export const INSTALL_DAEMON = '0.8.0';
 
 /**
+ * The SHA-256 of `install.sh` at the tag `daemon-v<INSTALL_DAEMON>`: the installation runs that file and no other. It is raised with the
+ * version (`git show daemon-v<version>:install.sh | sha256sum`), and the release guard compares the two.
+ */
+export const INSTALL_DAEMON_SHA256 = 'd4dd9b2404c045ab0e7937d78fd2153c2a4af9d43ba4b24cd410b7afb70bc8d3';
+
+/**
  * The daemon minor that carries the E6 contract a cleanup needs — `actions`, `capabilities`, `running`, `runs show`, the
  * detached runs and `--only -` (E6.S0 + E6.S1; plan §15j M5, B3). It merges before the owner cuts `daemon-v0.1.0`, so it
  * rides 0.1.0 (B3's first case) — were 0.1.0 cut first, this becomes the next minor. It is the MESSAGE, never the

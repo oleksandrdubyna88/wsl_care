@@ -970,20 +970,22 @@ stack cannot be checked at all: none found, a file that is a link or not root's 
 the extension id `ai-os-care`; both permanent) — in development (E5), not published yet. The daemon it shows keeps its
 name, `wsl-care`; the settings and commands keep their `wslCare.*` keys. What exists today
 (E5.S1–E6.S4): its client, a **status-bar item**, a **panel** whose cleanups run only after you confirm them, the
-**Logs page**, ***Install daemon***, and its packaging and
+**Logs page**, the ***Machines*** page, and its packaging and
 release pipeline as files and tests (the publisher `remsoftdev` was created by the owner on 2026-10-06 — the E5 live
 gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-settings.md) steps 9–11).
 
-- ***Install daemon*** (the panel's button when the daemon is not installed, and *AI OS Care: Install daemon…*): the
-  distribution is validated first (the setting's pattern, then `wsl.exe --list`); a modal shows the exact command and
-  what the distribution needs (systemd, Ubuntu 24.04 / glibc 2.39, `gh` 2.56.0 or newer, `sudo`); on confirmation a
-  terminal opens in that distribution, in your home folder, with the command TYPED, never run — `curl -fsSL
-  https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/refs/tags/daemon-v0.8.0/install.sh | sudo sh -s -- --version 0.8.0 --distro-name "$WSL_DISTRO_NAME"`,
-  pinned to `INSTALL_DAEMON` (the newest release that `POST_DEPLOY.md` records as verified), a value of its own never below the
-  minimum the extension renders (`MIN_DAEMON_FOR_RENDER`) nor the one it acts with (`MIN_DAEMON_FOR_ACTIONS`, since
-  E6.S2; both 0.1.0), never `--skip-attestation`.
-- **Reminders.** When the installed daemon is older than `INSTALL_DAEMON`, the panel says so and shows *Update daemon* (the
-  same command, typed, never run), the status bar adds "update daemon", and one notification comes for each pair of versions.
+- **The Machines page** (the button with the cloud, *Install daemon* and *Update daemon*; `src_vs_code/src/machinesPage/`) lists this
+  WSL, the servers of `wslCare.sshHosts`, and the other `Host` names of your SSH configuration (without patterns, git services and
+  the files of an `Include`). For each it shows the daemon's version, whether it works (`doctor --json`) and whether it updates
+  itself. Opening the page checks this WSL and your servers, and contacts nobody else.
+  *Install* and *Update* ask one question, and then open a terminal for each machine: in WSL as root through `wsl.exe`, on a server
+  through `ssh -t`, where `ssh` and `sudo` may ask for a password. The extension never sees it. A daemon that can update itself runs
+  `wsl-care update run`. Otherwise the terminal downloads `install.sh` from the tag of `INSTALL_DAEMON` (the newest release that
+  `POST_DEPLOY.md` records as verified), compares it with the SHA-256 that the extension carries, and runs it, never with
+  `--skip-attestation`. All of that runs as root in one shell, and a daemon that is newer than the pinned release stays. The page says "installed" only when the terminal ended well and the daemon answers with the version. A server
+  that was new is then added to `wslCare.sshHosts`.
+- **Reminders.** When the installed daemon is older than `INSTALL_DAEMON`, the panel says so and shows *Update daemon* (it
+  opens the Machines page), the status bar adds "update daemon", and one notification comes for each pair of versions.
   When the timer's newest run of the last week was a dry run, the panel says that nothing is cleaned and how much would be freed.
 - **The package** is ONE `win32-x64` `.vsix` (`npm run package` is `vsce package --target win32-x64`, named
   `ai-os-care-win32-x64-<version>.vsix`; E7.S5a — Linux, macOS and Windows on Arm keep the last universal release on
@@ -1003,11 +1005,11 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
 - **The panel** (the *AI OS Care* icon in the activity bar) is short: buttons that choose the machine (this WSL, or a server
   of `wslCare.sshHosts`), at most ten figures of it, *Check now*, *Clean…*, the last check, the last cleanup, and the runs, the
   cleanups and the bytes freed of 24 hours, 7 and 30 days. *Clean…* takes only what the timer may clean too. Its title bar has
-  *Refresh*, *Settings* and *Logs*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
+  *Refresh*, *Machines*, *Settings* and *Logs*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
   its button. A figure that could not be read says so; nothing is ever shown as a made-up 0.
 - **The full view** is on the Logs page, *Now*: Memory, Top holders, Swap, Disk, Folders, Containers, Container starts, Cleanup,
   Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons (*Check now* and *Clean…* are in the side panel). *Start WSL and check* and
-  *Install daemon*'s terminal are the only two things in the extension that start WSL.
+  the terminal of an installation are the only two things in the extension that start WSL.
 - **The Settings page** (the gear, `src_vs_code/src/settingsPage/`) shows the daemon's own settings (`config get --json`) and
   changes those of this WSL with `config set` / `config reset`, as the user. What may be changed, its range and its safe direction
   come from `contracts/config-keys.json` (`npm run bundle` refuses a stale copy; `node scripts/setting-keys.mjs` renews it). A
@@ -1242,8 +1244,8 @@ An extension release is the tag `extension-v<version>`: release-please's `extens
 
 1. **guard** — the tag matches `package.json`'s version, the publisher is real, the commit is on `main`, and the
    **daemon versions** of `src_vs_code/min-daemon.json`, as the bundle step emits them — the minimum the extension renders
-   (`minDaemonForRender`), since E6.S2 the one it acts with (`minDaemonForActions`), and since #37 the release *Install
-   daemon* types (`installDaemon`, at or above both) — are published releases, each of them, and `POST_DEPLOY.md`'s
+   (`minDaemonForRender`), since E6.S2 the one it acts with (`minDaemonForActions`), and since #37 the release an
+   installation takes (`installDaemon`, at or above both, with the hash of its installer) — are published releases, each of them, and `POST_DEPLOY.md`'s
    last-verified daemon is at or above the install pin, and **the first public extension stays root-free**: a checkout carrying
    the root module is refused unless the release is above `extension-v0.1.0` AND that tag's own tree carries no root
    module AND it is a published, non-draft GitHub release — keyed on the tags, never on the manifest (`release-extension-guard.sh`; the build's check-vsix refuses the bundle the same way);

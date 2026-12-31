@@ -167,7 +167,7 @@ critical('a chosen server: its history over its own road, none of the figures of
   for (const type of ['clean', 'cleanSelected'] as const) {
     w.pages.page({ type, rowIds: ['A4'] });
   }
-  for (const type of ['runFullCheck', 'installDaemon', 'stopRelays', 'archiveNow', 'removeWindowsTasks'] as const) {
+  for (const type of ['runFullCheck', 'startWindowsTime', 'stopRelays', 'archiveNow', 'removeWindowsTasks'] as const) {
     w.pages.page({ type });
   }
   w.pages.page({ type: 'stop', index: 0 });

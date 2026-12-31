@@ -28,7 +28,7 @@ import type { SshCareClient } from './SshCareClient';
  */
 
 export interface SessionOptions {
-  readonly ssh: Pick<SshCareClient, 'status' | 'read' | 'preview' | 'target'>;
+  readonly ssh: Pick<SshCareClient, 'status' | 'read' | 'body' | 'target'>;
   readonly runner: Runner;
   readonly durable: DurableStore;
   readonly ui: CleanUi;
@@ -182,7 +182,7 @@ export class ServerSession {
       return;
     }
     this.store.setChecking(true);
-    const outcome = await this.options.ssh.preview(this.alias);
+    const outcome = await this.options.ssh.body(this.alias, 'preview');
     if (!this.disposed) {
       this.store.set('preview', forServer(outcome));
       this.store.setChecking(false);

@@ -48,21 +48,24 @@ if (!settingKeysAreCurrent()) {
   process.exit(1);
 }
 
-/** The two minima as the module itself exports them — transformed by esbuild and run, not matched as text. */
+/** The pins as the module itself exports them — transformed by esbuild and run, not matched as text. */
 function minDaemons() {
   const { code } = transformSync(readFileSync(join(ROOT, 'src', 'client', 'handshake.ts'), 'utf8'), { loader: 'ts', format: 'cjs', target: 'node18' });
   const module = { exports: {} };
   runInNewContext(code, { module, exports: module.exports }, { timeout: 5000 });
-  const read = (name) => {
+  const read = (name, shape = RELEASE_VERSION) => {
     const value = module.exports[name];
-    if (typeof value !== 'string' || !RELEASE_VERSION.test(value)) {
-      console.error(`bundle: src/client/handshake.ts exports no x.y.z ${name} (${String(value)})`);
+    if (typeof value !== 'string' || !shape.test(value)) {
+      console.error(`bundle: src/client/handshake.ts exports no usable ${name} (${String(value)})`);
       process.exit(1);
     }
     return value;
   };
 
-  return { minDaemonForRender: read('MIN_DAEMON_FOR_RENDER'), minDaemonForActions: read('MIN_DAEMON_FOR_ACTIONS'), installDaemon: read('INSTALL_DAEMON'), bundledDaemon: read('BUNDLED_DAEMON') };
+  return {
+    minDaemonForRender: read('MIN_DAEMON_FOR_RENDER'), minDaemonForActions: read('MIN_DAEMON_FOR_ACTIONS'),
+    installDaemon: read('INSTALL_DAEMON'), installerSha256: read('INSTALL_DAEMON_SHA256', /^[0-9a-f]{64}$/), bundledDaemon: read('BUNDLED_DAEMON'),
+  };
 }
 
 // ONE list of bundles (scripts/bundle-entries.json: the extension host's, and the full view's webview page — W0 of

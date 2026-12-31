@@ -11,7 +11,6 @@ import { newCleanRecorder, recordingCleanUi } from '../cleanup/cleanRecorder';
 import { RUN_READ_NAMES, runReadTail, VERB_NAMES, VERBS, type RunRead, type RunReadName } from '../client/verbs';
 import { DAEMON_PATH, WslCareClient } from '../client/WslCareClient';
 import { configRequest, type ConfigOp } from '../config/configCall';
-import { installDaemon } from '../install/installDaemon';
 import { Poller } from '../poll/poller';
 import type { ProcessResult } from '../process/runner';
 import { CleanupController } from '../root/cleanupController';
@@ -247,9 +246,6 @@ critical('RED 20 · every verb, run read, root op, config op, the terminal and e
     for (const name of RUN_READ_NAMES) {
       answers.set(`read:${name}`, ((await drive(world, drives, `read:${name}`, () => client.read(VALID_READS[name], picked))) as { kind: string }).kind);
     }
-    const terminal = await client.terminalTarget(picked);
-    assert.ok(terminal.kind === 'terminal', JSON.stringify(terminal));
-    assert.deepEqual([terminal.shellPath, ...terminal.shellArgs], [WINDOWS, '-d', 'Debian', '--cd', '~']);
 
     const root = await client.rootTarget(picked);
     assert.ok('wsl' in root, JSON.stringify(root));
@@ -298,12 +294,9 @@ critical('RED 20 · every verb, run read, root op, config op, the terminal and e
     await drive(world, drives, 'archive:archiveNow', () => archive.archiveNow(picked));
     await settled(host);
     answers.set('archive:archiveNow', handedOff(archivedNow.at(-1)));
-    const opened: string[] = [];
-    answers.set('install', ((await drive(world, drives, 'install', () => installDaemon({
-      target: () => client.terminalTarget(picked), confirm: () => Promise.resolve(true), report: () => undefined,
-      openTerminal: (spec) => { opened.push(spec.shellArgs.join(' ')); return { show: () => undefined, sendText: () => undefined }; },
-    }))) as { kind: string }).kind);
-    assert.deepEqual(opened, ['-d Debian --cd ~']);
+    const terminal = await drive(world, drives, 'install', () => client.terminalTarget(picked, { asUser: [], command: ['/bin/true'] })) as { kind: string; shellPath: string; shellArgs: readonly string[] };
+    answers.set('install', terminal.kind);
+    assert.deepEqual([terminal.shellPath, ...terminal.shellArgs], [WINDOWS, '-d', 'Debian', '--cd', '/', '--exec', '/bin/true']);
     await drive(world, drives, 'start', () => poller.readPicked(picked.distro, { startIfStopped: true }));
     answers.set('start', store.snapshotOf(picked.distro).status?.kind ?? 'nothing stored');
 
@@ -312,7 +305,7 @@ critical('RED 20 · every verb, run read, root op, config op, the terminal and e
       ...VERB_NAMES.map((v) => [`verb:${v}`, 'answered'] as const), ...RUN_READ_NAMES.map((r) => [`read:${r}`, 'read'] as const),
       ...rootCases.map(([label]) => [label, 'exit0'] as const), ['config:setBaseFolder', 'exit0'], ['config:clearBaseFolder', 'exit0'],
       ...HOST_FLOWS.map((f) => [`host:${f}`, HOST_FLOW_ANSWERS[f]] as const),
-      ['archive:choose', 'written'], ['archive:stop', 'written'], ['archive:archiveNow', 'handedOff:accepted'], ['install', 'typed'], ['start', 'answered'],
+      ['archive:choose', 'written'], ['archive:stop', 'written'], ['archive:archiveNow', 'handedOff:accepted'], ['install', 'terminal'], ['start', 'answered'],
     ]);
     assert.deepEqual(Object.fromEntries([...answers].sort()), Object.fromEntries([...expectedAnswers].sort()));
     assert.deepEqual([...drives.keys()].sort(), [...expectedAnswers.keys()].sort(), 'every row was driven');

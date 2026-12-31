@@ -68,7 +68,7 @@ class World {
     this.names = [...names];
     this.recorder.answer = true;
     const runner: Runner = (request) => { const now = this.reply(request); return this.slow !== undefined && request.args.includes('--all') ? this.slow : Promise.resolve(now); };
-    const ssh = new SshCareClient({ runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000, previewTimeoutMs: () => 60_000 });
+    const ssh = new SshCareClient({ runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000, slowTimeoutMs: () => 60_000 });
     this.servers = new ServersHost({ hosts: () => sshHostsOf(this.names), read: (alias) => ssh.status(alias), focused: () => true, now: () => this.now, refreshMs: () => 300_000, every: () => () => undefined, log: assert.fail });
     const ui = recordingCleanUi(this.recorder);
     this.make = () => new ServerSessions(this.servers, {

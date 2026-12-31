@@ -101,6 +101,7 @@ The extension always runs on the Windows side (`extensionKind: ["ui"]`).
 | `side` | the short side panel, and `Pages`: every view, history read and action follows the ONE chosen machine |
 | `poll`, `state`, `statusBar` | regular `status` read, the store, the status bar item |
 | `windowsTasks`, `windowsTime`, `scheduler`, `powershell`, `gpu` | Windows tasks, clock service, GPU |
+| `machinesPage` | which machine has which daemon, whether it works, and its installation |
 | `relays`, `install`, `bundled`, `settings`, `webview` | relay cleanup, install command, bundled binary, number settings, page bundle |
 
 The page scripts are in `src_vs_code/media/`. They show text that the host prepared. They write it with `textContent`
@@ -110,9 +111,10 @@ and compute nothing. A page can send only messages of a closed set.
 
 - Every command has a button in the panel (`panel/commandButtons.ts`).
 - Only the focused window polls. The default is 120 seconds and the minimum is 30.
-- A stopped distro is never started, unless a person presses *Start WSL and check*.
+- A stopped distro is never started, unless a person presses *Start WSL and check* or confirms an installation there.
 - A cleanup button always shows a preview first. The confirm sends only what the person saw.
-- *Install daemon* types a command into a terminal. It does not run it.
+- The Machines page installs or updates a daemon only after a question, in a terminal that the person sees. A name that is
+  only in the SSH configuration is not contacted before that.
 
 ## How a run works
 
@@ -296,7 +298,7 @@ administrator rights.
 ## Install and release
 
 **Install.** `install.sh` is a POSIX shell script for root. It downloads one release, checks the `.sha256`, checks the
-attestation with `gh` (2.56.0 or newer), installs `/opt/wsl-care/bin/wsl-care`, the units, `sysstat` and `atop`, and does
+attestation with `gh` (it brings its own when the machine has none that is new enough), installs `/opt/wsl-care/bin/wsl-care`, the units, `sysstat` and `atop`, and does
 one run that only measures. It never changes `.wslconfig` or an existing machine configuration. `--uninstall` keeps the
 history. `--purge` removes it. It needs systemd and Ubuntu 24.04 or newer.
 

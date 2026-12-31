@@ -28,7 +28,8 @@ const HOMES = [
   { home: 'src/config/configCall.ts', ban: rootWord(`${ROOT_WORDS}|config`), instead: rootWord(ROOT_WORDS) },
   // It spells `config get`, which only reads.
   { home: 'src/client/verbs.ts', ban: [], instead: rootWord(`${ROOT_WORDS}|set|reset`) },
-  { home: 'src/install/installCommand.ts', ban: spelt('/\\bsudo\\b/', '`sudo` is spelt in the install command alone.') },
+  // The terminal of an installation in WSL is root's; the daemon's own root words are not spelt there.
+  { home: 'src/install/installCommand.ts', ban: spelt('/\\bsudo\\b/', '`sudo` is spelt in the install command alone.'), instead: rootWord(`${ROOT_WORDS.replace('-u|root|', '')}|config`) },
   { home: 'src/scheduler/registerScript.ts', ban: spelt('/Register-ScheduledTask -|DeleteTask\\(|CreateFolder\\(|DeleteFolder\\(/', 'Registering and deleting a task belongs to registerScript.ts.') },
   { home: 'src/scheduler/runScript.ts', ban: spelt('/\\.Run(Ex)?\\(/i', 'Starting a task belongs to runScript.ts.') },
   { home: 'src/client/WslCareClient.ts', ban: spelt('/^(-d|--cd|--exec|--list|--quiet|--running|-l|-v|\\/opt\\/wsl-care\\/bin\\/wsl-care)$/', 'wsl.exe argv is built by WslCareClient.ts alone.') },

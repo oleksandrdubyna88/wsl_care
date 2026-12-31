@@ -61,7 +61,7 @@ if (!existsSync(join(SUPPORT, 'vsixCheck.js'))) {
   fail('out/test/support/vsixCheck.js is missing — run `npm run compile` (or npm test) first', 2);
 }
 const { listLines, machineUserNameSplit, minDaemonFindings, vsixFindings } = require(join(SUPPORT, 'vsixCheck.js'));
-const { BUNDLED_DAEMON, INSTALL_DAEMON, MIN_DAEMON_FOR_ACTIONS, MIN_DAEMON_FOR_RENDER } = require(join(ROOT, 'out', 'client', 'handshake.js'));
+const { BUNDLED_DAEMON, INSTALL_DAEMON, INSTALL_DAEMON_SHA256, MIN_DAEMON_FOR_ACTIONS, MIN_DAEMON_FOR_RENDER } = require(join(ROOT, 'out', 'client', 'handshake.js'));
 const { readZip } = require(join(SUPPORT, 'zipFile.js'));
 const { digestOf } = require(join(SUPPORT, 'bundledExe.js'));
 
@@ -128,6 +128,7 @@ const minDaemon = [
   ...minDaemonFindings({ constant: MIN_DAEMON_FOR_RENDER, emitted, checkedIn, released }, 'minDaemonForRender'),
   ...minDaemonFindings({ constant: MIN_DAEMON_FOR_ACTIONS, emitted, checkedIn, released: releasedActions }, 'minDaemonForActions'),
   ...minDaemonFindings({ constant: INSTALL_DAEMON, emitted, checkedIn, released: releasedInstall }, 'installDaemon'),
+  ...minDaemonFindings({ constant: INSTALL_DAEMON_SHA256, emitted, checkedIn, released: undefined }, 'installerSha256'),
   ...minDaemonFindings({ constant: BUNDLED_DAEMON, emitted, checkedIn, released: releasedBundled }, 'bundledDaemon'),
 ];
 const findings = [

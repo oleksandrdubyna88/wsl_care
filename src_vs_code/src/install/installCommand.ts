@@ -1,56 +1,68 @@
-import { INSTALL_DAEMON } from '../client/handshake';
+import { INSTALL_DAEMON, INSTALL_DAEMON_SHA256 } from '../client/handshake';
+import { DAEMON_PATH } from '../client/WslCareClient';
 
 /**
- * The ONE place the *Install daemon* command is built (plan §15g m2, §15f #5). The extension never RUNS it: the host
- * shows it in a modal, and on confirmation opens a terminal in the distribution and TYPES it there
- * (`sendText(command, false)` — no newline), so the person reads it and presses Enter, and `sudo` asks for their
- * password in that terminal. Nothing in this module starts a process or reaches the runner seam
- * (only this module spells the installer, the raw URL and the pipe to `sudo sh`; `eslint.config.mjs` holds `sudo` to it).
+ * The ONE place where the text is built that installs or updates the daemon of a machine. It runs in a terminal that the person
+ * sees, after a question, and never in the background: a password is typed there, into `sudo` or `ssh`, and nowhere else.
  *
- * <p>What is fixed, and why:</p>
- * <ul>
- *   <li>the version is the compiled `INSTALL_DAEMON` — the release a new install and an update get, never below the minimum this extension renders (`MIN_DAEMON_FOR_RENDER`) nor the
- *       one it acts with (`MIN_DAEMON_FOR_ACTIONS`, plan §15j M5) — checked against a strict `x.y.z` pattern when the
- *       module loads; a constant outside it is a defect, refused loudly, never typed;</li>
- *   <li>the script is fetched from the TAG `daemon-v&lt;MIN&gt;`, not from `main`, so the installer is the one released
- *       with that daemon, and `--version &lt;MIN&gt;` installs exactly that release; the URL spells the ref in full,
- *       `refs/tags/daemon-v&lt;MIN&gt;`, so a branch of the same name can never be served instead (raw.githubusercontent.com
- *       answers that form — observed 2026-10-04: 200 for an existing tag of cli/cli, 404 for a missing one);</li>
- *   <li>never `--skip-attestation`: the installer verifies the archive's build-provenance attestation (plan §15e A1–A3),
- *       which is why `gh` 2.56.0 or newer is a prerequisite;</li>
- *   <li>`--distro-name "$WSL_DISTRO_NAME"`: WSL sets the variable in the terminal's shell, which expands it — the timer's
- *       runs do not have it, and without the name the daemon can not find the distribution's disk file on Windows;</li>
- *   <li>no value from the page, a setting or the daemon reaches the text — it takes no argument at all.</li>
- * </ul>
+ * - The whole of it runs as root, in ONE shell. So the file that is checked is root's own, and nobody can change it before it runs.
+ * - A daemon that can update itself does so (`wsl-care update run`): it takes the newest release and never an older one.
+ * - Otherwise `install.sh` is downloaded from the TAG of the release this extension names, compared with the SHA-256 compiled in here,
+ *   and only then run. It checks who built the release itself, and brings the program that it needs for that.
+ * - A daemon that is newer than that release is left alone: `install.sh` would replace it.
+ * - No value of a page, a setting or a daemon is in the text. It holds no single quote, because a server's shell gets it inside them.
+ * - It ends with the installer's own exit code. After a failure it waits for Enter, so the reason stays on the screen.
  */
 
 const REPOSITORY = 'oleksandrdubyna88/wsl_care';
 
-/** A release version as `install.sh` accepts it for `--version`, without a pre-release part (no released minimum has one). */
+/** A release version as `install.sh` accepts it for `--version`, without a pre-release part (no released one has it). */
 const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
+const SHA256 = /^[0-9a-f]{64}$/;
 
-function pinnedVersion(version: string): string {
-  if (!RELEASE_VERSION.test(version)) {
-    throw new Error(`installCommand: the daemon version to install "${version}" is not x.y.z`);
+function checked(value: string, shape: RegExp): string {
+  if (!shape.test(value)) {
+    throw new Error(`installCommand: "${value}" is not a release or its SHA-256`);
   }
 
-  return version;
+  return value;
 }
 
-/** The daemon release the command installs — `INSTALL_DAEMON`, never below the render or the actions minimum. */
-export const INSTALL_VERSION = pinnedVersion(INSTALL_DAEMON);
+/** The release that a machine without a daemon, or with one that can not update itself, gets. */
+export const INSTALL_VERSION = checked(INSTALL_DAEMON, RELEASE_VERSION);
 
-/** The command typed into the terminal, verbatim. */
-export const INSTALL_COMMAND = `curl -fsSL https://raw.githubusercontent.com/${REPOSITORY}/refs/tags/daemon-v${INSTALL_VERSION}/install.sh | sudo sh -s -- --version ${INSTALL_VERSION} --distro-name "$WSL_DISTRO_NAME"`;
+const INSTALLER = `https://raw.githubusercontent.com/${REPOSITORY}/refs/tags/daemon-v${INSTALL_VERSION}/install.sh`;
+/** The unit that every daemon with the update has. */
+const UPDATES_ITSELF = '/etc/systemd/system/wsl-care-update.service';
 
-/**
- * What the distribution must have, shown as TEXT in the modal. Nothing here is probed: `gh --version` and the like are
- * outside the four verbs this extension may run (plan §15f #5), and the installer checks each one itself and stops
- * before it changes anything when one is missing.
- */
-export const INSTALL_PREREQUISITES: readonly string[] = [
-  'systemd running in the distribution (WSL with systemd=true in /etc/wsl.conf)',
-  'Ubuntu 24.04 or newer (glibc 2.39)',
-  'gh 2.56.0 or newer, from GitHub\'s apt repository — the installer verifies the release\'s attestation with it; no gh login is needed',
-  'sudo rights — the installer asks for your password in the terminal',
-];
+/** Runs its first argument as root, and keeps the terminal open when that failed, also when `sudo` refused. */
+const AS_ROOT = [
+  'r=""',
+  '[ "$(id -u)" = 0 ] || r=sudo',
+  '$r /bin/sh -c "$1"',
+  'c=$?',
+  '[ $c = 0 ] || { echo; echo "This did not work. The reason is above. Press Enter to close."; read -r _; }',
+  'exit $c',
+].join('; ');
+
+function command(options: string): readonly string[] {
+  const script = [
+    'set -u',
+    `v=$(${DAEMON_PATH} --version 2>/dev/null | cut -d+ -f1)`,
+    `if [ -n "$v" ] && [ -f ${UPDATES_ITSELF} ]; then exec ${DAEMON_PATH} update run; fi`,
+    `n=$({ echo "$v"; echo ${INSTALL_VERSION}; } | sort -V | tail -n 1)`,
+    `[ "$n" = ${INSTALL_VERSION} ] || { echo "This machine has the daemon $v, and that is not older than ${INSTALL_VERSION}. Nothing was changed."; exit 1; }`,
+    'f=$(mktemp) || exit 1',
+    'trap "rm -f $f" EXIT',
+    `curl -fsSL -o "$f" ${INSTALLER} && echo "${checked(INSTALL_DAEMON_SHA256, SHA256)}  $f" | sha256sum -c - && sh "$f" --version ${INSTALL_VERSION}${options}`,
+  ].join('; ');
+
+  return ['/bin/sh', '-c', AS_ROOT, 'sh', script];
+}
+
+/** WSL sets the variable; without the name the daemon can not find the distribution's disk file on Windows. */
+export const WSL_COMMAND = command(' --distro-name "$WSL_DISTRO_NAME"');
+export const SERVER_COMMAND = command('');
+
+/** In WSL the terminal is root's from the start, so no password is asked. */
+export const WSL_USER = ['-u', 'root'] as const;

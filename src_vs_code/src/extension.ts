@@ -9,8 +9,10 @@ import { WindowsCareClient } from './client/WindowsCareClient';
 import { ceilingMs } from './client/ceilings';
 import { BUNDLED_DAEMON } from './client/handshake';
 import { BundledHost } from './bundled/bundledHost';
-import { installDaemon } from './install/installDaemon';
 import { installUiFor, newInstallRecorder, type InstallRecorder } from './install/installUi';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import { ArchiveHost } from './archive/archiveHost';
@@ -23,6 +25,8 @@ import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gp
 import { cleanUiFor } from './cleanup/cleanUi';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { LogsPanel } from './logsPage/logsPanel';
+import { MachinesHost } from './machinesPage/machinesHost';
+import { MachinesPanel } from './machinesPage/machinesPanel';
 import type { PanelActions } from './panel/panelPart';
 import { SettingsFlow } from './settingsPage/settingsFlow';
 import { SettingsPanel } from './settingsPage/settingsPanel';
@@ -58,7 +62,7 @@ import { RemindersHost } from './reminders/remindersHost';
 import { startWindowsTime } from './windowsTime/windowsTimeFix';
 import { newWindowsTimeRecorder, windowsTimeUiFor, type WindowsTimeRecorder } from './windowsTime/windowsTimeUi';
 import { distroSettingText } from './wsl/distros';
-import { DEFAULT_TARGET, type DistroTarget } from './wsl/distroTarget';
+import { DEFAULT_TARGET } from './wsl/distroTarget';
 
 /**
  * AI OS Care — the extension over the `wsl-care` daemon (plan §7, E5–E6). It runs on the Windows side
@@ -179,7 +183,7 @@ function build(context: vscode.ExtensionContext): Parts {
   const store = new OutcomeStore();
   const focus: { override: boolean | undefined } = { override: undefined };
   const windowsClient = windowsClientOf(context, runner);
-  const ssh = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000, previewTimeoutMs: () => ceilingMs(numbers(), { call: 'preview' }) + 10_000 });
+  const ssh = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000, slowTimeoutMs: (verb) => ceilingMs(numbers(), { call: verb }) + 10_000 });
   const servers = serversHostOf(ssh, focus, (line) => { log.error(line); });
   const poller = pollerOf(client, cleanup, windowsClient, store, focus);
 
@@ -428,11 +432,31 @@ function tasksFlowsOf(parts: Parts): TasksFlows {
   };
 }
 
-/** *Install daemon*: the client resolves the distribution, the modal and the terminal are real — or recorded in Test mode. */
-function installer(parts: Parts, target: DistroTarget): () => void {
-  const ui = installUiFor(parts.testMode, parts.install);
+const SSH_CONFIG = '.ssh/config';
 
-  return () => { void installDaemon({ target: () => parts.client.terminalTarget(target), ...ui }); };
+/** The person's own OpenSSH configuration; `''` when there is none. */
+async function sshConfigText(): Promise<string> {
+  return fs.promises.readFile(path.join(os.homedir(), SSH_CONFIG), 'utf8').catch(() => '');
+}
+
+/** The Machines page: install, update and check the daemon of this WSL and of the servers. The terminal is real, or recorded in Test mode. */
+function machinesPanel(context: vscode.ExtensionContext, parts: Parts, refreshWsl: () => Promise<void>): MachinesPanel {
+  const { client, ssh, servers, store, poller, log, testMode } = parts;
+  const page = new MachinesPanel(context.extensionUri, new MachinesHost({
+    client, ssh, servers, wslStatus: () => store.snapshot().status, sshConfig: () => (testMode ? Promise.resolve('') : sshConfigText()), ui: installUiFor(testMode, parts.install),
+    readWsl: async () => {
+      const outcome = await poller.askStatus(DEFAULT_TARGET);
+      // The other figures of the panel take longer, and the page does not wait for them.
+      void refreshWsl();
+
+      return outcome;
+    },
+    savedHosts: () => { const saved = settings().get<unknown>('sshHosts'); return Array.isArray(saved) ? saved as readonly unknown[] : []; },
+    saveHosts: async (hosts) => { await settings().update('sshHosts', hosts, vscode.ConfigurationTarget.Global); },
+  }), (line) => { log.error(line); });
+  context.subscriptions.push(page, { dispose: servers.onChange(() => { page.changed(); }) }, { dispose: store.onChange(() => { page.changed(); }) });
+
+  return page;
 }
 
 /**
@@ -633,9 +657,9 @@ function panelActions(parts: Parts, flows: Flows): PanelActions {
   };
 }
 
-function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar; panel: PanelProvider; logs: LogsPanel; archivePage: ArchivePanel; settingsPage: SettingsPanel } {
+function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar; panel: PanelProvider; logs: LogsPanel; archivePage: ArchivePanel; settingsPage: SettingsPanel; machines: MachinesPanel } {
   const { poller, store, focus, host } = parts;
-  const install = installer(parts, DEFAULT_TARGET);
+  const install = (): void => { machines.show(); };
   const choice = new MachineChoice({ durable: context.globalState, servers: () => parts.servers.view(), log: (line) => parts.log.error(line) });
   const logs = logsPanel(context, parts, () => pages, choice);
   const archivePage = archivePanel(context, parts);
@@ -643,6 +667,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const reminders = remindersOf(context, parts, install);
   const refreshAll = panelRefresh(parts, reminders);
   const settingsPage = settingsPanel(context, parts, choice);
+  const machines = machinesPanel(context, parts, refreshAll);
   const actions = panelActions(parts, { refresh: refreshAll, install, openSettings: () => settingsPage.show(), openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
     store, actions, choice, servers: parts.servers, sessions: parts.sessions, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
@@ -663,7 +688,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     ...settingsListeners(parts, panel, refreshAll),
   );
 
-  return { bar, panel, logs, archivePage, settingsPage };
+  return { bar, panel, logs, archivePage, settingsPage, machines };
 }
 
 /** Every setting a host re-reads the moment it changes — and the GPU story's own command and listener (`gpu/gpuWiring.ts`). */
@@ -685,7 +710,7 @@ function configurationChanged(event: vscode.ConfigurationChangeEvent, parts: Par
   Object.entries(changed).filter(([key]) => event.affectsConfiguration(key)).forEach(([, apply]) => { apply(); });
 }
 
-function testApi(parts: Parts, { bar, panel, logs, archivePage, settingsPage }: ReturnType<typeof wire>): WslCareTestApi {
+function testApi(parts: Parts, { bar, panel, logs, archivePage, settingsPage, machines }: ReturnType<typeof wire>): WslCareTestApi {
   const { poller, calls, focus } = parts;
 
   return {
@@ -716,6 +741,7 @@ function testApi(parts: Parts, { bar, panel, logs, archivePage, settingsPage }: 
     logs: () => logs,
     archivePage: () => archivePage,
     settingsPage: () => settingsPage,
+    machinesPage: () => machines,
     archive: () => parts.archive,
     archiveRecorder: () => parts.archiveRecorder,
     buildVersion,

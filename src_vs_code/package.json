@@ -90,8 +90,9 @@
       },
       {
         "command": "wslCare.installDaemon",
-        "title": "Install daemon…",
-        "category": "AI OS Care"
+        "title": "Machines: install, update and check the daemon",
+        "category": "AI OS Care",
+        "icon": "$(cloud-download)"
       },
       {
         "command": "wslCare.startWindowsTime",
@@ -184,14 +185,19 @@
           "group": "navigation@1"
         },
         {
-          "command": "wslCare.openSettings",
+          "command": "wslCare.installDaemon",
           "when": "view == wslCare.panel",
           "group": "navigation@2"
         },
         {
-          "command": "wslCare.openLogs",
+          "command": "wslCare.openSettings",
           "when": "view == wslCare.panel",
           "group": "navigation@3"
+        },
+        {
+          "command": "wslCare.openLogs",
+          "when": "view == wslCare.panel",
+          "group": "navigation@4"
         }
       ]
     },
