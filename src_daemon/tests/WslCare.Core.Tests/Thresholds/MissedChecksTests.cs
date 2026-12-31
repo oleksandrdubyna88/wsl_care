@@ -75,7 +75,7 @@ public sealed class MissedChecksTests : IDisposable
             Process(20, "node server.js", days: 30, cgroup: "/system.slice/web.service"),
             Process(21, "node worker.js", days: 30, cgroup: "/system.slice/jobs.service/workers"),
             Process(22, "python3 sync.py", days: 30, cgroup: "/user.slice/user-1000.slice/user@1000.service/app.slice/sync.service"),
-            Process(23, "node /home/dev/.vscode-server/out/server-main.js", days: 30),
+            Process(23, "node /home/user/.vscode-server/out/server-main.js", days: 30),
             Process(24, "node test.js", days: 30, orphaned: false),
             Process(25, "bash", cpuHours: 0.1, days: 1),
             Process(26, "postgres", days: 30));
@@ -111,7 +111,7 @@ public sealed class MissedChecksTests : IDisposable
         MissedChecks.BuildOutput(Reading.Of(Output(270)), Config("""{ "thresholds": { "buildOutputWarnGb": 300 } }""")).Level.Should().Be(Level.Ok);
     }
 
-    private static FolderSize Output(long gb, bool complete = true) => new("git-build-output", "/home/dev/git", gb * 1_000_000_000, 1, complete, string.Empty);
+    private static FolderSize Output(long gb, bool complete = true) => new("git-build-output", "/home/user/git", gb * 1_000_000_000, 1, complete, string.Empty);
 
     [Fact]
     [Additional]
