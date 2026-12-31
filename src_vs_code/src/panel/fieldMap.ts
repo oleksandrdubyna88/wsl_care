@@ -4,7 +4,7 @@
  * fill — the epic it arrives in.
  *
  * <p>One table, two readers: `viewModel.ts` renders the panel FROM it (the path in a row is the path the renderer
- * reads), and research/architecture.md § *The panel's field map* carries the same table generated from it
+ * reads), and ARCHITECTURE.md § *The panel's field map* carries the same table generated from it
  * (`fieldMap.test.ts` holds the document equal to `fieldMapMarkdown()`; `npm run fieldmap:doc` rewrites it). A row
  * cannot be added, moved or re-pointed in one place only.</p>
  *

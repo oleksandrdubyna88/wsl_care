@@ -8,7 +8,7 @@ name: ci · extension
 # its path filter.
 #
 # UNCONDITIONAL rather than path-filtered (plan §15g m5, §15f #6). The client's tests replay contracts/golden/ (written
-# by the daemon's scenario harness) and read src_daemon/src/WslCare.Cli/ExitCode.cs and research/module_tests.md, so a
+# by the daemon's scenario harness) and read src_daemon/src/WslCare.Cli/ExitCode.cs, so a
 # filter would have to name all of them and would still skip silently the day it missed one — and a required check a
 # pull request can skip protects nothing. The repository is public; the runners are free.
 #
