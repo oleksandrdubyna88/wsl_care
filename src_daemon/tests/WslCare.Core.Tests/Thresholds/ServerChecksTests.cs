@@ -81,7 +81,7 @@ public sealed class ServerChecksTests : IDisposable
 
         Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "0", "a tool that is not installed left nothing");
         Versions(".local/share/claude/versions", 5);
-        Versions(".vscode-server/cli/servers", 3);
+        Versions(".vscode-server/cli/servers", 5);
         _sandbox.Root.File(Path.Combine(home, ".vscode-server/cli/servers/lru.json"), "[]");
         Now(_sandbox.Files).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "5");
         File.CreateSymbolicLink(Path.Combine(paths.Home, ".local/share/claude/versions/current"), "1.4");

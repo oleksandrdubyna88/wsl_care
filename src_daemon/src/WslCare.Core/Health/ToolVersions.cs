@@ -17,7 +17,7 @@ public sealed record ToolVersions(IReadOnlyList<VersionFolder> Folders, IReadOnl
     /// <summary>It bounds one listing, above the largest <c>thresholds.toolVersionsWarn</c>. One deadline bounds all of them together.</summary>
     private const int MaxNames = 2000;
 
-    /// <summary>Below a home: where the versions stand, and what one version is there. Another entry (a lock, a list, a link) is no version.</summary>
+    /// <summary>Below a home: where the versions stand, and what one version is there. Each entry of that kind counts, except one whose name starts with a dot.</summary>
     private static readonly (string[] Path, EntryKind Version)[] Known =
     [
         ([".local", "share", "claude", "versions"], EntryKind.File),
