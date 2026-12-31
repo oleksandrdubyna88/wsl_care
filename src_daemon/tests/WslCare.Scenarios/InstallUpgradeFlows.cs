@@ -2,6 +2,8 @@ using System.Runtime.Versioning;
 
 using FluentAssertions;
 
+using WslCare.TestSupport;
+
 using static WslCare.Scenarios.InstallChecks;
 
 namespace WslCare.Scenarios;
@@ -32,6 +34,28 @@ public sealed class InstallUpgradeFlows
         File.ReadAllText(world.At(InstallWorld.BinaryPath)).Should().Be(world.StubScript());
         world.CallsOf("systemctl").Select(c => string.Join(' ', c.Argv)).Should().ContainInOrder(
             "daemon-reload", "try-restart wsl-care-events.service", string.Join(' ', EnableOurUnits));
+    }
+
+    /// <summary>The daemon's own update writes the same files. It holds its lock as .NET does, an exclusive open.</summary>
+    [Fact]
+    [Critical]
+    public async Task An_upgrade_replaces_nothing_while_the_daemon_updates_itself()
+    {
+        Linux();
+        using var world = new InstallWorld("upgrade-update-runs");
+        const string old = "#!/bin/sh\necho old\n";
+        Installed(world, old, InstallWorld.Executable);
+
+        world.Write("/run/wsl-care-update.lock", string.Empty);
+        ChildResult refused;
+        using (new FileStream(world.At("/run/wsl-care-update.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            refused = await world.RunAsync();
+        }
+
+        FailedAt(refused, "install-binary");
+        refused.Stderr.Should().Contain("is running");
+        File.ReadAllText(world.At(InstallWorld.BinaryPath)).Should().Be(old);
     }
 
     /// <summary>E6.S1 review S4: the wait failed OPEN — a status that crashed, timed out or printed nothing read as "nothing in

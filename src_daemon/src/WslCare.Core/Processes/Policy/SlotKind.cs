@@ -123,6 +123,32 @@ public abstract record SlotKind
         public override string Describe => Prefix + "<runId>" + Suffix;
     }
 
+    /// <summary>One of the product's own units: <c>wsl-care.service</c>, <c>wsl-care-act@.service</c>, a unit of a newer release. No
+    /// instance and no path (#257).</summary>
+    public sealed record OwnUnit : SlotKind
+    {
+        public override bool Accepts(string value) => Updates.ReleaseFiles.IsUnitName(value);
+
+        public override string Describe => "<unit of wsl-care>";
+    }
+
+    /// <summary>An address an update reads (<see cref="Updates.UpdateSource.IsAddress"/>): a release file of this repository, its
+    /// attestations, the pinned GitHub CLI.</summary>
+    public sealed record UpdateAddress : SlotKind
+    {
+        public override bool Accepts(string value) => Updates.UpdateSource.IsAddress(value);
+
+        public override string Describe => "<address of a release>";
+    }
+
+    /// <summary>The release workflow of this repository at a daemon tag: the builder that an update accepts.</summary>
+    public sealed record ReleaseIdentity : SlotKind
+    {
+        public override bool Accepts(string value) => Updates.UpdateSource.IsIdentity(value);
+
+        public override string Describe => "<release workflow at a daemon tag>";
+    }
+
     /// <summary>A POSIX account name (<c>[a-z_][a-z0-9_-]{0,31}</c>) — the target user of <c>runuser -u</c>.</summary>
     public sealed record UserName : SlotKind
     {

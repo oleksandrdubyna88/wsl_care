@@ -20,7 +20,7 @@ public sealed partial class ArchitectureTests
     /// <summary>Whose file a read names.</summary>
     internal enum ReadClass
     {
-        /// <summary>The kernel's files (procfs, sysfs, cgroupfs, mountinfo, binfmt_misc) and root-owned <c>/etc</c> files.</summary>
+        /// <summary>The kernel's files (procfs, sysfs, cgroupfs, mountinfo, binfmt_misc) and root-owned files under <c>/etc</c> and <c>/opt/wsl-care</c>.</summary>
         System,
 
         /// <summary>The daemon's own state and logs, written by root (<c>/var/lib/wsl-care</c>, <c>/var/log/wsl-care</c>).</summary>
@@ -116,6 +116,10 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Collect/RunSettle.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/Health/HealthCollector.cs"] = new() { ["ListFiles"] = (1, ReadClass.System), ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile), ["ProcText.Read"] = (2, ReadClass.System) },
         // #256: /run/reboot-required and its package list — root writes them, only root can.
+        ["WslCare.Core/Updates/UpdatePackage.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.System) },
+        ["WslCare.Core/Updates/UpdateInstallation.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.System), ["ListFiles"] = (1, ReadClass.System) },
+        ["WslCare.Core/Updates/UpdateSwitch.cs"] = new() { ["ReadStateFile"] = (1, ReadClass.ConfigLayer) },
+        ["WslCare.Core/Updates/UpdateRecords.cs"] = new() { ["ReadStateFile"] = (1, ReadClass.TrustedState) },
         ["WslCare.Core/Health/RebootNotice.cs"] = new() { ["ReadRegularFile"] = (2, ReadClass.System) },
         // #256: how many names stand directly in /tmp, everybody's folder — names only, nothing opened.
         ["WslCare.Core/Health/TempEntries.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },

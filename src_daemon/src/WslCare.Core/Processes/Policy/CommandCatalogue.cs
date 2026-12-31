@@ -39,5 +39,5 @@ public sealed class CommandCatalogue
         Templates.FirstOrDefault(t => t.Scope == CommandScope.User && string.Equals(t.Executable, wrapped.ExecutableName, StringComparison.Ordinal) && t.Matches(wrapped.Arguments));
 
     private static readonly Lazy<CommandCatalogue> ProductCatalogue = new(() =>
-        new CommandCatalogue([.. ReadCommandTemplates.All, .. Actions.ActionRegistry.Product.Actions.SelectMany(a => a.Commands), .. Systemd.UnitCommands.All]));
+        new CommandCatalogue([.. ReadCommandTemplates.All, .. Actions.ActionRegistry.Product.Actions.SelectMany(a => a.Commands), .. Systemd.UnitCommands.All, .. Updates.UpdateCommands.All]));
 }

@@ -56,6 +56,16 @@ public abstract record CommandLimits
         public override bool CountsInTimerRun => false;
     }
 
+    /// <summary>A command of an update of the daemon: fixed values, and never part of a timer run — the update has a unit of its own (#257).</summary>
+    public sealed record OfAnUpdate(TimeSpan CeilingValue, int OutputCapValue) : CommandLimits
+    {
+        public override TimeSpan Ceiling => CeilingValue;
+
+        public override int OutputCapChars => OutputCapValue;
+
+        public override bool CountsInTimerRun => false;
+    }
+
     /// <summary>Values fixed when the template was made.</summary>
     public sealed record Fixed(TimeSpan CeilingValue, int OutputCapValue) : CommandLimits
     {

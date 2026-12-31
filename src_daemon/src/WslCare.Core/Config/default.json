@@ -165,6 +165,8 @@
   },
   "update": {
     "check": true,
+    "auto": true,
+    "minAgeHours": 24,
     "timeoutSeconds": 10,
     "outputCapBytes": 4194304
   },

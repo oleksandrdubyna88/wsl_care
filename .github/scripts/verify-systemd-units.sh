@@ -45,7 +45,9 @@ for path in "$units_dir"/*; do
   name="$(basename -- "$path")"
   # 0644 as install.sh installs them: a copy that kept an executable bit makes systemd print a warning of its own.
   install -m 0644 "$path" "$units/$name"
-  if [ -n "$binary" ]; then
+  # The two units of the automatic update have no drop-in (install.sh, write_dropins).
+  case "$name" in wsl-care-update.service | wsl-care-recover.service) rendered="" ;; *) rendered=$binary ;; esac
+  if [ -n "$rendered" ]; then
     mkdir "$units/$name.d"
     # The CLI logs every request to stderr: kept aside, shown only when the render fails.
     timeout 60 "$binary" units dropin "$name" > "$units/$name.d/$DROPIN_NAME" 2> "$work/dropin.err" \

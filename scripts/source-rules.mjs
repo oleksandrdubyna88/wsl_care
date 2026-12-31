@@ -23,7 +23,7 @@ const PROCESS_SEAM = `${CORE}Processes/ProcessCommandRunner.cs`;
 const POLICY_FILES = ['Processes/Policy/NeverList.cs', 'Processes/Policy/CommandPolicy.cs', 'Processes/Policy/CommandCatalogue.cs',
   'Files/Deletion/DeletionPolicy.cs', 'Files/Deletion/ProtectedRoots.cs'].map((f) => CORE + f);
 const RECURSIVE_DELETERS = [`${SRC}WslCare.Cli/Logging/LogRetention.cs`, `${CORE}Actions/UserCaches/CacheFolders.cs`,
-  `${CORE}Records/RunRetention.cs`, `${CORE}Scheduler/Staging.Sweep.cs`];
+  `${CORE}Records/RunRetention.cs`, `${CORE}Scheduler/Staging.Sweep.cs`, `${CORE}Updates/UpdateRun.cs`];
 const SIGNAL_SEAM = `${CORE}Processes/ProcessSignals.cs`;
 const JOB_SEAM = `${CORE}Processes/JobSupervisor.Win32.cs`;
 /** A rule that names a file is void once that file is renamed, so each named file must exist. */
@@ -132,7 +132,7 @@ const RULES = [
   { name: 'only the job supervisor ends a process through a job or by its handle', files: outside(JOB_SEAM),
     find: each(new RegExp(String.raw`"${ENDS}"|\b${ENDS}\s*\(`, 'g')),
     bad: '_ = TerminateProcess (handle, 1);', ok: '// ends the job (TerminateJobObject) at the deadline' },
-  { name: 'the recursive delete has a closed list of callers, each below the state, log or cache folder',
+  { name: "the recursive delete has a closed list of callers, each below the state, log or cache folder or the update's own",
     files: outside(...RECURSIVE_DELETERS),
     find: each(/\.\s*DeleteDirectory(?!\w)/g, code), bad: 'Remove(files.DeleteDirectory);', ok: 'files.DeleteEmptyDirectory(path, scope);' },
   { name: 'the policy and the protected folders read no configuration',
