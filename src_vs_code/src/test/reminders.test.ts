@@ -40,7 +40,7 @@ critical('an old daemon is told in the panel with an update button, and in one n
   await back.host.statusChanged();
   assert.deepEqual(back.offers, [], 'a switch between two distributions does not tell again');
   assert.match(barView(withDaemon('0.1.2')).text, /update daemon$/);
-  const view = buildPanelView({ status: withDaemon('0.1.2'), preview: undefined, doctor: undefined, checking: false }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { reminders: first.host.view(), servers: [] });
+  const view = buildPanelView({ status: withDaemon('0.1.2'), preview: undefined, doctor: undefined, checking: false }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, first.host.view());
   assert.match(view.reminders[0]?.text ?? '', /0\.1\.2 is installed/);
   assert.ok(view.actions.some((a) => a.id === 'installDaemon'));
   assert.deepEqual(host('99.0.0', []).host.view(), [], 'a newer daemon is not old');

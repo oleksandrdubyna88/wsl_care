@@ -210,3 +210,50 @@ p[data-gpu-ok] {
   color: var(--vscode-descriptionForeground);
   margin: 2px 0;
 }
+
+/* The machine switch and the short side panel (media/machines.js, media/side.js). */
+div[data-part="machines"],
+div[data-part="tabs"],
+div[data-part="repairs"] {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+
+button[data-machine],
+button[data-tab],
+button[data-open-logs] {
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+}
+
+button[data-machine][aria-pressed="true"],
+button[data-tab][aria-pressed="true"] {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+}
+
+p[data-machine-line] {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+p[data-machine-line] span {
+  color: var(--vscode-descriptionForeground);
+}
+
+p[data-reminder] {
+  flex-basis: 100%;
+  margin: 2px 0;
+}
+
+p[data-clean-note] {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* The Logs page shows one of its two halves; the switch carries which one. */
+nav[data-tab="now"] ~ #logs,
+nav[data-tab="history"] ~ #panel {
+  display: none;
+}

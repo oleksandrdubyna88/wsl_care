@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 
+import type { Runner } from '../process/runner';
 import { ServersHost, waitMs } from '../servers/serversHost';
-import { serversMark, serversSection } from '../servers/serversView';
+import { machinesOf } from '../servers/machines';
+import { serverPage, serversMark } from '../servers/serversView';
 import { SshCareClient } from '../servers/SshCareClient';
 import { sshHostsOf } from '../servers/sshHosts';
 import { serverReadOf, type ServerRead } from '../servers/sshStatus';
@@ -59,10 +61,11 @@ critical('a server that hangs or fails does not delay the others, and a critical
   });
   host.look();
   await settle();
-  const rows = serversSection(host.view(), 0)[0]?.rows ?? [];
-  assert.deepEqual(rows.map((r) => [r.label, r.level]), [['hangs', 'none'], ['off', 'unknown'], ['bad', 'critical'], ['good', 'ok']]);
-  assert.match(rows[2]?.value ?? '', /^critical · RAM \d+% · swap [\d.]+G · disk .* · daemon 0\.6\.0 · just now$/);
-  assert.deepEqual([rows[2]?.items.length, rows[2]?.items[0]?.[0]], [1, 'memory.swap']);
+  const machines = machinesOf(undefined, host.view(), 0).slice(1);
+  assert.deepEqual(machines.map((m) => [m.name, m.level]), [['hangs', 'none'], ['off', 'unknown'], ['bad', 'critical'], ['good', 'ok']]);
+  assert.match(machines[2]?.line ?? '', /^critical · RAM \d+% · swap [\d.]+G · disk .* · just now$/);
+  const findings = serverPage(host.view()[2] ?? assert.fail(), 0).sections[0]?.rows[0];
+  assert.deepEqual([findings?.items.length, findings?.items[0]?.[0]], [1, 'memory.swap']);
   assert.deepEqual(serversMark(host.view()), { text: ' · bad: critical', level: 'critical', lines: ['bad: critical'] });
 });
 
@@ -74,9 +77,10 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   clock.now += 6 * MINUTE;
   host.look();
   await settle();
-  const row = serversSection(host.view(), clock.now)[0]?.rows[0];
-  assert.deepEqual([row?.level, row?.state], ['unknown', 'blocked']);
-  assert.match(row?.value ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
+  const machine = machinesOf(undefined, host.view(), clock.now)[1];
+  assert.equal(machine?.level, 'unknown');
+  assert.match(serverPage(host.view()[0] ?? assert.fail(), clock.now).notice, /^Not read now: .* These figures are from 6 min ago\.$/);
+  assert.match(machine?.line ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
 });
 
 critical('a critical server leaves the status bar when its newest read failed: the last state is not the state now', async () => {
@@ -93,7 +97,7 @@ critical('a critical server leaves the status bar when its newest read failed: t
   const empty = hostOf(['web'], () => Promise.resolve(nothing));
   empty.host.look();
   await settle();
-  assert.equal(serversSection(empty.host.view(), 0)[0]?.rows[0]?.level, 'unknown', 'no verdict is not "ok"');
+  assert.equal(machinesOf(undefined, empty.host.view(), 0)[1]?.level, 'unknown', 'no verdict is not "ok"');
 });
 
 critical('three reads at once, one for each server, and a server taken out of the setting is not contacted', async () => {
@@ -136,6 +140,22 @@ additional('the schedule: nothing without focus, not before the interval, less o
   }
   assert.equal(reads, 3, 'the third failure makes the wait ten minutes');
   assert.deepEqual([0, 2, 3, 4, 20].map((n) => waitMs(5 * MINUTE, n) / MINUTE), [5, 5, 10, 20, 60]);
+});
+
+critical('the run history of a server: the same ssh, only checked values, and a server that does not answer is never an empty history', async () => {
+  const answers = [exited(0, JSON.stringify({ schemaVersion: 1, freedBytes: 5 })), exited(255, '', 'Connection refused'), exited(0, 'Welcome!')];
+  const argvs: string[] = [];
+  const runner: Runner = (request) => { argvs.push(request.args.join(' ')); return Promise.resolve(answers.shift() ?? assert.fail()); };
+  const client = new SshCareClient({ runner, platform: 'win32', env: { SystemRoot: 'C:\\Windows' }, timeoutMs: () => 20_000 });
+  const web = sshHostsOf(['web-1'])[0] ?? assert.fail();
+  const day = { read: 'logs', from: '2026-10-01T00:00:00Z', to: '2026-10-02T00:00:00Z' } as const;
+  assert.deepEqual(await client.read(web, day), { kind: 'read', read: 'logs', distro: 'web-1', body: { schemaVersion: 1, freedBytes: 5 } });
+  assert.match(argvs[0] ?? '', / -- web-1 \/opt\/wsl-care\/bin\/wsl-care logs --from 2026-10-01T00:00:00Z --to 2026-10-02T00:00:00Z --json$/);
+  assert.deepEqual([(await client.read(web, day)).kind, (await client.read(web, day)).kind], ['serverFailed', 'serverFailed']);
+  for (const bad of [{ ...day, to: '2026-10-02T00:00:00Z;id' }, { read: 'runsShow', runId: '$(id)' } as const]) {
+    assert.equal((await client.read(web, bad)).kind, 'readRefused');
+  }
+  assert.equal(argvs.length, 3, 'a refused value starts nothing');
 });
 
 additional('each refusal of ssh has its own sentence', () => {

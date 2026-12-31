@@ -1,26 +1,30 @@
-import type { StatusAnswer, Verdict } from '../client/outcome';
+import type { StatusAnswer, VerbOutcome, Verdict } from '../client/outcome';
 import { age, safeText } from '../panel/format';
 import { at } from '../panel/jsonPath';
-import type { ViewLevel, ViewRow, ViewSection } from '../panel/view';
+import type { PanelView, ViewLevel, ViewRow, ViewSection } from '../panel/view';
+import { buildServerPage } from '../panel/viewModel';
 import type { ServerState } from './serversHost';
 
 /**
- * The panel's *Servers* section and the status bar's mark, from the servers' states. A server that never answered says why; one
- * that answered before keeps its figures with their age. Pure.
+ * One server's page and the status bar's mark, from the servers' states. A server that never answered says why; one that
+ * answered before keeps its figures with their age. Pure.
  */
 
 const HEADERS: readonly string[] = ['Check', 'State', 'Value', 'Why'];
 const RANK: Readonly<Record<Verdict['level'], number>> = { ok: 0, unknown: 1, warn: 2, critical: 3 };
 
-/** What only a WSL distribution has: on a server these say nothing (#255 takes them out of the daemon's answer). */
-const WSL_ONLY = /^(wslconfig\.|host\.|clock\.(drift|timeService|reference|fight)$|disk\.(vhdx|hostFree|volumeFree)|systemd\.wslPro$)/;
+export const WORDS: Readonly<Record<ViewLevel, string>> = { none: '', ok: 'ok', warn: 'warning', critical: 'critical', unknown: 'state not known' };
 
-function verdictsOf(answer: StatusAnswer): readonly Verdict[] {
-  return (answer.verdicts ?? []).filter((v) => !WSL_ONLY.test(v.id));
+/** What only a WSL distribution has: on a server these say nothing (#255 takes them out of the daemon's answer). */
+const WSL_ONLY = /^(wslconfig\.|host\.|clock\.(drift|timeService|reference|fight)$|disk\.(vhdx|hostFree|volumeFree|wslc)|systemd\.wslPro$)/;
+
+export function ofServer(verdicts: readonly Verdict[]): readonly Verdict[] {
+  return verdicts.filter((v) => !WSL_ONLY.test(v.id));
 }
 
-function worst(answer: StatusAnswer): ViewLevel {
-  const levels = verdictsOf(answer).map((v) => v.level).filter((level) => level !== 'unknown');
+/** The worst known level; no known verdict is "unknown", never "ok". */
+export function levelOf(verdicts: readonly Verdict[], server = false): ViewLevel {
+  const levels = (server ? ofServer(verdicts) : verdicts).map((v) => v.level).filter((level) => level !== 'unknown');
 
   return levels.length === 0 ? 'unknown' : levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
 }
@@ -31,53 +35,52 @@ function figure(body: unknown, path: string, field: string, show: (n: number) =>
   return typeof n === 'number' ? show(n) : '?';
 }
 
-function versionText(answer: StatusAnswer): string {
-  return answer.productVersion === undefined ? 'version not known' : safeText(answer.productVersion.replace(/\+.*$/, ''));
-}
-
-function figures(answer: StatusAnswer): string {
+/** "RAM 41% · swap 0.0G · disk 70.8 %". */
+export function figures(answer: StatusAnswer): string {
   const used = figure(answer.body, 'vm.memory.availablePercent', 'value', (v) => String(Math.round(100 - v)));
   const swap = figure(answer.body, 'vm.memory.swapUsed', 'bytes', (b) => (b / 1024 ** 3).toFixed(1));
-  const disk = verdictsOf(answer).find((v) => v.id === 'disk.root')?.value ?? '?';
+  const disk = (answer.verdicts ?? []).find((v) => v.id === 'disk.root')?.value ?? '?';
 
-  return `RAM ${used}% · swap ${swap}G · disk ${safeText(disk)} · daemon ${versionText(answer)}`;
+  return `RAM ${used}% · swap ${swap}G · disk ${safeText(disk)}`;
 }
 
-function findings(answer: StatusAnswer): ViewRow['items'] {
-  return verdictsOf(answer)
-    .filter((v) => v.level === 'warn' || v.level === 'critical')
-    .sort((a, b) => RANK[b.level] - RANK[a.level])
-    .map((v) => [safeText(v.id), v.level, safeText(v.value ?? ''), safeText(v.reason ?? '')]);
+/** The verdicts that ask for attention, the worst first. */
+export function findingsOf(verdicts: readonly Verdict[]): readonly Verdict[] {
+  return verdicts.filter((v) => v.level === 'warn' || v.level === 'critical').sort((a, b) => RANK[b.level] - RANK[a.level]);
 }
 
-const WORDS: Readonly<Record<ViewLevel, string>> = { none: '', ok: 'ok', warn: 'warning', critical: 'critical', unknown: 'state not known' };
+function findingsSection(answer: StatusAnswer): ViewSection {
+  const items = findingsOf(ofServer(answer.verdicts ?? [])).map((v) => [safeText(v.id), v.level, safeText(v.value ?? ''), safeText(v.reason ?? '')]);
+  const row: ViewRow = { id: 'server.findings', label: 'Findings', value: String(items.length), state: 'value', level: levelOf(answer.verdicts ?? [], true), headers: items.length === 0 ? [] : HEADERS, items };
 
-function answeredRow(state: ServerState, good: NonNullable<ServerState['good']>, now: number): Omit<ViewRow, 'id' | 'label'> {
-  const answer = good.read.answer;
-  const level = worst(answer);
-  const when = age(Math.max(0, now - good.at) / 1000);
-  const items = findings(answer);
-  const seen = `${WORDS[level]} · ${figures(answer)}`;
-  const table = { headers: items.length === 0 ? [] : HEADERS, items };
-
-  return state.failure === undefined
-    ? { value: `${seen} · ${when}`, state: 'value', level, ...table }
-    : { value: `not read now: ${state.failure} · last seen ${when}: ${seen}`, state: 'blocked', level: 'unknown', ...table };
+  return { id: 'server-findings', title: 'Findings', rows: [row] };
 }
 
-function silentRow(state: ServerState): Omit<ViewRow, 'id' | 'label'> {
-  return state.failure === undefined
-    ? { value: 'checking…', state: 'checking', level: 'none', headers: [], items: [] }
-    : { value: state.failure, state: 'blocked', level: 'unknown', headers: [], items: [] };
+/** A server's reading in the shape the shared views take: its alias stands where a distribution's name stands. */
+export function outcomeOf(state: ServerState): VerbOutcome | undefined {
+  return state.good === undefined
+    ? undefined
+    : { kind: 'answered', verb: 'status', distro: state.alias, answer: state.good.read.answer, daemonVersion: state.good.read.version ?? { kind: 'notRead', reason: 'no version' } };
 }
 
-function rowOf(state: ServerState, now: number): ViewRow {
-  return { id: `server:${state.alias}`, label: state.alias, ...(state.good === undefined ? silentRow(state) : answeredRow(state, state.good, now)) };
+function sentenceOf(state: ServerState, now: number): string {
+  if (state.good === undefined) {
+    return state.failure ?? 'Asking the server…';
+  }
+
+  return state.failure === undefined ? '' : `Not read now: ${state.failure}. These figures are from ${age(Math.max(0, now - state.good.at) / 1000)}.`;
 }
 
-/** The section, or nothing when no server is set. */
-export function serversSection(states: readonly ServerState[], now: number): readonly ViewSection[] {
-  return states.length === 0 ? [] : [{ id: 'servers', title: 'Servers', rows: states.map((state) => rowOf(state, now)) }];
+/** Why a server's figures are missing or old; empty while the newest read is good. */
+export function serverNotice(state: ServerState, now: number): Pick<PanelView, 'notice' | 'noticeLevel'> {
+  return { notice: sentenceOf(state, now), noticeLevel: state.failure === undefined ? 'none' : 'warn' };
+}
+
+/** The *Now* page of one server: its findings, then the sections that a Linux server has. No button acts on it. */
+export function serverPage(state: ServerState, now: number): PanelView {
+  const findings = state.good === undefined ? [] : [findingsSection(state.good.read.answer)];
+
+  return buildServerPage(state.alias, serverNotice(state, now), outcomeOf(state), findings);
 }
 
 export interface ServersBarMark {
@@ -88,7 +91,7 @@ export interface ServersBarMark {
 
 /** Only a server that answered its NEWEST read and is critical shows in the status bar. */
 export function serversMark(states: readonly ServerState[]): ServersBarMark {
-  const names = states.filter((s) => s.failure === undefined && s.good !== undefined && worst(s.good.read.answer) === 'critical').map((s) => s.alias);
+  const names = states.filter((s) => s.failure === undefined && s.good !== undefined && levelOf(s.good.read.answer.verdicts ?? [], true) === 'critical').map((s) => s.alias);
 
   return names.length === 0
     ? { text: '', level: 'none', lines: [] }

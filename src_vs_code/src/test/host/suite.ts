@@ -146,13 +146,13 @@ const WINDOWS_FAKE: readonly Scenario[] = [
     },
   },
   {
-    name: 'opening the panel asks preview and doctor once and the webview renders every field-map row',
+    name: 'opening the panel asks preview and doctor once and the webview renders its ten figures',
     run: async (api) => {
       api.resetCalls();
       await vscode.commands.executeCommand('wslCare.openPanel');
       await until('the panel asked doctor', () => api.calls().some((c) => c.endsWith('doctor --json')));
       await api.settled();
-      await until('the webview reported its rows', () => api.lastRendered() === FIELD_MAP.length);
+      await until('the webview reported its figures', () => api.lastRendered() === 10);
       assert.equal(daemonCalls(api).filter((c) => c.endsWith('preview --all --json')).length, 1);
     },
   },
@@ -215,7 +215,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
     },
   },
   {
-    name: 'E6.S4: the Logs page opens from its title command on the persisted period, asks logs + runs unprivileged, and the page renders its five blocks',
+    name: 'the Logs page opens from its title command with both halves: every field-map row of now, and the history of the persisted period, read unprivileged',
     run: async (api) => {
       scenario(RUNNING);
       api.resetCalls();
@@ -223,8 +223,9 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       const logs = api.logs().controller;
       await until('the Logs page read its answers', () => logs.view().blocks[0]?.state === 'answered' && logs.view().runList.state === 'answered');
       await until('the Logs page reported its blocks', () => logs.lastRendered() === 5);
+      await until('the Now half reported its rows', () => api.logs().lastRendered() === FIELD_MAP.length);
       const reads = daemonCalls(api).filter((c) => / (logs|runs) --from /.test(c));
-      assert.deepEqual(reads.map((c) => c.split(' ').slice(6, 7)[0]).sort(), ['logs', 'runs'], JSON.stringify(reads));
+      assert.deepEqual([...new Set(reads.map((c) => c.split(' ')[6]))].sort(), ['logs', 'runs'], JSON.stringify(reads));
       assert.ok(reads.every((c) => c.startsWith('-d Ubuntu --cd / --exec /opt/wsl-care/bin/wsl-care ') && c.endsWith(' --json')), JSON.stringify(reads));
       assert.equal(logs.view().blocks[0]?.lines[0]?.value, '0.3 GB', 'the golden logs answer reached the page');
     },

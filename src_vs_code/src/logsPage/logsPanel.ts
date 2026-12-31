@@ -1,13 +1,17 @@
 import * as vscode from 'vscode';
 
+import { parsePageMessage, type PageMessage } from '../panel/messages';
 import { newNonce, panelOptions, panelShell } from '../panel/panelHtml';
-import { LogsController, type LogsControllerOptions } from './logsController';
 import { PanelSlot } from '../panel/panelSlot';
+import type { PanelView } from '../panel/view';
+import { parseSwitchMessage, type LogsTab, type SwitchMessage, type SwitchView } from '../servers/switchView';
+import { LogsController, type LogsControllerOptions } from './logsController';
 import type { Period } from './period';
 
 /**
  * The Logs page (plan §7.4) as VS Code shows it: ONE `WebviewPanel` in the editor area, opened by *Logs* in the panel's
- * title bar (`wslCare.openLogs`) and by *Logs* beside *Last cleanup* (that run). Thin wiring over `LogsController`:
+ * title bar (`wslCare.openLogs`) and by *Logs* beside *Last cleanup* (that run). Thin wiring. The page has the machine switch
+ * and two halves: *Now*, the full view of the chosen machine (`media/panel.js`), and *History*, the runs (`media/logs.js`, `LogsController`):
  *
  * - the page is the panel's STATIC shell (`panel/panelHtml.ts`, page `logs`): a fresh nonce per render, the same
  *   nonce-only CSP, scripts on, command URIs OFF, resources only from `media/` (§7.2's rules, one implementation) — and
@@ -17,24 +21,37 @@ import type { Period } from './period';
  *   await, and a panel VS Code restores while one is open is disposed;
  * - a page open when the window reloads is restored by `registerWebviewPanelSerializer` (the manifest's
  *   `onWebviewPanel:wslCare.logs`): it reopens on the PERSISTED period — the controller's, not the webview's state;
- * - a new `status` (the store's) re-posts the view (review C3): *This run* follows what the daemon has answered.
+ * - a change of the chosen machine or of its `status` re-posts the page: *This run* follows what the daemon has answered (review C3).
  */
+
+/** The *Now* half and the switch: the host's (`side/pages.ts`). */
+export interface LogsNow {
+  readonly view: () => PanelView;
+  readonly machines: (tab: LogsTab) => SwitchView;
+  readonly refresh: () => void;
+  readonly page: (message: PageMessage) => void;
+  readonly machine: (message: SwitchMessage) => void;
+}
 
 export class LogsPanel implements vscode.Disposable {
   static readonly viewType = 'wslCare.logs';
 
   readonly controller: LogsController;
   private readonly slot = new PanelSlot<vscode.WebviewPanel>();
+  private tab: LogsTab = 'now';
+  private rendered: number | undefined;
 
-  constructor(private readonly extensionUri: vscode.Uri, options: Omit<LogsControllerOptions, 'post'>, private readonly log: (line: string) => void) {
-    this.controller = new LogsController({ ...options, post: (view) => { void this.slot.current()?.webview.postMessage({ type: 'view', view }); } });
+  constructor(private readonly extensionUri: vscode.Uri, options: Omit<LogsControllerOptions, 'post'>, private readonly now: LogsNow, private readonly log: (line: string) => void) {
+    this.controller = new LogsController({ ...options, post: (view) => this.send({ type: 'view', view }) });
   }
 
-  /** Opens (or reveals) the page — on `period` when given, else on the persisted one. */
+  /** Opens (or reveals) the page: on the *History* of `period` when given, else as it was. */
   async show(period?: Period): Promise<void> {
+    this.tab = period === undefined ? this.tab : 'history';
     const media = vscode.Uri.joinPath(this.extensionUri, 'media');
     const { panel, created } = this.slot.open(() => vscode.window.createWebviewPanel(LogsPanel.viewType, 'AI OS Care — Logs', vscode.ViewColumn.Active, panelOptions(media)));
     if (!created) {
+      this.postNow();
       await this.controller.open(period);
       return;
     }
@@ -52,15 +69,22 @@ export class LogsPanel implements vscode.Disposable {
     }
   }
 
-  /** The store's newest `status` changed: the open page is re-posted. */
-  statusChanged(): void {
-    if (this.slot.current() !== undefined) {
+  /** The chosen machine, its `status` or a part of the *Now* half changed: the open page is posted again. */
+  changed(): void {
+    if (this.isOpen()) {
+      this.postNow();
       this.controller.statusChanged();
+      this.follow(this.controller.machineChanged());
     }
   }
 
   isOpen(): boolean {
     return this.slot.current() !== undefined;
+  }
+
+  /** How many rows the *Now* half last reported drawing — read by the extension-host scenarios. */
+  lastRendered(): number | undefined {
+    return this.rendered;
   }
 
   dispose(): void {
@@ -70,13 +94,53 @@ export class LogsPanel implements vscode.Disposable {
   private wire(panel: vscode.WebviewPanel): void {
     const media = vscode.Uri.joinPath(this.extensionUri, 'media');
     panel.webview.options = panelOptions(media);
-    panel.webview.html = panelShell({
-      nonce: newNonce(),
-      scriptUri: panel.webview.asWebviewUri(vscode.Uri.joinPath(media, 'logs.js')).toString(),
-      styleUri: panel.webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.css')).toString(),
-      page: 'logs',
-    });
-    // The detached edge (as cleanupHost's): a fault is written to the extension's log, never an unhandled rejection.
-    panel.webview.onDidReceiveMessage((raw: unknown) => { this.controller.receive(raw).catch((error: unknown) => this.log(`logs page: ${String(error)}`)); });
+    panel.webview.html = panelShell({ nonce: newNonce(), media: (file) => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, file)).toString(), page: 'logs' });
+    panel.webview.onDidReceiveMessage((raw: unknown) => this.receive(raw));
+    this.now.refresh();
+  }
+
+  /** Both halves are in one document, and each takes only its own closed set. */
+  private receive(raw: unknown): void {
+    this.follow(this.controller.receive(raw));
+    const [chosen, message] = [parseSwitchMessage(raw), parsePageMessage(raw)];
+    if (chosen !== undefined) {
+      this.switched(chosen);
+    }
+    if (message !== undefined) {
+      this.pageMessage(message);
+    }
+  }
+
+  private switched(message: SwitchMessage): void {
+    if (message.type === 'tab') {
+      this.tab = message.tab;
+      this.postNow();
+    } else {
+      this.now.machine(message);
+    }
+  }
+
+  private pageMessage(message: PageMessage): void {
+    if (message.type === 'rendered') {
+      this.rendered = message.rows;
+    } else if (message.type === 'ready') {
+      this.postNow();
+    } else {
+      this.now.page(message);
+    }
+  }
+
+  private postNow(): void {
+    this.send({ type: 'machines', view: this.now.machines(this.tab) });
+    this.send({ type: 'view', view: this.now.view() });
+  }
+
+  private send(message: { readonly type: string; readonly view: unknown }): void {
+    void this.slot.current()?.webview.postMessage(message);
+  }
+
+  /** The detached edge (as cleanupHost's): a fault is written to the extension's log, never an unhandled rejection. */
+  private follow(work: Promise<void>): void {
+    work.catch((error: unknown) => this.log(`logs page: ${String(error)}`));
   }
 }

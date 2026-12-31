@@ -8,7 +8,9 @@ dist/webview/full.js
 media/archive.js
 media/icon.png
 media/logs.js
+media/machines.js
 media/panel.css
 media/panel.js
+media/side.js
 media/wsl-care.svg
 package.json

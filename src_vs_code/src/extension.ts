@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 
 import { buildVersion } from './buildStamp';
+import { commandsOf } from './commands';
 import { WslCareClient, type RunOptions } from './client/WslCareClient';
 import { WindowsCareClient } from './client/WindowsCareClient';
 import { ceilingMs } from './client/ceilings';
@@ -20,7 +21,8 @@ import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gp
 import { cleanUiFor } from './cleanup/cleanUi';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { LogsPanel } from './logsPage/logsPanel';
-import { PanelProvider, type PanelActions } from './panel/panelProvider';
+import type { PanelActions } from './panel/panelPart';
+import { PanelProvider } from './panel/panelProvider';
 import { Poller, type Timers } from './poll/poller';
 import { chooseRunner, runnerFor, type RunnerChoice } from './process/runnerSelection';
 import { CleanupController } from './root/cleanupController';
@@ -28,9 +30,11 @@ import { readNumbers, type Numbers } from './settings/numbers';
 import { OutcomeStore } from './state/outcomeStore';
 import { daemonLimitsOf, type DaemonLimits } from './shared/daemonLimits';
 import { ServersHost } from './servers/serversHost';
-import { serversMark, serversSection } from './servers/serversView';
+import { MachineChoice } from './servers/machineChoice';
+import { serversMark } from './servers/serversView';
 import { SshCareClient } from './servers/SshCareClient';
 import { sshHostsOf } from './servers/sshHosts';
+import { Pages } from './side/pages';
 import { StatusBar } from './statusBar/statusBar';
 import { clientRunner, readPickedBy, type WslCareTestApi } from './testApi';
 import { fileInfoOf } from './powershell/elevatedEngine';
@@ -145,6 +149,7 @@ interface Parts {
   readonly store: OutcomeStore;
   readonly poller: Poller;
   readonly servers: ServersHost;
+  readonly ssh: SshCareClient;
   readonly focus: { override: boolean | undefined };
   readonly log: vscode.LogOutputChannel;
 }
@@ -167,6 +172,7 @@ function build(context: vscode.ExtensionContext): Parts {
   const store = new OutcomeStore();
   const focus: { override: boolean | undefined } = { override: undefined };
   const windowsClient = windowsClientOf(context, runner);
+  const ssh = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000 });
   const poller = pollerOf(client, cleanup, windowsClient, store, focus);
 
   const cleanRecorder = newCleanRecorder();
@@ -191,7 +197,7 @@ function build(context: vscode.ExtensionContext): Parts {
 
   return {
     testMode, client, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, log,
-    servers: serversHostOf(runner, focus, (line) => log.error(line)),
+    ssh, servers: serversHostOf(ssh, focus, (line) => log.error(line)),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
     gpu: gpuParts(context, testMode, numbers, (line) => log.error(line)),
@@ -217,9 +223,7 @@ function windowsPanelActions(bundled: BundledHost, windowsTasks: TasksHost): Pic
 }
 
 /** The servers read over SSH, on the same runner as every other read. */
-function serversHostOf(runner: ReturnType<typeof clientRunner>, focus: { readonly override: boolean | undefined }, log: (line: string) => void): ServersHost {
-  const client = new SshCareClient({ runner, platform: process.platform, env: process.env, timeoutMs: () => numbers().serverStatusSeconds * 1000 });
-
+function serversHostOf(client: SshCareClient, focus: { readonly override: boolean | undefined }, log: (line: string) => void): ServersHost {
   return new ServersHost({
     hosts: () => sshHostsOf(settings().get<unknown>('sshHosts')), read: (alias) => client.status(alias), focused: () => focus.override ?? vscode.window.state.focused,
     now: () => performance.now(), refreshMs: () => numbers().serversRefreshMinutes * 60_000, every: REAL_TIMERS.every, log,
@@ -435,12 +439,24 @@ function windowsTimeFixer(parts: Parts): () => void {
   };
 }
 
-function logsPanel(context: vscode.ExtensionContext, parts: Parts): LogsPanel {
-  const { client, store, log } = parts;
+/** The Logs page: its history and its *Now* half are the chosen machine's (`side/pages.ts`). */
+function logsPanel(context: vscode.ExtensionContext, parts: Parts, pages: () => Pages, choice: MachineChoice): LogsPanel {
+  const { log } = parts;
 
   return new LogsPanel(context.extensionUri, {
-    durable: context.globalState, read: (request) => client.read(request, DEFAULT_TARGET), status: () => store.snapshot().status, wallNow: () => Date.now(), numbers,
+    durable: context.globalState, read: (request) => pages().read(request), machine: () => choice.key(), status: () => pages().status(), wallNow: () => Date.now(), numbers,
+  }, {
+    view: () => pages().nowView(), machines: (tab) => pages().machines(tab), refresh: () => pages().refresh(), page: (message) => pages().page(message),
+    machine: (message) => { if (message.type === 'machine') { choice.choose(message.key); } },
   }, (line) => log.error(line));
+}
+
+/** The side panel: the short view of the chosen machine, and the switch. */
+function sidePanel(context: vscode.ExtensionContext, pages: Pages, choice: MachineChoice): PanelProvider {
+  return new PanelProvider(context.extensionUri, {
+    view: () => pages.sideView(), machines: () => pages.machines(), onChange: (listener) => pages.onChange(listener), refresh: () => pages.refresh(), page: (message) => pages.page(message),
+    machine: (message) => { if (message.type === 'machine') { choice.choose(message.key); } else { void vscode.commands.executeCommand('wslCare.openLogs'); } },
+  });
 }
 
 /** The reminders (#216): an old daemon and dry run left on. In Test mode the notification is not shown and counts as dismissed. */
@@ -500,35 +516,9 @@ function relayActions(parts: Parts): Pick<PanelActions, 'relays' | 'stopRelays'>
   };
 }
 
-/** The panel's *Servers* section and its change. */
-function serversPart(servers: ServersHost): Pick<PanelActions, 'servers' | 'onServersChange'> {
-  return { servers: () => serversSection(servers.view(), performance.now()), onServersChange: (listener) => servers.onChange(listener) };
-}
-
 /** The panel's parts beyond the cleanup and the guard: the archive's (E10.S1), the relays' (S7b.2b) and the Windows tasks' five flows (WR-E3, WR-E4). */
 function panelExtras(parts: Parts, page: ArchivePanel): ReturnType<typeof archiveActions> & ReturnType<typeof relayActions> & TasksFlows {
   return { ...archiveActions(parts, page), ...relayActions(parts), ...tasksFlowsOf(parts) };
-}
-
-/** Their palette commands — each duplicates a panel button. */
-function extraCommands(extras: ReturnType<typeof panelExtras>): vscode.Disposable[] {
-  return [
-    ...archiveCommands(extras),
-    vscode.commands.registerCommand('wslCare.stopRelays', extras.stopRelays),
-    vscode.commands.registerCommand('wslCare.installWindowsWatchTask', extras.installWindowsWatchTask),
-    vscode.commands.registerCommand('wslCare.installWindowsArchiveTask', extras.installWindowsArchiveTask),
-    vscode.commands.registerCommand('wslCare.removeWindowsTasks', extras.removeWindowsTasks),
-    vscode.commands.registerCommand('wslCare.runWindowsWatchTask', extras.runWindowsWatchTask),
-    vscode.commands.registerCommand('wslCare.runWindowsArchiveTask', extras.runWindowsArchiveTask),
-  ];
-}
-
-function archiveCommands(archive: Pick<PanelActions, 'chooseArchiveFolder' | 'stopArchiving' | 'archiveNow'>): vscode.Disposable[] {
-  return [
-    vscode.commands.registerCommand('wslCare.chooseArchiveFolder', archive.chooseArchiveFolder),
-    vscode.commands.registerCommand('wslCare.stopArchiving', archive.stopArchiving),
-    vscode.commands.registerCommand('wslCare.archiveNow', archive.archiveNow),
-  ];
 }
 
 function archivePanel(context: vscode.ExtensionContext, parts: Parts): ArchivePanel {
@@ -550,60 +540,75 @@ function archivePageSubscriptions(page: ArchivePanel, store: OutcomeStore, host:
   ];
 }
 
-/** The Logs page (E6.S4): itself, its title-bar command, the status it follows, and its serializer for a reload. */
-function logsSubscriptions(logs: LogsPanel, store: OutcomeStore): vscode.Disposable[] {
+/** The Logs page (E6.S4): itself, its title-bar command, the changes it follows, and its serializer for a reload. */
+function logsSubscriptions(logs: LogsPanel, pages: Pages): vscode.Disposable[] {
   return [
     logs,
     vscode.commands.registerCommand('wslCare.openLogs', () => logs.show()),
-    { dispose: store.onChange(() => logs.statusChanged()) },
+    { dispose: pages.onChange(() => logs.changed()) },
     vscode.window.registerWebviewPanelSerializer(LogsPanel.viewType, { deserializeWebviewPanel: (restored) => { logs.restore(restored); return Promise.resolve(); } }),
   ];
 }
 
-function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar; panel: PanelProvider; logs: LogsPanel; archivePage: ArchivePanel } {
-  const { poller, store, focus, host } = parts;
-  const [install, windowsTime] = [installer(parts, DEFAULT_TARGET), windowsTimeFixer(parts)];
-  const logs = logsPanel(context, parts);
-  const archivePage = archivePanel(context, parts);
-  const bar = new StatusBar(store, OPEN_PANEL, { mark: () => parts.gpu.host.barMark(), onChange: (listener) => parts.gpu.host.onChange(listener) }, { mark: () => serversMark(parts.servers.view()), onChange: (listener) => parts.servers.onChange(listener) });
-  const [installGuard, removeGuard] = [guardFlow(parts, 'install'), guardFlow(parts, 'remove')];
-  const reminders = remindersOf(context, parts, install);
-  const refreshAll = panelRefresh(parts, reminders);
-  const extras = { ...panelExtras(parts, archivePage), ...reminders.panelPart(), ...serversPart(parts.servers) };
-  const panel = new PanelProvider(context.extensionUri, store, {
-    refresh: refreshAll,
-    openSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', 'wslCare'); },
-    installDaemon: install,
-    startWindowsTime: windowsTime,
+interface Flows {
+  readonly refresh: PanelActions['refresh'];
+  readonly install: () => void;
+  readonly openRunLogs: () => void;
+  readonly reminders: RemindersHost;
+  readonly archivePage: ArchivePanel;
+}
+
+/** What the buttons do on this WSL. */
+function panelActions(parts: Parts, flows: Flows): PanelActions {
+  const { host } = parts;
+
+  return {
+    refresh: flows.refresh,
+    openSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
+    installDaemon: flows.install,
+    startWindowsTime: windowsTimeFixer(parts),
     clean: (rowIds, selected) => { void host.clean(rowIds, selected, DEFAULT_TARGET); },
     runFullCheck: () => { void host.runFullCheck(DEFAULT_TARGET); },
     stop: (index) => { void host.stop(index, DEFAULT_TARGET); },
     cleanup: () => host.controls(),
     onCleanupChange: (listener) => host.onChange(listener),
-    openRunLogs: () => { void logs.show(lastCleanupPeriod(store.snapshot().status)); },
+    openRunLogs: flows.openRunLogs,
     guard: () => parts.guard.view(),
     onGuardChange: (listener) => bothChanges(parts.guard.onChange(listener), parts.engine.onChange(listener)),
-    installWindowsTimeGuard: installGuard,
-    removeWindowsTimeGuard: removeGuard,
-    ...extras,
+    installWindowsTimeGuard: guardFlow(parts, 'install'),
+    removeWindowsTimeGuard: guardFlow(parts, 'remove'),
+    ...flows.reminders.panelPart(),
+    ...panelExtras(parts, flows.archivePage),
     ...gpuPanelActions(parts.gpu),
     ...windowsPanelActions(parts.bundled, parts.tasks),
+  };
+}
+
+function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar; panel: PanelProvider; logs: LogsPanel; archivePage: ArchivePanel } {
+  const { poller, store, focus, host } = parts;
+  const install = installer(parts, DEFAULT_TARGET);
+  const choice = new MachineChoice({ durable: context.globalState, servers: () => parts.servers.view(), log: (line) => parts.log.error(line) });
+  const logs = logsPanel(context, parts, () => pages, choice);
+  const archivePage = archivePanel(context, parts);
+  const bar = new StatusBar(store, OPEN_PANEL, { mark: () => parts.gpu.host.barMark(), onChange: (listener) => parts.gpu.host.onChange(listener) }, { mark: () => serversMark(parts.servers.view()), onChange: (listener) => parts.servers.onChange(listener) });
+  const reminders = remindersOf(context, parts, install);
+  const refreshAll = panelRefresh(parts, reminders);
+  const actions = panelActions(parts, { refresh: refreshAll, install, openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
+  const pages: Pages = new Pages({
+    store, actions, choice, servers: parts.servers, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
+    visible: () => panel.isVisible() || logs.isOpen(), now: () => performance.now(), wallNow: () => Date.now(), log: (line) => parts.log.error(line),
   });
+  const panel: PanelProvider = sidePanel(context, pages, choice);
   context.subscriptions.push(
     bar,
     panel,
+    pages,
     { dispose: () => poller.dispose() },
     { dispose: () => { host.dispose(); parts.archive.dispose(); parts.servers.dispose(); } },
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
-    vscode.commands.registerCommand('wslCare.refresh', () => refreshAll()),
-    vscode.commands.registerCommand('wslCare.startWsl', () => refreshAll({ startIfStopped: true })),
-    vscode.commands.registerCommand('wslCare.installDaemon', install),
-    vscode.commands.registerCommand('wslCare.startWindowsTime', windowsTime),
-    vscode.commands.registerCommand('wslCare.installWindowsTimeGuard', installGuard),
-    vscode.commands.registerCommand('wslCare.removeWindowsTimeGuard', removeGuard),
-    ...extraCommands(extras),
-    ...logsSubscriptions(logs, store), ...archivePageSubscriptions(archivePage, store, host),
+    ...commandsOf(actions, () => pages.refresh()),
+    ...logsSubscriptions(logs, pages), ...archivePageSubscriptions(archivePage, store, host),
     vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); parts.servers.look(); } }),
     ...settingsListeners(parts, panel, refreshAll),
   );

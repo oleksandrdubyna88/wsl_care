@@ -9,13 +9,16 @@ you confirm it. **Windows with WSL only**; the daemon is installed separately, i
 
 - **The status bar** — `WSL RAM <used>% · swap <x>G · <n> containers`, coloured by the worst memory or kernel warning
   the daemon reports; "WSL stopped" when the distribution is not running. A click opens the panel.
-- **The panel** (the *AI OS Care* icon in the activity bar) — Memory, Top holders, Swap, Disk, Folders, Containers,
+- **The panel** (the *AI OS Care* icon in the activity bar) — short: buttons for this WSL and each server, at most ten figures
+  of the chosen one, **Check now** and **Clean…**, the last check and cleanup, and the runs, cleanups and bytes freed of
+  24 hours, 7 and 30 days. The icons in its title are **Refresh**, **Settings** and **Logs**.
+- **The Logs page, Now** — everything about the chosen machine: Memory, Top holders, Swap, Disk, Folders, Containers,
   Container starts, Cleanup (what each cleanup would free, with **Clean**, **Select**, **Clean selected** and **Run full
   check now**), Health, AI agents, Last cleanup. *AI agents* shows the daemon's AI-session archive: the folder it archives
   into, per agent what is old enough to be archived, and a warning when an agent's own cleanup deletes its sessions sooner
   than the archive would take them — with **Choose archive folder…**, **Stop archiving** and **Archive now…**. A figure the daemon could not read says
-  why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0.
-- **The Logs page** (*Logs* in the panel's title, or beside *Last cleanup*) — what the runs of a period did: This run,
+  why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0. A server shows its rows without buttons.
+- **The Logs page, History** (*Logs* in the panel's title, or beside *Last cleanup*) — what the runs of a period did: This run,
   Today, Yesterday, a day or a range of your LOCAL days (the 90 the daemon keeps). Totals, runs with and without a
   cleanup, the runs that freed the most and the least, each figure's max and min, the MemAvailable and swap trend, and the
   run list — *Show objects* lists every object a run removed, and every command it ran with its exit. The archive's actions are

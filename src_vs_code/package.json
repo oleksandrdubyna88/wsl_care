@@ -164,10 +164,16 @@
         "category": "AI OS Care"
       },
       {
+        "command": "wslCare.openSettings",
+        "title": "Settings",
+        "category": "AI OS Care",
+        "icon": "$(gear)"
+      },
+      {
         "command": "wslCare.openLogs",
         "title": "Logs",
         "category": "AI OS Care",
-        "icon": "$(history)"
+        "icon": "$(output)"
       }
     ],
     "menus": {
@@ -175,12 +181,17 @@
         {
           "command": "wslCare.refresh",
           "when": "view == wslCare.panel",
-          "group": "navigation"
+          "group": "navigation@1"
+        },
+        {
+          "command": "wslCare.openSettings",
+          "when": "view == wslCare.panel",
+          "group": "navigation@2"
         },
         {
           "command": "wslCare.openLogs",
           "when": "view == wslCare.panel",
-          "group": "navigation"
+          "group": "navigation@3"
         }
       ]
     },

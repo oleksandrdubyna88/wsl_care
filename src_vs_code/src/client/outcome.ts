@@ -90,7 +90,9 @@ export type Failure =
   /** A picked distribution whose `-l -v` version column is neither 1 nor 2: not provably WSL 2, so no `-d` is built for it (E18.W1a security check). */
   | { readonly kind: 'versionUnknown'; readonly distro: string }
   /** A run read (E6.S3) whose value is not one the daemon writes — a run id or an instant of another shape; nothing was started. */
-  | { readonly kind: 'readRefused'; readonly detail: string };
+  | { readonly kind: 'readRefused'; readonly detail: string }
+  /** A server of `wslCare.sshHosts` that did not answer: `reason` is the sentence of `servers/sshStatus.ts`. */
+  | { readonly kind: 'serverFailed'; readonly server: string; readonly reason: string };
 
 /**
  * What one run read (`runs show`, `runs --from --to`, E6.S3) ends in: the answer's body — its schema checked, nothing else

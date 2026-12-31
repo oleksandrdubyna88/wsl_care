@@ -1,13 +1,17 @@
-import { VERBS } from '../client/verbs';
+import type { ReadOutcome } from '../client/outcome';
+import { readRefusal } from '../client/runReadChecks';
+import { runReadTail, VERBS, type HistoryRead } from '../client/verbs';
 import { DAEMON_PATH } from '../client/WslCareClient';
-import type { Runner } from '../process/runner';
+import type { ProcessResult, Runner } from '../process/runner';
 import { system32File } from '../wsl/wslExecutable';
 import type { SshAlias } from './sshHosts';
-import { serverReadOf, type ServerRead } from './sshStatus';
+import { serverHistoryOf, serverReadOf, type ServerRead } from './sshStatus';
 
 /**
- * Reads one server's `status --json` with Windows' own OpenSSH, by its absolute path. Read-only: this is the one command that
- * the extension sends to a server.
+ * Reads one server's `status` and its run history with Windows' own OpenSSH, by its absolute path. Read-only.
+ *
+ * The server's shell reads the words after the alias again. So only fixed words, and values of one checked shape (an instant,
+ * a run id: `client/runReadChecks.ts`), go there. A read that carries a path is not in {@link HistoryRead}.
  *
  * The options win over the person's SSH configuration: nothing is asked (`BatchMode`), an unknown host key is refused, and a
  * read opens no forwarding, no agent, no shared connection and no local command. No key or password is read or stored here.
@@ -30,8 +34,8 @@ const OPTIONS: readonly string[] = [
   'ControlPath=none',
 ];
 
-export function sshArgs(alias: SshAlias): readonly string[] {
-  return ['-T', ...OPTIONS.flatMap((option) => ['-o', option]), '--', alias, DAEMON_PATH, ...VERBS.status];
+export function sshArgs(alias: SshAlias, tail: readonly string[]): readonly string[] {
+  return ['-T', ...OPTIONS.flatMap((option) => ['-o', option]), '--', alias, DAEMON_PATH, ...tail];
 }
 
 export interface SshClientOptions {
@@ -41,15 +45,31 @@ export interface SshClientOptions {
   readonly timeoutMs: () => number;
 }
 
+const NO_SSH = 'Windows OpenSSH (System32\\OpenSSH\\ssh.exe) is needed, and this extension host does not have it';
+
 export class SshCareClient {
   constructor(private readonly options: SshClientOptions) {}
 
   async status(alias: SshAlias): Promise<ServerRead> {
-    const file = this.options.platform === 'win32' ? system32File(this.options.env, 'OpenSSH', 'ssh.exe') : undefined;
-    if (file === undefined) {
-      return { kind: 'failed', reason: 'Windows OpenSSH (System32\\OpenSSH\\ssh.exe) is needed, and this extension host does not have it' };
-    }
+    const result = await this.ask(alias, VERBS.status);
 
-    return serverReadOf(await this.options.runner({ file, args: sshArgs(alias), timeoutMs: this.options.timeoutMs(), stdin: NO_INPUT }));
+    return result === undefined ? { kind: 'failed', reason: NO_SSH } : serverReadOf(result);
+  }
+
+  async read(alias: SshAlias, request: HistoryRead): Promise<ReadOutcome> {
+    const { read } = request;
+    const refusal = readRefusal(request);
+    if (refusal !== undefined) {
+      return { kind: 'readRefused', detail: refusal, read };
+    }
+    const result = await this.ask(alias, runReadTail(request));
+
+    return result === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH, read } : serverHistoryOf(result, alias, read);
+  }
+
+  private async ask(alias: SshAlias, tail: readonly string[]): Promise<ProcessResult | undefined> {
+    const file = this.options.platform === 'win32' ? system32File(this.options.env, 'OpenSSH', 'ssh.exe') : undefined;
+
+    return file === undefined ? undefined : this.options.runner({ file, args: sshArgs(alias, tail), timeoutMs: this.options.timeoutMs(), stdin: NO_INPUT });
   }
 }

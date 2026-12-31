@@ -971,19 +971,22 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   or kernel verdict the daemon reports; "WSL stopped" when the distribution is not running; "daemon not installed",
   "unsupported distro" or "needs a newer extension" when that is the answer. A daemon too old to report verdicts leaves
   it uncoloured and says so in the tooltip. A click opens the panel.
-- **The panel** (the *AI OS Care* icon in the activity bar) shows Memory, Top holders, Swap, Disk, Folders, Containers,
-  Container starts, Cleanup (what each cleanup would free, and its buttons — below), Health, AI agents and Last
-  cleanup. A row the daemon cannot fill yet says when it arrives ("arrives in E6 — …"); a figure the daemon could not
-  read says why ("unavailable — <reason>"); nothing is ever shown as a made-up 0. Its buttons: **Refresh**, **Settings**
-  and, when the distribution is stopped, **Start WSL and check**. That button and *Install daemon*'s terminal (you
-  confirmed opening a shell in that distribution) are the only two things in the extension that start WSL.
+- **The panel** (the *AI OS Care* icon in the activity bar) is short: buttons that choose the machine (this WSL, or a server
+  of `wslCare.sshHosts`), at most ten figures of it, *Check now*, *Clean…*, the last check, the last cleanup, and the runs, the
+  cleanups and the bytes freed of 24 hours, 7 and 30 days. *Clean…* takes only what the timer may clean too. Its title bar has
+  *Refresh*, *Settings* and *Logs*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
+  its button. A figure that could not be read says so; nothing is ever shown as a made-up 0.
+- **The full view** is on the Logs page, *Now*: Memory, Top holders, Swap, Disk, Folders, Containers, Container starts, Cleanup,
+  Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons. *Start WSL and check* and
+  *Install daemon*'s terminal are the only two things in the extension that start WSL.
 - **Every number is a setting** (application scope, each with its range — `src_vs_code/README.md` lists them): the call
   ceilings (`wslCare.timeouts.*`), the durable poll (`wslCare.cleanup.*`), the Logs page's index bound. A ceiling's minimum
   is the daemon's own worst case for that call plus 10 s, derived from the daemon's per-command ceilings in ONE place
   (`src/client/worstCases.ts`); a cleanup's preview waits for one Docker snapshot PER Docker row it asks.
 - **Servers.** `wslCare.sshHosts` names up to 10 `Host` aliases of the person's OpenSSH configuration. `src/servers/` reads each with
-  Windows' `ssh.exe`, by absolute path and with fixed options (no question, no unknown host key, no forwarding), and the one command
-  `status --json`: every 5 minutes while the window has focus, 3 at once, less often after 3 failures. No action runs over SSH.
+  Windows' `ssh.exe`, by absolute path and with fixed options (no question, no unknown host key, no forwarding), and only reads:
+  `status --json` every 5 minutes while the window has focus, 3 at once, less often after 3 failures, and `logs`, `runs` and
+  `runs show` of the chosen server. No action runs over SSH.
 - **When it asks.** Only the focused VS Code window polls, every `wslCare.refreshSeconds` (default 120, 30 to 86 400), and only for
   `status`; the cleanup and health figures are read when the panel opens or Refresh is pressed. A stopped distribution
   is never asked anything (each `status` the daemon answers writes one run-log file).
@@ -1042,7 +1045,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   shows the daemon's newest cleanup (`status.lastCleanup`), the results this window showed and "Docker after" with the time
   it was read. Every button's state comes from what the daemon reports, never from the button alone.
 - **The Logs page (E6.S4).** *Logs* in the panel's title bar (*AI OS Care: Logs*) and *Logs* beside *Last cleanup* open
-  it in the editor area. Periods: **This run** (the last cleanup, `runs show`), **Today**, **Yesterday**, a **day** or a
+  it in the editor area. The same buttons choose the machine; *Now* is its full view and *History* its runs. Periods: **This run** (the last cleanup, `runs show`), **Today**, **Yesterday**, a **day** or a
   **range** from the date picker — LOCAL days, asked as the instants of their local midnights (`logs` and `runs --from
   <instant> --to <instant> --json`), so a summer-time day of 23 or 25 hours is that day; the picker offers only the 90
   days the daemon keeps, and an older day is clamped (and says so). It shows the daemon's answers as they came — nothing is

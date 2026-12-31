@@ -1,0 +1,64 @@
+// The machine switch of the side panel and of the Logs page. It receives { type: 'machines', view } (src/servers/switchView.ts)
+// and builds the DOM with createElement and textContent only. It sends a machine's KEY, a tab's name, or that the Logs page
+// must open; whether a machine has that key is the host's question.
+(function () {
+  'use strict';
+
+  // A page loads several scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
+  const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
+  const root = document.getElementById('machines');
+
+  function element(tag, text, data) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    Object.entries(data).forEach(function (entry) { node.setAttribute('data-' + entry[0], entry[1]); });
+    return node;
+  }
+
+  function button(label, data, pressed, message) {
+    const node = element('button', label, data);
+    node.setAttribute('type', 'button');
+    if (typeof pressed === 'boolean') {
+      node.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    }
+    node.addEventListener('click', function () { vscode.postMessage(message); });
+    return node;
+  }
+
+  function row(part, children) {
+    const box = element('div', '', { part: part });
+    children.forEach(function (child) { box.appendChild(child); });
+    return box;
+  }
+
+  function machineButton(machine) {
+    return button(machine.label, { machine: machine.key, level: machine.level }, machine.selected, { type: 'machine', key: machine.key });
+  }
+
+  function chosen(view) {
+    const line = element('p', '', { 'machine-line': '' });
+    line.appendChild(element('strong', view.name, {}));
+    line.appendChild(element('span', ' ' + view.line, { level: view.level }));
+    return line;
+  }
+
+  function tabButton(tab) {
+    return button(tab.label, { tab: tab.id }, tab.selected, { type: 'tab', tab: tab.id });
+  }
+
+  function render(view) {
+    const last = view.tabs.length === 0 ? [button('Open in Logs', { 'open-logs': '' }, undefined, { type: 'openLogs' })] : view.tabs.map(tabButton);
+    root.setAttribute('data-tab', view.tab);
+    root.replaceChildren(row('machines', view.machines.map(machineButton)), chosen(view), row('tabs', last));
+  }
+
+  function isObject(value) {
+    return value !== null && typeof value === 'object';
+  }
+
+  window.addEventListener('message', function (event) {
+    if (isObject(event.data) && event.data.type === 'machines') {
+      render(event.data.view);
+    }
+  });
+})();

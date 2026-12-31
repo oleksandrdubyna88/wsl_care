@@ -72,8 +72,7 @@ export class ArchivePanel implements vscode.Disposable {
     panel.webview.options = panelOptions(media);
     panel.webview.html = panelShell({
       nonce: newNonce(),
-      scriptUri: panel.webview.asWebviewUri(vscode.Uri.joinPath(media, 'archive.js')).toString(),
-      styleUri: panel.webview.asWebviewUri(vscode.Uri.joinPath(media, 'panel.css')).toString(),
+      media: (file) => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, file)).toString(),
       page: 'archive',
     });
     // Own review #2: a closed page's state is dropped, so the next page starts afresh (one new read, the session paths short).
