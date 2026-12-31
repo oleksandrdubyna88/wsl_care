@@ -29,6 +29,9 @@ name: release
 #            cannot sign a file as a release of this repository.
 #   attest   needs EVERY build leg. The only job that signs: it takes the archives from the run, checks the set and every
 #            .sha256, and attests each archive. No .NET, no package, no build. It cannot touch the release.
+#            What this split protects is the right to sign: bad code in `build` can no longer sign what it likes, for any
+#            tag, or keep a token. It can still spoil the archive of this one run, whose .sha256 it writes too; against that
+#            stand the locked package versions, not this job.
 #   publish  needs the attestations (one red leg publishes nothing): checks the set is complete BEFORE uploading,
 #            uploads onto release-please's draft, downloads the draft's assets back and checks THEM — every RID's
 #            archive and a matching .sha256, nothing else (.github/scripts/verify-release-assets.sh) — and only then

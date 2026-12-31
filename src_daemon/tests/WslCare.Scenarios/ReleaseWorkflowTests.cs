@@ -49,7 +49,12 @@ public sealed partial class ReleaseWorkflowTests
     [Critical]
     public void The_job_that_signs_the_daemon_builds_nothing_signs_every_archive_and_is_waited_for()
     {
-        var steps = Steps(Job(Release, "attest"));
+        var attest = Job(Release, "attest");
+        var steps = Steps(attest);
+
+        attest["runs-on"].Text.Should().Be("ubuntu-24.04", "the installer refuses what a self-hosted runner signed");
+        attest["needs"].Items.Select(i => i.Text).Should().Equal("guard", "build");
+        steps[0]["with"].Map["sparse-checkout"].Text.Should().Be(".github/scripts", "nothing else of the tree is there to be run");
 
         steps.Select(Run).Where(r => r.Length > 0).Should().Equal(["bash .github/scripts/verify-release-assets.sh \"$VERSION\" from-build"], "it checks the archives and runs nothing else");
         steps.Select(s => s.Find("uses")?.Text ?? string.Empty).Where(u => u.Length > 0).Select(u => u.Split('@')[0]).Distinct()
