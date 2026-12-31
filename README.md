@@ -371,7 +371,8 @@ ignored unit is still named in the reason —, the journal's size and how far ba
 allocation failures and OOM kills since the last run, time sync, `wsl-pro.service`, `discard` / `fstrim.timer`, whether
 sysstat and atop still collect, whether the system asks for a restart, programs somebody forgot), the `.wslconfig` audit, once a day the folder sizes (`~/.npm`, `/var/cache/apt`,
 disabled snap revisions, `~/git/_wt`, `~/.nuget/packages`, `~/.cache`, `~/.vscode-server`, `bin/` + `obj/` under
-`~/git` — links never followed, a ceiling per folder), and the container starts of the last 24 h. Every threshold of
+`~/git` — links never followed, a ceiling per folder; the build output in `~/git/_wt` is a part of that folder's row and not of
+`~/git`'s, and a walk that was cut at its ceiling shows "at least" and no growth), and the container starts of the last 24 h. Every threshold of
 plan §4 is judged over it: `ok`, `warn`, `critical`, or `unknown` when the figure could not be read. The VM's memory
 ceiling is shown against the recommendation `memory=36GB` in `.wslconfig` and is red above 90 % — the recommendation is
 shown, `.wslconfig` is never written. The run detail's `health.wslConfig.advice` lists each line the file does not already

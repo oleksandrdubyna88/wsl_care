@@ -38,6 +38,12 @@ public sealed record TreeRules(IReadOnlySet<string> CountOnlyUnder, IReadOnlySet
     /// <summary>The most paths <see cref="ReportNames"/> reports — a bound on the answer, not on the walk.</summary>
     public int ReportNamesMax { get; init; } = 1;
 
+    /// <summary>Files below a folder of one of these names, and below none of <see cref="TallyNotUnder"/>, are also summed on their own
+    /// (<see cref="TreeMeasure.Measured.Tallied"/>): a part of the measure, from the same walk.</summary>
+    public IReadOnlySet<string> TallyUnder { get; init; } = NoNames;
+
+    public IReadOnlySet<string> TallyNotUnder { get; init; } = NoNames;
+
     /// <summary>The measure carries the newest last write the walk saw.</summary>
     public bool TrackNewest { get; init; }
 
@@ -140,11 +146,15 @@ internal static class TreeWalk
             ? new CountingEntries(root, options, rules, state, excluded, probe, cancellationToken)
             : new FileSystemEnumerable<(long Length, bool Counted, TreeFile? File)>(
                 root,
-                (ref FileSystemEntry e) => (e.Length, rules.CountOnlyUnder.Count == 0 || IsUnderNamed(root, e.Directory.ToString(), rules.CountOnlyUnder), rules.ListFiles ? new TreeFile(e.ToFullPath(), e.Length, e.LastWriteTimeUtc) : null),
+                (ref FileSystemEntry e) =>
+                {
+                    probe.Tally(root, ref e);
+                    return (e.Length, rules.CountOnlyUnder.Count == 0 || IsUnderNamed(root, e.Directory.ToString(), rules.CountOnlyUnder), rules.ListFiles ? new TreeFile(e.ToFullPath(), e.Length, e.LastWriteTimeUtc) : null);
+                },
                 options)
             {
                 ShouldIncludePredicate = (ref FileSystemEntry e) => !e.IsDirectory,
-                ShouldRecursePredicate = (ref FileSystemEntry e) => !state.Stopped && excluded.MayEnter(rules, e.FileName.ToString(), e.ToFullPath()),
+                ShouldRecursePredicate = (ref FileSystemEntry e) => !state.Stopped && !rules.SkipDirectory(e.ToFullPath(), e.FileName.ToString()) && excluded.MayEnter(rules, e.FileName.ToString(), e.ToFullPath()),
             };
     }
 
@@ -198,6 +208,7 @@ internal static class TreeWalk
             Found = probe.Found,
             NewestWriteUtc = probe.Newest,
             Folders = probe.Directories,
+            Tallied = probe.Tallied,
         };
 
     private static void Keep(List<TreeFile> listed, TreeFile? file)
@@ -271,6 +282,23 @@ internal static class TreeWalk
 
         public IReadOnlyList<string> Found => _found.Count == 0 ? Array.Empty<string>() : [.. _found];
 
+        /// <summary>The bytes of <see cref="TreeRules.TallyUnder"/>.</summary>
+        public long Tallied { get; private set; }
+
+        public void Tally(string root, ref FileSystemEntry entry)
+        {
+            if (rules.TallyUnder.Count == 0)
+            {
+                return;
+            }
+
+            var directory = entry.Directory.ToString();
+            if (IsUnderNamed(root, directory, rules.TallyUnder) && !IsUnderNamed(root, directory, rules.TallyNotUnder))
+            {
+                Tallied += entry.Length;
+            }
+        }
+
         public void See(ref FileSystemEntry entry)
         {
             if (rules.TrackNewest && entry.LastWriteTimeUtc > Newest)
@@ -311,8 +339,11 @@ internal static class TreeWalk
                 return !state.Stopped && Within(state, probe, cancellationToken) && !rules.SkipDirectory(full, name) && excluded.MayEnter(rules, name, full);
             }
 
-            protected override (long Length, bool Counted, TreeFile? File) TransformEntry(ref FileSystemEntry entry) =>
-                (entry.Length, rules.CountOnlyUnder.Count == 0 || IsUnderNamed(_root, entry.Directory.ToString(), rules.CountOnlyUnder), rules.ListFiles ? new TreeFile(entry.ToFullPath(), entry.Length, entry.LastWriteTimeUtc) : null);
+            protected override (long Length, bool Counted, TreeFile? File) TransformEntry(ref FileSystemEntry entry)
+            {
+                probe.Tally(_root, ref entry);
+                return (entry.Length, rules.CountOnlyUnder.Count == 0 || IsUnderNamed(_root, entry.Directory.ToString(), rules.CountOnlyUnder), rules.ListFiles ? new TreeFile(entry.ToFullPath(), entry.Length, entry.LastWriteTimeUtc) : null);
+            }
 
             protected override bool ContinueOnError(int error)
             {

@@ -492,7 +492,7 @@ public static class CollectRun
         {
             Processes = sample.Vm.Bind(vm => vm.Processes),
             Containers = sample.Vm.Bind(vm => vm.Containers),
-            BuildOutput = folders.Bind(a => a.Value.Find(FolderSizes.BuildOutput) is { } output ? Reading.Of(output) : Reading.Missing<FolderSize>("the newest folder sample has no build output")),
+            BuildOutput = folders.Bind(a => FolderSizes.AllBuildOutput(a.Value)),
         };
 
     private static RunMetrics Metrics(RunDetail d)
