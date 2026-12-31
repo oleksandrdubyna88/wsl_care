@@ -126,26 +126,12 @@ public static class CommandLineText
         Encoding.UTF8.GetString(cmdline).Split('\0').SkipLast(cmdline.Length > 0 && cmdline[^1] == 0 ? 1 : 0).ToList();
 
     /// <summary>The limits of the one redaction rule, read from the keys in force: the entropy floor, the longest argument judged, the
-    /// cut of a shown line (E15.S7). The rule itself reads no configuration; this is where its arguments come from.</summary>
-    public static RedactionLimits Limits() =>
-        new(Tuning.Current.Int(ConfigKeys.Processes.SecretMinChars), Tuning.Current.Int(ConfigKeys.Processes.MaxJudgedArgChars), ShownLength);
+    /// cut of a shown line (E15.S7).</summary>
+    public static RedactionLimits Limits() => RedactionLimits.Current;
 
     /// <summary>The argv as one line: redacted by <see cref="CommandLineRedaction"/>, then cut to <see cref="ShownLength"/> (E15.S7: the
     /// one rule every road R1–R4 of the design's inventory reaches through here).</summary>
     public static string Shown(IReadOnlyList<string> argv) => CommandLineRedaction.Shown(argv, Limits());
-
-    /// <summary>A command that the product starts itself, whole: redacted, not cut. The full ids that the three commands of
-    /// <see cref="IdCommands"/> work on stay — the product read them from Docker, and the record of a removal must name what was removed.
-    /// The same digest at any other place is judged like everything else.</summary>
-    public static string OwnCommand(IReadOnlyList<string> argv)
-    {
-        var targets = IdCommands.FirstOrDefault(start => argv.Take(start.Length).SequenceEqual(start))?.Length ?? argv.Count;
-        return string.Join(' ', CommandLineRedaction.Redact(argv, Limits(), i => i >= targets && Docker.DockerJson.IsFullId(argv[i])));
-    }
-
-    /// <summary>What stands before the ids in the product's own Docker commands.</summary>
-    private static readonly string[][] IdCommands =
-        [["docker", "volume", "rm"], ["docker", "rm", "-v"], ["docker", "container", "inspect", "--format", Docker.DockerCommands.InspectTemplate]];
 
     /// <summary>The arguments after the one rule (a delegation: <see cref="CommandLineRedaction.Redact"/>).</summary>
     public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv) => CommandLineRedaction.Redact(argv, Limits());

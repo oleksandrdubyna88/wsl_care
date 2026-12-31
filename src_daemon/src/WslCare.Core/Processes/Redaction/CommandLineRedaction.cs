@@ -1,10 +1,18 @@
+using WslCare.Core.Config;
 using WslCare.Core.Collectors.Procfs;
 
 namespace WslCare.Core.Processes.Redaction;
 
 /// <summary>The three numbers the rule needs, handed in as arguments so the rule reads no configuration (as <c>HostRules</c> takes an
 /// <c>EffectiveConfig</c>): the shortest token the entropy test judges, the longest argument judged at all, the cut of a shown line.</summary>
-public sealed record RedactionLimits(int SecretMinChars, int MaxJudgedArgChars, int ShownChars);
+public sealed record RedactionLimits(int SecretMinChars, int MaxJudgedArgChars, int ShownChars)
+{
+    /// <summary>The numbers of the keys in force: where the arguments of the rule come from.</summary>
+    public static RedactionLimits Current => new(
+        Tuning.Current.Int(ConfigKeys.Processes.SecretMinChars),
+        Tuning.Current.Int(ConfigKeys.Processes.MaxJudgedArgChars),
+        Tuning.Current.Int(ConfigKeys.Processes.ShownCommandChars));
+}
 
 /// <summary>
 /// E15.S7 (todo/PLAN_disk_health.md, "E15.S7 design" §2): ONE pure function judges every command line the product shows or stores, on
@@ -25,7 +33,7 @@ public static class CommandLineRedaction
     internal static IReadOnlyList<string> Redact(IReadOnlyList<string> argv, RedactionLimits limits, Func<int, bool> known)
     {
         var program = argv.Count > 0 ? CommandLineText.FileNameOf(argv[0]) : string.Empty;
-        return [.. argv.Select((argument, i) => known(i) ? argument : ShownText.Printable(ArgumentJudge.Judge(argument, i > 0 ? argv[i - 1] : string.Empty, program, limits)))];
+        return [.. argv.Select((argument, i) => ShownText.Printable(known(i) ? argument : ArgumentJudge.Judge(argument, i > 0 ? argv[i - 1] : string.Empty, program, limits)))];
     }
 
     /// <summary>The argv as one line: redacted, joined, then cut to <see cref="RedactionLimits.ShownChars"/>.</summary>

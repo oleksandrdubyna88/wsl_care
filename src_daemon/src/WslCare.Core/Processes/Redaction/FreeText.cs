@@ -1,89 +1,144 @@
-using WslCare.Core.Collectors.Procfs;
+using System.Text;
 
 namespace WslCare.Core.Processes.Redaction;
 
 /// <summary>
-/// The one rule of <see cref="ArgumentJudge"/> for a text that is no command line: the error line of a program, a line of the kernel
-/// log (#228). It is judged word by word, without the quotes and the punctuation around a word, and it stays readable.
+/// The one rule of <see cref="ArgumentJudge"/> for a text that is no command line: the error output of a program, a line of the kernel
+/// log (#228). First the values that a secret name announces go, then each word that is left is judged by itself.
 /// </summary>
-/// <remarks>Two things a sentence has and an argument list has not: <c>password: x</c>, where the name ends in its separator, and a quoted
-/// value of several words. Once a word with an open quote is redacted, everything up to the closing quote goes too, and up to the end
-/// of the text when the quote is not closed. A quote counts only in a redacted word, so <c>can't</c> hides nothing. The value of an
-/// <c>Authorization</c> header has no known shape, so the rest of the line goes. Callers redact first and cut after it.</remarks>
+/// <remarks>A value reaches to its closing quote, and to the end of the line when the quote is not closed; without a quote it is one word.
+/// The value of an <c>Authorization</c> header has no known shape, so the rest of its line goes. Callers redact first and cut after it.</remarks>
 public static class FreeText
 {
     private const string Redacted = CommandLineRedaction.Redacted;
 
     private static readonly char[] Before = ['\'', '"', '`', '(', '[', '<', '{'];
-    private static readonly char[] After = ['\'', '"', '`', ')', ']', '>', '}', ',', ';', '.', ':'];
-    private static readonly char[] Quotes = ['"', '\'', '`'];
-    private static readonly char[] Breaks = ['\t', '\r', '\n'];
+    private static readonly char[] After = ['\'', '"', '`', ')', ']', '>', '}', ',', ';', '.', ':', '='];
 
     /// <summary>The text with every secret-looking word replaced, made printable and put on one line.</summary>
-    public static string Shown(string text) => Shown(text, CommandLineText.Limits());
+    public static string Shown(string text) => Shown(text, RedactionLimits.Current);
 
-    public static string Shown(string text, RedactionLimits limits)
+    public static string Shown(string text, RedactionLimits limits) =>
+        ShownText.Printable(string.Join(' ', text.Split(['\r', '\n']).Select(line => Line(line.Replace('\t', ' '), limits))));
+
+    private static string Line(string line, RedactionLimits limits)
     {
-        var words = string.Join(' ', text.Split(Breaks)).Split(' ');
-        var (before, open) = (string.Empty, '\0');
-        for (var i = 0; i < words.Length; i++)
+        var shown = new StringBuilder();
+        var from = 0;
+        foreach (var (start, end) in Values(line))
         {
-            var word = words[i];
-            if (word.Length > 0 && IsAuthorization(before))
-            {
-                return ShownText.Printable(string.Join(' ', [.. words[..i], Redacted]));
-            }
-
-            words[i] = open == '\0' ? Judged(word, before, limits) : Redacted;
-            open = words[i] == word ? '\0' : StillOpen(word, before, open);
-            before = Next(before, word);
+            shown.Append(Words(line[from..start], limits)).Append(Redacted);
+            from = end;
         }
 
-        return ShownText.Printable(string.Join(' ', words));
+        return shown.Append(Words(line[from..], limits)).ToString();
     }
 
-    /// <summary>What the next word is judged by: this word, or the one before it when this one is empty or only the separator of
-    /// <c>token = x</c>.</summary>
-    private static string Next(string before, string word) => word is "" or ":" or "=" ? before + word : word;
+    private static string Words(string part, RedactionLimits limits)
+    {
+        var words = part.Split(' ');
+        return string.Join(' ', words.Select((word, i) => Word(word, i > 0 ? words[i - 1] : string.Empty, limits)));
+    }
 
-    private static string Judged(string word, string before, RedactionLimits limits)
+    /// <summary>The word, judged without the quotes and the punctuation around it.</summary>
+    private static string Word(string word, string previous, RedactionLimits limits)
     {
         var start = word.Length - word.TrimStart(Before).Length;
         var core = word[start..].TrimEnd(After);
-        return word is "" or ":" or "=" ? word
-            : AnnouncesASecret(before) || (word[0] is ':' or '=' && SecretShapes.NamesASecret(NameIn(before))) ? Redacted
-            : core.Length == 0 ? word
-            : ArgumentJudge.Judge(core, before.Trim(Quotes), string.Empty, limits) is var judged && judged == core ? Whole(word, limits)
-            : word[..start] + judged + word[(start + core.Length)..];
+        return core.Length == 0 ? word : word[..start] + ArgumentJudge.Judge(core, previous.Trim(Before), string.Empty, limits) + word[(start + core.Length)..];
     }
 
-    /// <summary>The word with its punctuation: <c>{"token":"x"}</c> loses its name when it is trimmed, so it is judged as it is too.</summary>
-    private static string Whole(string word, RedactionLimits limits) =>
-        word.Length <= limits.MaxJudgedArgChars && word.IndexOfAny(Quotes) >= 0 && SecretShapes.HoldsASecretBeforeASeparator(word) && !IsAName(NameIn(word)) ? Redacted : word;
-
-    /// <summary><c>"token":</c> and <c>'password'</c>: a name alone, no value.</summary>
-    private static bool IsAName(string core) => core.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
-
-    private static string NameIn(string word) => word.TrimStart(Before).TrimEnd(After);
-
-    /// <summary><c>password:</c>, <c>{"token":</c>, <c>token=</c>, and the scheme <c>Bearer</c>: what follows is the secret.</summary>
-    private static bool AnnouncesASecret(string word) =>
-        string.Equals(word, "Bearer", StringComparison.OrdinalIgnoreCase) || (EndsInASeparator(word) && SecretShapes.NamesASecret(NameIn(word[..^1])));
-
-    private static bool IsAuthorization(string word) => EndsInASeparator(word) && word.Contains("authorization", StringComparison.OrdinalIgnoreCase);
-
-    private static bool EndsInASeparator(string word) => word.Length > 1 && word[^1] is ':' or '=';
-
-    /// <summary>The quote that is still open after a redacted word, or none. The quote may have been opened before the name, as in
-    /// <c>"token: blue fox"</c>.</summary>
-    private static char StillOpen(string word, string before, char open)
+    /// <summary>Where the announced values stand, in order. One pass: a walk back from a separator ends at the separator before it.</summary>
+    private static IEnumerable<(int Start, int End)> Values(string line)
     {
-        var around = open != '\0' ? open : word.IndexOfAny(Quotes) == 0 || !AnnouncesASecret(before) ? '\0' : OpenIn(before);
-        return around == '\0' ? OpenIn(word) : Count(word, around) > 0 ? '\0' : around;
+        for (var i = 1; i < line.Length; i++)
+        {
+            if (line[i] is not (':' or '=' or ' ') || Announced(line, i) is not { } announced)
+            {
+                continue;
+            }
+
+            var start = i;
+            while (start < line.Length && line[start] is ':' or '=' or '>' or ' ')
+            {
+                start++;
+            }
+
+            if (start == line.Length)
+            {
+                yield break;
+            }
+
+            var end = announced.WholeLine ? line.Length : EndOf(line, start, announced.Quote);
+            yield return (start, end);
+            i = end - 1;
+        }
     }
 
-    private static char OpenIn(string word) => Quotes.FirstOrDefault(quote => Count(word, quote) % 2 == 1);
+    /// <summary>What a name before a separator announces.</summary>
+    /// <param name="Quote">The quote before the name when it encloses the value too, as in <c>"token: blue fox"</c>; else none.</param>
+    private readonly record struct Announcement(bool WholeLine, char Quote);
 
-    /// <summary>How often the quote stands in the word, without the ones that a backslash escapes.</summary>
-    private static int Count(string word, char quote) => word.Where((c, i) => c == quote && (i == 0 || word[i - 1] != '\\')).Count();
+    /// <summary>Whether what stands before the separator at <paramref name="at"/> announces a secret: a secret name before <c>:</c> or
+    /// <c>=</c>, also in quotes or with spaces between; before a space only a flag (<c>--password x</c>) and the scheme <c>Bearer</c>.</summary>
+    private static Announcement? Announced(string line, int at)
+    {
+        var end = at;
+        while (line[at] != ' ' && end > 0 && line[end - 1] == ' ')
+        {
+            end--;
+        }
+
+        var quoted = end;
+        while (end > 0 && line[end - 1] is '"' or '\'' or '`' or '\\')
+        {
+            end--;
+        }
+
+        var start = end;
+        while (start > 0 && (char.IsAsciiLetterOrDigit(line[start - 1]) || line[start - 1] is '_' or '-'))
+        {
+            start--;
+        }
+
+        return Announces(line[start..end], line[at]) ? new Announcement(IsAuthorization(line[start..end], line[at]), quoted == end ? QuoteBefore(line, start) : '\0') : null;
+    }
+
+    private static bool Announces(string name, char separator) =>
+        separator == ' ' ? string.Equals(name, "Bearer", StringComparison.OrdinalIgnoreCase) || (name.StartsWith('-') && SecretShapes.NamesASecret(name))
+        : name.Length > 0 && SecretShapes.NamesASecret(name);
+
+    private static bool IsAuthorization(string name, char separator) => separator != ' ' && name.EndsWith("authorization", StringComparison.OrdinalIgnoreCase);
+
+    private static char QuoteBefore(string line, int at) => at > 0 && line[at - 1] is '"' or '\'' or '`' ? line[at - 1] : '\0';
+
+    private static int EndOf(string line, int start, char around)
+    {
+        var opening = start;
+        while (opening < line.Length - 1 && line[opening] == '\\')
+        {
+            opening++;
+        }
+
+        return line[opening] is '"' or '\'' or '`' ? Closing(line, opening + 1, line[opening]) + 1 is var end && end < line.Length ? end : line.Length
+            : around != '\0' ? Closing(line, start, around)
+            : line.IndexOf(' ', start) is var space && space >= 0 ? space : line.Length;
+    }
+
+    /// <summary>Where the quote closes: the next one that no backslash escapes, or the end of the line.</summary>
+    private static int Closing(string line, int from, char quote)
+    {
+        var escaped = false;
+        for (var i = from; i < line.Length; i++)
+        {
+            if (line[i] == quote && !escaped)
+            {
+                return i;
+            }
+
+            escaped = line[i] == '\\' && !escaped;
+        }
+
+        return line.Length;
+    }
 }

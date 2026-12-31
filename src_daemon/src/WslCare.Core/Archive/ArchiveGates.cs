@@ -113,7 +113,7 @@ public static class ArchiveGates
         : exits.Contains(exited.ExitCode) && LastLine(exited.Stdout.Text) is { Length: > 0 } line ? ChildText.Of(line)
         : NoAnswer(template, exited);
 
-    internal static ChildText NoAnswer(CommandTemplate template, CommandOutcome.Exited exited) =>
+    private static ChildText NoAnswer(CommandTemplate template, CommandOutcome.Exited exited) =>
         ChildText.Failed(string.Create(CultureInfo.InvariantCulture, $"{template.Name} exited {exited.ExitCode} without an answer: {FirstLine(exited.Stderr.Text)}"));
 
     /// <summary>A child that did not run to its end: killed at its ceiling, not started, or refused.</summary>

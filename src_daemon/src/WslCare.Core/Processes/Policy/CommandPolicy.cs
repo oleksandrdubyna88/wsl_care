@@ -1,4 +1,4 @@
-using WslCare.Core.Collectors.Procfs;
+using WslCare.Core.Processes.Redaction;
 namespace WslCare.Core.Processes.Policy;
 
 /// <summary>
@@ -104,7 +104,7 @@ public sealed class CommandPolicy
 
     /// <summary>The argv for a refusal line: redacted by the one rule, long arguments cut after it — a refusal is ONE line.</summary>
     private static string Shown(IReadOnlyList<string> argv) =>
-        string.Join(' ', CommandLineText.Redact(argv).Select(a => a.Length > 120 ? a[..120] + "..." : a));
+        string.Join(' ', CommandLineRedaction.Redact(argv, RedactionLimits.Current).Select(a => a.Length > 120 ? a[..120] + "..." : a));
 
     private static readonly Lazy<CommandPolicy> ProductPolicy = new(() => new CommandPolicy(CommandCatalogue.Product, SelfBinary.Product));
 }

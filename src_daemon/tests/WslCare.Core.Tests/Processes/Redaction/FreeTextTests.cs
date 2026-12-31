@@ -4,13 +4,14 @@ using WslCare.Core.Actions;
 using WslCare.Core.Actions.Engine;
 using WslCare.Core.Archive;
 using WslCare.Core.Collectors;
-using WslCare.Core.Collectors.Procfs;
+using WslCare.Core.Config;
 using WslCare.Core.Docker;
 using WslCare.Core.Health;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
 using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Records;
+using WslCare.Core.Tests.Health;
 using WslCare.Core.Worktrees;
 using WslCare.TestSupport;
 
@@ -39,6 +40,17 @@ public sealed class FreeTextTests
     [InlineData("login failed, password: \"alice's hunter2 pass\"", "hunter2")]
     [InlineData("login failed, password: \"my \\\"blue\\\" hunter2\"", "hunter2")]
     [InlineData("first line\nAuthorization: Basic hunter2", "hunter2")]
+    [InlineData("sent Authorization:Basic hunter2", "hunter2")]
+    [InlineData("sent \"Authorization\": \"ApiKey hunter2 x\"", "hunter2")]
+    [InlineData("rejected (Bearer hunter2)", "hunter2")]
+    [InlineData("config error: password := hunter2", "hunter2")]
+    [InlineData("assert token == hunter2", "hunter2")]
+    [InlineData("auth failed: password => hunter2", "hunter2")]
+    [InlineData("curl --password \"blue hunter2\" failed", "hunter2")]
+    [InlineData("login failed, password: \"blue <redacted> hunter2 horse\"", "hunter2")]
+    [InlineData("login failed, password: 'a\" hunter2 \" still'", "hunter2")]
+    [InlineData("{\"password\":\"blue fox\",\"token\":\"green hunter2\"}", "hunter2")]
+    [InlineData("{\"token\":\"blue\\\\\", \"password\":\"green hunter2\"}", "hunter2")]
     [InlineData("login failed, password=\"correct hunter2 horse", "hunter2")]
     [InlineData("Killed process 12 (node) --token=hunter2 total-vm:1kB", "hunter2")]
     [InlineData("curl --password hunter2 failed", "hunter2")]
@@ -51,6 +63,7 @@ public sealed class FreeTextTests
 
     [Theory]
     [Additional]
+    [InlineData("/home/me/secrets/a.json: No such file or directory")]
     [InlineData("can't open the user's file, it isn't there")]
     [InlineData("fatal: not a git repository (or any of the parent directories): .git")]
     [InlineData("could not read Password for 'https://example.test': terminal prompts disabled")]
@@ -62,12 +75,32 @@ public sealed class FreeTextTests
         FreeText.Shown(text, Limits).Should().Be(text);
     }
 
-    [Fact]
+    /// <summary>A secret ends where it ends: what follows is the reason that a person needs.</summary>
+    [Theory]
     [Critical]
-    public void A_quote_around_the_name_and_the_value_ends_the_secret()
+    [InlineData("failed \"token: blue fox\" retry", $"failed \"token: {Redacted}\" retry")]
+    [InlineData("failed \"token: blue fox retry", $"failed \"token: {Redacted}")]
+    [InlineData("auth failed, token: isn't valid for this host", $"auth failed, token: {Redacted} valid for this host")]
+    [InlineData("password: 'a\"b c' retry", $"password: {Redacted} retry")]
+    [InlineData("Authorization: Bearer abc\nFailed to connect to bus", $"Authorization: {Redacted} Failed to connect to bus")]
+    public void The_text_after_a_secret_stays(string text, string expected)
     {
-        FreeText.Shown("failed \"token: blue fox\" retry", Limits).Should().Be($"failed \"token: {Redacted} {Redacted} retry");
-        FreeText.Shown("failed \"token: blue fox retry", Limits).Should().NotContainAny("blue", "fox", "retry");
+        FreeText.Shown(text, Limits).Should().Be(expected);
+    }
+
+    [Theory]
+    [Additional]
+    [InlineData(" ")]
+    [InlineData("= ")]
+    [InlineData("a")]
+    public void A_very_long_line_is_read_in_one_pass(string repeated)
+    {
+        var text = "password" + string.Concat(Enumerable.Repeat(repeated, 200_000 / repeated.Length));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        FreeText.Shown(text, Limits);
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5), "a quadratic scan takes minutes");
     }
 
     [Fact]
@@ -76,9 +109,9 @@ public sealed class FreeTextTests
     {
         var id = string.Concat(Enumerable.Repeat("0123456789abcdef", 4));
 
-        CommandLineText.OwnCommand(["docker", "volume", "rm", id]).Should().Be($"docker volume rm {id}");
-        CommandLineText.OwnCommand(["docker", "login", "-p", id]).Should().NotContain(id, "only the target of a removal is an id for certain");
-        CommandLineText.OwnCommand(["git", "clone", "https://me:hunter2@example.test/a.git"]).Should().NotContain("hunter2");
+        OwnCommandText.Of(["docker", "volume", "rm", id]).Should().Be($"docker volume rm {id}");
+        OwnCommandText.Of(["docker", "login", "-p", id]).Should().NotContain(id, "only a command that a template of the product describes keeps an id");
+        OwnCommandText.Of(["git", "clone", "https://me:hunter2@example.test/a.git"]).Should().NotContain("hunter2");
     }
 
     [Fact]
@@ -91,20 +124,41 @@ public sealed class FreeTextTests
 
         ToolAnswers.Read(tool, Failed(error)).Should().BeOfType<Reading<string>.Unavailable>().Which.Reason.Should().Contain("fatal").And.NotContain("hunter2");
         GitReasons.FirstLine(error, 200).Should().Contain("fatal").And.NotContain("hunter2");
+        GitReasons.FirstLine(longError, GitReasons.MaxChars).Should().NotContain(Token[..8]);
         DockerCli.FromStderr(tool, 1, longError).Reason.Should().NotContain(Token[..8]);
-        ArchiveGates.NoAnswer(CommandCatalogue.Product.Templates[0], Failed(error)).ToString().Should().Contain("fatal").And.NotContain("hunter2");
         CommandPolicy.Product.Review(new CommandRequest(["git", "clone", "https://me:hunter2@example.test/a.git"], TimeSpan.FromSeconds(1)))
             .Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain("git clone").And.NotContain("hunter2");
     }
 
     [Fact]
     [Critical]
-    public void A_kernel_line_is_counted_as_it_came_and_kept_redacted()
+    public async Task A_kernel_line_is_counted_as_it_came_and_kept_redacted()
     {
-        var signals = HealthCollector.Kernel(["node invoked oom-killer: --token=hunter2", "oom-kill:constraint=CONSTRAINT_MEMCG,oom_memcg=/system.slice/token=hunter2.service,task=node"]);
+        using var sandbox = new LinuxSandbox("kernel-lines");
+        var runner = HealthFixture.Script(new RecordingCommandRunner()).ScriptEffect(argv => argv.Contains("--dmesg"), _ => RecordingCommandRunner.Exited(
+            0, "node invoked oom-killer: --token=hunter2\noom-kill:constraint=CONSTRAINT_MEMCG,oom_memcg=/system.slice/token=hunter2.service,task=node\n"));
 
+        var health = await new HealthCollector(runner, sandbox.Files, sandbox.Paths, new FixedTimeProvider(HealthFixture.CapturedAt))
+            .CollectAsync(HealthFixture.CapturedAt.AddHours(-4), TestContext.Current.CancellationToken);
+
+        var signals = health.Kernel.Should().BeOfType<Reading<KernelSignals>.Available>().Subject.Value;
         signals.Kills.Groups.Should().ContainSingle("the pair is one kill of a group, although its lines hold secret words");
         string.Join(' ', signals.Lines).Should().Contain("invoked oom-killer").And.NotContain("hunter2");
+    }
+
+    [Fact]
+    [Critical]
+    public async Task The_failure_of_an_archive_child_is_redacted()
+    {
+        using var sandbox = new LinuxSandbox("archive-child");
+        var vacuum = new JournalVacuum();
+        var user = new TargetUserResult.None("not needed");
+        var context = new ActionContext(sandbox.Paths, sandbox.Files, new FixedTimeProvider(DateTimeOffset.UnixEpoch), ConfigLoader.Load(sandbox.Paths, sandbox.Files).Config, RunTrigger.Cli, user);
+        var commands = new ActionCommands(vacuum, new RecordingCommandRunner { Default = Failed("cannot start, password: hunter2") }, user, []);
+
+        var child = await ArchiveGates.ChildTextAsync(context, commands, vacuum.Commands[0], [0], CancellationToken.None);
+
+        child.Failure.Should().Contain("cannot start").And.NotContain("hunter2");
     }
 
     [Fact]
@@ -133,10 +187,10 @@ public sealed class FreeTextTests
     {
         var id = string.Concat(Enumerable.Repeat("0123456789abcdef", 4));
 
-        CommandLineText.OwnCommand(["docker", "rm", "-v", id]).Should().EndWith(id);
-        CommandLineText.OwnCommand(["docker", "container", "inspect", "--format", DockerCommands.InspectTemplate, id]).Should().EndWith(id);
-        CommandLineText.OwnCommand(["docker", "container", "inspect", "--format", "{{.Name}}", id]).Should().NotContain(id);
-        CommandLineText.OwnCommand(["docker", "login", "--password", "hunter2"]).Should().NotContain("hunter2");
+        OwnCommandText.Of(["docker", "rm", "-v", id]).Should().EndWith(id);
+        OwnCommandText.Of(["docker", "container", "inspect", "--format", DockerCommands.InspectTemplate, id]).Should().EndWith(id);
+        OwnCommandText.Of(["docker", "container", "inspect", "--format", "{{.Name}}", id]).Should().NotContain(id);
+        OwnCommandText.Of(["docker", "login", "--password", "hunter2"]).Should().NotContain("hunter2");
         CommandPolicy.Product.Review(new CommandRequest(["docker", "volume", "prune", id], TimeSpan.FromSeconds(1)))
             .Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().NotContain(id);
     }
