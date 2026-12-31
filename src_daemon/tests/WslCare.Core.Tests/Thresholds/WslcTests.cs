@@ -29,10 +29,10 @@ public sealed class WslcTests : IDisposable
 
     [Theory]
     [Critical]
-    [InlineData(Small + Large + "wslc.disks=2\nwslc.vms=1|1932735283\n", 200, Level.Warn, "1.0 GiB + 930.1 GiB; its virtual machine holds 1.8 GiB")]
-    [InlineData(Small + Large + "wslc.disks=2\nwslc.vms=0|0\n", 0, Level.Ok, "1.0 GiB + 930.1 GiB; its virtual machine does not run")]
-    [InlineData(Small + "wslc.disks=1\nwslc.vms=0|0\n", 1, Level.Ok, "1.0 GiB; its virtual machine does not run")]
-    [InlineData(Large + "wslc.disks=1\nwslc.vms.error=Win32Exception\n", 200, Level.Warn, "930.1 GiB; the memory of its virtual machine was not read")]
+    [InlineData(Small + Large + "wslc.disks=2\nwslc.vms=2|1932735283\n", 200, Level.Warn, "one 0.9 GiB + two 930.0 GiB; 2 virtual machines hold 1.7 GiB")]
+    [InlineData(Small + Large + "wslc.disks=2\nwslc.vms=0|0\n", 0, Level.Ok, "one 0.9 GiB + two 930.0 GiB; no virtual machine runs")]
+    [InlineData(Small + "wslc.disks=1\nwslc.vms=0|0\n", 1, Level.Ok, "one 0.9 GiB; no virtual machine runs")]
+    [InlineData(Large + "wslc.disks=1\nwslc.vms.error=Win32Exception\n", 200, Level.Warn, "two 930.0 GiB; the memory of the virtual machines was not read")]
     [InlineData("wslc.disks=0\nwslc.vms=0|0\n", 200, Level.Ok, "none")]
     public void The_largest_disk_file_is_judged_and_a_machine_that_was_not_read_is_not_called_stopped(string section, int warnGib, Level level, string value) =>
         Judge(section, warnGib).Should().Match<Verdict>(v => v.Level == level && v.Value == value);

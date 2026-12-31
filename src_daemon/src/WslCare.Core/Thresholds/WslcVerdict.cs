@@ -20,7 +20,7 @@ public static class WslcVerdict
         var limit = warn == 0 ? "never warns (disk.wslcWarnGib is 0)" : $"warn >= {VerdictText.Number(warn)} GiB for one disk file (disk.wslcWarnGib)";
         return facts.Bind(f => f.Disks) switch
         {
-            Reading<IReadOnlyList<WindowsVirtualDisk>>.Available { Value.Count: 0 } => new(Id, Level.Ok, "none", limit, "no WSL containers on this Windows account"),
+            Reading<IReadOnlyList<WindowsVirtualDisk>>.Available { Value.Count: 0 } => new(Id, Level.Ok, "none", limit, "no disk file of WSL containers on this Windows account"),
             Reading<IReadOnlyList<WindowsVirtualDisk>>.Available { Value: var disks } => Judged(disks, facts.Bind(f => f.Machines), warn, limit),
             var unread => VerdictText.Unknown(Id, limit, unread.ReasonOrEmpty),
         };
@@ -28,7 +28,7 @@ public static class WslcVerdict
 
     private static Verdict Judged(IReadOnlyList<WindowsVirtualDisk> disks, Reading<WslcMachines> machines, int warnGib, string limit)
     {
-        var value = $"{string.Join(" + ", disks.Select(d => Size(d.SizeBytes)))}; {Machine(machines)}";
+        var value = $"{string.Join(" + ", disks.Select(d => $"{d.Name} {Size(d.SizeBytes)}"))}; {Machine(machines)}";
         var unread = disks.Where(d => !d.SizeBytes.IsAvailable).Select(d => d.SizeBytes.ReasonOrEmpty).ToList();
         var over = warnGib > 0 && disks.Any(d => d.SizeBytes.ValueOr(0) >= warnGib * Gib);
         return (over, unread.Count) switch
@@ -39,13 +39,14 @@ public static class WslcVerdict
         };
     }
 
+    /// <summary>Rounded DOWN, so a file under the limit never reads as one that reached it.</summary>
     private static string Size(Reading<long> bytes) =>
-        bytes is Reading<long>.Available { Value: var b } ? (b / Gib).ToString("0.0", CultureInfo.InvariantCulture) + " GiB" : "not read";
+        bytes is Reading<long>.Available { Value: var b } ? (Math.Floor(b / Gib * 10) / 10).ToString("0.0", CultureInfo.InvariantCulture) + " GiB" : "not read";
 
     private static string Machine(Reading<WslcMachines> machines) => machines switch
     {
-        Reading<WslcMachines>.Available { Value.Count: 0 } => "its virtual machine does not run",
-        Reading<WslcMachines>.Available { Value: var m } => $"its virtual machine holds {Size(Reading.Of(m.WorkingSetBytes))}",
-        _ => "the memory of its virtual machine was not read",
+        Reading<WslcMachines>.Available { Value.Count: 0 } => "no virtual machine runs",
+        Reading<WslcMachines>.Available { Value: var m } => $"{VerdictText.Number(m.Count)} virtual machine{(m.Count == 1 ? " holds" : "s hold")} {Size(Reading.Of(m.WorkingSetBytes))}",
+        _ => "the memory of the virtual machines was not read",
     };
 }

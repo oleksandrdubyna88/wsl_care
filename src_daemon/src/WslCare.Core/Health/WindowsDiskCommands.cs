@@ -179,13 +179,13 @@ public static class WindowsDiskCommands
         $$"""try { $o.Add('{{DockerTag}}'+(V ([IO.Path]::Combine([string]$env:LOCALAPPDATA,'Docker\wsl\disk\docker_data.vhdx')))) } catch { $o.Add('{{DockerErrorTag}}'+$_.Exception.GetType().Name) }""";
 
     /// <summary>The disk of each WSL containers session (#272), found as a FILE: <c>wslc.exe</c> itself is never started, because a
-    /// question to it can start a virtual machine of several GB. The folder is judged by the file helper before it is listed.</summary>
+    /// question to it can start a virtual machine of several GB. The folder is judged by the file helper before it is listed; only a folder that is not there means "none", one that refuses is an error.</summary>
     private static readonly string WslcDisks =
-        $$"""try { $s=[IO.Path]::Combine([string]$env:LOCALAPPDATA,'wslc\sessions'); $n=0; if((V $s).StartsWith('{{NotLocalMark}}')){ throw [IO.IOException]::new('{{NotLocalMark}}') }; if([IO.Directory]::Exists($s)){ foreach($p in [IO.Directory]::GetDirectories($s)){ foreach($f in [IO.Directory]::GetFiles($p,'storage.vhdx')){ $o.Add('{{WslcDiskTag}}'+(V $f)+'|'+[IO.Path]::GetFileName($p)); $n++ } } }; $o.Add('{{WslcDisksTag}}'+$n) } catch { $o.Add('{{WslcDisksErrorTag}}'+$_.Exception.GetType().Name) }""";
+        $$"""try { $s=[IO.Path]::Combine([string]$env:LOCALAPPDATA,'wslc\sessions'); $n=0; if((V $s).StartsWith('{{NotLocalMark}}')){ throw [IO.IOException]::new('{{NotLocalMark}}') }; $d=@(); try { $d=@([IO.Directory]::GetDirectories($s)) } catch [IO.DirectoryNotFoundException] { }; foreach($p in $d){ foreach($f in [IO.Directory]::GetFiles($p,'storage.vhdx')){ $o.Add('{{WslcDiskTag}}'+(V $f)+'|'+[IO.Path]::GetFileName($p)); $n++ } }; $o.Add('{{WslcDisksTag}}'+$n) } catch { $o.Add('{{WslcDisksErrorTag}}'+$_.Exception.GetType().Name) }""";
 
     /// <summary>The virtual machines of WSL containers that run now, and the memory they hold: <c>count|bytes</c>.</summary>
     private static readonly string WslcVms =
-        $$"""try { $w=@(Get-Process | Where-Object { $_.ProcessName -like 'vmmemwslc*' }); $b=[long]0; foreach($q in $w){ $b+=$q.WorkingSet64 }; $o.Add('{{WslcVmsTag}}'+$w.Count+'|'+$b) } catch { $o.Add('{{WslcVmsErrorTag}}'+$_.Exception.GetType().Name) }""";
+        $$"""try { $w=@(Get-Process | Where-Object { $_.ProcessName -like 'vmmemwslc*' }); $b=[long]0; foreach($q in $w){ if($null -eq $q.WorkingSet64){ throw [InvalidOperationException]::new() }; $b+=$q.WorkingSet64 }; $o.Add('{{WslcVmsTag}}'+$w.Count+'|'+$b) } catch { $o.Add('{{WslcVmsErrorTag}}'+$_.Exception.GetType().Name) }""";
 
     /// <summary>Each lettered volume: letter, disk number (<c>Get-Partition</c>; empty when it has none), filesystem, size, free,
     /// label LAST.</summary>
