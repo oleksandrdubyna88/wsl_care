@@ -128,7 +128,7 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
 
     private static FolderSize Sized(FolderTarget target, TreeMeasure measure) => measure switch
     {
-        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty) 
+        TreeMeasure.Measured m => new FolderSize(target.Id, target.Path, m.Bytes, m.Files, m.Complete, string.Empty)
         {
             BuildBytes = target.WithBuildOutput ? m.Tallied : null,
             WithoutWorktrees = target.Except.Length > 0 ? true : null,
