@@ -19,6 +19,8 @@ namespace WslCare.Core.Tests.Files;
 public sealed partial class ArchiveFilesTests
 {
     private const string MyAccount = "S-1-5-21-1000-2000-3000-1001";
+    private const string OwnHome = "/home/me";
+    private const string Neighbour = OwnHome + "-too/.claude";
     private const string AdministratorsGroup = "S-1-5-32-544";
 
     /// <summary>Finding 3: the folder holding a quarantined file is renamed away and a link to another folder put at its name AFTER
@@ -88,12 +90,14 @@ public sealed partial class ArchiveFilesTests
     /// other check stays.</summary>
     [Fact]
     [Critical]
-    public void An_administrator_archives_what_its_elevated_agent_made_and_still_nothing_of_another_account()
+    public void The_administrators_group_may_own_a_session_in_an_administrators_own_profile_and_nothing_else_is_relaxed()
     {
-        var elevated = new ArchiveSourceRules.WindowsSource(true, 0x20, 1, AdministratorsGroup);
+        var elevated = new ArchiveSourceRules.WindowsSource(true, 0x20, 1, AdministratorsGroup) { InOwnProfile = true };
         var me = new ArchiveSourceRules.WindowsAccount(MyAccount, true);
 
         ArchiveSourceRules.WindowsProblem("s.jsonl", elevated, me).Should().BeEmpty();
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { InOwnProfile = false }, me).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated, me with { IsAdministrator = false }).Should().Contain("not owned by this account");
         ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Owner = "S-1-5-21-1000-2000-3000-1002" }, me).Should().Contain("not owned by this account");
         ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Owner = "S-1-5-18" }, me).Should().Contain("not owned by this account");
         ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Links = 2 }, me).Should().Contain("2 links");
@@ -115,7 +119,7 @@ public sealed partial class ArchiveFilesTests
     public void On_windows_a_file_of_the_administrators_group_is_opened_in_the_own_profile_only()
     {
         var session = Write($"{Layout}/projects/p/elevated.jsonl", "mine");
-        var outside = Write("/home/me2/.claude/elevated.jsonl", "in the profile of a name that begins like mine");
+        var outside = Write($"{Neighbour}/elevated.jsonl", "in the profile of a name that begins like mine");
         Assert.SkipUnless(OperatingSystem.IsWindows() && GiveToAdministrators(session) && GiveToAdministrators(outside), "only an elevated Windows process may make the Administrators group an owner");
 
         using (var opened = Files.OpenSource(On(Layout), session).Should().BeOfType<SourceOpen.Opened>().Subject.Stream)
@@ -123,7 +127,7 @@ public sealed partial class ArchiveFilesTests
             opened.Length.Should().Be(4);
         }
 
-        Files.OpenSource(On("/home/me2/.claude"), outside).Should().BeOfType<SourceOpen.Refused>().Which.Why.Should().Contain("not owned by this account");
+        Files.OpenSource(On(Neighbour), outside).Should().BeOfType<SourceOpen.Refused>().Which.Why.Should().Contain("not owned by this account");
     }
 
     [SupportedOSPlatform("windows")]

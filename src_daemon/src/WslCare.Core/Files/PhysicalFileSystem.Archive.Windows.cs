@@ -46,7 +46,9 @@ public sealed partial class PhysicalFileSystem
     private SourceOpen JudgedSourceWindows(FileStream stream, Located at)
     {
         var info = BeneathWrites.Describe(stream.SafeFileHandle);
-        var problem = ArchiveSourceRules.WindowsProblem(at.Name, new ArchiveSourceRules.WindowsSource(info.Known, info.Attributes, info.Links, OwnerOf(stream)), ThisAccount(at)) is { Length: > 0 } bad
+        var owner = OwnerOf(stream);
+        var source = new ArchiveSourceRules.WindowsSource(info.Known, info.Attributes, info.Links, owner) { InOwnProfile = owner == ArchiveSourceRules.Administrators && IsInHome(at) };
+        var problem = ArchiveSourceRules.WindowsProblem(at.Name, source, Me.Value) is { Length: > 0 } bad
             ? bad
             : NotInPlace(stream.SafeFileHandle, at);
         if (problem.Length > 0)
@@ -74,12 +76,13 @@ public sealed partial class PhysicalFileSystem
         }
     }
 
+    /// <summary>The account of this process, read once: its token does not change.</summary>
     [SupportedOSPlatform("windows")]
-    private ArchiveSourceRules.WindowsAccount ThisAccount(Located at)
+    private static readonly Lazy<ArchiveSourceRules.WindowsAccount> Me = new(static () =>
     {
         using var identity = WindowsIdentity.GetCurrent();
-        return new(identity.User?.Value ?? string.Empty, IsInHome(at) && ArchiveSourceRules.IsAdministrator(identity.Claims));
-    }
+        return new(identity.User?.Value ?? string.Empty, ArchiveSourceRules.IsAdministrator(identity.Claims));
+    });
 
     /// <summary>A profile that is not known or cannot be resolved holds nothing.</summary>
     private bool IsInHome(Located at) => _home.Length > 0 && Real(_home) is RealPathResult.Resolved home && Below(home.Path, at.RealPath).Problem.Length == 0;

@@ -10,11 +10,10 @@ namespace WslCare.Core.Files;
 internal static class ArchiveSourceRules
 {
     /// <summary>BUILTIN\Administrators: Windows makes it the owner of what an elevated program creates.</summary>
-    private const string Administrators = "S-1-5-32-544";
+    internal const string Administrators = "S-1-5-32-544";
 
-    /// <summary>The Windows account that archives. <paramref name="OwnsAsAdministrator"/>: it is an administrator, and the file is in its own profile,
-    /// so a file of the Administrators group there is one that its own elevated agent made (#220).</summary>
-    internal readonly record struct WindowsAccount(string Sid, bool OwnsAsAdministrator);
+    /// <summary>The Windows account that archives.</summary>
+    internal readonly record struct WindowsAccount(string Sid, bool IsAdministrator);
 
     /// <summary>Whether the token names the Administrators group. The archive runs without administrator rights, and then UAC keeps the group in the
     /// token for denials only, which is still a membership.</summary>
@@ -22,7 +21,12 @@ internal static class ArchiveSourceRules
         token.Any(c => c.Value == Administrators && c.Type is (ClaimTypes.GroupSid or ClaimTypes.DenyOnlySid));
 
     /// <summary>What <c>GetFileInformationByHandle</c> and the file's security descriptor said about an open Windows file.</summary>
-    internal readonly record struct WindowsSource(bool Ok, uint Attributes, uint Links, string Owner);
+    internal readonly record struct WindowsSource(bool Ok, uint Attributes, uint Links, string Owner)
+    {
+        /// <summary>The file is below the profile of the account that archives. Only then may the Administrators group own it: an administrator's
+        /// elevated agent leaves its sessions so (#220).</summary>
+        public bool InOwnProfile { get; init; }
+    }
 
     /// <summary>Empty when the Linux file is copyable; why not otherwise.</summary>
     public static string LinuxProblem(string name, BeneathWrites.LinuxStatus status, uint me) =>
@@ -40,7 +44,7 @@ internal static class ArchiveSourceRules
     public static string WindowsProblem(string name, WindowsSource source, WindowsAccount me) =>
         !source.Ok ? $"{name}: its information could not be read"
         : WindowsShapeProblem(name, source) is { Length: > 0 } shape ? shape
-        : OwnerProblem(name, source.Owner, me);
+        : OwnerProblem(name, source, me);
 
     private static string LinuxShapeProblem(string name, BeneathWrites.LinuxStatus status, uint me) =>
         !status.IsRegular ? $"{name} is not a regular file"
@@ -53,9 +57,12 @@ internal static class ArchiveSourceRules
         : source.Links != 1 ? LinksProblem(name, source.Links)
         : string.Empty;
 
-    private static string OwnerProblem(string name, string owner, WindowsAccount me) =>
-        owner.Length > 0 && (owner == me.Sid || (me.OwnsAsAdministrator && owner == Administrators)) ? string.Empty
-        : $"{name} is not owned by this account (its owner: {(owner.Length > 0 ? owner : "unreadable")})";
+    private static string OwnerProblem(string name, WindowsSource source, WindowsAccount me) =>
+        source.Owner.Length > 0 && (source.Owner == me.Sid || IsOfMyElevatedPrograms(source, me)) ? string.Empty
+        : $"{name} is not owned by this account (its owner: {(source.Owner.Length > 0 ? source.Owner : "unreadable")})";
+
+    private static bool IsOfMyElevatedPrograms(WindowsSource source, WindowsAccount me) =>
+        source.Owner == Administrators && source.InOwnProfile && me.IsAdministrator;
 
     private static string LinksProblem(string name, uint links) => $"{name} has {links} links (a hard link shares its bytes with another name)";
 }
