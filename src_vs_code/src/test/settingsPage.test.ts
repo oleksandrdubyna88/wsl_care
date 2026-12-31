@@ -150,6 +150,9 @@ critical('a server\'s automatic updates are only shown, an older daemon has no s
   assert.deepEqual([partly.writes, partly.view().parts[0]?.rows.map(({ key }) => key)], [[], ['update.minAgeHours', 'update.check']]);
   const blind = await World.open((world) => { world.values.set('update.check', false); });
   assert.match(blind.row('update.auto').warning, /update\.check is off/);
+  blind.values.set('update.check', true);
+  await blind.controller.receive({ type: 'refresh' });
+  assert.equal(blind.row('update.auto').warning, '');
 });
 
 critical('a cleanup that is on and that the timer of this machine leaves out says so, with the reason', async () => {
