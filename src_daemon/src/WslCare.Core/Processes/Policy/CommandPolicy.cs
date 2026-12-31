@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 namespace WslCare.Core.Processes.Policy;
 
 /// <summary>
@@ -101,9 +102,9 @@ public sealed class CommandPolicy
     private static CommandVerdict NoTemplate(IReadOnlyList<string> argv) =>
         CommandVerdict.Refuse($"refused: no declared command template matches {Shown(argv)} (deny by default)");
 
-    /// <summary>The argv for a refusal line: control characters replaced, long arguments cut — a refusal is ONE line.</summary>
+    /// <summary>The argv for a refusal line: redacted by the one rule, long arguments cut after it — a refusal is ONE line.</summary>
     private static string Shown(IReadOnlyList<string> argv) =>
-        string.Join(' ', argv.Select(a => new string([.. (a.Length > 120 ? a[..120] + "..." : a).Select(c => char.IsControl(c) ? '?' : c)])));
+        string.Join(' ', CommandLineRedaction.Redact(argv, RedactionLimits.Current).Select(a => a.Length > 120 ? a[..120] + "..." : a));
 
     private static readonly Lazy<CommandPolicy> ProductPolicy = new(() => new CommandPolicy(CommandCatalogue.Product, SelfBinary.Product));
 }

@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using System.Globalization;
 
 using WslCare.Core.Actions.UserCaches;
@@ -216,5 +217,5 @@ public sealed class PackageCacheClean : ICleanupAction
     private static RowNote Note(RowFigures figures, string what) =>
         figures.Notes.FirstOrDefault(n => n.What == what) ?? new RowNote(what, 0, Reading.Of(0L));
 
-    private static string Printable(string text) => new([.. text.Take(60).Select(c => char.IsControl(c) ? '?' : c)]);
+    private static string Printable(string text) => ShownText.Printable(CommandLineRedaction.Cut(text, 60));
 }

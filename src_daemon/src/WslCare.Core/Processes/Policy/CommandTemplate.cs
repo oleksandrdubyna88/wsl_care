@@ -104,6 +104,14 @@ public sealed record CommandTemplate(string Name, CommandScope Scope, string Exe
         return arguments.Count >= fixedParts && FixedPartsAccept(arguments, fixedParts) && TailAccepts(arguments, fixedParts);
     }
 
+    /// <summary>What the argument at <paramref name="place"/> (counted without the executable) may be; <c>null</c> for a fixed word.</summary>
+    public SlotKind? KindAt(int place) => Parts[Math.Min(place, Parts.Count - 1)] switch
+    {
+        ArgPart.Slot slot => slot.Kind,
+        ArgPart.Repeat repeat => repeat.Kind,
+        _ => null,
+    };
+
     /// <summary>The parts before a trailing <see cref="ArgPart.Repeat"/> (all of them when there is none).</summary>
     private int FixedPartCount => Parts.Count - (EndsWithRepeat ? 1 : 0);
 

@@ -156,7 +156,7 @@ public sealed class ProcessCollector(IFileSystem files, LinuxHostPaths paths, Ti
     private static ProcessEntry Entry(Raw raw, IReadOnlyDictionary<int, string> users, IReadOnlyDictionary<int, IReadOnlyList<string>> argvByPid, Clocks clocks)
     {
         // E15.S7: the argv is judged ONCE; the shown line and the view's program and safe arguments both come from that judgement.
-        var limits = CommandLineText.Limits();
+        var limits = RedactionLimits.Current;
         var redacted = CommandLineRedaction.Redact(raw.Argv, limits);
         var view = ShownArguments.Of(raw.Status.Name, raw.Argv, redacted, limits, Tuning.Current.Int(ConfigKeys.Processes.ShownSafeArgs));
         return new(

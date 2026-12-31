@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Config;
 using System.Globalization;
 
@@ -121,7 +122,7 @@ public sealed class DockerCli(ICommandRunner runner)
     /// <summary>The first non-empty line of what Docker printed, cut — a reason is a sentence, not a log.</summary>
     internal static string Quote(string stderr)
     {
-        var line = stderr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? string.Empty;
+        var line = FreeText.Shown(stderr.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? string.Empty);
         return line.Length <= ReasonQuoteChars ? line : line[..ReasonQuoteChars] + "...";
     }
 

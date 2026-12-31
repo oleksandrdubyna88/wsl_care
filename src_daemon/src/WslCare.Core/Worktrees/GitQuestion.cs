@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using System.Globalization;
 
 using WslCare.Core.Config;
@@ -136,7 +137,7 @@ public static class GitReasons
     public static string FirstLine(string stderr, int maxChars)
     {
         var line = stderr.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
-        var clean = new string([.. line.Select(c => char.IsControl(c) ? '?' : c)]);
+        var clean = FreeText.Shown(line);
         return clean.Length > maxChars ? clean[..maxChars] : clean;
     }
 
