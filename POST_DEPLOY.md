@@ -7,7 +7,21 @@ and 10 (item 6 reads the extension's version from the Marketplace and the newest
 from the repository root INSIDE WSL `Ubuntu` (`node .github/scripts/post-deploy-check.mjs --target 0.1.0
 --timeout 180000`): the commands are POSIX sh, and `wsl.exe` reaches the distro through interop.
 VSCE_PAT expires: none — OIDC (Trusted Publishing, no stored credential; docs/repo-settings.md, step 9).
-Last verified: 2026-10-21 · the owner's installation (WSL Ubuntu) · daemon 0.6.0
+Last verified: 2026-12-31 · the owner's installation (WSL Ubuntu) · daemon 0.8.0
+— the release, then items 1, 2, 5, 7, 8 and 11, against the `daemon-v0.8.0` install of 2026-12-31, from the tag's `install.sh`
+(items 4 and 10 were not re-run for this release; items 3, 6 and 12 follow the extension 0.9.0 install).
+- **The release:** #266 merged as `48e22d24`; `release.yml` run `52987943048` succeeded and the release is published, not a draft.
+- **Item 8, the assets:** `verify-release-assets.sh 0.8.0` passed; `sha256sum -c` passed ×3; `gh attestation verify` passed ×3 with the
+  identity `release.yml@refs/tags/daemon-v0.8.0` and `--deny-self-hosted-runners`.
+- **Items 1, 2, 7:** the timer, the events follower and the watch timer active; `--version`
+  `0.8.0+48e22d24780bc9daf31a771e677314d69c602a01`; `KillMode=control-group`, `MemoryMax=1073741824`, `TimeoutStopUSec=1min 30s`,
+  `CollectMode=inactive-or-failed`; 0 failed units.
+- **Item 5:** `doctor` said `healthy`. It was run as the login user, not as root, so it could not test that root can write the state
+  directory; the full run `20261231T180450Z-587514` that the installation recorded there shows it. `eventsFollower` reads `notChecked`:
+  this distribution has no docker command.
+- **Item 11:** no oom-kill, memory.max or snap-confine line in two days, read as the login user.
+
+Earlier record — daemon 0.6.0 (2026-10-21):
 — the release, then items 1, 2, 5, 7, 8 and 11, against the attested `daemon-v0.6.0` install of 2026-10-21, 20:30–20:31:39Z, from the
 tag's `install.sh` (the owner's go of 2026-10-22 for 0.6.0; items 4 and 10 were not re-run for this release).
 - **The release:** #163 merged as `6788364d`; the release-please run `39668375363` cut `daemon-v0.6.0` and the draft; `release.yml`
