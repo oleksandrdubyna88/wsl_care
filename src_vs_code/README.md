@@ -2,8 +2,8 @@
 
 **Preview.** A view of what the `wsl-care` daemon measures inside WSL: memory, swap, disk, containers, the biggest holders
 and what each cleanup would free — in the status bar and in a side panel — and the daemon's cleanups, each run only after
-you confirm it. **Windows with WSL only**; the daemon is installed separately, inside the distribution (the panel's
-**Install daemon** types the command for you).
+you confirm it. **Windows with WSL only**; the daemon is installed inside the distribution, by the page
+**Machines**.
 
 ## What you see
 
@@ -109,18 +109,18 @@ Two opt-in scheduled tasks run the bundled Windows daemon for you, in a Task Sch
 
 ## Install the daemon
 
-The extension shows what the daemon reports; the daemon itself is installed in the distribution by its release's
-`install.sh`. When the panel says *daemon not installed*, **Install daemon** (also *AI OS Care: Install daemon…* in the
-command palette) shows the exact command and what the distribution needs, then opens a terminal in that distribution
-with the command **typed but not run** — you read it and press Enter:
+The button with the cloud at the top of the panel opens the page **Machines**. It lists this WSL, your servers and the other `Host`
+names of your SSH configuration, and shows for each: which daemon it has, whether the daemon works, and whether it updates itself.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/refs/tags/daemon-v0.8.0/install.sh | sudo sh -s -- --version 0.8.0 --distro-name "$WSL_DISTRO_NAME"
-```
+**Install** or **Update** asks one question and then opens a terminal for each machine that you chose. In WSL no password is asked.
+On a server, `ssh` and `sudo` may ask for one in the terminal; the extension never sees it. The terminal downloads the installer of a
+fixed release, compares it with the hash that the extension carries, and runs it. The installer checks who built the release. The
+settings of the machine and its dry run stay as they are. A server that was new is added to `wslCare.sshHosts`.
 
-The distribution needs systemd, Ubuntu 24.04 or newer (glibc 2.39), `gh` 2.56.0 or newer from GitHub's apt repository
-(the installer verifies the release's build-provenance attestation with it; no `gh` login is needed) and `sudo`. The
-installer checks each of these and stops before it changes anything when one is missing.
+A machine that is only in your SSH configuration is not contacted before you press **Install** there. A daemon from 0.9.0 on looks for new
+releases itself and installs them one day after they came out, unless you turned that off.
+
+The machine needs systemd and Ubuntu 24.04 or newer. The installer checks that and stops before it changes anything.
 
 ## Servers
 

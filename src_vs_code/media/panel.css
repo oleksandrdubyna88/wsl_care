@@ -358,3 +358,30 @@ input[data-control][type="number"] {
 input[data-control][type="text"] {
   width: min(80%, 32em);
 }
+
+/* The Machines page (media/machinesPage.js). */
+table[data-machine-list] td,
+table[data-machine-list] th {
+  vertical-align: top;
+  text-align: left;
+  padding: 6px 12px 6px 0;
+  overflow-wrap: anywhere;
+}
+
+td[data-actions] button,
+main#machines-page div[data-part="tools"] button {
+  margin: 0 4px 4px 0;
+}
+
+td[data-choice] button {
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+
+td[data-works][data-level="warn"] {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+td[data-works][data-level="unknown"] {
+  color: var(--vscode-descriptionForeground);
+}

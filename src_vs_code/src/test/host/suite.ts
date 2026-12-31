@@ -4,7 +4,6 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 
 import { BUNDLED_DAEMON } from '../../client/handshake';
-import { INSTALL_COMMAND } from '../../install/installCommand';
 import { FIELD_MAP } from '../../panel/fieldMap';
 import { CLOSED_REASON } from '../../process/runner';
 import type { WslCareTestApi } from '../../testApi';
@@ -74,11 +73,11 @@ const STAMPED: Scenario = {
   run: async (api) => assert.equal(api.buildVersion(), MANIFEST.version),
 };
 
-/** Runs the Install daemon command and waits until the recorder saw `settled` hold. */
-async function install(api: WslCareTestApi, answer: boolean, settled: () => boolean): Promise<void> {
+/** Opens the Machines page and presses *Install* or *Update* of this WSL. */
+async function install(api: WslCareTestApi, answer: boolean): Promise<void> {
   api.install().answer = answer;
   await vscode.commands.executeCommand('wslCare.installDaemon');
-  await until('Install daemon finished', settled);
+  await api.machinesPage().controller.receive({ type: 'install', key: 'wsl' });
 }
 
 const WINDOWS_FAKE: readonly Scenario[] = [
@@ -88,26 +87,19 @@ const WINDOWS_FAKE: readonly Scenario[] = [
   },
   STAMPED,
   {
-    name: 'Install daemon, declined: the modal is shown with the pinned command, and no terminal is opened',
+    name: 'the Machines page opens, checks this WSL, and installs in ONE root terminal of it only after a yes',
     run: async (api) => {
       scenario(RUNNING);
-      const before = api.install().prompts.length;
-      await install(api, false, () => api.install().prompts.length > before);
-      assert.ok(api.install().prompts.at(-1)?.detail.includes(INSTALL_COMMAND));
+      await api.refreshPanel();
+      await install(api, false);
+      assert.equal(api.install().prompts.length, 1, JSON.stringify(api.machinesPage().controller.view()));
       assert.equal(api.install().terminals.length, 0);
-    },
-  },
-  {
-    name: 'Install daemon, confirmed: ONE terminal wsl.exe -d Ubuntu, the pinned command TYPED (no newline), never executed',
-    run: async (api) => {
-      await install(api, true, () => api.install().terminals.length > 0);
-      const terminal = api.install().terminals.at(-1);
+      await install(api, true);
+      const [terminal] = api.install().terminals;
       assert.ok(terminal !== undefined);
-      assert.match(terminal.spec.shellPath, /^[A-Za-z]:\\.*\\System32\\wsl\.exe$/i);
-      assert.deepEqual(terminal.spec.shellArgs, ['-d', 'Ubuntu', '--cd', '~']);
-      assert.equal(terminal.shown, true);
-      assert.deepEqual(terminal.typed, [{ text: INSTALL_COMMAND, addNewLine: false }]);
-      assert.deepEqual(daemonCalls(api).filter((c) => c.includes('install')), [], 'nothing of it reached the runner');
+      assert.match(terminal.shellPath, /^[A-Za-z]:\\.*\\System32\\wsl\.exe$/i);
+      assert.deepEqual(terminal.shellArgs.slice(0, 4), ['-d', 'Ubuntu', '-u', 'root']);
+      assert.deepEqual(daemonCalls(api).filter((c) => c.includes('update')), [], 'nothing of it reached the runner');
     },
   },
   {
@@ -355,14 +347,6 @@ const WINDOWS_FAKE: readonly Scenario[] = [
 const WINDOWS_CLOSED: readonly Scenario[] = [
   STAMPED,
   {
-    name: 'Install daemon with nothing to ask: the list question fails at the closed runner, it is reported, no modal, no terminal',
-    run: async (api) => {
-      await install(api, true, () => api.install().reports.length > 0);
-      assert.equal(api.install().prompts.length, 0);
-      assert.equal(api.install().terminals.length, 0);
-    },
-  },
-  {
     name: 'Test mode without the fake starts nothing: every request ends at the closed runner, the fake never ran',
     run: async (api) => {
       assert.equal(api.runnerKind(), 'closed');
@@ -379,10 +363,10 @@ const WINDOWS_CLOSED: readonly Scenario[] = [
 const ELSEWHERE: readonly Scenario[] = [
   STAMPED,
   {
-    name: 'off Windows, Install daemon says so and opens nothing',
+    name: 'off Windows, the Machines page says so and opens no terminal',
     run: async (api) => {
-      await install(api, true, () => api.install().reports.length > 0);
-      assert.match(api.install().reports.at(-1) ?? '', /Windows/);
+      await install(api, true);
+      assert.match(api.machinesPage().controller.view().rows[0]?.works ?? '', /Windows/);
       assert.equal(api.install().terminals.length, 0);
     },
   },

@@ -2,5 +2,6 @@
   "minDaemonForRender": "0.1.0",
   "minDaemonForActions": "0.1.0",
   "installDaemon": "0.8.0",
+  "installerSha256": "d4dd9b2404c045ab0e7937d78fd2153c2a4af9d43ba4b24cd410b7afb70bc8d3",
   "bundledDaemon": "0.8.0"
 }

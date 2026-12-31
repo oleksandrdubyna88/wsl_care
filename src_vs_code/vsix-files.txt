@@ -9,6 +9,7 @@ media/archive.js
 media/icon.png
 media/logs.js
 media/machines.js
+media/machinesPage.js
 media/panel.css
 media/panel.js
 media/settings.js

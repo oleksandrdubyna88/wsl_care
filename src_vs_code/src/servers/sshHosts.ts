@@ -16,7 +16,7 @@ function isAlias(value: unknown): value is SshAlias {
   return typeof value === 'string' && ALIAS.test(value);
 }
 
-/** The usable aliases of the setting, each one time, at most {@link MAX_HOSTS}; anything else in it is left out. */
-export function sshHostsOf(setting: unknown): readonly SshAlias[] {
-  return Array.isArray(setting) ? [...new Set(setting.filter(isAlias))].slice(0, MAX_HOSTS) : [];
+/** The usable aliases of a list, each one time, at most `most`; anything else in it is left out. */
+export function sshHostsOf(setting: unknown, most = MAX_HOSTS): readonly SshAlias[] {
+  return Array.isArray(setting) ? [...new Set(setting.filter(isAlias))].slice(0, most) : [];
 }

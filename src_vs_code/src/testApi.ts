@@ -6,6 +6,7 @@ import type { CleanRecorder } from './cleanup/cleanRecorder';
 import type { GpuHost } from './gpu/gpuHost';
 import type { GpuRecorder } from './gpu/gpuUi';
 import type { InstallRecorder } from './install/installUi';
+import type { MachinesPanel } from './machinesPage/machinesPanel';
 import type { TasksHost } from './windowsTasks/tasksHost';
 import type { TasksRecorder } from './windowsTasks/tasksRecorder';
 import type { WindowsTimeGuardHost } from './windowsTime/guardHost';
@@ -43,7 +44,9 @@ export interface WslCareTestApi {
   startWsl(): Promise<void>;
   settled(): Promise<void>;
   lastRendered(): number | undefined;
-  /** *Install daemon*'s recorded modal prompts, terminals and reports — and the answer the recorded modal gives. */
+  /** The Machines page. */
+  machinesPage(): MachinesPanel;
+  /** The recorded questions and terminals of an installation — and the answer the recorded question gives. */
   install(): InstallRecorder;
   /** *Start Windows Time*'s recorded modal prompts, requests and reports — and the answers they give (no PowerShell runs). */
   windowsTime(): WindowsTimeRecorder;

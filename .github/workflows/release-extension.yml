@@ -107,6 +107,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash .github/scripts/release-extension-guard.sh "$GITHUB_REF_NAME" origin/main
 
+      - name: The installer's hash that the extension carries is the one of the daemon release it names
+        run: bash .github/scripts/verify-installer-pin.sh
+
   build:
     name: release · extension · build
     needs: guard

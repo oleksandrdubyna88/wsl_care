@@ -88,25 +88,27 @@ function bodyOrReason(code: number, stdout: Buffer, stderr: Buffer, read: Machin
   return 'kind' in checked ? safeText(failureText(checked).sentence, REASON_CHARS) : checked.body;
 }
 
-function previewOrReason(result: ProcessResult): BodyAnswer | string {
+const SLOW_SETTINGS = { preview: 'wslCare.timeouts.previewSeconds', doctor: 'wslCare.timeouts.doctorSeconds' } as const;
+
+function slowOrReason(result: ProcessResult, verb: BodyAnswer['verb']): BodyAnswer | string {
   if (result.kind !== 'exited') {
-    return endingReason(result, 'wslCare.timeouts.previewSeconds');
+    return endingReason(result, SLOW_SETTINGS[verb]);
   }
   if (result.code !== 0) {
     return exitReason(result.code, result.stderr);
   }
-  const parsed = parseAnswer('preview', result.stdout.toString('utf8'));
+  const parsed = parseAnswer(verb, result.stdout.toString('utf8'));
 
   return 'kind' in parsed ? safeText(failureText(parsed).sentence, REASON_CHARS) : (parsed as BodyAnswer);
 }
 
-/** The preview of a server, in the shape of this WSL's. */
-export function serverPreviewOf(result: ProcessResult, server: string): VerbOutcome {
-  const answer = previewOrReason(result);
+/** The preview or the doctor of a server, in the shape of this WSL's. */
+export function serverBodyOf(result: ProcessResult, server: string, verb: BodyAnswer['verb']): VerbOutcome {
+  const answer = slowOrReason(result, verb);
 
   return typeof answer === 'string'
-    ? { kind: 'serverFailed', verb: 'preview', server, reason: answer }
-    : { kind: 'answered', verb: 'preview', distro: server, answer, daemonVersion: ownVersion(answer) ?? NO_VERSION };
+    ? { kind: 'serverFailed', verb, server, reason: answer }
+    : { kind: 'answered', verb, distro: server, answer, daemonVersion: ownVersion(answer) ?? NO_VERSION };
 }
 
 /** One read of a server's run history. A server that did not answer is a failure with its reason, never an empty history. */

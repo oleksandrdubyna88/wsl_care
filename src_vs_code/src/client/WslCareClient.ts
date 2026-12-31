@@ -29,8 +29,8 @@ import { PREVIEW_CONTAINER_ASSUMPTION, RUN_READ_CALLS, runReadTail, VERBS, type 
  * - since E6.S3, the two run reads with the same prefix: `runs show <runId> --json` and `runs --from <instant> --to
  *   <instant> --json` (`read`, `RUN_READ_NAMES`) — values checked before any spawn, never `-u`.
  *
- * <p>It also builds the one other `wsl.exe` argv the extension has: `-d <distro> --cd ~` for the terminal *Install daemon*
- * opens (`terminalTarget`, E5.S3) — built here so this stays the only module that spells a `wsl.exe` argument; the
+ * <p>It also builds the one other `wsl.exe` argv the extension has: the terminal that installs or updates the daemon
+ * (`terminalTarget`) — built here so this stays the only module that spells a `wsl.exe` argument; the
  * client never starts that terminal itself.</p>
  *
  * <p><b>Which distribution (E18.W1a).</b> Every public road — `run`, `read`, `terminalTarget`, `rootTarget` — takes a
@@ -198,13 +198,13 @@ export class WslCareClient {
    * `wsl1`: no terminal) and answers whether it runs, so the modal can say "<distro> is stopped and will be started" — the user's
    * explicit act, as *Start … and check* is.
    */
-  async terminalTarget(target: DistroTarget): Promise<TerminalTarget | Failure> {
+  async terminalTarget(target: DistroTarget, command: TerminalCommand): Promise<TerminalTarget | Failure> {
     const wsl = this.launcher();
     if (!wsl.ok) {
       return wsl.failure;
     }
 
-    return target.kind === 'picked' ? this.pickedTerminal(wsl.value, target.distro) : this.defaultTerminal(wsl.value);
+    return target.kind === 'picked' ? this.pickedTerminal(wsl.value, target.distro, command) : this.defaultTerminal(wsl.value, command);
   }
 
   /**
@@ -362,16 +362,16 @@ export class WslCareClient {
     return listed.ok ? versionJudged(picked, rows.find((row) => row.name === picked)?.version) : listed;
   }
 
-  private async defaultTerminal(wsl: string): Promise<TerminalTarget | Failure> {
+  private async defaultTerminal(wsl: string, command: TerminalCommand): Promise<TerminalTarget | Failure> {
     const distro = await this.listedDistro(wsl, distroSettingText(this.options.distroSetting()));
 
-    return distro.ok ? terminalOf(wsl, distro.value) : distro.failure;
+    return distro.ok ? terminalOf(wsl, distro.value, command) : distro.failure;
   }
 
-  private async pickedTerminal(wsl: string, picked: DistroName): Promise<TerminalTarget | Failure> {
+  private async pickedTerminal(wsl: string, picked: DistroName, command: TerminalCommand): Promise<TerminalTarget | Failure> {
     const distro = await this.pickedListed(wsl, picked);
 
-    return distro.ok ? { ...terminalOf(wsl, distro.value), running: (await this.runningNames(wsl))?.includes(distro.value) } : distro.failure;
+    return distro.ok ? { ...terminalOf(wsl, distro.value, command), running: (await this.runningNames(wsl))?.includes(distro.value) } : distro.failure;
   }
 
   private launcher(): Step<string> {
@@ -562,9 +562,14 @@ function versionJudged(distro: string, version: 1 | 2 | undefined): Step<string>
   return fail(version === 1 ? { kind: 'wsl1', distro } : { kind: 'versionUnknown', distro });
 }
 
-/** The terminal *Install daemon* opens in `distro`: the person's own login shell in their home folder. */
-function terminalOf(wsl: string, distro: string): TerminalTarget {
-  return { kind: 'terminal', shellPath: wsl, shellArgs: ['-d', distro, '--cd', '~'], distro };
+/** What a terminal runs: a script of `install/installCommand.ts`, and as which user. */
+export interface TerminalCommand {
+  readonly asUser: readonly string[];
+  readonly script: string;
+}
+
+function terminalOf(wsl: string, distro: string, { asUser, script }: TerminalCommand): TerminalTarget {
+  return { kind: 'terminal', shellPath: wsl, shellArgs: ['-d', distro, ...asUser, '--cd', '/', '--exec', '/bin/sh', '-c', script], distro };
 }
 
 /** A copy of `entries` with `key` set — the maps are replaced, never edited (the repository's immutability rule). */

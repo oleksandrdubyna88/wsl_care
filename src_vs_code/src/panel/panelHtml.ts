@@ -19,7 +19,7 @@ export interface ShellParts {
   readonly page: Page;
 }
 
-export type Page = 'side' | 'logs' | 'archive' | 'settings';
+export type Page = 'side' | 'logs' | 'archive' | 'settings' | 'machines';
 
 /** Each page's title, the elements that its scripts fill, and the scripts, in this order. */
 const PAGES: { readonly [P in Page]: { readonly title: string; readonly body: readonly string[]; readonly scripts: readonly string[] } } = {
@@ -27,6 +27,7 @@ const PAGES: { readonly [P in Page]: { readonly title: string; readonly body: re
   logs: { title: 'AI OS Care — Logs', body: ['<nav id="machines"></nav>', '<main id="panel"></main>', '<main id="logs"></main>'], scripts: ['machines.js', 'panel.js', 'logs.js'] },
   archive: { title: 'AI OS Care — Archive', body: ['<main id="archive"></main>'], scripts: ['archive.js'] },
   settings: { title: 'AI OS Care — Settings', body: ['<main id="settings"></main>'], scripts: ['settings.js'] },
+  machines: { title: 'AI OS Care — Machines', body: ['<main id="machines-page"></main>'], scripts: ['machinesPage.js'] },
 };
 
 const NONCE = /^[0-9a-f]{32}$/;

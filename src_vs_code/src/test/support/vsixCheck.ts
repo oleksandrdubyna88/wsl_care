@@ -316,10 +316,10 @@ export interface MinDaemonInputs {
 }
 
 /**
- * The four pins `min-daemon.json` holds: the daemon this build renders, the one it acts with (E6.S2, §15j M5), the release
- * *Install daemon* types (#37) and the release whose Windows build the `.vsix` carries (E7.S5a).
+ * The pins `min-daemon.json` holds: the daemon this build renders, the one it acts with (E6.S2, §15j M5), the release
+ * an installation takes, with the hash of its installer, and the release whose Windows build the `.vsix` carries (E7.S5a).
  */
-export type MinDaemonKey = 'minDaemonForRender' | 'minDaemonForActions' | 'installDaemon' | 'bundledDaemon';
+export type MinDaemonKey = 'minDaemonForRender' | 'minDaemonForActions' | 'installDaemon' | 'installerSha256' | 'bundledDaemon';
 
 function minDaemonOf(json: unknown, key: MinDaemonKey): string | undefined {
   const value = typeof json === 'object' && json !== null && !Array.isArray(json) ? (json as Record<string, unknown>)[key] : undefined;
@@ -328,7 +328,7 @@ function minDaemonOf(json: unknown, key: MinDaemonKey): string | undefined {
 }
 
 /**
- * The four must agree: the compiled constant, what the bundle step emitted, the checked-in artefact the guard read and —
+ * They must agree: the compiled constant, what the bundle step emitted, the checked-in artefact the guard read and —
  * at a release — the minimum the guard verified. One finding per place that disagrees, naming it and what to do.
  */
 export function minDaemonFindings(inputs: MinDaemonInputs, key: MinDaemonKey = 'minDaemonForRender'): string[] {
@@ -339,6 +339,7 @@ export function minDaemonFindings(inputs: MinDaemonInputs, key: MinDaemonKey = '
     minDaemonForRender: `the minimum daemon ${released ?? ''}, but this .vsix renders ${constant}`,
     minDaemonForActions: `the actions minimum ${released ?? ''}, but this .vsix acts with ${constant}`,
     installDaemon: `the daemon to install ${released ?? ''}, but this .vsix installs ${constant}`,
+    installerSha256: `the installer ${released ?? ''}, but this .vsix runs ${constant}`,
     bundledDaemon: `the bundled daemon ${released ?? ''}, but this .vsix carries the Windows build of ${constant}`,
   }[key];
 

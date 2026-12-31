@@ -22,7 +22,6 @@ export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
   'wslCare.openPanel': { where: 'opener' },
   'wslCare.refresh': { where: 'page', action: 'refresh' },
   'wslCare.startWsl': { where: 'page', action: 'startWsl' },
-  'wslCare.installDaemon': { where: 'page', action: 'installDaemon' },
   'wslCare.startWindowsTime': { where: 'page', action: 'startWindowsTime' },
   'wslCare.installWindowsTimeGuard': { where: 'page', action: 'installWindowsTimeGuard' },
   'wslCare.removeWindowsTimeGuard': { where: 'page', action: 'removeWindowsTimeGuard' },
@@ -38,6 +37,8 @@ export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
   'wslCare.enableGpu': { where: 'page', action: 'enableGpu' },
   'wslCare.openArchive': { where: 'page', action: 'openArchive' },
   'wslCare.stopRelays': { where: 'page', action: 'stopRelays' },
+  // Also the panel's *Install daemon* and *Update daemon*.
+  'wslCare.installDaemon': { where: 'title' },
   'wslCare.openSettings': { where: 'title' },
   'wslCare.openLogs': { where: 'title' },
 };

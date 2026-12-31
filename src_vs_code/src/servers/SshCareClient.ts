@@ -1,3 +1,4 @@
+import type { Verb } from '../client/verbs';
 import type { Failure, ReadOutcome, VerbOutcome } from '../client/outcome';
 import { readRefusal } from '../client/runReadChecks';
 import { runReadTail, VERBS, type MachineRead } from '../client/verbs';
@@ -5,7 +6,7 @@ import { DAEMON_PATH } from '../client/WslCareClient';
 import type { ProcessResult, Runner } from '../process/runner';
 import { system32File } from '../wsl/wslExecutable';
 import type { SshAlias } from './sshHosts';
-import { serverHistoryOf, serverPreviewOf, serverReadOf, type ServerRead } from './sshStatus';
+import { serverBodyOf, serverHistoryOf, serverReadOf, type ServerRead } from './sshStatus';
 
 /**
  * Reads one server's `status` and its run history with Windows' own OpenSSH, by its absolute path. Read-only.
@@ -21,13 +22,14 @@ import { serverHistoryOf, serverPreviewOf, serverReadOf, type ServerRead } from 
 /** An empty pipe, closed at once: some builds of Windows' OpenSSH hang after the answer when their input is the NUL device. */
 const NO_INPUT = Buffer.alloc(0);
 
+/** For a call that nobody sees: `ssh` may not ask. */
+const UNSEEN: readonly string[] = ['BatchMode=yes', 'StrictHostKeyChecking=yes'];
+
 const OPTIONS: readonly string[] = [
-  'BatchMode=yes',
   'ConnectTimeout=10',
   // A dead connection ends in half a minute, long before the ceiling of a slow call.
   'ServerAliveInterval=15',
   'ServerAliveCountMax=2',
-  'StrictHostKeyChecking=yes',
   'ClearAllForwardings=yes',
   'ForwardAgent=no',
   'ForwardX11=no',
@@ -37,8 +39,21 @@ const OPTIONS: readonly string[] = [
   'ControlPath=none',
 ];
 
+function flags(options: readonly string[]): readonly string[] {
+  return options.flatMap((option) => ['-o', option]);
+}
+
 export function sshArgs(alias: SshAlias, tail: readonly string[]): readonly string[] {
-  return ['-T', ...OPTIONS.flatMap((option) => ['-o', option]), '--', alias, DAEMON_PATH, ...tail];
+  return ['-T', ...flags([...UNSEEN, ...OPTIONS]), '--', alias, DAEMON_PATH, ...tail];
+}
+
+/** A script in a terminal that the person sees: `ssh` may ask there for a password, or if a new host key is right. */
+export function sshTerminalArgs(alias: SshAlias, script: string): readonly string[] {
+  if (script.includes("'")) {
+    throw new Error('sshTerminalArgs: a single quote would end the script for the shell of the server');
+  }
+
+  return ['-t', ...flags(OPTIONS), '--', alias, `/bin/sh -c '${script}'`];
 }
 
 export interface SshClientOptions {
@@ -46,8 +61,11 @@ export interface SshClientOptions {
   readonly platform: string;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly timeoutMs: () => number;
-  readonly previewTimeoutMs: () => number;
+  readonly slowTimeoutMs: (verb: SlowVerb) => number;
 }
+
+/** The two reads that take long: `preview --all` says what a cleanup would free, `doctor` whether the daemon works. Neither changes anything. */
+export type SlowVerb = Extract<Verb, 'preview' | 'doctor'>;
 
 const NO_SSH = 'Windows OpenSSH (System32\\OpenSSH\\ssh.exe) is needed, and this extension host does not have it';
 
@@ -71,11 +89,10 @@ export class SshCareClient {
     return result === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH, read } : serverHistoryOf(result, alias, read);
   }
 
-  /** What a cleanup would free, as the daemon counts it (`preview --all`); it removes nothing. */
-  async preview(alias: SshAlias): Promise<VerbOutcome> {
-    const result = await this.ask(alias, VERBS.preview, this.options.previewTimeoutMs());
+  async body(alias: SshAlias, verb: SlowVerb): Promise<VerbOutcome> {
+    const result = await this.ask(alias, VERBS[verb], this.options.slowTimeoutMs(verb));
 
-    return result === undefined ? { kind: 'serverFailed', verb: 'preview', server: alias, reason: NO_SSH } : serverPreviewOf(result, alias);
+    return result === undefined ? { kind: 'serverFailed', verb, server: alias, reason: NO_SSH } : serverBodyOf(result, alias, verb);
   }
 
   /** Where an acting call goes: `ssh.exe` and the alias, or why there is none. */
@@ -83,6 +100,13 @@ export class SshCareClient {
     const ssh = this.file();
 
     return ssh === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH } : { ssh, distro: alias };
+  }
+
+  /** A terminal on the server that runs `script`: nothing is started here. */
+  terminal(alias: SshAlias, script: string): { readonly kind: 'terminal'; readonly shellPath: string; readonly shellArgs: readonly string[] } | Failure {
+    const ssh = this.file();
+
+    return ssh === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH } : { kind: 'terminal', shellPath: ssh, shellArgs: sshTerminalArgs(alias, script) };
   }
 
   private file(): string | undefined {
