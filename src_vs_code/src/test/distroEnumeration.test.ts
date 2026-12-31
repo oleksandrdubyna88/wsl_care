@@ -45,7 +45,7 @@ const VALID_READS: { readonly [K in RunReadName]: RunRead } = {
   archiveStatus: { read: 'archiveStatus' },
   archivePreview: { read: 'archivePreview' },
   archiveCheckBase: { read: 'archiveCheckBase', path: 'V:\\ai-archive' },
-  archiveList: { read: 'archiveList' },
+  configGet: { read: 'configGet' }, archiveList: { read: 'archiveList' },
 };
 
 interface RootRows {

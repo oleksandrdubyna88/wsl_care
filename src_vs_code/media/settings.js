@@ -1,0 +1,237 @@
+// The Settings page's script. It receives { type: 'settings', view } (src/settingsPage/settingsView.ts) and builds the DOM with
+// createElement and textContent only. It sends a setting's KEY, the new value as text, and the generation of the view: whether the
+// change may be made, and whether it is asked first, is the host's question.
+(function () {
+  'use strict';
+
+  const vscode = acquireVsCodeApi();
+  const root = document.getElementById('settings');
+  let view;
+
+  function element(tag, text, data) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    Object.entries(data || {}).forEach(function (entry) { node.setAttribute('data-' + entry[0], entry[1]); });
+    return node;
+  }
+
+  function box(tag, data, children) {
+    const node = element(tag, '', data);
+    children.forEach(function (child) { node.appendChild(child); });
+    return node;
+  }
+
+  function button(label, data, enabled, run) {
+    const node = element('button', label, data);
+    node.setAttribute('type', 'button');
+    node.disabled = !enabled;
+    node.addEventListener('click', function () {
+      if (!node.disabled) {
+        run(node);
+      }
+    });
+    return node;
+  }
+
+  function send(key, value, generation) {
+    vscode.postMessage({ type: 'set', key: key, value: value, generation: typeof generation === 'number' ? generation : view.generation });
+  }
+
+  function labelled(node, row) {
+    node.setAttribute('aria-label', row.label);
+    return node;
+  }
+
+  function switchControl(row, control) {
+    const node = button(control.on ? 'On' : 'Off', { control: row.key }, view.editable, function () { send(row.key, control.on ? 'false' : 'true'); });
+    node.setAttribute('role', 'switch');
+    node.setAttribute('aria-checked', control.on ? 'true' : 'false');
+    return [labelled(node, row)];
+  }
+
+  /**
+   * A typed value is sent once: with Enter, or when the person leaves the field. A browser also tells a field that it is left when a
+   * new view replaces it, so the value goes with the generation of its OWN view, and the host drops a half-typed one.
+   */
+  function field(row, value, type) {
+    const node = labelled(element('input', '', { control: row.key }), row);
+    const generation = view.generation;
+    let sent = value;
+    function commit() {
+      if (!node.disabled && node.value !== sent) {
+        sent = node.value;
+        send(row.key, node.value, generation);
+      }
+    }
+    node.setAttribute('type', type);
+    node.value = value;
+    node.disabled = !view.editable;
+    node.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        commit();
+      }
+    });
+    return { node: node, commit: commit };
+  }
+
+  function numberControl(row, control) {
+    const input = field(row, control.value, 'number');
+    input.node.setAttribute('min', control.min);
+    input.node.setAttribute('max', control.max);
+    input.node.addEventListener('blur', input.commit);
+    return [input.node, element('span', ' ' + control.unit + ' (' + control.min + ' to ' + control.max + ')', { hint: '' })];
+  }
+
+  function choiceControl(row, control) {
+    return control.options.map(function (option) {
+      const node = button(option.value, { option: row.key + '=' + option.value }, view.editable && !option.on, function () { send(row.key, option.value); });
+      node.setAttribute('aria-pressed', option.on ? 'true' : 'false');
+      return node;
+    });
+  }
+
+  function checksControl(row, control) {
+    const on = new Set(control.options.filter(function (option) { return option.on; }).map(function (option) { return option.value; }));
+    const boxes = control.options.map(function (option) {
+      const node = button(option.value, { option: row.key + '=' + option.value }, view.editable, function () {
+        const now = !on.delete(option.value);
+        if (now) {
+          on.add(option.value);
+        }
+        node.setAttribute('aria-pressed', now ? 'true' : 'false');
+      });
+      node.setAttribute('aria-pressed', option.on ? 'true' : 'false');
+      return node;
+    });
+    return boxes.concat([button('Apply', { apply: row.key }, view.editable, function () { send(row.key, Array.from(on).join(',')); })]);
+  }
+
+  function listControl(row, control) {
+    const input = field(row, control.value, 'text');
+    return [input.node, button('Apply', { apply: row.key }, view.editable, input.commit)];
+  }
+
+  function noControl(row, control) {
+    return [element('span', control.value, { value: '' }), element('span', ' ' + control.why, { hint: '' })];
+  }
+
+  const CONTROLS = { switch: switchControl, number: numberControl, choice: choiceControl, checks: checksControl, list: listControl, none: noControl };
+
+  function controls(row) {
+    const made = CONTROLS[row.control.kind](row, row.control);
+    return row.folder ? made.concat([button('Choose archive folder…', { folder: '' }, view.editable, function () { vscode.postMessage({ type: 'chooseArchiveFolder' }); })]) : made;
+  }
+
+  function reset(row) {
+    return button('Reset', { reset: row.key }, view.editable, function () { vscode.postMessage({ type: 'reset', key: row.key, generation: view.generation }); });
+  }
+
+  /** Where the value comes from, and the reset of a value of the person. */
+  function origin(row) {
+    return [element('span', row.source, { own: row.own ? 'yes' : 'no' })].concat(row.own ? [reset(row)] : []);
+  }
+
+  function name(row) {
+    const notes = [[row.note, 'note'], [row.warning === '' ? '' : 'The daemon does not follow this value: ' + row.warning, 'warning']];
+    const lines = notes.filter(function (note) { return note[0] !== ''; }).map(function (note) { return element('p', note[0], { [note[1]]: '' }); });
+    return box('td', { name: '' }, [element('span', row.label, { label: '' })].concat(lines));
+  }
+
+  function line(row) {
+    return box('tr', { row: row.key }, [name(row), box('td', { change: '' }, controls(row)), box('td', { source: '' }, origin(row))]);
+  }
+
+  function heading(part) {
+    const node = element('h2', part.title, { part: part.id });
+    node.setAttribute('tabindex', '-1');
+    return node;
+  }
+
+  let wanted = '';
+
+  function searchBox(rows) {
+    const input = element('input', '', { search: '' });
+    input.setAttribute('type', 'text');
+    input.setAttribute('aria-label', 'Search the settings');
+    input.value = wanted;
+    function narrow() {
+      wanted = input.value;
+      const text = wanted.trim().toLowerCase();
+      rows.forEach(function (row) { row.node.hidden = !row.key.toLowerCase().includes(text); });
+    }
+    input.addEventListener('input', narrow);
+    narrow();
+    return box('p', {}, [element('span', 'Search: ', { hint: '' }), input]);
+  }
+
+  function section(part) {
+    const rows = part.rows.map(function (row) { return { key: row.key, node: line(row) }; });
+    const table = box('table', { settings: part.id }, [box('tbody', {}, rows.map(function (row) { return row.node; }))]);
+    return box('section', { section: part.id }, [heading(part)].concat(part.search ? [searchBox(rows)] : [], [table]));
+  }
+
+  function jump(part) {
+    return button(part.title, { jump: part.id }, true, function () { root.querySelector('h2[data-part="' + part.id + '"]').focus(); });
+  }
+
+  /** *Only count* writes `true` to the setting, *Clean* writes `false`. */
+  function timerButton(row, label, id, value) {
+    const pressed = String(row.control.on) === value;
+    const node = button(label, { timer: id }, view.editable && !pressed, function () { send(row.key, value); });
+    node.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    return node;
+  }
+
+  function timer(row) {
+    const warning = row.warning === '' ? [] : [element('p', row.warning, { warning: '' })];
+    return box('div', { 'timer-box': '' }, [element('strong', 'The timer: '), timerButton(row, 'Only count', 'count', 'true'), timerButton(row, 'Clean', 'clean', 'false')]
+      .concat(origin(row), [element('p', view.timerLine, { hint: '' })], warning));
+  }
+
+  const notice = element('p', '', { notice: '', level: 'none' });
+  notice.setAttribute('aria-live', 'polite');
+
+  function header() {
+    notice.textContent = view.notice;
+    notice.setAttribute('data-level', view.noticeLevel);
+    const again = button('Read again', { refresh: '' }, view.refresh, function () { vscode.postMessage({ type: 'refresh' }); });
+    const extension = button('Settings of the extension', { extension: '' }, true, function () { vscode.postMessage({ type: 'extensionSettings' }); });
+    return box('header', {}, [element('h1', 'AI OS Care: Settings'), element('p', view.scope, { hint: '' }), box('div', { part: 'tools' }, [again, extension]), notice]
+      .concat(view.stops.map(function (stop) { return element('p', stop, { stop: '' }); })));
+  }
+
+  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search'];
+
+  /** The selector of what has the focus, or ''. A render replaces every element, and the focus must stay where it was. */
+  function focused() {
+    const data = document.activeElement === null ? {} : document.activeElement.dataset;
+    const key = HELD.find(function (known) { return typeof data[known] === 'string'; });
+    return key === undefined ? '' : '[data-' + key + '="' + data[key] + '"]';
+  }
+
+  let last = '';
+
+  /** While a change runs its control is greyed and holds no focus, so the last one that had it is remembered. */
+  function restoreFocus() {
+    const node = last === '' ? null : root.querySelector(last);
+    if (node !== null) {
+      node.focus();
+    }
+  }
+
+  function render(next) {
+    last = focused() || last;
+    view = next;
+    const body = box('div', { part: 'body' }, [box('div', { part: 'jumps' }, view.parts.map(jump)), box('div', { part: 'settings' }, view.parts.map(section))]);
+    root.replaceChildren(header(), box('div', {}, view.timer === undefined ? [] : [timer(view.timer)]), body);
+    restoreFocus();
+    vscode.postMessage({ type: 'rendered', rows: view.parts.reduce(function (sum, part) { return sum + part.rows.length; }, 0) });
+  }
+
+  window.addEventListener('message', function (event) {
+    if (event.data !== null && typeof event.data === 'object' && event.data.type === 'settings') {
+      render(event.data.view);
+    }
+  });
+  vscode.postMessage({ type: 'ready' });
+})();

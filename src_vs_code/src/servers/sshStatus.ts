@@ -2,7 +2,7 @@ import { classifyDirectExit } from '../client/failures';
 import { checkedBody, ownVersion, parseAnswer, versionRefusal } from '../client/handshake';
 import type { BodyAnswer, DaemonVersion, JsonObject, ReadOutcome, StatusAnswer, VerbOutcome } from '../client/outcome';
 import { answerExitsOf } from '../client/runReadChecks';
-import type { HistoryRead } from '../client/verbs';
+import type { MachineRead } from '../client/verbs';
 import { endingReason } from '../client/windowsTasks';
 import { failureText } from '../failureText';
 import type { ProcessResult } from '../process/runner';
@@ -79,7 +79,7 @@ export function serverReadOf(result: ProcessResult): ServerRead {
   return result.code === 0 ? answerOf(result.stdout) : failed(exitReason(result.code, result.stderr));
 }
 
-function bodyOrReason(code: number, stdout: Buffer, stderr: Buffer, read: HistoryRead['read']): JsonObject | string {
+function bodyOrReason(code: number, stdout: Buffer, stderr: Buffer, read: MachineRead['read']): JsonObject | string {
   const checked = answerExitsOf(read).has(code) ? checkedBody(stdout.toString('utf8')) : undefined;
   if (checked === undefined) {
     return exitReason(code, stderr);
@@ -110,7 +110,7 @@ export function serverPreviewOf(result: ProcessResult, server: string): VerbOutc
 }
 
 /** One read of a server's run history. A server that did not answer is a failure with its reason, never an empty history. */
-export function serverHistoryOf(result: ProcessResult, server: string, read: HistoryRead['read']): ReadOutcome {
+export function serverHistoryOf(result: ProcessResult, server: string, read: MachineRead['read']): ReadOutcome {
   const answer = result.kind === 'exited' ? bodyOrReason(result.code, result.stdout, result.stderr, read) : notExited(result);
 
   return typeof answer === 'string' ? { kind: 'serverFailed', server, reason: answer, read } : { kind: 'read', read, distro: server, body: answer };

@@ -24,7 +24,7 @@ function golden(name: string): Record<string, unknown> {
   return JSON.parse(fs.readFileSync(path.join(GOLDEN_ROOT, 'head', name), 'utf8')) as Record<string, unknown>;
 }
 
-const ANSWERS: { readonly [K in RunRead['read']]: string } = { logs: 'logs-local-day.json', runs: 'runs-local-day.json', runsShow: 'runs-show-done.json', archiveStatus: 'archive-status.json', archivePreview: 'archive-preview.json', archiveCheckBase: 'archive-check-base.json', archiveList: 'archive-list.json' };
+const ANSWERS: { readonly [K in RunRead['read']]: string } = { logs: 'logs-local-day.json', runs: 'runs-local-day.json', runsShow: 'runs-show-done.json', archiveStatus: 'archive-status.json', archivePreview: 'archive-preview.json', archiveCheckBase: 'archive-check-base.json', configGet: 'config-get.json', archiveList: 'archive-list.json' };
 
 /** A status answer naming `runId` as the last cleanup. */
 function statusWith(runId: string): VerbOutcome {

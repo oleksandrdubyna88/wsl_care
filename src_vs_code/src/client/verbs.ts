@@ -68,7 +68,7 @@ export const PREVIEW_CONTAINER_ASSUMPTION = 100;
  * The values are checked by the client before a spawn (`WslCareClient.read`): a run id of the daemon's one spelling, an
  * instant of exactly `yyyy-MM-ddTHH:mm:ssZ`.
  */
-export const RUN_READ_NAMES = ['runsShow', 'runs', 'logs', 'archiveStatus', 'archivePreview', 'archiveCheckBase', 'archiveList'] as const;
+export const RUN_READ_NAMES = ['runsShow', 'runs', 'logs', 'archiveStatus', 'archivePreview', 'archiveCheckBase', 'archiveList', 'configGet'] as const;
 
 export type RunReadName = (typeof RUN_READ_NAMES)[number];
 
@@ -84,6 +84,7 @@ export const RUN_READ_VERBS: { readonly [K in RunReadName]: readonly string[] } 
   archivePreview: ['archive', 'preview'],
   archiveCheckBase: ['archive', 'check-base'],
   archiveList: ['archive', 'list'],
+  configGet: ['config', 'get'],
 };
 
 export type RunRead =
@@ -94,10 +95,15 @@ export type RunRead =
   | { readonly read: 'archivePreview' }
   | { readonly read: 'archiveCheckBase'; readonly path: string }
   /** E10.S2a, the Archive page: `archive list --json` — never `--agent`, `--month`, `--run` or `--restorable`. */
-  | { readonly read: 'archiveList' };
+  | { readonly read: 'archiveList' }
+  /** The Settings page: every setting with its value and the layer it comes from. */
+  | { readonly read: 'configGet' };
 
 /** The reads about runs and their history (E6.S3, E6.S4) — what the Logs page and the durable poll ask; the archive reads are E10's. */
 export type HistoryRead = Extract<RunRead, { readonly read: 'runsShow' | 'runs' | 'logs' }>;
+
+/** What may be read of a server too: its history, and its settings. */
+export type MachineRead = HistoryRead | Extract<RunRead, { readonly read: 'configGet' }>;
 
 /** The daemon tail of a run read — appended after `--exec /opt/wsl-care/bin/wsl-care`. Pure; the values are checked by the caller. */
 export function runReadTail(read: RunRead): readonly string[] {
@@ -118,6 +124,7 @@ const READ_VALUES: { readonly [K in RunReadName]: (read: Extract<RunRead, { read
   archivePreview: () => [],
   archiveCheckBase: (read) => [read.path],
   archiveList: () => [],
+  configGet: () => [],
 };
 
 /**
@@ -138,6 +145,7 @@ export const RUN_READ_CALLS: { readonly [K in RunReadName]: 'runRead' | 'archive
   // (`archive.reachabilitySeconds`, `BaseWindow`) — reading the month indexes after it has no daemon limit. The ceiling is the one the
   // daemon gives its OWN list child (`ArchiveChildren.List`, `archive.previewTimeoutSeconds`, at most 600 s): the archive preview's setting.
   archiveList: 'archivePreview',
+  configGet: 'runRead',
 };
 
 /** Each run read's DEFAULT ceiling (the client reads the settings at every call through `RUN_READ_CALLS`). */

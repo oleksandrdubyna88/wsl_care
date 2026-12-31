@@ -2,7 +2,7 @@ import type { Failure, JsonObject, ReadOutcome } from '../client/outcome';
 import type { RunRead } from '../client/verbs';
 import type { Modal } from '../cleanup/modalText';
 import type { NoticeLevel } from '../cleanup/resultText';
-import { callConfig, type ConfigOp, type ConfigOutcome, type ConfigTarget } from '../config/configCall';
+import { callConfig, type ArchiveOp, type ConfigOutcome, type ConfigTarget } from '../config/configCall';
 import { failureText } from '../failureText';
 import type { Runner } from '../process/runner';
 import type { Numbers } from '../settings/numbers';
@@ -93,14 +93,14 @@ export function refusedSentence(report: JsonObject): string {
   return `That folder cannot hold the archive (${said(report, 'rule') || 'refused'}): ${said(report, 'refusal') || 'the daemon gave no reason'}. Nothing was written.`;
 }
 
-const WRITTEN: { readonly [K in ConfigOp['op']]: (op: Extract<ConfigOp, { op: K }>) => string } = {
+const WRITTEN: { readonly [K in ArchiveOp['op']]: (op: Extract<ArchiveOp, { op: K }>) => string } = {
   setBaseFolder: (op) => `Aged AI sessions will be archived into ${safeText(op.folder, TEXT_MAX)}.`,
   clearBaseFolder: () => 'Archiving stopped: no archive folder is set. Nothing already archived was touched.',
 };
 
-async function told(deps: ArchiveFlowDeps, op: ConfigOp, outcome: ConfigOutcome): Promise<ArchiveFlowOutcome> {
+async function told(deps: ArchiveFlowDeps, op: ArchiveOp, outcome: ConfigOutcome): Promise<ArchiveFlowOutcome> {
   if (outcome.kind === 'written') {
-    await deps.ui.notify('info', (WRITTEN[op.op] as (op: ConfigOp) => string)(op));
+    await deps.ui.notify('info', (WRITTEN[op.op] as (op: ArchiveOp) => string)(op));
     return 'written';
   }
   if (outcome.kind === 'timedOut') {
@@ -112,13 +112,13 @@ async function told(deps: ArchiveFlowDeps, op: ConfigOp, outcome: ConfigOutcome)
   return 'failed';
 }
 
-async function writeOnce(deps: ArchiveFlowDeps, op: ConfigOp): Promise<ConfigOutcome> {
+async function writeOnce(deps: ArchiveFlowDeps, op: ArchiveOp): Promise<ConfigOutcome> {
   const target = await deps.target();
 
   return 'kind' in target ? target : callConfig(deps.runner, target, op, deps.numbers(), deps.limits());
 }
 
-async function write(deps: ArchiveFlowDeps, op: ConfigOp): Promise<ArchiveFlowOutcome> {
+async function write(deps: ArchiveFlowDeps, op: ArchiveOp): Promise<ArchiveFlowOutcome> {
   deps.busy('Writing the archive setting…');
   try {
     return await told(deps, op, await writeOnce(deps, op));

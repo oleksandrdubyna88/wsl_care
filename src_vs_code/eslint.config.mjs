@@ -26,6 +26,8 @@ const rootWord = (words) => spelt(`/^(${words})$/`, 'A root or config argv word 
 const HOMES = [
   { home: 'src/root/rootCall.ts', ban: rootWord(`${ROOT_WORDS}|config`), instead: rootWord('--user|--timer|config') },
   { home: 'src/config/configCall.ts', ban: rootWord(`${ROOT_WORDS}|config`), instead: rootWord(ROOT_WORDS) },
+  // It spells `config get`, which only reads.
+  { home: 'src/client/verbs.ts', ban: [], instead: rootWord(`${ROOT_WORDS}|set|reset`) },
   { home: 'src/install/installCommand.ts', ban: spelt('/\\bsudo\\b/', '`sudo` is spelt in the install command alone.') },
   { home: 'src/scheduler/registerScript.ts', ban: spelt('/Register-ScheduledTask -|DeleteTask\\(|CreateFolder\\(|DeleteFolder\\(/', 'Registering and deleting a task belongs to registerScript.ts.') },
   { home: 'src/scheduler/runScript.ts', ban: spelt('/\\.Run(Ex)?\\(/i', 'Starting a task belongs to runScript.ts.') },
@@ -57,7 +59,7 @@ function syntaxFor(file) {
 const IMPORTS = {
   childProcess: { regex: '^(node:)?child_process$', message: 'Only src/process/runner.ts starts a process.' },
   rootCall: { regex: '(^|/)rootCall(\\.js)?$', message: 'Only src/root/cleanupController.ts makes a root call.' },
-  configCall: { regex: 'config/configCall(\\.js)?$', message: 'Only src/archive/archiveFlow.ts writes the user layer.' },
+  configCall: { regex: 'config/configCall(\\.js)?$', message: 'Only src/archive/archiveFlow.ts and src/settingsPage/settingsFlow.ts write the user layer.' },
   elevated: { regex: '/elevated(Launcher|Engine)(\\.js)?$', message: 'Only the GPU and Windows Time flows elevate.' },
   elevatedFlows: { regex: '(^|/)(gpu|windowsTime)/|powershell/engineHost', message: 'The Windows tasks run as the person, never through an elevated flow.' },
   bundledExe: { regex: 'client/WindowsCareClient(\\.js)?$|(^|/)bundled/', message: 'The bundled exe never reaches an elevated or root module.' },
@@ -77,7 +79,7 @@ const IMPORT_GROUPS = [
   { files: ['src/windowsTime/**/*.ts', 'src/powershell/**/*.ts'], names: hostBut(['elevated'], 'bundledExe') },
   { files: ['src/root/**/*.ts'], names: hostBut([], 'bundledExe') },
   { files: ['src/root/cleanupController.ts'], names: hostBut(['rootCall'], 'bundledExe') },
-  { files: ['src/archive/archiveFlow.ts'], names: hostBut(['configCall']) },
+  { files: ['src/archive/archiveFlow.ts', 'src/settingsPage/settingsFlow.ts'], names: hostBut(['configCall']) },
   { files: ['src/process/runner.ts'], names: hostBut(['childProcess']) },
 ];
 const TESTS = 'src/test/**/*.ts';

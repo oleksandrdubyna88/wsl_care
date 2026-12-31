@@ -257,3 +257,84 @@ nav[data-tab="now"] ~ #logs,
 nav[data-tab="history"] ~ #panel {
   display: none;
 }
+
+/* The Settings page (media/settings.js). */
+div[data-part="body"] {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+div[data-part="jumps"] {
+  position: sticky;
+  top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+div[data-part="settings"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 1000px;
+}
+
+table[data-settings] {
+  width: 100%;
+  table-layout: fixed;
+}
+
+table[data-settings] td {
+  vertical-align: top;
+  padding: 6px 8px 6px 0;
+  overflow-wrap: anywhere;
+}
+
+td[data-source] {
+  width: 22%;
+}
+
+td[data-name] p,
+[data-hint],
+span[data-own="no"] {
+  color: var(--vscode-descriptionForeground);
+  margin: 2px 0;
+}
+
+p[data-stop],
+td[data-name] p[data-warning],
+div[data-timer-box] p[data-warning] {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+div[data-timer-box] {
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
+  padding: 8px;
+  margin: 8px 0;
+}
+
+div[data-timer-box] button,
+td[data-change] button,
+td[data-source] button {
+  margin: 0 4px 2px 0;
+}
+
+button[role="switch"][aria-checked="false"],
+button[data-option][aria-pressed="false"],
+button[data-timer][aria-pressed="false"] {
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+}
+
+input[data-control],
+input[data-search] {
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  padding: 2px 4px;
+}
+
+input[data-control][type="number"] {
+  width: 9em;
+}

@@ -33,11 +33,18 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { buildSync, transformSync } from 'esbuild';
 
+import { settingKeysAreCurrent } from './setting-keys.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 if (typeof version !== 'string' || !RELEASE_VERSION.test(version)) {
   console.error(`bundle: package.json carries no x.y.z version (${String(version)})`);
+  process.exit(1);
+}
+
+if (!settingKeysAreCurrent()) {
+  console.error('bundle: src/settingsPage/settingKeys.json does not follow contracts/config-keys.json: run node scripts/setting-keys.mjs');
   process.exit(1);
 }
 
