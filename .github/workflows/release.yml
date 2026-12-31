@@ -31,7 +31,7 @@ name: release
 #            .sha256, and attests each archive. No .NET, no package, no build. It cannot touch the release.
 #            What this split protects is the right to sign: bad code in `build` can no longer sign what it likes, for any
 #            tag, or keep a token. It can still spoil the archive of this one run, whose .sha256 it writes too; against that
-#            stand the locked package versions, not this job.
+#            stand the pinned package versions, not this job.
 #   publish  needs the attestations (one red leg publishes nothing): checks the set is complete BEFORE uploading,
 #            uploads onto release-please's draft, downloads the draft's assets back and checks THEM — every RID's
 #            archive and a matching .sha256, nothing else (.github/scripts/verify-release-assets.sh) — and only then
@@ -193,7 +193,8 @@ jobs:
       # The verification script's folder and nothing else: nothing here can be restored or built.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github/scripts
+          sparse-checkout: /.github/scripts/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -207,17 +208,29 @@ jobs:
 
       # Each archive install.sh downloads is a subject of its own; the .sha256 beside it is integrity, the attestation is
       # who built it (plan §15 #12).
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Sign linux-x64
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: from-build/wsl-care-${{ env.VERSION }}-linux-x64.tar.gz
 
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Sign linux-arm64
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: from-build/wsl-care-${{ env.VERSION }}-linux-arm64.tar.gz
 
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Sign win-x64
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: from-build/wsl-care-${{ env.VERSION }}-win-x64.zip
+
+      # What was signed is what `publish` gets, under a name of its own: an extra `daemon-*` artifact of a bad build leg could
+      # otherwise give the two jobs different bytes. An artifact is never replaced, so a name that is taken fails the release.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: from-build
+          if-no-files-found: error
+          retention-days: 1
 
   publish:
     name: release · publish
@@ -239,9 +252,8 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: daemon-*
+          name: signed
           path: from-build
-          merge-multiple: true
 
       # release-please made this release a DRAFT when it cut the tag. Not a draft means either it was never made (a tag
       # pushed by hand) or it is already public — and published bytes are never replaced.
@@ -259,7 +271,7 @@ jobs:
           echo "$GITHUB_REF_NAME is a draft"
 
       # Before anything reaches the draft: every RID, its archive and a matching .sha256.
-      - name: The build produced every asset
+      - name: Every asset was signed
         run: bash .github/scripts/verify-release-assets.sh "$VERSION" from-build
 
       - name: Upload onto the draft
