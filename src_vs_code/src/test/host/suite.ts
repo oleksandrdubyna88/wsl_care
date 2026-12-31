@@ -56,6 +56,22 @@ function scenario(patch: Record<string, unknown>): void {
   fs.writeFileSync(SCENARIO_FILE, JSON.stringify({ ...current, ...patch }));
 }
 
+/** Runs `work` while the daemon answers as release `version`; the golden status is of a build from source, which is offered no update. */
+async function asRelease(version: string, work: () => Promise<void>): Promise<void> {
+  const { answers } = JSON.parse(fs.readFileSync(SCENARIO_FILE, 'utf8')) as { answers: string };
+  const copy = fs.mkdtempSync(path.join(path.dirname(SCENARIO_FILE), 'answers-'));
+  fs.cpSync(answers, copy, { recursive: true });
+  const status = path.join(copy, 'status.json');
+  fs.writeFileSync(status, JSON.stringify({ ...JSON.parse(fs.readFileSync(status, 'utf8')) as object, productVersion: `${version}+abc` }));
+  scenario({ answers: copy });
+  try {
+    await work();
+  } finally {
+    scenario({ answers });
+    fs.rmSync(copy, { recursive: true, force: true });
+  }
+}
+
 function daemonCalls(api: WslCareTestApi): string[] {
   return api.calls().filter((c) => c.startsWith('-d '));
 }
@@ -88,7 +104,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
   STAMPED,
   {
     name: 'the Machines page opens, checks this WSL, and installs in ONE root terminal of it only after a yes',
-    run: async (api) => {
+    run: (api) => asRelease('0.0.1', async () => {
       scenario(RUNNING);
       await api.refreshPanel();
       await install(api, false);
@@ -100,7 +116,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       assert.match(terminal.shellPath, /^[A-Za-z]:\\.*\\System32\\wsl\.exe$/i);
       assert.deepEqual(terminal.shellArgs.slice(0, 4), ['-d', 'Ubuntu', '-u', 'root']);
       assert.deepEqual(daemonCalls(api).filter((c) => c.includes('update')), [], 'nothing of it reached the runner');
-    },
+    }),
   },
   {
     name: 'the focused window asks status and the status-bar item shows the RAM line, coloured warn by the golden host.compression',
