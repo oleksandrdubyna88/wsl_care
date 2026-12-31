@@ -61,6 +61,20 @@ public static class ReadCommandTemplates
         ],
         ConfigKeys.Clock.ReferenceTimeoutSeconds);
 
+    /// <summary>The published daemon releases (<see cref="DaemonUpdates.Releases"/>, #257): every word fixed but the time limit, so root's
+    /// curl can ask this one address only. Its own output cap: the answer is larger than the other reads'.</summary>
+    public static CommandTemplate DaemonReleases { get; } = new(
+        "curl-daemon-releases",
+        CommandScope.Machine,
+        HealthCommands.Curl,
+        [
+            L("--disable"), L("--silent"), L("--show-error"), L("--fail"), L("--max-redirs"), L("0"), L("--proto"), L("=https"), L("--proto-redir"), L("=https"),
+            L("--max-time"), S("seconds", new SlotKind.Number(ConfigKeys.Update.TimeoutSeconds.Min, ConfigKeys.Update.TimeoutSeconds.Max)),
+            L("--user-agent"), L(DaemonUpdates.UserAgent), L("--url"), L(DaemonUpdates.ReleasesUrl),
+        ],
+        ConfigKeys.Update.TimeoutSeconds,
+        ConfigKeys.Update.OutputCapBytes);
+
     /// <summary><c>timedatectl timesync-status</c> — also declared by A16.</summary>
     public static CommandTemplate TimesyncStatus { get; } = CommandTemplate.Fixed(() => SystemdCommands.TimesyncStatus);
 
@@ -139,6 +153,7 @@ public static class ReadCommandTemplates
             () => SystemdCommands.TimeSync, () => HealthCommands.WindowsClock, () => HealthCommands.SnapList,
         }.Select(CommandTemplate.Fixed),
         ClockReference,
+        DaemonReleases,
         TimesyncStatus,
         TimeJumpsBack,
         WindowsDisk,

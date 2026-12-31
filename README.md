@@ -374,6 +374,12 @@ Four of those verdicts report what a person otherwise finds by hand; none of the
 - `disk.buildOutput` warns when the daily folder walk found more than `thresholds.buildOutputWarnGb` (1–100000, 100) GB in `bin` and
   `obj` under `~/git`; a walk that reached its ceiling below the limit is `unknown`.
 
+`daemon.update` warns when a newer daemon release is published, with both versions. For it a full run asks GitHub once
+(`api.github.com/repos/oleksandrdubyna88/wsl_care/releases`, no login, the fixed user agent `wsl-care`, nothing about the machine).
+It installs nothing. A request that failed is `unknown`, never "up to date". `update.check` (default `true`) turns the request off,
+`update.timeoutSeconds` (1–30, 10) and `update.outputCapBytes` (262144–4194304, 4194304) bound it; all three are read from the
+machine configuration only.
+
 Since E15.S1 the full run also starts a second fixed Windows PowerShell script (after the clock probe; never `status`, never the
 watch) and records in the run detail's `health.windowsDisk` what it read: each distro's virtual disk and Docker's data disk
 (size, sparse bit, last write), the lettered volumes with the disk each is on, the physical disks and their health, the

@@ -121,6 +121,8 @@ public static partial class ConfigKeys
         ToolCaches.WhereOutputCapBytes,
         Clock.StepTimeoutSeconds,
         Clock.ReferenceTimeoutSeconds,
+        Update.TimeoutSeconds,
+        Update.OutputCapBytes,
         Health.WindowsClockTimeoutSeconds,
         Health.WindowsDiskTimeoutSeconds,
         Disk.EventsSinceDays,

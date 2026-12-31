@@ -152,6 +152,7 @@ public static partial class ConfigKeys
         Temp.AllowGlobs,
         Systemd.IgnoredFailedUnits,
         Processes.RunawayPrograms,
+        Update.Check,
         Disk.VolumeFreeIgnoreLetters,
         Archive.OlderThanDays, Archive.WindowsIdleDays, Archive.ClockSkewMinutes, Archive.BaseFolder, Archive.Agents,
         Worktrees.Roots, Worktrees.ProjectFileExtensions, Worktrees.BuildArtifactPatterns, Worktrees.WslAutomountRoots,
