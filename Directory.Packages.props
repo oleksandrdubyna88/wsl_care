@@ -16,7 +16,7 @@
          are this repository's own (AnsiConsoleSink, DailyRunFileSink) — the rule's measured reason
          not to use Serilog.Sinks.Console, and one fewer package than Serilog.Sinks.File — so no
          sink or settings package is pinned. -->
-    <PackageVersion Include="Serilog" Version="4.4.0" />
+    <PackageVersion Include="Serilog" Version="4.4.2" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,7 +24,7 @@
          self-contained runner executable. There is no VSTest testhost here, so `dotnet test`
          aborts — run the executable.
          Apache-2.0, .NET Foundation; 4.0.1 published 2026-09-12, the version the family pins. -->
-    <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
     <!-- The part of xunit.v3 that WslCare.TestSupport needs for the [Critical] and [Additional] marks. Same version, always. -->
     <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.2" />
 
