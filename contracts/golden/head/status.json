@@ -2020,6 +2020,7 @@
       "launchLatencySeconds": 0.7508915
     }
   },
+  "hostKind": "wsl",
   "configNotices": [
     {
       "file": "/golden-root/home/user/.config/wsl-care/config.json",
@@ -2343,8 +2344,8 @@
       "id": "kernel.oomKills",
       "level": "ok",
       "value": "0",
-      "limit": "critical at 1 or more",
-      "reason": "OOM kills since the last run",
+      "limit": "critical when the machine ran out of memory, warn when only a limited group did",
+      "reason": "OOM kills since the last run: 0 of the whole machine; no limited group hit its own limit",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",
@@ -2457,6 +2458,58 @@
       }
     },
     {
+      "id": "daemon.update",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a newer release is published",
+      "reason": "curl (the daemon's published releases) exited 98: fake curl: no scripted answer for: curl --disable --silent --show-error --fail --max-redirs 0 --proto =https --proto-redir =https --max-time 10 --user-agent wsl-care --url https://api.github.com/repos/oleksandrdubyna88/wsl_care/releases?per_page=100",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "host.rebootRequired",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when the system asks for a restart",
+      "reason": "this system does not say: only Debian and Ubuntu write /run/reboot-required",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "processes.runaway",
+      "level": "ok",
+      "value": "0",
+      "limit": "warn at 1 or more forgotten programs with 1 h of CPU or 7 days of age",
+      "reason": "no forgotten program",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "containers.noMemoryLimit",
+      "level": "ok",
+      "value": "0",
+      "limit": "warn when a container without a memory limit holds > 25 % of the memory (containers.noLimitWarnPercent)",
+      "reason": "0 of 0 containers have no memory limit, and none of them is large; 10 more are small and their limit could not be read",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
       "id": "systemd.wslPro",
       "level": "warn",
       "value": "enabled, active",
@@ -2553,6 +2606,32 @@
       "value": "D: 23.1 GiB free (11.8 %) — warn; C: 1010.3 GiB free (41.2 %) — ok; F: 151.6 GiB free (62.1 %) — ok",
       "limit": "warn < 30 GiB or < 10 %, critical < 10 GiB or < 3 % (GiB floors only on volumes of 100 GiB or more; volumes under 8 GiB not judged)",
       "reason": "E: not judged: smaller than 8 GiB (disk.volumeFreeMinSizeGib); D: judged by GiB or percent, below the warn floor; C: judged by GiB or percent; F: judged by GiB or percent",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "disk.buildOutput",
+      "level": "ok",
+      "value": "0 GB",
+      "limit": "warn > 100 GB",
+      "reason": "/golden-root/home/user/git does not exist",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "tmp.entries",
+      "level": "ok",
+      "value": "0",
+      "limit": "warn > 10000 entries (thresholds.tmpEntriesWarn)",
+      "reason": "files and folders directly in /tmp",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",

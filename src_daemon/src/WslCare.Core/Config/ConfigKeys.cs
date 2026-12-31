@@ -87,6 +87,10 @@ public static partial class ConfigKeys
     {
         public static readonly ConfigKey.IntKey StoppedOlderThanDays = new("containers.stoppedOlderThanDays", 0, DaysCeiling) { Trust = KeyTrust.Higher };
         public static readonly ConfigKey.IntKey TestcontainersOlderThanHours = new("containers.testcontainersOlderThanHours", 0, HoursCeiling) { Trust = KeyTrust.Higher };
+
+        /// <summary>A container without a memory limit warns when it holds more than this share of the machine's memory
+        /// (<c>containers.noMemoryLimit</c>, #256). Default 25.</summary>
+        public static readonly ConfigKey.IntKey NoLimitWarnPercent = new("containers.noLimitWarnPercent", 1, 100) { Trust = KeyTrust.Display };
     }
 
     public static class Images
@@ -151,6 +155,8 @@ public static partial class ConfigKeys
         McpServers.Watched, McpServers.Programs,
         Temp.AllowGlobs,
         Systemd.IgnoredFailedUnits,
+        Processes.RunawayPrograms,
+        Update.Check,
         Disk.VolumeFreeIgnoreLetters,
         Archive.OlderThanDays, Archive.WindowsIdleDays, Archive.ClockSkewMinutes, Archive.BaseFolder, Archive.Agents,
         Worktrees.Roots, Worktrees.ProjectFileExtensions, Worktrees.BuildArtifactPatterns, Worktrees.WslAutomountRoots,

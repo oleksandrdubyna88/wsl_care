@@ -66,12 +66,13 @@ public sealed class DoctorRun(IHostPaths paths, IFileSystem files, ICommandRunne
         var checks = new List<DoctorCheck> { Config(loaded), StateDirectory(), LastRun(now), DetailsLost() };
         checks.AddRange(linux is null ? [.. Units.Select(u => new DoctorCheck($"unit.{u}", NotChecked, "a unit of the WSL distro: wsl-care inside it checks it"))] : await UnitsAsync(cancellationToken).ConfigureAwait(false));
         checks.Add(linux is null ? new("unitConfig", NotChecked, "a unit of the WSL distro: wsl-care inside it checks it") : UnitConfig(linux));
-        checks.AddRange(linux is null ? [new("collector.sysstat", NotChecked, "Linux side"), new("collector.atop", NotChecked, "Linux side")] : Collectors(linux, now));
+        checks.AddRange(linux is null ? [new("collector.sysstat", NotChecked, "Linux side"), new("collector.atop", NotChecked, "Linux side")] : Collectors(linux, loaded.Config.Int(ConfigKeys.Clock.MaxDriftSeconds)));
         checks.Add(Follower(now));
-        checks.AddRange(linux is null
+        var ownMachine = HostKinds.Of(paths, files) == HostKind.Linux;
+        checks.AddRange(ownMachine ? [] : linux is null
             ? [new(ClockChecks.WindowsTimeId, NotChecked, "judged by the distro's full run"), new(ClockChecks.ClockReferenceId, NotChecked, "judged by the distro's full run")]
             : ClockChecks.From(FullRunVerdicts.Read(paths, files, RunHistory.Read(paths, files)), now));
-        checks.Add(new("root", NotChecked, "root reachability (wsl.exe -u root -- true) is checked by the extension's root boundary (E6)"));
+        checks.AddRange(ownMachine ? [] : [new DoctorCheck("root", NotChecked, "root reachability (wsl.exe -u root -- true) is checked by the extension's root boundary (E6)")]);
         checks.Add(linux is null ? new(ArchiveRunuserId, NotChecked, "the archive's children start through runuser inside the WSL distro") : ArchiveRunuser(linux, loaded));
         var versions = new List<VersionReport> { new("wsl-care", true, version, null) };
         versions.AddRange(await DockerVersionsAsync(cancellationToken).ConfigureAwait(false));
@@ -193,19 +194,19 @@ public sealed class DoctorRun(IHostPaths paths, IFileSystem files, ICommandRunne
         return checks;
     }
 
-    private IEnumerable<DoctorCheck> Collectors(LinuxHostPaths linux, DateTimeOffset now)
+    private IEnumerable<DoctorCheck> Collectors(LinuxHostPaths linux, int maxDriftSeconds)
     {
         var health = new HealthCollector(commands, files, paths, clock);
-        yield return Fresh("collector.sysstat", health.Freshness(linux.SysstatDirectory, "sysstat"), now);
-        yield return Fresh("collector.atop", health.Freshness(linux.AtopDirectory, "atop"), now);
+        yield return Fresh("collector.sysstat", health.Freshness(linux.SysstatDirectory, "sysstat"), maxDriftSeconds);
+        yield return Fresh("collector.atop", health.Freshness(linux.AtopDirectory, "atop"), maxDriftSeconds);
     }
 
-    private static DoctorCheck Fresh(string id, Reading<CollectorFreshness> freshness, DateTimeOffset now) => freshness switch
+    private static DoctorCheck Fresh(string id, Reading<CollectorFreshness> freshness, int maxDriftSeconds) => freshness switch
     {
         Reading<CollectorFreshness>.Available { Value: var f } => new(
             id,
-            now - f.LastWrite <= Thresholds.ThresholdRules.CollectorFreshFor ? Ok : Problem,
-            string.Create(CultureInfo.InvariantCulture, $"last sample {(now - f.LastWrite).TotalMinutes:0} min ago ({f.File})")),
+            f.IsInTheFuture(maxDriftSeconds) ? Unknown : f.Age <= Thresholds.ThresholdRules.CollectorFreshFor ? Ok : Problem,
+            f.Text(maxDriftSeconds)),
         _ => new(id, Problem, freshness.ReasonOrEmpty),
     };
 

@@ -204,7 +204,7 @@ trap 'cleanup; exit 143' TERM
 
 usage() {
   cat <<'EOF'
-Install wsl-care into this WSL distro (run as root).
+Install wsl-care into this WSL distro or this Linux server (run as root).
 
   curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- [options]
 
@@ -215,7 +215,7 @@ Install wsl-care into this WSL distro (run as root).
   --set-default-user <name>   add `[user] default=<name>` to /etc/wsl.conf, only when it names no default
                               user yet — the user wsl-care's per-user cleanups act for (WSL also logs in
                               as that user from the next distro start)
-  --distro-name <name>        this distro's WSL name: the first full run records it, so the timer's runs find
+  --distro-name <name>        (WSL only) this distro's WSL name: the first full run records it, so the timer's runs find
                               this distro's own virtual disk. Pass "$WSL_DISTRO_NAME" — your shell expands it
                               before sudo, which drops the variable. WSL's rule: a letter or digit, then up to
                               63 letters, digits, '.', '_' or '-'; any other name is refused. An empty value
@@ -486,7 +486,7 @@ rerun_command() {
 
 preflight_common() {
   os=$(uname -s)
-  [ "$os" = Linux ] || fail preflight "this installs into a WSL Linux distro; this is $(printable "$os")"
+  [ "$os" = Linux ] || fail preflight "this installs into Linux (a WSL distro or a server); this is $(printable "$os")"
   if [ "$DRY_RUN" = 1 ]; then
     say "dry run: nothing will be changed, and root is not needed for it"
   elif [ "$(id -u)" != 0 ]; then
@@ -494,7 +494,7 @@ preflight_common() {
   $(rerun_command)"
   fi
   # sd_booted(3): systemd is PID 1 exactly when this directory exists.
-  [ -d "$ROOT/run/systemd/system" ] || fail preflight "systemd is not running in this distro. Add
+  [ -d "$ROOT/run/systemd/system" ] || fail preflight "systemd is not running here, and wsl-care needs it. In WSL, add
   [boot]
   systemd=true
 to /etc/wsl.conf yourself, restart the distro from Windows (wsl --terminate <distro>), and run this again."
@@ -1003,7 +1003,7 @@ apply_wsl_conf() {
       fi
       ;;
     advise)
-      say "$WSL_CONF names no default user. wsl-care then acts for the single login account (uid >= 1000) and"
+      say "No default user is named in $WSL_CONF. wsl-care then acts for the single login account (uid >= 1000) and"
       say "refuses its per-user cleanups when there are several. To name one: re-run with --set-default-user <name>,"
       say "or add [user] default=<name> to $WSL_CONF yourself. Nothing was written there."
       ;;
@@ -1023,8 +1023,8 @@ apply_wsl_conf() {
       } > "$next" || fail wsl-conf "could not write $next"
       chmod 0644 "$next"
       mv -f "$next" "$ROOT$WSL_CONF" || fail wsl-conf "could not replace $WSL_CONF"
-      say "added [user] default=$DEFAULT_USER to $WSL_CONF (--set-default-user). WSL itself also logs in as"
-      say "$DEFAULT_USER from the next start of this distro (wsl --terminate <distro> from Windows)."
+      say "added [user] default=$DEFAULT_USER to $WSL_CONF (--set-default-user). In WSL it also becomes the login"
+      say "user from the next start of the distro (wsl --terminate <distro> from Windows)."
       ;;
   esac
 }

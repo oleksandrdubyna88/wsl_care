@@ -33,7 +33,8 @@
   },
   "containers": {
     "stoppedOlderThanDays": 7,
-    "testcontainersOlderThanHours": 2
+    "testcontainersOlderThanHours": 2,
+    "noLimitWarnPercent": 25
   },
   "images": {
     "unusedOlderThanDays": 7,
@@ -74,7 +75,20 @@
     "shownSafeArgs": 2,
     "maxJudgedArgChars": 4096,
     "signalSliceMilliseconds": 200,
-    "fdScanMilliseconds": 10000
+    "fdScanMilliseconds": 10000,
+    "runawayPrograms": [
+      "bash",
+      "sh",
+      "dash",
+      "zsh",
+      "tail",
+      "node",
+      "python3",
+      "dotnet",
+      "testhost"
+    ],
+    "runawayCpuHours": 1,
+    "runawayAgeDays": 7
   },
   "thresholds": {
     "memAvailableWarnPercent": 25,
@@ -91,6 +105,8 @@
     "swapFreeWarnGb": 4,
     "committedWarnPercent": 80,
     "rootUsedWarnPercent": 80,
+    "buildOutputWarnGb": 100,
+    "tmpEntriesWarn": 10000,
     "journalHistoryWarnDays": 7,
     "clockJumpsWarnPer4h": 100,
     "clockJumpsStepperFloorPer4h": 600,
@@ -145,6 +161,11 @@
   "idle": {
     "cpuPercent": 20,
     "minutes": 5
+  },
+  "update": {
+    "check": true,
+    "timeoutSeconds": 10,
+    "outputCapBytes": 4194304
   },
   "clock": {
     "maxDriftSeconds": 5,

@@ -71,14 +71,17 @@ public sealed class DoctorTests : IDisposable
 
     [Fact]
     [Critical]
-    public async Task A_stale_last_run_a_stopped_unit_and_a_silent_follower_are_each_a_named_problem()
+    public async Task A_stale_last_run_a_stopped_unit_a_silent_follower_and_a_stopped_collector_are_each_a_named_problem()
     {
         Installed(lastRun: Now.AddHours(-6), covered: Now.AddHours(-2));
+        File.SetLastWriteTimeUtc(_root.File("var/log/sysstat/sa02", "x"), Now.AddHours(-3).UtcDateTime);
+        File.SetLastWriteTimeUtc(_root.File("var/log/atop/atop_20261002", "x"), Now.AddHours(3).UtcDateTime);
 
         var report = await RunAsync(Runner(unitState: "inactive"));
 
         report.Healthy.Should().BeFalse();
-        report.Checks.Where(c => c.State == DoctorRun.Problem).Select(c => c.Id).Should().Contain(["lastRun", "unit.wsl-care.timer", "unit.wsl-care-watch.timer", "unit.wsl-care-events.service", "eventsFollower"], "E14 S2b: a stopped watch timer is a problem too — A19 would act on the 4-hour timer only");
+        report.Checks.Single(c => c.Id == "collector.atop").State.Should().Be(DoctorRun.Unknown, "a sample from the future has no known age (#258)");
+        report.Checks.Where(c => c.State == DoctorRun.Problem).Select(c => c.Id).Should().Contain(["lastRun", "unit.wsl-care.timer", "unit.wsl-care-watch.timer", "unit.wsl-care-events.service", "eventsFollower", "collector.sysstat"], "E14 S2b: a stopped watch timer is a problem too — A19 would act on the 4-hour timer only");
     }
 
     /// <summary>The PR #16 retro round (consultation 0d924598): <c>lastRun</c> speaks of the last full run, so frequent <c>act</c>

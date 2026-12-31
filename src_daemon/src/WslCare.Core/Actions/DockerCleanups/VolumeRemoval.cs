@@ -65,7 +65,7 @@ public sealed class VolumeRemoval : ICleanupAction, IBoundToShownList
         var facts = DockerCleanupAnswers.TypeSize(look.Snapshot.Totals, DockerTotal.Volumes) is Reading<long>.Available { Value: var total }
             ? new Dictionary<string, long>(StringComparer.Ordinal) { [VolumesTotalFact] = total }
             : new Dictionary<string, long>(StringComparer.Ordinal);
-        var preview = RowPreviews.From(row, targets, facts);
+        var preview = RowPreviews.FromDocker(look.Snapshot, row, targets, facts);
         return preview.Available ? Shown(preview, context) : preview;
     }
 
@@ -129,6 +129,9 @@ public sealed class VolumeRemoval : ICleanupAction, IBoundToShownList
             Interrupted = true,
         };
 
+    /// <summary>On a server an unattached anonymous volume can hold a database that <c>docker compose down</c> left (#255).</summary>
+    private const string ServerNeedsAPerson = "on a Linux server the timer removes no volume: an unattached one can hold a database. A person chooses the volumes";
+
     /// <summary>The preview narrowed to what the panel showed — or, for a button that showed nothing, refused.</summary>
     private static ActionPreview Shown(ActionPreview preview, ActionContext context)
     {
@@ -141,9 +144,10 @@ public sealed class VolumeRemoval : ICleanupAction, IBoundToShownList
             return RowPreviews.Narrowed(preview, kept, what, facts);
         }
 
-        return context.Trigger == RunTrigger.Manual
-            ? preview with { Refusal = preview.Refusal.Length > 0 ? preview.Refusal : ButtonNeedsShownList }
-            : preview;
+        var refusal = context.Trigger == RunTrigger.Manual ? ButtonNeedsShownList
+            : HostKinds.Of(context.Paths, context.Files) == HostKind.Linux ? ServerNeedsAPerson
+            : string.Empty;
+        return refusal.Length > 0 && preview.Refusal.Length == 0 ? preview with { Refusal = refusal } : preview;
     }
 
     /// <summary>Plan §15b #3: the action records first sightings — the unattached ANONYMOUS volumes as Docker lists them NOW

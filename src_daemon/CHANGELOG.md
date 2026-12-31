@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.6.0...daemon-v0.7.0) (2026-12-31)
+
+
+### Features
+
+* **daemon:** A5 never selects a compose project's container (E21.S1 / DH-2) ([#160](https://github.com/oleksandrdubyna88/wsl_care/issues/160)) ([1dfeb6e](https://github.com/oleksandrdubyna88/wsl_care/commit/1dfeb6e8777a4fe84ca663fd5a01cd059ef42561))
+* **daemon:** run on a Linux server that is not WSL ([#263](https://github.com/oleksandrdubyna88/wsl_care/issues/263)) ([8fd8a48](https://github.com/oleksandrdubyna88/wsl_care/commit/8fd8a48a540dedd86e2393a1c6f2eada9284959e))
+* **daemon:** three read-only git questions for the worktree report (E19.S4) ([#159](https://github.com/oleksandrdubyna88/wsl_care/issues/159)) ([a48263c](https://github.com/oleksandrdubyna88/wsl_care/commit/a48263c7252e18e23afb1a8be3e6ac1e446495fa))
+* **tasks:** the Windows TEMP cleanup task, daemon side (WR-T2) ([#172](https://github.com/oleksandrdubyna88/wsl_care/issues/172)) ([bd6e642](https://github.com/oleksandrdubyna88/wsl_care/commit/bd6e642631309591834eb9e68f18919cef12a3d9))
+
 ## [0.6.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.5.0...daemon-v0.6.0) (2026-10-21)
 
 

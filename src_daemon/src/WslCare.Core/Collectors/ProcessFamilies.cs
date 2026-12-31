@@ -40,6 +40,9 @@ public static partial class ProcessFamilies
     /// so the history does not depend on the action that reads it (coai code round 2026-10-08, finding 1).</summary>
     public const string DotnetBuildServers = "dotnet-build-servers";
 
+    /// <summary>The VS Code server and what its extensions run: daemonised, so without a parent by design.</summary>
+    public const string VsCodeServer = "vscode-server";
+
     public static readonly IReadOnlyList<ProcessFamily> Catalogue =
     [
         new(DotnetBuildServers, BuildServers(), HeadOnly: false),
@@ -47,7 +50,7 @@ public static partial class ProcessFamilies
         new(AiAgents, AiAgentCli(), HeadOnly: true),
         new("docker-desktop-proxy", DockerDesktopProxy(), HeadOnly: true),
         new(LanguageServers, LanguageServer(), HeadOnly: false),
-        new("vscode-server", VsCodeServer(), HeadOnly: false),
+        new(VsCodeServer, VsCodeServerWords(), HeadOnly: false),
         new("node", Node(), HeadOnly: true),
     ];
 
@@ -86,7 +89,7 @@ public static partial class ProcessFamilies
     /// matched first, as <see cref="LanguageServers"/>; a launch form that rule does not know still lands here by name — the
     /// family it had before E14 S3).</summary>
     [GeneratedRegex(@"/\.vscode-server/|\bServiceHub\b|Microsoft\.CodeAnalysis\.LanguageServer|Microsoft\.VisualStudio\.Code\.", RegexOptions.CultureInvariant)]
-    private static partial Regex VsCodeServer();
+    private static partial Regex VsCodeServerWords();
 
     [GeneratedRegex(@"(?:^|/)node(?:\s|$)", RegexOptions.CultureInvariant)]
     private static partial Regex Node();

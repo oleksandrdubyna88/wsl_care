@@ -8,7 +8,7 @@ namespace WslCare.Core.Docker;
 /// <summary>Why Docker could not answer (plan §15b #7) — a closed set the panel can word and a test can name.</summary>
 public enum DockerFailure
 {
-    /// <summary>No <c>docker</c> executable could be started: not installed, or not on <c>PATH</c>.</summary>
+    /// <summary>No <c>docker</c> executable was found: not installed, or not on <c>PATH</c>.</summary>
     NotInstalled,
 
     /// <summary>The CLI is there and no daemon answers: the socket or pipe does not exist, Docker Desktop is stopped.</summary>
@@ -65,6 +65,7 @@ public sealed class DockerCli(ICommandRunner runner)
         CommandOutcome.Exited { Stdout.Truncated: false } exited when OnlyVanished(command, exited.Stderr.Text) => new DockerAnswer.Answered(exited.Stdout.Text),
         CommandOutcome.Exited exited => new DockerAnswer.Failed(FromStderr(command, exited.ExitCode, exited.Stderr.Text)),
         CommandOutcome.TimedOut timedOut => Fail(DockerFailure.TimedOut, $"{command.Shown} did not answer within {Seconds(timedOut.Timeout)} s; its process tree was killed"),
+        CommandOutcome.FailedToStart { NotFound: false } failed => Fail(DockerFailure.CommandFailed, $"docker was found and could not be started ({failed.Reason})"),
         CommandOutcome.FailedToStart failed => Fail(DockerFailure.NotInstalled, $"docker could not be started: not installed, or not on PATH ({failed.Reason})"),
         CommandOutcome.Refused refused => Fail(DockerFailure.Refused, $"the command policy refused {command.Shown}: {refused.Reason}"),
         _ => throw new System.Diagnostics.UnreachableException("CommandOutcome is a closed set"),
@@ -99,7 +100,7 @@ public sealed class DockerCli(ICommandRunner runner)
         return Kind(stderr) switch
         {
             DockerFailure.SocketRefused => new(DockerFailure.SocketRefused, $"the Docker socket refused this user{said}"),
-            DockerFailure.DaemonStopped => new(DockerFailure.DaemonStopped, $"no Docker daemon answers (Docker Desktop stopped, or the socket is missing){said}"),
+            DockerFailure.DaemonStopped => new(DockerFailure.DaemonStopped, $"no Docker daemon answers (it is stopped, or its socket is missing){said}"),
             DockerFailure.TimedOut => new(DockerFailure.TimedOut, $"Docker timed out connecting to its daemon{said}"),
             _ => new(DockerFailure.CommandFailed, $"{command.Shown} failed{said}"),
         };

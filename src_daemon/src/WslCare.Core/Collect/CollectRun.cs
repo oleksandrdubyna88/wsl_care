@@ -420,7 +420,8 @@ public static class CollectRun
         var starts = Coverage.Last24h(new ContainerStartsStore(c.Paths, c.Files).ReadAll(), c.Clock.GetUtcNow());
         var disk = Disk(c, health, sample, docker, newestFirst);
         var slow = new SlowParts { ContainerStats = stats, WindowsClock = health.WindowsClock, Folders = folders, Agents = agents, VirtualDisks = disk is Reading<DiskFacts>.Available { Value: var facts } ? facts.Sizes : null };
-        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk }, c.Loaded.Config), .. McpVerdicts.From(mcp, c.Loaded.Config)];
+        var kind = HostKinds.Of(c.Paths, c.Files);
+        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
         var ended = c.Clock.GetUtcNow();
         var thisRun = LastFullRun.FromRecords([new RunRecord(Core.SchemaVersion.Current, runId, c.Trigger, started, ended, RunOutcome.Completed, [], RunKind.Collect) { Slow = slow }, .. newestFirst], ended);
         var folderReport = FoldersReports.From(foldersNow, foldersBefore, folders is not null);
@@ -487,7 +488,12 @@ public static class CollectRun
             last.WindowsClock.Map(a => a.Value),
             docker.Preview.Rows,
             docker.Snapshot.Inventory.Map(inventory => inventory.BuildCache.Sum(b => b.SizeBytes.ValueOr(0))),
-            folders.Bind(a => a.Value.Find(FolderSizes.NpmCache) is { Measured: true } npm ? Reading.Of(npm.Bytes) : Reading.Missing<long>("~/.npm was not measured")));
+            folders.Bind(a => a.Value.Find(FolderSizes.NpmCache) is { Measured: true } npm ? Reading.Of(npm.Bytes) : Reading.Missing<long>("~/.npm was not measured")))
+        {
+            Processes = sample.Vm.Bind(vm => vm.Processes),
+            Containers = sample.Vm.Bind(vm => vm.Containers),
+            BuildOutput = folders.Bind(a => a.Value.Find(FolderSizes.BuildOutput) is { } output ? Reading.Of(output) : Reading.Missing<FolderSize>("the newest folder sample has no build output")),
+        };
 
     private static RunMetrics Metrics(RunDetail d)
     {

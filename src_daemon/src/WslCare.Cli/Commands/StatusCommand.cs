@@ -39,12 +39,14 @@ internal static class StatusCommand
         var fullRun = FullRunVerdicts.Read(host.Paths, host.Files, history);
         // E15.S5: the Windows binary reads .wslconfig for its vmmem advice AND its host.vmmem verdict — one read, one input.
         var hostWslConfig = HostWslConfig(host);
+        var kind = HostKinds.Of(host.Paths, host.Files);
         var report = StatusReports.From(sample, last, loaded) with
         {
+            HostKind = HostKinds.Word(host.Paths, kind),
             // The follower's summary, never the raw day files: status's cost must not grow with the starts recorded (gate finding #8).
             ContainerStarts = new ContainerStartsStore(host.Paths, host.Files).ReadSummary(now),
             Folders = FoldersReports.From(last.Folders, last.PreviousFolders, measuredThisRun: false),
-            Verdicts = [.. StatusVerdicts.From(sample, fullRun, loaded.Config, now, hostWslConfig), .. StatusVerdicts.Sampled(McpVerdicts.From(mcp, loaded.Config), sample.SampledAt)],
+            Verdicts = [.. StatusVerdicts.From(sample, fullRun, loaded.Config, now, hostWslConfig).Applying(kind), .. StatusVerdicts.Sampled(McpVerdicts.From(mcp, loaded.Config), sample.SampledAt)],
             ProductVersion = Program.VersionText,
             Actions = ThisSidesActions(host),
             Capabilities = Capabilities.All,
@@ -53,7 +55,7 @@ internal static class StatusCommand
             LastCleanup = LastCleanups.From(history),
             Limits = StatusLimits.From(loaded.Config),
             McpServers = McpServersReport.From(mcp),
-            InteropRelays = host.Paths is LinuxHostPaths ? InteropRelaysReport.From(sample.Vm.Bind(vm => vm.Processes), host.Paths, host.Files, loaded.Config) : null,
+            InteropRelays = kind == HostKind.Wsl && host.Paths is LinuxHostPaths ? InteropRelaysReport.From(sample.Vm.Bind(vm => vm.Processes), host.Paths, host.Files, loaded.Config) : null,
             Disk = host.Paths is LinuxHostPaths ? StatusDisk.From(fullRun, now) : StatusDisk.OnWindows,
         };
         report = WithWindowsSide(report, host, sample, hostWslConfig, loaded.Config, cancellationToken);
@@ -103,16 +105,25 @@ internal static class StatusText
     public static string Render(StatusReport report)
     {
         var text = new StringBuilder()
-            .AppendLine(Invariant($"wsl-care status ({report.Side}), sampled {report.SampledAt.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z in {report.SampleMilliseconds} ms"));
+            .AppendLine(Invariant($"wsl-care status ({report.HostKind ?? report.Side}), sampled {report.SampledAt.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z in {report.SampleMilliseconds} ms"));
         if (report.ObserveOnly)
         {
             text.AppendLine("observe-only: a configuration layer is invalid (\"wsl-care config get\" names it)");
         }
 
         AppendVm(text, report.Vm);
-        AppendHost(text, report.Host);
+        var hasWindows = report.HostKind != "linux";
+        if (hasWindows)
+        {
+            AppendHost(text, report.Host);
+        }
+
         text.AppendLine($"docker stats: {Slow(report.Slow.ContainerStats)}");
-        text.AppendLine($"windows clock: {Slow(report.Slow.WindowsClock)}");
+        if (hasWindows)
+        {
+            text.AppendLine($"windows clock: {Slow(report.Slow.WindowsClock)}");
+        }
+
         text.AppendLine(McpServers(report.McpServers));
         if (report.WindowsMcpServers is { } windows)
         {

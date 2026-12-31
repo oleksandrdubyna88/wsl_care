@@ -1,4 +1,5 @@
 using WslCare.Core.Collectors;
+using WslCare.Core.Docker;
 using WslCare.Core.Preview;
 
 namespace WslCare.Core.Actions;
@@ -19,6 +20,13 @@ public static class RowPreviews
         Reading<RowFigures>.Unavailable u => ActionPreview.Unavailable(row.What, u.Reason) with { Refusal = row.Refusal },
         _ => throw new System.Diagnostics.UnreachableException("Reading is a closed set"),
     };
+
+    /// <summary>A Docker row as a preview. A machine without Docker has nothing to clean: a skip, not a refusal (#258). Any other
+    /// reason Docker did not answer stays unavailable.</summary>
+    public static ActionPreview FromDocker(DockerSnapshot snapshot, CleanupRow row, IReadOnlyList<ActionItem> targets, IReadOnlyDictionary<string, long> facts) =>
+        snapshot.Reachability is DockerReachability.Unreachable { Problem: { Kind: DockerFailure.NotInstalled, Reason: var reason } }
+            ? ActionPreview.NotHere(row.What, reason)
+            : From(row, targets, facts);
 
     /// <summary>A folder row (A8, A9) as a preview: the row's own figures, and the folder as its one target.</summary>
     public static ActionPreview FromFolder(CleanupRow row, string kind, string folder) =>

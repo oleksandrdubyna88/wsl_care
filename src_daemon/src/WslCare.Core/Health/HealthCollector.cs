@@ -66,7 +66,6 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private const string ClockChange = "Clock change detected";
     /// <summary>The kernel's words for a failed allocation (plan §4.1) — also A2's event (E3.S3).</summary>
     public const string AllocationFailure = "page allocation failure";
-    private const string OomKiller = "invoked oom-killer";
     private static int KernelLinesKept => Tuning.Current.Int(ConfigKeys.Health.KernelLinesKept);
     private static int KernelLineChars => Tuning.Current.Int(ConfigKeys.Health.KernelLineChars);
 
@@ -88,12 +87,14 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
         // E15.S1: after the clock probe and its reference, so its seconds never sit between the two clocks' readings. E15.S1b: under
         // the engine the clock probe's look chose (PwshEngine), the MSI pwsh placed under this distro's automount root.
         var engine = PwshEngine.Choose(clockSample);
+        // #257: beside the slow local probes and after the clock's, whose readings a second process would disturb.
+        var update = DaemonUpdates.AskAsync(commands, ProductVersion.Of(typeof(ProductVersion).Assembly).Text, cancellationToken);
         var disk = await MeasureWindowsDiskAsync(commands, clock, engine, cancellationToken).ConfigureAwait(false);
         var uptime = ProcText.Read(files, $"{linux.ProcRoot}/uptime").Bind(HealthParsers.Uptime);
         var jumpsBack = await TimeJumpsBackAsync(uptime, cancellationToken).ConfigureAwait(false);
         var failedUnits = (await RunAsync(SystemdCommands.FailedUnits, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FailedUnits);
         var journalBytes = (await RunAsync(SystemdCommands.JournalDiskUsage, cancellationToken).ConfigureAwait(false)).Bind(JournalDiskUsage.Parse);
-        var oldestEntry = (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
+        var oldestEntry = await OldestEntryAsync(cancellationToken).ConfigureAwait(false);
         // journal.history counts from HERE, the instant the journal answered — not from `since` (research/2026-10-12_wsl_clock_fight.md).
         var journalReadAt = clock.GetUtcNow();
         return new HealthSample(
@@ -102,7 +103,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             journalBytes,
             oldestEntry,
             (await SearchAsync(since, new JournalScope.Unit("systemd-resolved"), ClockChange, cancellationToken).ConfigureAwait(false)).Map(lines => lines.Count),
-            (await SearchAsync(since, new JournalScope.Kernel(), $"{AllocationFailure}|{OomKiller}", cancellationToken).ConfigureAwait(false)).Map(Kernel),
+            (await SearchAsync(since, new JournalScope.Kernel(), $"{AllocationFailure}|{OomKills.Invoked}|{OomKills.SummaryWords}", cancellationToken).ConfigureAwait(false)).Map(Kernel),
             (await RunAsync(SystemdCommands.TimeSync, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.TimeSync),
             await UnitAsync("wsl-pro.service", cancellationToken).ConfigureAwait(false),
             await UnitAsync("fstrim.timer", cancellationToken).ConfigureAwait(false),
@@ -119,6 +120,9 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             ClockJudgement = ClockStandings.Judge(clockSample, reference, ClockReferences.ToleranceSeconds),
             TimeJumpsBack = jumpsBack,
             WindowsDisk = disk,
+            Reboot = RebootNotice.Read(files, linux),
+            Temp = TempEntries.Read(files, linux.TempDirectory, clock, cancellationToken),
+            Update = await update.ConfigureAwait(false),
             JournalReadAt = Reading.Of(journalReadAt),
         };
     }
@@ -176,11 +180,22 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private static KernelSignals Kernel(IReadOnlyList<string> lines) =>
         new(
             lines.Count(l => l.Contains(AllocationFailure, StringComparison.Ordinal)),
-            lines.Count(l => l.Contains(OomKiller, StringComparison.Ordinal)),
+            OomKills.Of(lines),
             [.. lines.Take(KernelLinesKept).Select(l => l.Length <= KernelLineChars ? l : l[..KernelLineChars] + "...")]);
 
     private Task<Reading<string>> RunAsync(ToolCommand command, CancellationToken cancellationToken) =>
         ToolAnswers.RunAsync(commands, command, cancellationToken);
+
+    /// <summary>The journal's oldest entry, by the short question where this systemd knows it, else through the list of boots, which
+    /// reads every journal file: with 90 boots it took over 15 s on a machine that was starting (#258). The version decides, not
+    /// a failure: an older journalctl takes <c>+1</c> as <c>1</c> and answers with the NEWEST entry.</summary>
+    private async Task<Reading<DateTimeOffset>> OldestEntryAsync(CancellationToken cancellationToken)
+    {
+        var release = (await RunAsync(SystemdCommands.Version, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.SystemdRelease);
+        return release is Reading<int>.Available { Value: >= SystemdCommands.OldestEntrySince }
+            ? (await RunAsync(SystemdCommands.OldestEntry, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FirstJournalEntry)
+            : (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
+    }
 
     private async Task<Reading<IReadOnlyList<string>>> SearchAsync(DateTimeOffset since, JournalScope scope, string pattern, CancellationToken cancellationToken)
     {
@@ -211,11 +226,14 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     public Reading<CollectorFreshness> Freshness(string directory, string tool)
     {
         var stamped = files.ListFiles(directory)
-            .SelectMany(f => files.FileSize(f) is FileSizeResult.Measured m ? [new CollectorFreshness(f, m.ModifiedAt)] : Array.Empty<CollectorFreshness>())
-            .MaxBy(f => f.LastWrite);
-        return stamped is null
+            .SelectMany(f => files.FileSize(f) is FileSizeResult.Measured m ? [(File: f, LastWrite: m.ModifiedAt)] : Array.Empty<(string File, DateTimeOffset LastWrite)>())
+            .OrderByDescending(f => f.LastWrite)
+            .Take(1)
+            .ToList();
+        // The instant comes after the walk: a file written while the folder was read is not "from the future".
+        return stamped is not [var newest]
             ? Reading.Missing<CollectorFreshness>($"{directory} holds no {tool} file: {tool} is not collecting (the installer sets it up, E4)")
-            : Reading.Of(stamped);
+            : Reading.Of(new CollectorFreshness(newest.File, newest.LastWrite, clock.GetUtcNow()));
     }
 
     /// <summary>

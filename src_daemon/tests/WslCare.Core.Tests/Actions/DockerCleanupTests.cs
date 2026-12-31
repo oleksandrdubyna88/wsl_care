@@ -56,6 +56,44 @@ public sealed class DockerCleanupTests : IDisposable
         world.Runner.Requests.Should().OnlyContain(r => CommandPolicy.Product.Review(r).IsAllowed);
     }
 
+    /// <summary>#258: a machine without Docker has nothing to clean; a Docker that is there and did not answer is a figure nobody read.</summary>
+    [Theory]
+    [Additional]
+    [InlineData("absent", "A7:skipped")]
+    [InlineData("not started", "A7:refused")]
+    [InlineData("stopped", "A7:refused")]
+    public async Task Only_a_docker_that_is_not_installed_is_a_skip(string docker, string expected)
+    {
+        var world = new DockerWorld();
+        world.Runner.Script(DockerCommands.Version.Argv, docker switch
+        {
+            "absent" => new CommandOutcome.FailedToStart("docker is not on PATH") { NotFound = true },
+            "not started" => new CommandOutcome.FailedToStart("/usr/bin/docker: Cannot allocate memory"),
+            _ => RecordingCommandRunner.Exited(1, stderr: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock"),
+        });
+
+        var result = await Engine(world).ExecuteAsync(new ActRequest([ActionId.Find("A7")!], RunTrigger.Cli, Execute: true), CancellationToken.None);
+
+        result.Should().BeOfType<ActResult.Done>().Subject.Detail.Actions.Select(a => $"{a.Id}:{a.Status}").Should().Equal(expected);
+    }
+
+    /// <summary>Data of a person: on a server <c>docker compose down</c> leaves a database in an unattached anonymous volume.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("6.8.0-88-generic", true)]
+    [InlineData("6.18.33.2-microsoft-standard-WSL2", false)]
+    public async Task A4_removes_no_volume_from_the_timer_on_a_linux_server(string kernel, bool refuses)
+    {
+        _sandbox.Write("/proc/sys/kernel/osrelease", kernel + "\n");
+        var context = DockerWorld.Context(_sandbox) with { Trigger = RunTrigger.Timer };
+        var action = new VolumeRemoval();
+
+        var preview = await action.PreviewAsync(context, new DockerWorld().Commands(action, context), CancellationToken.None);
+
+        preview.Count.Should().Be(3);
+        (preview.Refusal.Length > 0).Should().Be(refuses, preview.Refusal);
+    }
+
     [Fact]
     [Critical]
     public async Task A4_never_names_a_volume_carrying_the_keep_label()

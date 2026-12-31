@@ -53,7 +53,7 @@ public sealed partial class ArchitectureTests
     /// <summary>The calls each class may use — the hardened readers for every class someone else controls.</summary>
     private static readonly Dictionary<ReadClass, string[]> AllowedCalls = new()
     {
-        [ReadClass.System] = ["ReadFile", "ReadAllText", "ListDirectories", "ListFiles", "ListEntries", "ProcText.Read", "ProcText.Bytes", "ReadText", "RegularFiles.ReadHead"],
+        [ReadClass.System] = ["ReadFile", "ReadRegularFile", "ReadAllText", "ListDirectories", "ListFiles", "ListEntries", "ProcText.Read", "ProcText.Bytes", "ReadText", "RegularFiles.ReadHead"],
         [ReadClass.RootState] = ["ReadFile", "ListDirectories", "ListFiles", "new FileStream"],
         [ReadClass.TrustedState] = ["ReadStateFile"],
         [ReadClass.ConfigLayer] = ["ReadStateFile", "ReadUserFile"],
@@ -92,7 +92,7 @@ public sealed partial class ArchitectureTests
         },
         ["WslCare.Core/Actions/UserCaches/CacheFolders.cs"] = new() { ["MeasureTree"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Actions/UserCaches/EditorServerCleanup.cs"] = new() { ["ListDirectories"] = (2, ReadClass.TargetHomeMetadata), ["ReadUserFile"] = (1, ReadClass.TargetHome) },
-        ["WslCare.Core/Collectors/ContainerCgroups.cs"] = new() { ["ListDirectories"] = (2, ReadClass.System), ["ProcText.Read"] = (2, ReadClass.System) },
+        ["WslCare.Core/Collectors/ContainerCgroups.cs"] = new() { ["ListDirectories"] = (2, ReadClass.System), ["ProcText.Read"] = (3, ReadClass.System) },
         ["WslCare.Core/Mcp/McpServerCollector.cs"] = new() { ["ProcText.Bytes"] = (1, ReadClass.System) },
         ["WslCare.Core/Mcp/McpRunLogs.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         // Plan E14 S1: the MCP CPU ledger — root's, read as root's state; an unprivileged status's own, owner-checked with no link
@@ -111,10 +111,15 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Docker/DockerHygiene.cs"] = new() { ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile) },
         ["WslCare.Core/Docker/VolumeSeen.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Events/ContainerStartsStore.cs"] = new() { ["ListFiles"] = (3, ReadClass.RootState), ["ReadFile"] = (2, ReadClass.RootState) },
-        ["WslCare.Core/Folders/FolderSizes.cs"] = new() { ["MeasureTree"] = (1, ReadClass.TargetHomeMetadata) },
+        ["WslCare.Core/Folders/FolderSizes.cs"] = new() { ["MeasureTree"] = (1, ReadClass.TargetHomeMetadata), ["WalkTree"] = (1, ReadClass.TargetHomeMetadata) },
         // PLAN_boot_settle.md: the settle step reads /proc/uptime (the kernel's, no account's file).
         ["WslCare.Core/Collect/RunSettle.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/Health/HealthCollector.cs"] = new() { ["ListFiles"] = (1, ReadClass.System), ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile), ["ProcText.Read"] = (2, ReadClass.System) },
+        // #256: /run/reboot-required and its package list — root writes them, only root can.
+        ["WslCare.Core/Health/RebootNotice.cs"] = new() { ["ReadRegularFile"] = (2, ReadClass.System) },
+        // #256: how many names stand directly in /tmp, everybody's folder — names only, nothing opened.
+        ["WslCare.Core/Health/TempEntries.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
+        ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/History/RunLogs.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunShow.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Archive/AgentRetentionReader.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },

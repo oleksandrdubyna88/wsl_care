@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using WslCare.Core.Collectors;
 using WslCare.Core.Records;
 using WslCare.Core.Systemd;
@@ -6,10 +8,24 @@ namespace WslCare.Core.Health;
 
 /// <summary>The kernel's distress signals since the last run (plan §4.1): allocation failures and OOM kills, and the
 /// first few lines that said so.</summary>
-public sealed record KernelSignals(int AllocationFailures, int OomKills, IReadOnlyList<string> Lines);
+public sealed record KernelSignals(int AllocationFailures, OomKills Kills, IReadOnlyList<string> Lines);
 
 /// <summary>A collector that writes a file per day (sysstat, atop): the newest file and when it was last written.</summary>
-public sealed record CollectorFreshness(string File, DateTimeOffset LastWrite);
+/// <param name="ReadAt">The instant the folder was read: the age is counted to it, never to an earlier run (#258).</param>
+public sealed record CollectorFreshness(string File, DateTimeOffset LastWrite, DateTimeOffset ReadAt)
+{
+    /// <summary>How old the last write was when it was read; negative when the file is dated after that instant.</summary>
+    public TimeSpan Age => ReadAt - LastWrite;
+
+    /// <summary>The write is dated later than two clocks may disagree (<paramref name="maxDriftSeconds"/>, <c>clock.maxDriftSeconds</c>),
+    /// so its age is not known.</summary>
+    public bool IsInTheFuture(int maxDriftSeconds) => Age.TotalSeconds < -maxDriftSeconds;
+
+    /// <summary>The age as a person reads it, with the file; a write within the tolerance is "0 min ago".</summary>
+    public string Text(int maxDriftSeconds) => IsInTheFuture(maxDriftSeconds)
+        ? string.Create(CultureInfo.InvariantCulture, $"last sample dated {LastWrite.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z, {-Age.TotalSeconds:0} s after it was read ({File})")
+        : string.Create(CultureInfo.InvariantCulture, $"last sample {Math.Max(0, Age.TotalMinutes):0} min ago ({File})");
+}
 
 /// <summary>The <c>.wslconfig</c> audit of plan §4.5: where the file is, what it sets, and what is wrong with it.</summary>
 /// <param name="Present">Whether the file exists — absent means WSL's defaults (memory = half the host's RAM).</param>
@@ -60,9 +76,18 @@ public sealed record HealthSample(
     /// <summary>journald's "Time jumped backwards" in the last 4 h of this boot, counted on the monotonic clock (D4).</summary>
     public Reading<int> TimeJumpsBack { get; init; } = Reading.Missing<int>("not read");
 
-    /// <summary>The instant <see cref="JournalOldestEntry"/> was read (UTC, the injected clock right after <c>journalctl
-    /// --list-boots</c> answered) — what <c>journal.history</c> counts its days from; missing, with that reason, when it was not recorded.</summary>
+    /// <summary>The instant <see cref="JournalOldestEntry"/> was read (UTC, the injected clock right after
+    /// <c>journalctl</c> answered) — what <c>journal.history</c> counts its days from; missing, with that reason, when it was not recorded.</summary>
     public Reading<DateTimeOffset> JournalReadAt { get; init; } = Reading.Missing<DateTimeOffset>("the instant the journal was read was not recorded");
+
+    /// <summary>The installed release against the newest published one (#257).</summary>
+    public Reading<UpdateCheck> Update { get; init; } = Reading.Missing<UpdateCheck>("not read");
+
+    /// <summary>How many entries stand directly in <c>/tmp</c> (#256).</summary>
+    public Reading<TempEntries> Temp { get; init; } = Reading.Missing<TempEntries>("not read");
+
+    /// <summary>Whether the system asks for a restart (#256).</summary>
+    public Reading<RebootNotice> Reboot { get; init; } = Reading.Missing<RebootNotice>("not read");
 
     /// <summary>The Windows disk facts the second fixed interop script read (E15.S1) — the full run's only; no verdict judges
     /// them yet, the run detail records them.</summary>

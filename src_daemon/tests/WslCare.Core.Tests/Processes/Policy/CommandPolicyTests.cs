@@ -105,12 +105,12 @@ public sealed partial class CommandPolicyTests
             DockerCommands.Version, DockerCommands.SystemDf, DockerCommands.SystemDfVerbose, DockerCommands.DanglingVolumes, DockerCommands.ContainerList,
             DockerCommands.Stats, DockerCommands.EngineStart, DockerCommands.ContainerInspect([id]), DockerCommands.ContainerInspect([.. Enumerable.Repeat(id, DockerCommands.InspectBatch)]),
             DockerCommands.Events(since, since.AddDays(1)), DockerCommands.Backfill(since, since.AddDays(1)), DockerCommands.EventStream(since, since.AddMinutes(10), TimeSpan.FromSeconds(30)),
-            SystemdCommands.JournalDiskUsage, SystemdCommands.ListBoots, SystemdCommands.FailedUnits, SystemdCommands.Version, SystemdCommands.TimeSync,
+            SystemdCommands.JournalDiskUsage, SystemdCommands.ListBoots, SystemdCommands.OldestEntry, SystemdCommands.FailedUnits, SystemdCommands.Version, SystemdCommands.TimeSync,
             .. new List<string> { "wsl-pro.service", "fstrim.timer", "earlyoom.service", "systemd-oomd.service" }.Concat(Core.Doctor.DoctorRun.Units).Select(SystemdCommands.ShowUnit),
             SystemdCommands.Search(since, new JournalScope.Unit("systemd-resolved"), "Clock change detected"),
-            SystemdCommands.Search(since, new JournalScope.Kernel(), "page allocation failure|invoked oom-killer"),
+            SystemdCommands.Search(since, new JournalScope.Kernel(), "page allocation failure|invoked oom-killer|oom-kill:constraint"),
             SystemdCommands.Search(since, new JournalScope.Unit("systemd-resolved"), "wsl-care-live-contract-matches-nothing"),
-            HealthCommands.WindowsClock, WindowsDiskCommands.WindowsDisk, HealthCommands.SnapList,
+            HealthCommands.WindowsClock, WindowsDiskCommands.WindowsDisk, HealthCommands.SnapList, DaemonUpdates.Releases,
         ];
         return [.. all];
     }

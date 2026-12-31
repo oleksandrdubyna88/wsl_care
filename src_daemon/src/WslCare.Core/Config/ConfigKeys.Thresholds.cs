@@ -45,6 +45,15 @@ public static partial class ConfigKeys
         /// <c>memory.committed</c>. Default 80 (the evening read 104 %, the calm 2026-10-02 tree 46 %).</summary>
         public static readonly ConfigKey.IntKey CommittedWarnPercent = new("thresholds.committedWarnPercent", 1, 1000) { Trust = KeyTrust.Display };
 
+        /// <summary>The <c>bin</c> and <c>obj</c> folders under <c>~/git</c> warn above this (<c>disk.buildOutput</c>, #256). Default 100 — a
+        /// STARTING VALUE: one machine grew from 3 to 270 GB unnoticed.</summary>
+        public static readonly ConfigKey.IntKey BuildOutputWarnGb = new("thresholds.buildOutputWarnGb", 1, 100000) { Trust = KeyTrust.Display };
+
+        /// <summary>More than this many entries directly in <c>/tmp</c> warn (<c>tmp.entries</c>, #256); the listing holds one name more
+        /// than this at most, so the maximum bounds its memory. Default 10000 — a STARTING VALUE: a working machine
+        /// had 1300, an overflowing one tens of thousands.</summary>
+        public static readonly ConfigKey.IntKey TmpEntriesWarn = new("thresholds.tmpEntriesWarn", 100, 100000) { Trust = KeyTrust.Display };
+
         /// <summary>The root volume warns above this use. Default 80.</summary>
         public static readonly ConfigKey.IntKey RootUsedWarnPercent = new("thresholds.rootUsedWarnPercent", 0, 100) { Trust = KeyTrust.Display };
 

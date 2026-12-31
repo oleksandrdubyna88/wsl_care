@@ -45,7 +45,7 @@ public sealed class ImagePrune(bool unused) : ICleanupAction
         var row = CleanupPreviews.A6Row(look.Snapshot, context.Config, look.Now, unused);
         var targets = Reading.Combine(look.Snapshot.Inventory, look.Snapshot.Details, (inventory, details) =>
             CleanupTargets.UnusedImages(inventory, details, dangling: !unused, CleanupPreviews.A6Cutoff(context.Config, look.Now, unused)).Selected.Select(t => RowPreviews.Item("image", t)).ToList()).ValueOr([]);
-        return RowPreviews.From(row, targets, new Dictionary<string, long>(StringComparer.Ordinal));
+        return RowPreviews.FromDocker(look.Snapshot, row, targets, new Dictionary<string, long>(StringComparer.Ordinal));
     }
 
     /// <summary>Plan §5 A6: dangling — any; unused — more than <c>images.unusedMaxGb</c> reclaimable.</summary>
