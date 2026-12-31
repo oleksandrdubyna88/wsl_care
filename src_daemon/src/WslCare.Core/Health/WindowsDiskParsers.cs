@@ -24,7 +24,8 @@ public static class WindowsDiskParsers
     /// <summary>Every tag this parser reads; a tag outside it is a malformed line.</summary>
     private static readonly HashSet<string> Known = new(StringComparer.Ordinal)
     {
-        C.DistroTag, C.DistrosErrorTag, C.DockerTag, C.DockerErrorTag, C.VolumeTag, C.VolumesErrorTag, C.DiskTag, C.DisksErrorTag,
+        C.DistroTag, C.DistrosErrorTag, C.DockerTag, C.DockerErrorTag,
+        C.WslcDiskTag, C.WslcDisksTag, C.WslcDisksErrorTag, C.WslcVmsTag, C.WslcVmsErrorTag, C.VolumeTag, C.VolumesErrorTag, C.DiskTag, C.DisksErrorTag,
         C.ReliabilityTag, C.ReliabilityReadTag, C.ReliabilityRefusedTag, C.EventsReadTag, C.EventGroupsTag, C.EventsErrorTag, C.EventTag,
         C.CommitTag, C.CommitErrorTag, C.CompressionTag, C.CompressionErrorTag, C.EditionTag, C.VersionTag, C.BuildTag,
         C.InstallDateTag, C.AccountTag, C.WindowsErrorTag, C.MachineGuidTag, C.MachineErrorTag, C.AdapterTag, C.AdaptersErrorTag,
@@ -52,11 +53,12 @@ public static class WindowsDiskParsers
         var (reliability, badReliability) = Reliability(a);
         var (events, badEvents) = Events(a, maxRead, sinceDays);
         var docker = Docker(a);
+        var (wslc, badWslc) = Wslc(a);
         var (commit, limit, badCommit) = Commit(a);
         var (identity, badIdentity) = Identity(a);
         var compression = Single(a, C.CompressionTag, C.CompressionErrorTag, "Memory Compression's working set").Bind(v => Long(v, "Memory Compression's working set"));
-        var malformed = a.Unread + distros.Bad + volumes.Bad + disks.Bad + adapters.Bad + badReliability + badEvents + docker.Bad + badCommit + badIdentity + Bad(compression, a, C.CompressionTag);
-        return new WindowsDiskFacts(distros.Items, docker.Disk, volumes.Items, disks.Items, reliability, events, commit, limit, compression, identity, adapters.Items, malformed);
+        var malformed = a.Unread + distros.Bad + volumes.Bad + disks.Bad + adapters.Bad + badReliability + badEvents + docker.Bad + badWslc + badCommit + badIdentity + Bad(compression, a, C.CompressionTag);
+        return new WindowsDiskFacts(distros.Items, docker.Disk, volumes.Items, disks.Items, reliability, events, commit, limit, compression, identity, adapters.Items, malformed) { Wslc = wslc };
     }
 
     /// <summary>The lines of one tag as a list, or — when the script printed its error tag — why the section could not be read.
@@ -112,6 +114,21 @@ public static class WindowsDiskParsers
         var disk = line.Bind(v => Fields(v, 4) is { } f ? File(DockerDataDiskName, f[3], f[0], f[1], f[2]) : Malformed<WindowsVirtualDisk>(v));
         return (disk.Bind(d => d.SizeBytes.IsAvailable ? Reading.Of(d) : Reading.Missing<WindowsVirtualDisk>($"Docker's data disk {d.SizeBytes.ReasonOrEmpty}")), Bad(disk, a, C.DockerTag));
     }
+
+    private static (WslcFacts Facts, int Bad) Wslc(Answer a)
+    {
+        var listed = Listed(a, C.WslcDiskTag, C.WslcDisksErrorTag, "the disks of WSL containers", Distro);
+        var count = Single(a, C.WslcDisksTag, C.WslcDisksErrorTag, "the disks of WSL containers").Bind(v => Int(v, "the number of container disks"));
+        var disks = count.Bind(n => listed.Items.Bind(l => l.Count == n ? Reading.Of(l) : Reading.Missing<IReadOnlyList<WindowsVirtualDisk>>($"the Windows disk script counted {n} container disk(s) and {l.Count} could be read")));
+        var machines = Single(a, C.WslcVmsTag, C.WslcVmsErrorTag, "the virtual machines of WSL containers").Bind(Machines);
+        return (new WslcFacts(disks, machines), listed.Bad + Bad(count, a, C.WslcDisksTag) + Bad(machines, a, C.WslcVmsTag));
+    }
+
+    /// <summary><c>count|bytes</c>.</summary>
+    private static Reading<WslcMachines> Machines(string value) =>
+        Fields(value, 2) is { } f
+            ? Reading.Combine(Int(f[0], "the number of container machines"), Long(f[1], "the memory of the container machines"), (count, bytes) => new WslcMachines(count, bytes))
+            : Malformed<WslcMachines>(value);
 
     /// <summary><c>letter|disk|filesystem|size|free|label</c> — the label last, free text.</summary>
     private static Reading<WindowsVolume> Volume(string value) =>
