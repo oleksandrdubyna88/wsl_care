@@ -168,79 +168,25 @@ it, so the extension is **`remsoftdev.ai-os-care`**, displayed as **AI OS Care**
 the extension id `ai-os-care`, permanent; the daemon keeps the name `wsl-care`, the setting and command keys stay
 `wslCare.*`). The guard and `check-vsix.mjs --release` still refuse `publisher-tbd` — the repository no longer carries it.
 
-**The credential — what was checked, 2026-10-04 (plan §15g m9).** `vsce publish` takes either a Personal Access Token
-(`VSCE_PAT`) or, since vsce 3.x, `--azure-credential` (Microsoft Entra ID through `DefaultAzureCredential`). A Marketplace
-PAT must be created with organisation **All accessible organizations** — a GLOBAL PAT — and scope **Marketplace →
-Manage**. Azure DevOps retires global PATs: the creation block once planned for 2026-03-15 was withdrawn, but **every
-global PAT stops working on 2026-12-01** (Azure DevOps blog, *Retirement of Global Personal Access Tokens*), and
-organisation-scoped PATs for the Marketplace are an open request (microsoft/vsmarketplace#2121). So:
+**The credential: none is stored.** The publish job runs `vsce publish --oidc`. GitHub gives the job a token, and the
+Marketplace exchanges it for a credential that lives minutes (*Trusted Publishing*). No Azure account and no Entra
+application is needed. The token stored before, `VSCE_PAT`, was a global PAT; Azure DevOps stopped honouring those on
+2026-12-01.
 
-- **Now (2026-10-09): `VSCE_PAT` is set.** The owner stored it in the `marketplace` Environment at 15:51Z with the ONE line
-  `gh secret set VSCE_PAT --env marketplace -R oleksandrdubyna88/wsl_care` (it prompts for the value). The Environment still
-  has its protection: **required reviewer `oleksandrdubyna88`** and the `extension-v*` tag policy — so
-  `publish-marketplace` publishes on its own only after that approval; the approval gate is unchanged. The token is a
-  **GLOBAL PAT**, and Azure DevOps stops honouring global PATs on **2026-12-01**: the publish breaks then unless it has moved
-  to Entra by OIDC first — issue #238. Record the
-  token's own expiry in `POST_DEPLOY.md` (`VSCE_PAT expires: <YYYY-MM-DD>`, never later than 2026-12-01; item 12 fails 30
-  days before it).
-- **Decided 2026-10-06 (owner), superseded 2026-10-09: the manual upload — no stored credential at all.** No `VSCE_PAT` secret and no Entra
-  identity; the owner uploads the attested `.vsix` to the Marketplace by hand, and the workflow is unchanged. Record
-  `VSCE_PAT expires: none — manual upload` in `POST_DEPLOY.md` (item 12 then passes: there is no credential to expire).
-  Per release, after `release-extension.yml` started on the tag:
-  1. **The draft carries the attested `.vsix`.** `github-draft` uploads the build's `.vsix` + `.sha256` onto the DRAFT
-     release BEFORE `publish-marketplace` starts, so it is there while that job waits for your approval. A draft is
-     visible only to people with write access, so download it as the owner:
-     `gh release download extension-v<x.y.z> -R oleksandrdubyna88/wsl_care --pattern '*.vsix' --pattern '*.sha256'`,
-     (the package is `ai-os-care-<x.y.z>.vsix` up to 0.5.0 (universal) and `ai-os-care-win32-x64-<x.y.z>.vsix` from the first `win32-x64` release on (E7.S5a)), then `sha256sum -c ai-os-care-<x.y.z>.vsix.sha256` and `gh attestation verify ai-os-care-<x.y.z>.vsix --repo
-     oleksandrdubyna88/wsl_care --cert-identity "https://github.com/oleksandrdubyna88/wsl_care/.github/workflows/release-extension.yml@refs/tags/extension-v<x.y.z>" --deny-self-hosted-runners`.
-  2. **Upload THAT file by hand**: <https://marketplace.visualstudio.com/manage> → publisher `remsoftdev` → *AI OS Care*
-     (the first time: *New extension → Visual Studio Code*) → upload `ai-os-care-win32-x64-<x.y.z>.vsix` (`ai-os-care-<x.y.z>.vsix`
-     up to 0.5.0; the name is `vsix_name` of `.github/scripts/lib/extension-package.sh`). Never a local build: only
-     the attested file may be served, and `github-public` compares the draft with it.
-  3. **Wait until the Marketplace serves it** — it validates a new version first, and what `vsce show` reads can lag more than
-     20 minutes behind the publish (extension 0.2.0, 2026-10-09; the job now waits up to 45 minutes, logging every attempt):
-     `npx --yes @vscode/vsce@4.0.0 show remsoftdev.ai-os-care --json` lists `<x.y.z>` among its `versions` — from the first
-     `win32-x64` release on, with `"targetPlatform": "win32-x64"` (the job counts only that entry; a universal upload of the same
-     version is NOT the release).
-  4. **Check that the Marketplace serves THE ATTESTED BUILD — required before approving.** The job's served check
-     matches the VERSION only: a wrong `.vsix` uploaded with the same version would be "served", the publish skipped,
-     and the release made public over bytes nobody attested. So install the served version and compare the installed
-     folder with the attested file, FILE BY FILE — every file of the `.vsix`, nothing extra (a changed `package.json`
-     pointing `main` at an added file is exactly what a bundle-only check would miss), apart from what VS Code itself
-     adds (`.vsixmanifest`, `__metadata` in package.json). The same script `POST_DEPLOY.md` item 6 runs after the release;
-     inside WSL, from the repository root, with the downloaded `.vsix` in `<dir>`:
-     `code --install-extension remsoftdev.ai-os-care@<x.y.z> --force`, then
-     `bash .github/scripts/compare-installed-extension.sh <dir>/ai-os-care-<x.y.z>.vsix "$(wslpath "$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')")/.vscode/extensions/remsoftdev.ai-os-care-<x.y.z>"`
-     (from the first `win32-x64` release on: the package `ai-os-care-win32-x64-<x.y.z>.vsix`, the folder `remsoftdev.ai-os-care-<x.y.z>-win32-x64` —
-     and `bash .github/scripts/verify-bundled-exe.sh <bundledDaemon> <dir>/ai-os-care-win32-x64-<x.y.z>.vsix` proves its exe is the attested
-     daemon member, so the file-by-file compare proves the installed one is).
-     Any difference (exit 1, each one named) → do NOT approve: reject the deployment (the release stays a draft), and fix forward with the next patch
-     version — a Marketplace version cannot be uploaded twice.
-  5. **Then approve `publish-marketplace`** (or, if it already ran and failed, *Re-run FAILED jobs* — never all jobs).
-     Its first step asks the Marketplace whether `<x.y.z>` is served; it is, so the publish step is SKIPPED (no token is
-     read), the wait passes at once, and **`github-public`** compares the draft with the attested build and makes the
-     release public. (It compares the DRAFT, not the Marketplace — step 4 is the only byte check of what the Marketplace
-     serves before the release is public; `POST_DEPLOY.md` item 6 repeats it afterwards.)
+The publisher holds one policy. Create it once, by hand:
 
-  Order matters. Approved BEFORE the upload, the job finds the version not served and fails at *VSCE_PAT is not set*;
-  that is harmless — upload, wait, then *Re-run FAILED jobs*. **Rejecting** the deployment fails the run and leaves the
-  release a draft; left **unapproved**, GitHub ends the waiting deployment after 30 days, also as a failure. Either way
-  the release stays an invisible draft until `github-public` runs, and `POST_DEPLOY.md` item 6 (which lists only
-  published releases) fails until then. The tag exists regardless, so a later extension release's guard is not
-  blocked by it.
-- **Later, to automate the publish:**
-  - **OIDC, no stored secret.** Register an Entra application (or a user-assigned managed identity), add a
-  federated credential for subject `repo:oleksandrdubyna88/wsl_care:environment:marketplace` (issuer
-  `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`), and add that identity as a member
-  of the publisher (*Manage → Members*, role Contributor). Then, in ONE pull request: in `release-extension.yml`'s
-  `publish-marketplace` job add `id-token: write`, an `azure/login` step (SHA-pinned; `client-id`, `tenant-id`,
-  `allow-no-subscriptions: true`) before the publish, and `--azure-credential` on `vsce publish`; widen
-  `ReleaseWorkflowTests` / `ReleaseExtensionWorkflowTests`' signing-scope assertions to that job; set the two ids as
-  Environment variables (not secrets). Record `VSCE_PAT expires: none — OIDC` in `POST_DEPLOY.md`.
-  - **Or, until 2026-12-01: a PAT.** Create it at `https://dev.azure.com/<org>/_usersSettings/tokens` (Organization: All
-  accessible organizations; Scopes: Custom defined → Marketplace → **Manage**; expiry at most 2026-12-01), store it ONLY
-  in the Environment (below), and record `VSCE_PAT expires: <YYYY-MM-DD>` in `POST_DEPLOY.md` (item 12 fails 30 days
-  before it).
+1. Open <https://marketplace.visualstudio.com/manage/publishers/remsoftdev> and choose **Trusted Publishing**, then add a
+   GitHub Actions policy.
+2. Repository owner `oleksandrdubyna88`, repository `wsl_care`, workflow file `release-extension.yml`, environment
+   `marketplace`.
+3. Delete the old secret: `gh secret delete VSCE_PAT -R "$REPO" --env marketplace`, and revoke the token in Azure DevOps.
+
+When the policy is missing or differs in one field, the publish step fails and names the four values. The release stays an
+invisible draft: correct the policy, then *Re-run FAILED jobs*. The way out without a policy is a manual upload of THE
+ATTESTED file: download the `.vsix` from the draft, check it with `gh attestation verify` (the command is under
+**Rollback** below), upload it at <https://marketplace.visualstudio.com/manage>, wait until it is served, compare the
+installed folder with `.github/scripts/compare-installed-extension.sh`, and then re-run the failed job: it sees the
+version served and publishes nothing.
 
 **The Environment** — a required reviewer, and only `extension-v*` tags may deploy to it:
 
@@ -249,12 +195,11 @@ OWNER_ID="$(gh api user --jq .id)"
 printf '{"reviewers":[{"type":"User","id":%s}],"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' "$OWNER_ID" > /tmp/marketplace-env.json
 gh api --method PUT "repos/$REPO/environments/marketplace" --input /tmp/marketplace-env.json
 gh api --method POST "repos/$REPO/environments/marketplace/deployment-branch-policies" -f name='extension-v*' -f type=tag
-gh secret set VSCE_PAT -R "$REPO" --env marketplace        # prompts for the value; skip with OIDC or the manual upload
 ```
 
 **Check:** `gh api "repos/$REPO/environments/marketplace" --jq '.protection_rules[].type'` lists `required_reviewers` and
 `branch_policy`; `gh api "repos/$REPO/environments/marketplace/deployment-branch-policies" --jq '.branch_policies[] |
-[.name,.type]'` is `["extension-v*","tag"]`; `gh secret list -R "$REPO" --env marketplace` names `VSCE_PAT` (and nothing, with the manual upload). Whether the
+[.name,.type]'` is `["extension-v*","tag"]`; `gh secret list -R "$REPO" --env marketplace` is empty. Whether the
 protection ACTS is observed on the first release: `publish-marketplace` stops at *Waiting for review* until you approve.
 
 ## 10. The extension tag ruleset — only the App creates an `extension-v*` tag, nobody moves or deletes one (E5 live gate, step 3)

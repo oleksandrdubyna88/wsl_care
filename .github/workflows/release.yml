@@ -135,9 +135,8 @@ jobs:
       # ci-daemon.yml runs (xUnit v3 on Microsoft Testing Platform; never `dotnet test`).
       - name: Test
         run: |
-          "./src_daemon/tests/WslCare.Core.Tests/bin/Release/net10.0/WslCare.Core.Tests$EXE"
-          "./src_daemon/tests/WslCare.Cli.Tests/bin/Release/net10.0/WslCare.Cli.Tests$EXE"
-          "./src_daemon/tests/WslCare.Scenarios/bin/Release/net10.0/WslCare.Scenarios$EXE"
+          bash .github/scripts/run-daemon-suite.sh critical "$EXE"
+          bash .github/scripts/run-daemon-suite.sh additional "$EXE"
 
       - name: Publish (Native AOT)
         run: dotnet publish src_daemon/src/WslCare.Cli/WslCare.Cli.csproj -c Release -r "$RID" -o "artifacts/publish/$RID" -m:4

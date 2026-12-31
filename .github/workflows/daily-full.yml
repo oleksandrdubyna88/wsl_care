@@ -1,0 +1,98 @@
+name: daily full run
+
+# ONCE A DAY, BOTH SUITES ON EVERY PLATFORM, WHEN A MERGED CHANGE WAITS FOR A RELEASE. Pull requests run no test suites and a
+# release collects about five of them, so between two releases this run is what looks at main. Nothing waits: it ends green
+# after one short job. The commit already passed in an earlier daily run: it is not run again. A red run opens one issue, the
+# next green one closes it. A run by hand always runs everything.
+on:
+  schedule:
+    # 02:37 UTC: night in Europe, off the full hour, when GitHub's scheduler is busiest.
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: daily-full-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  waiting:
+    name: waiting for a release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      waiting: ${{ steps.count.outputs.waiting }}
+      passed: ${{ steps.passed.outputs.passed }}
+    steps:
+      # Every commit and tag and no old file contents: the count reads commits and trees only.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+          persist-credentials: false
+
+      - id: count
+        name: Count the merged changes that are not released
+        run: node .github/scripts/release-waiting.mjs
+
+      # An error here leaves `passed` empty, and then the suites run.
+      - id: passed
+        name: Did both suites already pass on this commit
+        if: github.event_name == 'schedule' && steps.count.outputs.waiting == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method GET --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+            -f filter=all -f per_page=100 > "$RUNNER_TEMP/check-runs.json"
+          node .github/scripts/full-run-passed.mjs "$RUNNER_TEMP/check-runs.json"
+
+  # The job names `daemon` and `extension` are part of the names full-run-passed.mjs looks for.
+  daemon:
+    needs: waiting
+    if: github.event_name == 'workflow_dispatch' || (needs.waiting.outputs.waiting == 'true' && needs.waiting.outputs.passed != 'true')
+    uses: ./.github/workflows/ci-daemon.yml
+    permissions:
+      contents: read
+
+  extension:
+    needs: waiting
+    if: github.event_name == 'workflow_dispatch' || (needs.waiting.outputs.waiting == 'true' && needs.waiting.outputs.passed != 'true')
+    uses: ./.github/workflows/ci-extension.yml
+    permissions:
+      contents: read
+      attestations: read
+      packages: read
+
+  notice:
+    name: notice · the failure issue
+    needs: [waiting, daemon, extension]
+    # Only on main, never after a cancelled run, and only when something was decided: the count failed, or the suites ran.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+          && (needs.waiting.result != 'success' || needs.daemon.result != 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OUTCOME: ${{ needs.daemon.result == 'success' && needs.extension.result == 'success' && 'green' || 'red' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: .github/scripts/daily-full-notice.sh

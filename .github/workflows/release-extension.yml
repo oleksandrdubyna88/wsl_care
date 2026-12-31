@@ -30,12 +30,12 @@ name: release · extension
 #                       packages — the kit is fetched from GitHub Packages, the token on the install step alone, which
 #                       runs `--ignore-scripts`; `npm rebuild` follows without it): it runs dependency install scripts and
 #                       a downloaded VS Code, so it holds no signing scope (E5 code round #3).
-#   attest              the ONLY job with `id-token: write` + `attestations: write`: it checks out .github/scripts and nothing
+#   attest              the ONLY job with `attestations: write` (and `id-token: write`): it checks out .github/scripts and nothing
 #                       else, downloads the build's artifact, checks the .vsix against its .sha256 and attests THAT file. No
 #                       npm, no node, no dependency — nothing beside the signing scope but the verification script.
 #   github-draft        uploads the .vsix + .sha256 onto release-please's DRAFT, downloads them back and checks the set —
 #                       FIRST, so a Marketplace success can never leave the rollback source missing (§15h #0).
-#   publish-marketplace `environment: marketplace` (required reviewer, extension-v* tags only), `contents: read`: skipped
+#   publish-marketplace `environment: marketplace` (required reviewer, extension-v* tags only), `id-token: write`: skipped
 #                       when the Marketplace already serves this version; otherwise `vsce publish --packagePath` of THE
 #                       ATTESTED FILE, then a bounded wait until the Marketplace serves it.
 #   github-public       compares the draft's .vsix with the attested build artifact once more, then makes the draft public —
@@ -50,24 +50,10 @@ name: release · extension
 # a no-op on a public release. Nothing is ever deleted and no tag is moved. A release that fails before github-public is
 # an invisible draft — fixed forward with the next patch, never by moving the tag.
 #
-# THE MARKETPLACE CREDENTIAL (plan §15g m9, checked 2026-10-04). Today: `VSCE_PAT` in the `marketplace` Environment, a
-# Personal Access Token of the publisher's Azure DevOps account with scope Marketplace (Manage) and organisation "All
-# accessible organizations" — a GLOBAL PAT, which Azure DevOps decommissions on 2026-12-01 (creation is no longer blocked
-# before that date; microsoft/vsmarketplace#2121 — org-scoped PATs for the Marketplace — is open). So the PAT's expiry
-# is recorded in POST_DEPLOY.md and cannot be later than 2026-12-01. THE OIDC ALTERNATIVE, no stored secret
-# (todo/PLAN_marketplace_entra_publish.md, aligned with the coai and CredsForDevs plans): the family's SHARED user-assigned
-# managed identity, a member of the Marketplace publisher, with one federated credential per repository. This repository
-# emits GitHub's IMMUTABLE OIDC subject, so the credential's subject is
-# `repo:oleksandrdubyna88@71817001/wsl_care@1401318131:environment:marketplace` (checked 2026-10-10:
-# actions/oidc/customization/sub says use_immutable_subject) — the name form would be accepted by Entra and never match.
-# Then publish-marketplace gains `id-token: write`, an `azure/login` step (client-id / tenant-id / allow-no-subscriptions:
-# true, SHA-pinned) and `--azure-credential` on `vsce publish` ONLY — `vsce show` is the gallery's public query and takes no
-# credential. A `VSCE_PAT` in a step's environment silently beats `--azure-credential` (vsce reads `--pat`, defaulting to
-# VSCE_PAT, first), so every command carrying `--azure-credential` runs as `env -u VSCE_PAT …`; and `vsce verify-pat`
-# succeeds for ANY publisher role, Reader included, so it proves membership, not the right to publish. An Environment
-# variable `MARKETPLACE_AUTH` (entra | pat | manual) picks the road, and a one-time probe workflow dry-checks the login.
-# That gives a second job (beside attest) `id-token`, which ReleaseWorkflowTests and ReleaseExtensionWorkflowTests pin —
-# change both in one PR (docs/repo-settings.md, step 9).
+# THE MARKETPLACE CREDENTIAL: NONE IS STORED. `vsce publish --oidc` exchanges this job's OIDC token for a Marketplace
+# credential that lives minutes (Trusted Publishing). The publisher holds the policy that names this repository, this file
+# and the `marketplace` Environment (docs/repo-settings.md, step 9). The stored token this replaces was a global PAT; Azure
+# DevOps stopped honouring those on 2026-12-01.
 # ---------------------------------------------------------------------------
 
 on:
@@ -345,13 +331,13 @@ jobs:
     # with room for the steps before it: the wait's own error, with what every attempt saw, must be what ends a slow propagation —
     # a job cancelled by its timeout keeps no log (2026-10-09, extension 0.2.0; the kill grace counted since the coai code round).
     timeout-minutes: 100
-    # The protected Environment: a required reviewer approves, and only extension-v* tags may deploy to it. VSCE_PAT is
-    # an Environment secret, so no other job — and no daemon job — can read it.
+    # The protected Environment: a required reviewer approves, and only extension-v* tags may deploy to it. The publisher's
+    # policy accepts a token from this Environment only, so no other job can publish.
     environment: marketplace
-    # `packages: read`: `npm ci` installs the kit too, from GitHub Packages (W0 of todo/PLAN_disk_health_E18.md) — reading only.
+    # `id-token: write`: vsce exchanges this job's token for the Marketplace credential. No `attestations`, no repository write.
     permissions:
       contents: read
-      packages: read
+      id-token: write
     defaults:
       run:
         shell: bash
@@ -369,15 +355,14 @@ jobs:
           cache: npm
           cache-dependency-path: src_vs_code/package-lock.json
 
-      # vsce from the lock file, and NO install scripts: this job holds the Marketplace secret, and a dependency's
-      # postinstall has no business running beside it.
-      # The one dependency that is not on the public registry, the kit, needs the job's read-only packages token — on THIS step alone,
-      # which runs no script. VSCE_PAT stays on the publish step; the two never share a step.
+      # vsce from the lock file, with NO install scripts and no token in the step: this job can publish, and a dependency's
+      # postinstall has no business beside that. The kit is the one package that needs a token and vsce does not use it, so it
+      # leaves this runner's copy of the lock file first.
       - name: vsce from the lock file, without install scripts
         working-directory: src_vs_code
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm ci --ignore-scripts
+        run: |
+          npm uninstall --package-lock-only --ignore-scripts --no-audit --no-fund @oleksandrdubyna88/vscode-webview-kit
+          npm ci --ignore-scripts --no-audit --no-fund
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -412,14 +397,13 @@ jobs:
       - name: Publish the attested .vsix to the Marketplace
         if: steps.served.outputs.served != 'true'
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          HINT: >-
+            If the token exchange failed, compare the Trusted Publishing policy of the publisher with: owner ${{ github.repository_owner }},
+            repository ${{ github.event.repository.name }}, workflow release-extension.yml, environment marketplace (docs/repo-settings.md, step 9)
         run: |
           set -euo pipefail
-          if [ -z "$VSCE_PAT" ]; then
-            echo "::error::VSCE_PAT is not set in the marketplace Environment — docs/repo-settings.md, step 9"
-            exit 1
-          fi
-          node src_vs_code/node_modules/@vscode/vsce/vsce publish --packagePath "from-build/$VSIX"
+          node src_vs_code/node_modules/@vscode/vsce/vsce publish --oidc --skip-duplicate --packagePath "from-build/$VSIX" \
+            || { echo "::error::$HINT"; exit 1; }
 
       # Bounded: the Marketplace validates a new version before `vsce show` lists it — MORE than 20 minutes for extension 0.2.0
       # on 2026-10-09 (published 15:58:44Z, the gallery's own query served it at 16:12Z, `vsce show` had not by 16:23Z). So up

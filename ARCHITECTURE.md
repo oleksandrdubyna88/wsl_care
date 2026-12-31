@@ -301,12 +301,13 @@ history. `--purge` removes it. It needs systemd and Ubuntu 24.04 or newer.
 
 **Platforms.** `linux-x64`, `linux-arm64`, `win-x64`.
 
-**Release of the daemon.** release-please opens a pull request. After the merge, its next run creates the tag
+**Release of the daemon.** After five merged changes release-please opens a pull request, and CI runs both test suites on
+it. The run that its merge starts creates the tag
 `daemon-v<version>` and a draft release. The tag starts `release.yml`: guard, build and test on three platforms, attest,
 publish.
 
 **Release of the extension.** The same, with the tag `extension-v<version>` and `release-extension.yml`. One separate job
-signs the file. The Marketplace step needs an approval.
+signs the file. The Marketplace step needs an approval and uses no stored token (`vsce publish --oidc`).
 
 **Pins.** `src_vs_code/min-daemon.json` has four versions: the oldest daemon that can be shown, the oldest that can act,
 the one that *Install daemon* installs, and the one in the `.vsix`. The release guard reads the line "Last verified" in

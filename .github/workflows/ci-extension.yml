@@ -1,11 +1,8 @@
 name: ci · extension
 
-# The VS Code extension under src_vs_code/ (E5.S1, E5.S2): a clean typecheck, the linter, the whole test suite — unit,
-# the strict fake's own tests, the client scenario flows over the golden contracts, the structural tests, the scan of the
-# BUILT bundle, and the panel's page script RUN in the strict node:vm harness (npm test compiles, bundles with esbuild,
-# then runs every compiled test file) — and the extension-host scenarios in a REAL VS Code, 1.85.0 and stable, through
-# @vscode/test-electron (npm run test:host). Mirrors the family credential-store repository's `ci · extension`, without
-# its path filter.
+# The VS Code extension under src_vs_code/. A pull request runs typecheck, lint, the bundle, the .vsix and its leak checks.
+# A FULL run (release-please's pull request, the daily run, a run by hand) adds the two test suites and the scenarios in a
+# real VS Code, 1.85.0 and stable. release-extension.yml runs them again on the tag.
 #
 # UNCONDITIONAL rather than path-filtered (plan §15g m5, §15f #6). The client's tests replay contracts/golden/ (written
 # by the daemon's scenario harness) and read src_daemon/src/WslCare.Cli/ExitCode.cs, so a
@@ -36,13 +33,28 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      full:
+        description: run both test suites
+        type: boolean
+        default: true
 
 concurrency:
-  group: ci-extension-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-extension-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
+
+env:
+  # FAST on a pull request and on a push to main: no test suite. FULL (both suites) when this file is called (the daily run),
+  # started by hand, or for release-please's own pull request. One value, so no step can disagree with another.
+  FULL: >-
+    ${{ inputs.full == true || github.event_name == 'workflow_dispatch'
+        || (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dew-flow-release-please[bot]'
+            && github.event.pull_request.head.repo.full_name == github.repository
+            && startsWith(github.head_ref, 'release-please--branches--main--')) }}
 
 jobs:
   extension:
@@ -108,12 +120,17 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # compile (into out/, noEmitOnError) -> bundle (dist/extension.js) -> every compiled *.test.js, found by walking
-      # out/test: unit, fake, scenario flows, structure (one runner, one argv builder, one verb module), the bundle
-      # scan (no -u / root / --timer / --confirm / --manual / config word ships, each with a planted companion) and
-      # the scriptInterpolation scan.
-      - name: Test (compile, bundle, run)
-        run: npm test
+      # The leak checks below run from the compiled out/, so a fast run compiles too.
+      - name: Compile
+        run: npm run compile
+
+      - name: Test · critical
+        if: env.FULL == 'true'
+        run: npm run test:critical
+
+      - name: Test · additional
+        if: ${{ !cancelled() && env.FULL == 'true' }}
+        run: npm run test:additional
 
       # vsce package --target win32-x64 runs vscode:prepublish (the bundle, stamped with package.json's version) and writes
       # ai-os-care-win32-x64-<version>.vsix (E7.S5a: ONE targeted package, the bundled exe inside) — the one file the leak checks open.
@@ -135,9 +152,11 @@ jobs:
       # turns (test-electron asks the update service which build "stable" is on every run).
       - name: Month stamp for the VS Code download cache
         id: month
+        if: env.FULL == 'true'
         run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the VS Code builds
+        if: env.FULL == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: src_vs_code/.vscode-test
@@ -150,10 +169,10 @@ jobs:
       # "Start WSL and check" makes exactly one) and Test mode WITHOUT the fake (nothing is started at all). On Linux the
       # same launches assert the "Windows + WSL only" notice and that nothing reaches the runner.
       - name: Extension-host scenarios (Windows; 1.85.0 + stable)
-        if: runner.os == 'Windows'
+        if: env.FULL == 'true' && runner.os == 'Windows'
         run: npm run test:host
 
       # A headless runner has no display and VS Code is a desktop application: without xvfb the editor never starts.
       - name: Extension-host scenarios (Linux, under xvfb; 1.85.0 + stable)
-        if: runner.os == 'Linux'
+        if: env.FULL == 'true' && runner.os == 'Linux'
         run: xvfb-run -a npm run test:host
