@@ -59,6 +59,7 @@ internal static class StatusCommand
             Update = host.Paths is LinuxHostPaths machine ? Core.Updates.UpdateReport.From(new(machine), host.Files, loaded.Config) : null,
             Disk = host.Paths is LinuxHostPaths ? StatusDisk.From(fullRun, now) : StatusDisk.OnWindows,
         };
+        report = report.Update is { } update ? report with { Verdicts = [.. (report.Verdicts ?? []).Select(v => UpdateVerdict.Since(v, update))] } : report;
         report = WithWindowsSide(report, host, sample, hostWslConfig, loaded.Config, cancellationToken);
         return Output.Answer(stdout, request.Json ? JsonSerializer.Serialize(report, WslCareJsonContext.Default.StatusReport) : StatusText.Render(report));
     }

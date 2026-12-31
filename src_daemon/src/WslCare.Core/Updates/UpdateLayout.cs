@@ -35,6 +35,9 @@ public sealed class UpdateLayout(LinuxHostPaths paths)
     /// <summary>There from the moment the first file is replaced until the outcome is written.</summary>
     public string Marker => paths.Rules.Join(paths.StateDirectory, "update-pending.json");
 
+    /// <summary>Held by the one update that runs.</summary>
+    public string Lock { get; } = paths.DistroPath("/run/wsl-care-update.lock");
+
     /// <summary>How the last update ended.</summary>
     public string Record => paths.Rules.Join(paths.StateDirectory, "update.json");
 

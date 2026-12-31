@@ -8,6 +8,8 @@ using WslCare.Core.Hosting;
 using WslCare.Core.Json;
 using WslCare.Core.Updates;
 
+using static WslCare.Core.Processes.Redaction.ShownText;
+
 namespace WslCare.Cli.Commands;
 
 /// <summary>
@@ -30,12 +32,12 @@ internal static class UpdateCommand
     }
 
     public static int Run(Request.UpdateRun request, CliHost host, ConfigLoadResult loaded, TextWriter stdout, TextWriter stderr, ILogger logger, CancellationToken cancellationToken) =>
-        AsRoot(host, loaded, stdout, stderr, logger, request.Timer, context => new UpdateRun(context).RunAsync(byHand: !request.Timer, cancellationToken));
+        AsRoot(host, loaded, stdout, stderr, logger, quiet: request.Timer, context => new UpdateRun(context).RunAsync(byHand: !request.Timer, cancellationToken));
 
     public static int Recover(CliHost host, ConfigLoadResult loaded, TextWriter stdout, TextWriter stderr, ILogger logger, CancellationToken cancellationToken) =>
-        AsRoot(host, loaded, stdout, stderr, logger, timer: false, context => new UpdateRun(context).RecoverAsync(cancellationToken));
+        AsRoot(host, loaded, stdout, stderr, logger, quiet: true, context => new UpdateRun(context).RecoverAsync(cancellationToken));
 
-    public static int Auto(Request.UpdateAuto request, CliHost host, TextWriter stdout, TextWriter stderr)
+    public static int Auto(Request.UpdateAuto request, CliHost host, ConfigLoadResult loaded, TextWriter stdout, TextWriter stderr)
     {
         if (host.Paths is not LinuxHostPaths linux)
         {
@@ -48,13 +50,14 @@ internal static class UpdateCommand
         }
 
         var problem = UpdateSwitch.Set(linux, host.Files, request.On);
+        var unasked = request.On && !loaded.Config.Bool(ConfigKeys.Update.Check) ? "; nothing is installed until update.check is on too: it is off there" : string.Empty;
         return problem.Length > 0 ? Output.Refuse(stderr, $"{problem}. Nothing was written.")
-            : Output.Answer(stdout, $"automatic updates are {(request.On ? "on" : "off")} (update.auto in {linux.MachineConfigFile})");
+            : Output.Answer(stdout, $"automatic updates are {(request.On ? "on" : "off")} (update.auto in {linux.MachineConfigFile}){unasked}");
     }
 
-    /// <summary>The timer's unit does not fail over an update that did not happen: <c>daemon.update</c> says it, and a failed unit would say it
-    /// a second time.</summary>
-    private static int AsRoot(CliHost host, ConfigLoadResult loaded, TextWriter stdout, TextWriter stderr, ILogger logger, bool timer, Func<UpdateContext, Task<UpdateResult>> run)
+    /// <param name="quiet">A unit started it: no steps are told, and it does not fail over an update that did not happen or was undone.
+    /// <c>daemon.update</c> says that; a failed unit would say it a second time.</param>
+    private static int AsRoot(CliHost host, ConfigLoadResult loaded, TextWriter stdout, TextWriter stderr, ILogger logger, bool quiet, Func<UpdateContext, Task<UpdateResult>> run)
     {
         if (Context(host, loaded) is not { } context)
         {
@@ -66,13 +69,14 @@ internal static class UpdateCommand
             return NeedsRoot(host, stderr);
         }
 
-        var result = run(context).GetAwaiter().GetResult();
+        var result = run(quiet ? context : context with { Say = step => Output.Note(stderr, Printable(step)) }).GetAwaiter().GetResult();
         logger.ForContext(typeof(UpdateCommand)).Information("update {Outcome}: {Reason}", result.Outcome, result.Reason);
-        Output.Answer(stdout, Core.Processes.Redaction.ShownText.Printable(result.Reason.Length > 0 ? $"{result.Outcome}: {result.Reason}" : result.Outcome));
+        Output.Answer(stdout, Printable($"{result.Outcome}: {result.Reason}"));
         return (int)(result.Outcome switch
         {
             UpdateResult.Busy => ExitCode.Busy,
-            UpdateRecord.Failed or UpdateRecord.RolledBack when !timer => ExitCode.RunFailed,
+            UpdateResult.NotRestored => ExitCode.RunFailed,
+            UpdateRecord.Failed or UpdateRecord.RolledBack when !quiet => ExitCode.RunFailed,
             _ => ExitCode.Ok,
         });
     }

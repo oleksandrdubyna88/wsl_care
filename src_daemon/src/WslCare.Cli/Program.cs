@@ -119,7 +119,7 @@ internal static class Program
             Request.UpdateNext next => UpdateCommand.Next(next, host, loaded, stdout, stderr, cancellationToken),
             Request.UpdateRun run => UpdateCommand.Run(run, host, loaded, stdout, stderr, logger, cancellationToken),
             Request.UpdateRecover => UpdateCommand.Recover(host, loaded, stdout, stderr, logger, cancellationToken),
-            Request.UpdateAuto auto => UpdateCommand.Auto(auto, host, stdout, stderr),
+            Request.UpdateAuto auto => UpdateCommand.Auto(auto, host, loaded, stdout, stderr),
             Request.EventsFollow follow => EventsCommand.Run(follow, host, stdout, stderr, logger, cancellationToken),
             Request.Act act => ActCommand.Run(act, host, loaded, stdout, stderr, logger, cancellationToken),
             Request.Logs logs => LogsCommand.Logs(logs, host, stdout, stderr),

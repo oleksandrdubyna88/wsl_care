@@ -41,6 +41,27 @@ public sealed class UpdateChoiceTests
         UpdateVerdict.Evaluate(Reading.Of(check with { Automatic = decision }), Tuning.Default.Config).Level.Should().Be(level);
     }
 
+    public static TheoryData<UpdateReport, Level, string> After => new()
+    {
+        { new(true, 24, null), Level.Ok, "0.8.0 → 0.9.0" },
+        { new(true, 24, Broke), Level.Ok, "0.8.0 → 0.9.0" },
+        { new(false, 24, null), Level.Warn, "0.8.0 → 0.9.0" },
+        { new(true, 24, Broke with { At = Now.AddMinutes(1) }), Level.Warn, "0.8.0 → 0.9.0" },
+        { new(true, 24, Broke with { At = Now.AddMinutes(1), Outcome = UpdateRecord.Installed }), Level.Ok, "0.9.0" },
+    };
+
+    /// <summary>The update starts after the full run whose verdict <c>status</c> shows.</summary>
+    [Theory]
+    [Critical]
+    [MemberData(nameof(After))]
+    public void Status_corrects_the_last_run_s_verdict_by_what_happened_since(UpdateReport report, Level level, string value)
+    {
+        var check = Reading.Of(new UpdateCheck(new(0, 8, 0), new(0, 9, 0), Reading.Of(Now.AddDays(-3))));
+        var recorded = UpdateVerdict.Evaluate(check.Map(c => c with { Automatic = UpdateChoice.Decide(check, Tuning.Default.Config, null, Now, byHand: false) }), Tuning.Default.Config);
+
+        UpdateVerdict.Since(recorded with { Basis = new(VerdictSource.FullRun, "x", Now, 0) }, report).Should().Match<Verdict>(v => v.Level == level && v.Value == value);
+    }
+
     /// <summary>The installer and the daemon check a release with the same tool.</summary>
     [Fact]
     [Critical]

@@ -12,15 +12,15 @@ namespace WslCare.Core.Updates;
 public sealed partial record ReleaseFiles(byte[] Program, IReadOnlyDictionary<string, byte[]> Units)
 {
     /// <summary>A program or a unit of this product is far smaller.</summary>
-    private const long MaxMemberBytes = 256L * 1024 * 1024;
+    private const long MaxMemberBytes = 192L * 1024 * 1024;
 
     [GeneratedRegex(@"^wsl-care(-[a-z]{1,20}){0,3}@?\.(service|timer)\z", RegexOptions.CultureInvariant)]
     private static partial Regex UnitShape();
 
     public static bool IsUnitName(string name) => UnitShape().IsMatch(name);
 
-    /// <summary>The files of the archive whose one folder is <paramref name="folder"/>. Nothing is written: a member that is no plain file or
-    /// that lies elsewhere refuses the whole archive.</summary>
+    /// <summary>The files of the archive whose one folder is <paramref name="folder"/>. Nothing is written: a link, a special file or anything
+    /// outside that folder refuses the whole archive.</summary>
     public static Reading<ReleaseFiles> Read(byte[] archive, string folder)
     {
         try
@@ -64,7 +64,7 @@ public sealed partial record ReleaseFiles(byte[] Program, IReadOnlyDictionary<st
                 throw new InvalidDataException($"it holds a link, a special file or a file outside {folder}");
             }
 
-            if (IsFile(entry))
+            if (IsFile(entry) && (name == $"{folder}/{SelfBinary.Name}" || IsUnitName(Name(name, $"{folder}/systemd/"))))
             {
                 members[name] = Content(entry);
             }
@@ -84,18 +84,19 @@ public sealed partial record ReleaseFiles(byte[] Program, IReadOnlyDictionary<st
             throw new InvalidDataException("a file in it is too large");
         }
 
-        using var content = new MemoryStream((int)entry.Length);
-        entry.DataStream?.CopyTo(content);
-        return content.ToArray();
+        var content = new byte[entry.Length];
+        entry.DataStream?.ReadExactly(content);
+        return content;
     }
 
     private static string Name(string member, string prefix) => member.StartsWith(prefix, StringComparison.Ordinal) ? member[prefix.Length..] : string.Empty;
 
     /// <summary>The units that start by themselves (they have an <c>[Install]</c> section), and among them those started at once: a one-shot
     /// unit runs when its time comes.</summary>
-    public (IReadOnlyList<string> Later, IReadOnlyList<string> Now) Enabled()
+    /// <param name="except">Units that were installed before.</param>
+    public (IReadOnlyList<string> Later, IReadOnlyList<string> Now) Enabled(IReadOnlySet<string> except)
     {
-        var enabled = Units.Where(u => Lines(u.Value).Contains("[Install]")).OrderBy(u => u.Key, StringComparer.Ordinal).ToList();
+        var enabled = Units.Where(u => !except.Contains(u.Key) && Lines(u.Value).Contains("[Install]")).OrderBy(u => u.Key, StringComparer.Ordinal).ToList();
         return ([.. enabled.Where(u => Lines(u.Value).Contains("Type=oneshot")).Select(u => u.Key)], [.. enabled.Where(u => !Lines(u.Value).Contains("Type=oneshot")).Select(u => u.Key)]);
     }
 

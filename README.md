@@ -129,8 +129,8 @@ no command from you after the first installation. The Windows program comes with
 - **Check first.** The archive must match its `.sha256` and carry the attestation of this repository's release workflow for that very tag,
   the same two checks as `install.sh`, with a GitHub CLI whose SHA-256 is built in. Then the new program must start here and accept the
   machine's configuration. Until all of that passed, nothing is replaced.
-- **Way back.** The old program and units are kept in `/opt/wsl-care/previous`. When the new version does not answer, or was healthy before
-  and is not within two minutes, every old file is put back. After a power failure in the middle, `wsl-care-recover.service` does it at the
+- **Way back.** The old program and units are kept in `/opt/wsl-care/previous`. The new version gets two minutes to answer, and to be healthy when
+  the old one was; otherwise every old file is put back. After a power failure in the middle, `wsl-care-recover.service` does it at the
   next start. Your configuration is never changed.
 - **See and change it.** `wsl-care status` and the `daemon.update` figure say what is installed, what is waiting and how the last update
   ended. `sudo wsl-care update auto off` turns it off (`update.auto`, default `true`), `sudo wsl-care update run` installs the newest release

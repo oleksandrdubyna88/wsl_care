@@ -29,11 +29,12 @@ internal sealed class UpdateWorld : IDisposable
         _machine.Write("/opt/wsl-care/bin/wsl-care", OldProgram);
         _machine.Write("/etc/systemd/system/wsl-care.service", "[Service]\nType=oneshot\n# old\n");
         _machine.Write("/etc/systemd/system/wsl-care.timer", "[Timer]\n[Install]\n# old\n");
+        _machine.Write("/etc/systemd/system/wsl-care-old.timer", "[Timer]\n[Install]\n");
         _machine.Write("/etc/systemd/system/wsl-care.service.d/50-wsl-care-config.conf", "# old drop-in\n");
         _machine.Write("/etc/wsl-care/config.json", Configuration);
         _machine.Write("/var/lib/wsl-care/history.jsonl", "{}\n");
         GhArchive = Tar((string.Empty, string.Empty), new() { [UpdateSource.GhMember] = "the GitHub CLI" });
-        Release(new() { ["wsl-care"] = NewProgram, ["systemd/wsl-care.service"] = "[Service]\nType=oneshot\n# new\n", ["systemd/wsl-care.timer"] = "[Timer]\n[Install]\n# new\n", ["systemd/wsl-care-recover.service"] = "[Service]\nType=oneshot\n[Install]\n" });
+        Release(new() { ["wsl-care"] = NewProgram, ["systemd/wsl-care.service"] = "[Service]\nType=oneshot\n# new\n", ["systemd/wsl-care.timer"] = "[Timer]\n[Install]\n# new\n", ["systemd/wsl-care-watch.timer"] = "[Timer]\n[Install]\n", ["systemd/wsl-care-recover.service"] = "[Service]\nType=oneshot\n[Install]\n" });
         Runner = new RecordingCommandRunner { Policy = CommandPolicy.Product }
             .ScriptEffect(argv => argv[0] == HealthCommands.Curl, Curl)
             .ScriptEffect(argv => argv[0] == UpdateCommands.GhName, r => File.ReadAllText(Path.Combine(r.WorkingDirectory!, UpdateCommands.BundleFile)) == "good" ? Said(string.Empty) : Exited(1))
@@ -80,10 +81,12 @@ internal sealed class UpdateWorld : IDisposable
 
     public void Configure(string json) => _machine.Write("/etc/wsl-care/config.json", json);
 
-    public FileStream HoldRunLock()
+    /// <param name="name"><c>wsl-care.lock</c>, a run's, or <c>wsl-care-update.lock</c>, another update's.</param>
+    public FileStream Hold(string name)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_machine.Paths.RunLockFile)!);
-        return new FileStream(_machine.Paths.RunLockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var file = PathOf("/run/" + name);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
     public string Switch(bool on) => UpdateSwitch.Set(_machine.Paths, _machine.Files, on);

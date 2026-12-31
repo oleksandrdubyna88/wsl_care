@@ -17,6 +17,8 @@ namespace WslCare.Core.Updates;
 /// </summary>
 public sealed class UpdateInstallation(UpdateContext context)
 {
+    private const string OwnUnit = "wsl-care-update.service";
+    private const string RecoverUnit = "wsl-care-recover.service";
     private const int MaxUnitBytes = 1024 * 1024;
 
     /// <summary>The exits of <c>units dropin</c> that mean "none", as <c>install.sh</c> reads them.</summary>
@@ -41,6 +43,7 @@ public sealed class UpdateInstallation(UpdateContext context)
 
     public async Task PlaceAsync(ReleaseFiles release)
     {
+        var before = InstalledUnits().ToHashSet(StringComparer.Ordinal);
         Must(_files.WriteProgramAtomically(_layout.Installed, release.Program, _layout.ProductScope));
         foreach (var (unit, content) in release.Units)
         {
@@ -53,14 +56,38 @@ public sealed class UpdateInstallation(UpdateContext context)
         }
 
         await context.MustAsync(UpdateCommands.ReloadUnits, CancellationToken.None).ConfigureAwait(false);
-        var (later, now) = release.Enabled();
+        // A unit that was here before keeps the state its administrator left it in.
+        var (later, now) = release.Enabled(except: before);
         if (later.Count > 0)
         {
             await context.MustAsync(UpdateCommands.Enable(later), CancellationToken.None).ConfigureAwait(false);
         }
 
-        await context.MustAsync(UpdateCommands.EnableNow(now), CancellationToken.None).ConfigureAwait(false);
+        if (now.Count > 0)
+        {
+            await context.MustAsync(UpdateCommands.EnableNow(now), CancellationToken.None).ConfigureAwait(false);
+        }
+
         await context.MustAsync(UpdateCommands.RestartFollower, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>Removes the units that this release no longer has. After the outcome is written, so nothing of it needs a way back: what fails
+    /// here is tried again by the next update. The update's own two units stay, one of them is running this.</summary>
+    public async Task RetireAsync(ReleaseFiles release)
+    {
+        var retired = InstalledUnits().Except(release.Units.Keys).Where(u => u is not (OwnUnit or RecoverUnit)).ToList();
+        if (retired.Count == 0)
+        {
+            return;
+        }
+
+        _ = await ToolAnswers.RunAsync(context.Commands, UpdateCommands.Disable(retired), CancellationToken.None).ConfigureAwait(false);
+        foreach (var file in retired.SelectMany(u => new[] { UnitFile(u), DropInFile(u) }).Where(_files.FileExists))
+        {
+            _ = _files.DeleteFile(file, _layout.UnitScope);
+        }
+
+        _ = await ToolAnswers.RunAsync(context.Commands, UpdateCommands.ReloadUnits, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>The NEW program says what a unit's drop-in holds, or that this unit has none: then an old drop-in goes.</summary>
@@ -83,18 +110,19 @@ public sealed class UpdateInstallation(UpdateContext context)
     /// machine tries again.</summary>
     public async Task RestoreAsync(UpdateMarker marker)
     {
-        var added = marker.Files.Where(f => f.Saved.Length == 0 && _files.FileExists(f.Path)).ToList();
-        var addedUnits = added.Select(f => Path.GetFileName(f.Path)).Where(ReleaseFiles.IsUnitName).ToList();
-        if (addedUnits.Count > 0)
-        {
-            // The unit may not be known to systemd yet; its file goes in any case.
-            _ = await ToolAnswers.RunAsync(context.Commands, UpdateCommands.Disable(addedUnits), CancellationToken.None).ConfigureAwait(false);
-        }
-
         foreach (var file in marker.Files.Where(f => f.Saved.Length > 0))
         {
             var saved = Content(file.Saved) ?? throw new UpdateStoppedException($"{file.Saved} is gone, so {file.Path} could not be put back");
             Must(file.Path == _layout.Installed ? _files.WriteProgramAtomically(file.Path, saved, _layout.ProductScope) : _files.WriteFileAtomically(file.Path, saved, _layout.UnitScope));
+        }
+
+        // systemd must know a new unit before it can end it, so the reload comes first and once more when the files are gone.
+        await context.MustAsync(UpdateCommands.ReloadUnits, CancellationToken.None).ConfigureAwait(false);
+        var added = marker.Files.Where(f => f.Saved.Length == 0 && _files.FileExists(f.Path)).ToList();
+        var addedUnits = added.Select(f => Path.GetFileName(f.Path)).Where(ReleaseFiles.IsUnitName).ToList();
+        if (addedUnits.Count > 0)
+        {
+            await context.MustAsync(UpdateCommands.Disable(addedUnits), CancellationToken.None).ConfigureAwait(false);
         }
 
         foreach (var file in added)
@@ -109,12 +137,15 @@ public sealed class UpdateInstallation(UpdateContext context)
     /// <summary>The outcome is on disk before the marker goes: a cut between the two repeats a restore and never hides one.</summary>
     public void Finish(UpdateRecord record)
     {
-        Must(_files.WriteFileAtomically(_layout.Record, JsonSerializer.SerializeToUtf8Bytes(record, WslCareJsonContext.Default.UpdateRecord), _layout.StateScope));
+        Write(record);
         if (_files.FileExists(_layout.Marker))
         {
             Must(_files.DeleteFile(_layout.Marker, _layout.StateScope));
         }
     }
+
+    public void Write(UpdateRecord record) =>
+        Must(_files.WriteFileAtomically(_layout.Record, JsonSerializer.SerializeToUtf8Bytes(record, WslCareJsonContext.Default.UpdateRecord), _layout.StateScope));
 
     private IEnumerable<string> InstalledUnits() => _files.ListFiles(_layout.Units).Select(f => Path.GetFileName(f)).Where(ReleaseFiles.IsUnitName);
 

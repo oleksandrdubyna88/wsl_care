@@ -19,6 +19,9 @@ public sealed record UpdateResult(string Outcome, string Reason)
 
     /// <summary>Another run holds the run lock; the next full run starts the update again.</summary>
     public const string Busy = "busy";
+
+    /// <summary>Files were replaced and could not be put back. The marker stays, and the unit fails so that systemd starts the recovery.</summary>
+    public const string NotRestored = "notRestored";
 }
 
 /// <summary>
@@ -40,21 +43,38 @@ public sealed class UpdateRun(UpdateContext context)
     private readonly IFileSystem _files = context.Files;
     private readonly UpdateInstallation _installation = new(context);
 
-    public async Task<UpdateDecision> NextAsync(bool byHand, CancellationToken cancellationToken) => UpdateChoice.Decide(
-        await DaemonUpdates.AskAsync(context.Commands, context.Installed, cancellationToken).ConfigureAwait(false),
-        context.Loaded.Config,
-        UpdateFiles.Read(_files, _layout.Record, WslCareJsonContext.Default.UpdateRecord),
-        context.Clock.GetUtcNow(),
-        byHand);
+    /// <summary>GitHub is asked only when the answer can matter: for a person, or while this machine updates itself.</summary>
+    public async Task<UpdateDecision> NextAsync(bool byHand, CancellationToken cancellationToken) =>
+        !byHand && UpdateChoice.Off(context.Loaded.Config) is { Length: > 0 } off ? new(null, false, off) : UpdateChoice.Decide(
+            await DaemonUpdates.AskNowAsync(context.Commands, context.Installed, cancellationToken).ConfigureAwait(false),
+            context.Loaded.Config,
+            UpdateFiles.Read(_files, _layout.Record, WslCareJsonContext.Default.UpdateRecord),
+            context.Clock.GetUtcNow(),
+            byHand);
 
-    public async Task<UpdateResult> RunAsync(bool byHand, CancellationToken cancellationToken)
-    {
+    public Task<UpdateResult> RunAsync(bool byHand, CancellationToken cancellationToken) => AloneAsync(async () =>
         // An update that was cut ends first, and alone: this process may be the version that is taken back.
-        if (_files.FileExists(_layout.Marker))
+        _files.FileExists(_layout.Marker) ? await UndoAsync(cancellationToken).ConfigureAwait(false) : await UpdateAsync(byHand, cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Puts the old files back when an update was cut between its first replaced file and its outcome.</summary>
+    public Task<UpdateResult> RecoverAsync(CancellationToken cancellationToken) => AloneAsync(() => UndoAsync(cancellationToken));
+
+    /// <summary>One update at a time from its first look to its last file: two would empty each other's folder and remove each other's marker.</summary>
+    private async Task<UpdateResult> AloneAsync(Func<Task<UpdateResult>> work)
+    {
+        if (_files.TryLockExclusive(_layout.Lock) is not ExclusiveLock.Held held)
         {
-            return await RecoverAsync(cancellationToken).ConfigureAwait(false);
+            return new(UpdateResult.Busy, "another update is running");
         }
 
+        using (held.Handle)
+        {
+            return await work().ConfigureAwait(false);
+        }
+    }
+
+    private async Task<UpdateResult> UpdateAsync(bool byHand, CancellationToken cancellationToken)
+    {
         var next = await NextAsync(byHand, cancellationToken).ConfigureAwait(false);
         if (next.Install is null)
         {
@@ -64,6 +84,7 @@ public sealed class UpdateRun(UpdateContext context)
         var version = next.Install.ToString();
         try
         {
+            context.Say($"downloading {version} and checking who built it");
             Clear();
             _files.CreateDirectory(_layout.Work);
             CheckSpace();
@@ -73,7 +94,9 @@ public sealed class UpdateRun(UpdateContext context)
         }
         catch (Exception e) when (IsStop(e))
         {
-            return End(UpdateRecord.Failed, version, e.Message);
+            // Nothing was replaced: every later error ends inside InstallAsync.
+            _installation.Write(Outcome(UpdateRecord.Failed, context.Installed, version, e.Message));
+            return new(UpdateRecord.Failed, e.Message);
         }
         finally
         {
@@ -81,9 +104,9 @@ public sealed class UpdateRun(UpdateContext context)
         }
     }
 
-    /// <summary>Puts the old files back when an update was cut between its first replaced file and its outcome.</summary>
-    public async Task<UpdateResult> RecoverAsync(CancellationToken cancellationToken)
+    private async Task<UpdateResult> UndoAsync(CancellationToken cancellationToken)
     {
+        context.Say("an update was cut; waiting for a run in flight, then putting the old files back");
         if (await RunLock.TakeAsync(context.Paths, _files, RecoverWait, cancellationToken).ConfigureAwait(false) is not ExclusiveLock.Held held)
         {
             return new(UpdateResult.Busy, "a run holds the run lock");
@@ -94,7 +117,7 @@ public sealed class UpdateRun(UpdateContext context)
             // Read under the lock: the update that wrote it may have ended while this call waited.
             return !_files.FileExists(_layout.Marker) ? new(UpdateResult.Nothing, "no update was cut")
                 : UpdateFiles.Read(_files, _layout.Marker, WslCareJsonContext.Default.UpdateMarker) is { } marker ? await TakeBackAsync(marker, "it was cut before its outcome was known").ConfigureAwait(false)
-                : new(UpdateRecord.Failed, $"{_layout.Marker} could not be read; install the daemon again");
+                : new(UpdateResult.NotRestored, $"{_layout.Marker} could not be read; install the daemon again");
         }
     }
 
@@ -124,20 +147,24 @@ public sealed class UpdateRun(UpdateContext context)
 
         using (held.Handle)
         {
-            var before = await ToolAnswers.RunAsync(context.Commands, UpdateCommands.InstalledDoctor, cancellationToken).ConfigureAwait(false);
-            var mustBeHealthy = before is Reading<string>.Available { Value: var old } && Report(old).Healthy;
+            // A machine whose old version cannot say how it is gives no measure for the new one.
+            var mustBeHealthy = Report(await context.MustAsync(UpdateCommands.InstalledDoctor, cancellationToken).ConfigureAwait(false)).Healthy;
+            context.Say($"installing {version} over {context.Installed}");
             var marker = _installation.Save(release, context.Installed, version);
             try
             {
                 await _installation.PlaceAsync(release).ConfigureAwait(false);
+                context.Say($"checking that {version} works, for up to {HealthLimit.TotalMinutes:0} minutes");
                 await CheckAsync(version, mustBeHealthy, cancellationToken).ConfigureAwait(false);
+                _installation.Finish(Outcome(UpdateRecord.Installed, context.Installed, version, string.Empty));
             }
             catch (Exception e) when (IsStop(e) || e is OperationCanceledException)
             {
                 return await TakeBackAsync(marker, e is OperationCanceledException ? "it was stopped" : e.Message).ConfigureAwait(false);
             }
 
-            return End(UpdateRecord.Installed, version, string.Empty);
+            await _installation.RetireAsync(release).ConfigureAwait(false);
+            return new(UpdateRecord.Installed, $"{context.Installed} → {version}");
         }
     }
 
@@ -145,21 +172,26 @@ public sealed class UpdateRun(UpdateContext context)
     private async Task CheckAsync(string version, bool mustBeHealthy, CancellationToken cancellationToken)
     {
         var started = context.Clock.GetTimestamp();
-        while (true)
+        var problem = "it did not answer in time";
+        for (var left = HealthLimit; left > TimeSpan.Zero; left = HealthLimit - context.Clock.GetElapsedTime(started))
         {
-            var problem = Problem(await ToolAnswers.RunAsync(context.Commands, UpdateCommands.InstalledDoctor, cancellationToken).ConfigureAwait(false), version, mustBeHealthy);
+            problem = Problem(await AnswerAsync(left, cancellationToken).ConfigureAwait(false), version, mustBeHealthy);
             if (problem.Length == 0)
             {
                 return;
             }
 
-            if (context.Clock.GetElapsedTime(started) >= HealthLimit)
-            {
-                throw new UpdateStoppedException(problem);
-            }
-
             await context.Wait(HealthPause, cancellationToken).ConfigureAwait(false);
         }
+
+        throw new UpdateStoppedException(problem);
+    }
+
+    /// <summary>Doctor's answer within what is left of the limit.</summary>
+    private Task<Reading<string>> AnswerAsync(TimeSpan left, CancellationToken cancellationToken)
+    {
+        var doctor = UpdateCommands.InstalledDoctor;
+        return ToolAnswers.RunAsync(context.Commands, left < doctor.Ceiling ? doctor with { Ceiling = left } : doctor, cancellationToken);
     }
 
     private static string Problem(Reading<string> answer, string version, bool mustBeHealthy)
@@ -177,24 +209,20 @@ public sealed class UpdateRun(UpdateContext context)
 
     private async Task<UpdateResult> TakeBackAsync(UpdateMarker marker, string reason)
     {
+        context.Say($"putting the old files back: {reason}");
         try
         {
             await _installation.RestoreAsync(marker).ConfigureAwait(false);
+            _installation.Finish(Outcome(UpdateRecord.RolledBack, marker.From, marker.To, reason));
+            return new(UpdateRecord.RolledBack, reason);
         }
         catch (Exception e) when (IsStop(e))
         {
-            // The marker stays, so the next start of the machine tries again.
-            return new(UpdateRecord.Failed, $"the update to {marker.To} failed ({reason}) and the old files could not be put back: {e.Message}");
+            return new(UpdateResult.NotRestored, $"the update to {marker.To} failed ({reason}) and the old files could not be put back: {e.Message}");
         }
-
-        return End(UpdateRecord.RolledBack, marker.To, reason, marker.From);
     }
 
-    private UpdateResult End(string outcome, string version, string reason, string? from = null)
-    {
-        _installation.Finish(new(SchemaVersion.Current, context.Clock.GetUtcNow(), from ?? context.Installed, version, outcome, reason));
-        return new(outcome, reason);
-    }
+    private UpdateRecord Outcome(string outcome, string from, string to, string reason) => new(SchemaVersion.Current, context.Clock.GetUtcNow(), from, to, outcome, reason);
 
     private void CheckSpace()
     {

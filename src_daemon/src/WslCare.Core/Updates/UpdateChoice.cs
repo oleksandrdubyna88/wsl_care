@@ -31,11 +31,17 @@ public static class UpdateChoice
         var unread => Nothing(unread.ReasonOrEmpty),
     };
 
+    /// <summary>Which switch keeps this machine from updating itself; empty when none does.</summary>
+    public static string Off(EffectiveConfig config) =>
+        !config.Bool(ConfigKeys.Update.Check) ? "automatic updates are off (update.check)"
+        : !config.Bool(ConfigKeys.Update.Auto) ? "automatic updates are off (update.auto)"
+        : string.Empty;
+
     private static UpdateDecision Automatic(UpdateCheck behind, EffectiveConfig config, UpdateRecord? last, DateTimeOffset now)
     {
-        if (!config.Bool(ConfigKeys.Update.Auto))
+        if (Off(config) is { Length: > 0 } off)
         {
-            return Nothing($"release {behind.Newest} is out, and automatic updates are off (update.auto)");
+            return Nothing($"release {behind.Newest} is out, and {off}");
         }
 
         if (FailedLately(behind.Newest, last, now) is { } failed)

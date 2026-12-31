@@ -18,7 +18,7 @@ public sealed class UpdateRunTests : IDisposable
     {
         var result = await _world.RunAsync();
 
-        result.Should().Be(new UpdateResult(UpdateRecord.Installed, string.Empty));
+        result.Should().Be(new UpdateResult(UpdateRecord.Installed, "0.8.0+old → 0.9.0"));
         _world.Read("/opt/wsl-care/bin/wsl-care").Should().Be(UpdateWorld.NewProgram);
         _world.Read("/etc/systemd/system/wsl-care.service").Should().Contain("# new");
         _world.Read("/etc/systemd/system/wsl-care.service.d/50-wsl-care-config.conf").Should().Be("# new drop-in of wsl-care.service\n");
@@ -26,7 +26,9 @@ public sealed class UpdateRunTests : IDisposable
         _world.Has("/etc/systemd/system/wsl-care-recover.service.d/50-wsl-care-config.conf").Should().BeFalse("this unit has none");
         _world.Read("/etc/wsl-care/config.json").Should().Be(UpdateWorld.Configuration);
         _world.Read("/opt/wsl-care/previous/wsl-care").Should().Be(UpdateWorld.OldProgram, "a cut update is undone by the old program");
-        _world.Runner.Commands.Should().ContainInOrder("systemctl daemon-reload", "systemctl enable wsl-care-recover.service", "systemctl enable --now wsl-care.timer", "systemctl try-restart wsl-care-events.service");
+        _world.Runner.Commands.Should().ContainInOrder("systemctl daemon-reload", "systemctl enable wsl-care-recover.service", "systemctl enable --now wsl-care-watch.timer", "systemctl try-restart wsl-care-events.service", "systemctl disable --now wsl-care-old.timer");
+        _world.Runner.Commands.Should().NotContain(c => c.Contains("enable") && c.Contains("wsl-care.timer"), "the administrator may have turned an old unit off");
+        _world.Has("/etc/systemd/system/wsl-care-old.timer").Should().BeFalse("this release has no such unit");
         _world.Record.Should().Match<UpdateRecord>(r => r.Outcome == UpdateRecord.Installed && r.To == "0.9.0");
         _world.Has("/var/lib/wsl-care/update-pending.json").Should().BeFalse();
         Directory.Exists(_world.PathOf("/opt/wsl-care/update")).Should().BeFalse("the downloads are not kept");
@@ -118,12 +120,29 @@ public sealed class UpdateRunTests : IDisposable
         }
     }
 
+    /// <summary>The marker is what the next start of the machine works from, so nothing removes it while old files are missing.</summary>
     [Fact]
     [Critical]
-    public async Task A_run_in_flight_puts_the_update_off_without_counting_as_a_failure()
+    public async Task Old_files_that_can_not_be_put_back_leave_the_marker_and_fail_the_unit()
+    {
+        _world.Systemctl = _ => RecordingCommandRunner.Exited(1);
+
+        (await _world.RunAsync()).Outcome.Should().Be(UpdateResult.NotRestored);
+
+        _world.Has("/var/lib/wsl-care/update-pending.json").Should().BeTrue();
+        _world.Record.Should().BeNull("its outcome is not known yet");
+        _world.Systemctl = _ => RecordingCommandRunner.Exited(0);
+        (await _world.RunAsync()).Outcome.Should().Be(UpdateRecord.RolledBack, "the next update first ends the cut one");
+    }
+
+    [Theory]
+    [Critical]
+    [InlineData("wsl-care.lock")]
+    [InlineData("wsl-care-update.lock")]
+    public async Task A_run_or_another_update_in_flight_puts_the_update_off_without_counting_as_a_failure(string held)
     {
         var before = _world.Files();
-        using (_world.HoldRunLock())
+        using (_world.Hold(held))
         {
             (await _world.RunAsync()).Outcome.Should().Be(UpdateResult.Busy);
         }

@@ -25,13 +25,15 @@ public sealed class UpdatePackage(UpdateContext context)
     {
         await DownloadAsync(UpdateCommands.ArchiveFile, UpdateSource.ArchiveUrl(version), cancellationToken).ConfigureAwait(false);
         await DownloadAsync(UpdateCommands.DigestFile, UpdateSource.DigestUrl(version), cancellationToken).ConfigureAwait(false);
-        var archive = Downloaded(UpdateCommands.ArchiveFile, UpdateCommands.MaxDownloadBytes);
-        var digest = Digest(archive);
+        var digest = Digest(Downloaded(UpdateCommands.ArchiveFile, UpdateCommands.MaxDownloadBytes));
         var expected = Encoding.UTF8.GetString(Downloaded(UpdateCommands.DigestFile, MaxTextBytes)).Split(' ', '\n')[0].Trim().ToLowerInvariant();
         Check(digest == expected, "the archive does not match its .sha256");
 
         await BringGhAsync(cancellationToken).ConfigureAwait(false);
         await AttestAsync(version, digest, cancellationToken).ConfigureAwait(false);
+        // Read again after the check, and compared again: this is what gets installed.
+        var archive = Downloaded(UpdateCommands.ArchiveFile, UpdateCommands.MaxDownloadBytes);
+        Check(Digest(archive) == digest, "the archive changed while it was checked");
         return Must(ReleaseFiles.Read(archive, UpdateSource.Folder(version)));
     }
 

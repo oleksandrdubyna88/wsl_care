@@ -19,13 +19,16 @@ public static class UpdateSwitch
     public static string Set(LinuxHostPaths paths, IFileSystem files, bool on)
     {
         var file = paths.MachineConfigFile;
-        var text = files.ReadStateFile(file, ConfigKeys.Update.MachineFileBytes) switch
+        return files.ReadStateFile(file, ConfigKeys.Update.MachineFileBytes) switch
         {
-            FileReadResult.Content content => Encoding.UTF8.GetString(content.Bytes).TrimStart('\uFEFF'),
-            FileReadResult.Missing => "{}",
-            FileReadResult.Unreadable unreadable => unreadable.Reason,
-            _ => string.Empty,
+            FileReadResult.Content content => Write(file, Encoding.UTF8.GetString(content.Bytes).TrimStart('\uFEFF'), files, on),
+            FileReadResult.Unreadable unreadable => $"{file} could not be read: {unreadable.Reason}",
+            _ => Write(file, "{}", files, on),
         };
+    }
+
+    private static string Write(string file, string text, IFileSystem files, bool on)
+    {
         if (Changed(text, on) is not { } json)
         {
             return $"{file} is not a JSON object that can be changed safely; correct it by hand";

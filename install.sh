@@ -777,8 +777,11 @@ $(gh_advice)"
   tar -xzOf "$WORK/gh/gh.tar.gz" "$gh_name/bin/gh" > "$WORK/gh/bin/gh" || fail preflight "$gh_name.tar.gz holds no $gh_name/bin/gh. $(gh_advice)"
   chmod 0700 "$WORK/gh/bin/gh"
   GH="$WORK/gh/bin/gh"
-  if gh_isolated --version >/dev/null 2>&1 || [ "$DRY_RUN" = 1 ]; then
+  if gh_isolated --version >/dev/null 2>&1; then
     return 0
+  fi
+  if [ "$DRY_RUN" = 1 ]; then
+    fail preflight "gh can not start from ${TMPDIR:-/tmp} (mounted noexec?). A real run would start it from a folder in /opt; for a dry run set TMPDIR to a folder that may start programs"
   fi
   GH_FOLDER=$(mktemp -d "$ROOT/opt/wsl-care-gh.XXXXXX") || fail preflight "gh can not run from ${TMPDIR:-/tmp} and no folder could be made in /opt. $(gh_advice)"
   mv "$GH" "$GH_FOLDER/gh" || fail preflight "could not move gh to $GH_FOLDER. $(gh_advice)"
@@ -1000,8 +1003,6 @@ install_files() {
     rm -f -- "$ROOT$BIN_PATH.new"
     fail install-binary "could not rename $BIN_PATH.new over $BIN_PATH"
   fi
-  # This installation replaces everything a cut update left half done, so there is nothing to put back any more.
-  if [ -e "$ROOT$UPDATE_MARKER" ]; then run rm -f -- "$ROOT$UPDATE_MARKER"; fi
   if [ ! -h "$ROOT$LINK_PATH" ]; then
     run ln -s "$BIN_PATH" "$ROOT$LINK_PATH" || fail install-binary "could not link $LINK_PATH"
   fi
@@ -1142,6 +1143,8 @@ enable_units() {
   # shellcheck disable=SC2046 # the watch timer's name or nothing, split on purpose
   systemctl_job enable-units enable --now wsl-care.timer $(watch_timer) wsl-care-events.service
   if shipped wsl-care-recover.service; then systemctl_job enable-units enable wsl-care-recover.service; fi
+  # Only now is everything replaced that a cut update left half done: until here a power cut still leads to the recovery.
+  if [ -e "$ROOT$UPDATE_MARKER" ]; then run rm -f -- "$ROOT$UPDATE_MARKER"; fi
   systemctl_job enable-units enable --now sysstat.service atop.service
 }
 
