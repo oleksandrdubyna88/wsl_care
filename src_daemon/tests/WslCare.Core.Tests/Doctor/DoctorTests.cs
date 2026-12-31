@@ -37,14 +37,18 @@ public sealed class DoctorTests : IDisposable
         return runner;
     }
 
-    private void Installed(DateTimeOffset lastRun, DateTimeOffset covered)
+    private void Installed(DateTimeOffset lastRun, DateTimeOffset? covered)
     {
         var paths = Paths;
         var files = new PhysicalFileSystem(paths);
         var id = RunId.New(lastRun, 1);
         RunDetailStore.Write(paths, files, id, """{"schemaVersion":1}"""u8);
         new RunRecordWriter(paths, files).Append(new RunRecord(1, id, RunTrigger.Timer, lastRun, lastRun, RunOutcome.Completed, [], RunKind.Collect) { Detail = RunDetailStore.RelativePath(id) });
-        new ContainerStartsStore(paths, files).Append(new CoverageLine.Covered(covered));
+        if (covered is { } at)
+        {
+            new ContainerStartsStore(paths, files).Append(new CoverageLine.Covered(at));
+        }
+
         File.SetLastWriteTimeUtc(_root.File("var/log/sysstat/sa02", "x"), Now.AddMinutes(-10).UtcDateTime);
         File.SetLastWriteTimeUtc(_root.File("var/log/atop/atop_20261002", "x"), Now.AddMinutes(-10).UtcDateTime);
         _root.File("proc/sys/kernel/osrelease", "6.18.33.2-microsoft-standard-WSL2\n");
@@ -82,6 +86,24 @@ public sealed class DoctorTests : IDisposable
         report.Healthy.Should().BeFalse();
         report.Checks.Single(c => c.Id == "collector.atop").State.Should().Be(DoctorRun.Unknown, "a sample from the future has no known age (#258)");
         report.Checks.Where(c => c.State == DoctorRun.Problem).Select(c => c.Id).Should().Contain(["lastRun", "unit.wsl-care.timer", "unit.wsl-care-watch.timer", "unit.wsl-care-events.service", "eventsFollower", "collector.sysstat"], "E14 S2b: a stopped watch timer is a problem too — A19 would act on the 4-hour timer only");
+    }
+
+    /// <summary>#270: the installer waits for a healthy doctor, so on a machine without Docker it ended as FAILED. A docker command
+    /// that is there and fails is still a problem.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(false, false, DoctorRun.NotChecked)]
+    [InlineData(false, true, DoctorRun.NotChecked)]
+    [InlineData(true, false, DoctorRun.Problem)]
+    [InlineData(true, true, DoctorRun.Problem)]
+    public async Task Without_docker_a_follower_that_recorded_nothing_is_no_problem_and_with_it_it_is(bool dockerFound, bool anOldRecord, string expected)
+    {
+        Installed(lastRun: Now.AddHours(-1), covered: anOldRecord ? Now.AddDays(-30) : null);
+
+        var report = await RunAsync(Runner().Script(DockerCommands.Version.Argv, new CommandOutcome.FailedToStart("no docker") { NotFound = !dockerFound }));
+
+        report.Checks.Single(c => c.Id == "eventsFollower").State.Should().Be(expected);
+        report.Healthy.Should().Be(!dockerFound);
     }
 
     /// <summary>The PR #16 retro round (consultation 0d924598): <c>lastRun</c> speaks of the last full run, so frequent <c>act</c>

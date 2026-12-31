@@ -34,6 +34,10 @@ public static partial class ConfigKeys
         /// 100 — a STARTING VALUE: about 4 % of the 2.4 TiB system volume (D1); a floor, not a measured need.</summary>
         public static readonly ConfigKey.IntKey HostFreeWarnGib = new("disk.hostFreeWarnGib", 1, 10240) { Trust = KeyTrust.Display };
 
+        /// <summary><c>disk.wslc</c> warns when the disk file of a WSL containers session has this many GiB or more; 0 = never. Default
+        /// 200 — a STARTING VALUE: under a quarter of the 930 GiB file that nothing reported (#272).</summary>
+        public static readonly ConfigKey.IntKey WslcWarnGib = new("disk.wslcWarnGib", 0, 10240) { Trust = KeyTrust.Display };
+
         /// <summary>E15.S2: a growth per day is computed only from two sizes at least this many hours apart; closer, it is
         /// unavailable ("too close to the previous measurement"). Default 1 — a STARTING VALUE, not measured: it keeps the
         /// extrapolation factor at 24 or below.</summary>

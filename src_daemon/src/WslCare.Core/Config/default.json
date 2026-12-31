@@ -318,6 +318,7 @@
     "vhdxGapWarnGib": 20,
     "vhdxGrowthWarnGibPerDay": 10,
     "hostFreeWarnGib": 100,
+    "wslcWarnGib": 200,
     "growthMinHours": 1,
     "volumeFreeWarnGib": 30,
     "volumeFreeCriticalGib": 10,

@@ -37,6 +37,7 @@ public static class HostKinds
         "disk.vhdxGap",
         "disk.vhdxGrowth",
         "disk.hostFree",
+        "disk.wslc",
         "disk.volumeFree",
         "host.commit",
         "host.compression",
