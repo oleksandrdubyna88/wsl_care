@@ -31,16 +31,32 @@ public sealed partial class ReleaseWorkflowTests
         var signers = AllJobs().Where(j => SignsWith(Permissions(j.Job))).Select(j => $"{j.File}/{j.Id}").ToList();
         var workflowLevel = ReleaseFiles.AllWorkflows.Where(p => SignsWith(Permissions(WorkflowYaml.Load(p)))).ToList();
 
-        signers.Should().BeEquivalentTo([$"{Release}/build", $"{ExtensionRelease}/attest", $"{ExtensionRelease}/publish-marketplace"],
+        signers.Should().BeEquivalentTo([$"{Release}/attest", $"{ExtensionRelease}/attest", $"{ExtensionRelease}/publish-marketplace"],
             "the first two sign what is released; the third exchanges its token for the Marketplace credential");
         Permissions(Job(ExtensionRelease, "publish-marketplace")).Keys.Should().BeEquivalentTo(["contents", "id-token"], "it publishes and cannot attest");
         workflowLevel.Should().BeEmpty("no workflow grants a signing scope to all its jobs");
-        Permissions(Job(Release, "build")).Should().Equal(new Dictionary<string, string>
+        Permissions(Job(Release, "attest")).Should().Equal(new Dictionary<string, string>
         {
             ["contents"] = "read",
             ["id-token"] = "write",
             ["attestations"] = "write",
         });
+    }
+
+    /// <summary>A bad package's code runs in the job that restores it. install.sh and the daemon's own update install as root what is signed, so
+    /// that job must not be the one that signs (#222).</summary>
+    [Fact]
+    [Critical]
+    public void The_job_that_signs_the_daemon_builds_nothing_and_signs_every_archive_that_is_published()
+    {
+        var attest = Job(Release, "attest");
+        var steps = Steps(attest);
+
+        steps.Select(s => Run(s) + s.Find("uses")?.Text).Should().NotContainMatch("*dotnet*").And.NotContainMatch("*npm*").And.NotContainMatch("*setup-*");
+        attest["runs-on"].Text.Should().StartWith("ubuntu-", "the installer refuses what a self-hosted runner signed");
+        steps.Select(s => s.Find("with")?.Map.Find("subject-path")?.Text.Split('/')[^1]).OfType<string>()
+            .Should().BeEquivalentTo(ReleaseFiles.DaemonRids.Select(rid => $"wsl-care-${{{{ env.VERSION }}}}-{rid}{(rid.StartsWith("win", StringComparison.Ordinal) ? ".zip" : ".tar.gz")}"));
+        Steps(Job(Release, "publish")).Select(s => s.Find("with")?.Map.Find("name")?.Text).OfType<string>().Should().Equal("signed");
     }
 
     /// <summary>The tag prefix release.yml triggers on (<c>daemon-v</c>), read from the file.</summary>
