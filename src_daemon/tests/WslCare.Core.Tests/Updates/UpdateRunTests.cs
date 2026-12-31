@@ -34,17 +34,20 @@ public sealed class UpdateRunTests : IDisposable
         Directory.Exists(_world.PathOf("/opt/wsl-care/update")).Should().BeFalse("the downloads are not kept");
     }
 
-    [Fact]
+    [Theory]
     [Critical]
-    public async Task A_new_version_that_is_not_healthy_is_taken_back_file_by_file_and_not_tried_again_at_once()
+    [InlineData(false, "eventsFollower")]
+    [InlineData(true, "try-restart")]
+    public async Task A_new_version_that_does_not_work_is_taken_back_file_by_file_and_not_tried_again_at_once(bool healthy, string why)
     {
         var before = _world.Files();
-        _world.NewIsHealthy = false;
+        _world.NewIsHealthy = healthy;
+        _world.Systemctl = call => RecordingCommandRunner.Exited(healthy && call.StartsWith("try-restart", StringComparison.Ordinal) ? 1 : 0);
 
         var result = await _world.RunAsync();
 
         result.Outcome.Should().Be(UpdateRecord.RolledBack);
-        result.Reason.Should().Contain("eventsFollower");
+        result.Reason.Should().Contain(why);
         _world.Files().Should().BeEquivalentTo(before);
         _world.Has("/var/lib/wsl-care/update-pending.json").Should().BeFalse();
         (await _world.RunAsync()).Outcome.Should().Be(UpdateResult.Nothing, "the same release failed here a moment ago");

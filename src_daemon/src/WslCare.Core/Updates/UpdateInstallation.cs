@@ -143,7 +143,8 @@ public sealed class UpdateInstallation(UpdateContext context)
         }
 
         await context.MustAsync(UpdateCommands.ReloadUnits, CancellationToken.None).ConfigureAwait(false);
-        await context.MustAsync(UpdateCommands.RestartFollower, CancellationToken.None).ConfigureAwait(false);
+        // Every file is back; a follower that does not start now is doctor's to name, and no reason to put the files back again.
+        _ = await ToolAnswers.RunAsync(context.Commands, UpdateCommands.RestartFollower, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>The outcome is on disk before the marker goes: a cut between the two repeats a restore and never hides one.</summary>
