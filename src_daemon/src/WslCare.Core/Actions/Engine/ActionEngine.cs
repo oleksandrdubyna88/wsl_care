@@ -360,9 +360,10 @@ public sealed class ActionEngine(EngineContext c)
     private Stop? AutoStop(ICleanupAction action, RunState run) => run.Trigger != RunTrigger.Timer ? null : UnseenSwitchStop(action) ?? TimerStop(action);
 
     /// <summary>Retro gate over PR #7: with the user layer unread, any <c>auto</c> switch may be off where root cannot see it — the
-    /// timer runs nothing rather than trust a default (plan §15a #1); the reason names how to end it.</summary>
+    /// timer runs nothing rather than trust a default (plan §15a #1); the reason names how to end it. Not so for the machine's own
+    /// cleanups on a server (<see cref="ICleanupAction.RunsWithoutTargetUser"/>).</summary>
     private Stop? UnseenSwitchStop(ICleanupAction action) =>
-        !c.Loaded.UserLayerUnread
+        !c.Loaded.UserLayerUnread || action.RunsWithoutTargetUser(HostKinds.Of(c.Paths, c.Files))
             ? null
             : new Stop(ActionStatus.Skipped, $"{c.Loaded.UserLayerSkipped}; the timer does not run {action.Id} while a switch the person turned off there cannot be seen");
 

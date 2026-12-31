@@ -62,7 +62,7 @@ public abstract record ConfigLoadResult
     public string UserLayerDigest { get; init; } = string.Empty;
 
     /// <summary>Non-empty: the user layer was NOT read (root with no single target user) and this says why. The timer then runs
-    /// no action at all (retro gate over PR #7): a switch the person turned off in that layer is invisible to root, and a
+    /// no action of a user, and in WSL no action at all (retro gate over PR #7): a switch the person turned off in that layer is invisible to root, and a
     /// default must never re-enable it (plan §15a #1). A button still runs — it previews and asks first.</summary>
     public string UserLayerSkipped { get; init; } = string.Empty;
 
