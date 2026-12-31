@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using System.Globalization;
 
 using WslCare.Core.Actions;
@@ -174,7 +175,7 @@ public static class ArchiveGates
 
     private static string LastLine(string text) => text.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? string.Empty;
 
-    private static string FirstLine(string text) => text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "(nothing on stderr)";
+    private static string FirstLine(string text) => text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) is { } line ? FreeText.Shown(line) : "(nothing on stderr)";
 
     /// <summary>One child's launcher and worker, recorded in root's state as they appear (risk consult 9/9.4 #1): the launcher at its
     /// start, the worker at a streamed child's first line and again right before a kill (S-M1), the record retired at the end — and

@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Config;
 using System.Globalization;
 
@@ -95,7 +96,7 @@ public sealed class DockerCli(ICommandRunner runner)
     /// </summary>
     public static DockerProblem FromStderr(ToolCommand command, int exitCode, string stderr)
     {
-        var quote = Quote(stderr);
+        var quote = FreeText.Shown(Quote(stderr));
         var said = quote.Length > 0 ? $": {quote}" : $" (exit {exitCode.ToString(CultureInfo.InvariantCulture)}, nothing on stderr)";
         return Kind(stderr) switch
         {

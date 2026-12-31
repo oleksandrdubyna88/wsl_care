@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -52,7 +53,7 @@ public static partial class DistroIdentity
     public static string Record(IHostPaths paths, IFileSystem files, string environment, DateTimeOffset now) => environment switch
     {
         { Length: 0 } => string.Empty,
-        _ when !IsName(environment) => $"\"{Printable(environment)}\" is not a distribution name (WSL's rule: a letter or digit, then letters, digits, '.', '_' or '-')",
+        _ when !IsName(environment) => $"\"{ShownText.Printable(environment)}\" is not a distribution name (WSL's rule: a letter or digit, then letters, digits, '.', '_' or '-')",
         _ when IsRecorded(paths, files, environment) => string.Empty,
         _ => Write(paths, files, new DistroNameFile(SchemaVersion.Current, environment, now)),
     };
@@ -90,9 +91,6 @@ public static partial class DistroIdentity
             return e.Message;
         }
     }
-
-    /// <summary>The value as a sentence may quote it: control characters shown as <c>?</c>.</summary>
-    private static string Printable(string value) => string.Concat(value.Select(c => char.IsControl(c) ? '?' : c));
 
     /// <summary>WSL's distribution-name rule — the SAME body as the extension's <c>DISTRO_NAME</c> (<c>src_vs_code/src/wsl/distros.ts</c>),
     /// held equal by <c>ArchitectureTests.The_daemon_and_the_extension_share_one_distro_name_rule</c> (code round, 2026-10-11).

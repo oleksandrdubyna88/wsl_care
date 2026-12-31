@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
 
@@ -161,7 +162,7 @@ public sealed class ActionCommands(ICleanupAction action, ICommandRunner runner,
         display = outcome.StartedFrom.Length > 0 ? $"{display} (started from {outcome.StartedFrom})" : display;
         _ran.Add(outcome switch
         {
-            CommandOutcome.Exited e => new ActionCommandRecord(template.Name, display, "exited", e.ExitCode, FirstLine(e.Stderr.Text)),
+            CommandOutcome.Exited e => new ActionCommandRecord(template.Name, display, "exited", e.ExitCode, FreeText.Shown(FirstLine(e.Stderr.Text))),
             CommandOutcome.TimedOut t => new ActionCommandRecord(template.Name, display, "timedOut", null, $"killed after {t.Timeout.TotalSeconds:0} s"),
             CommandOutcome.FailedToStart f => new ActionCommandRecord(template.Name, display, "failedToStart", null, f.Reason),
             CommandOutcome.Refused r => new ActionCommandRecord(template.Name, display, "refused", null, r.Reason),

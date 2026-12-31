@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Config;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -161,7 +162,7 @@ public static partial class ExtraAgentShape
             ? [.. v.EnumerateArray().Select(f => f.ValueKind == JsonValueKind.String ? f.GetString() ?? string.Empty : string.Empty)]
             : [];
 
-    private static string Printable(string text) => new([.. text.Take(40).Select(c => char.IsControl(c) ? '?' : c)]);
+    private static string Printable(string text) => ShownText.Printable(CommandLineRedaction.Cut(text, 40));
 
     /// <summary>A name: <see cref="MaxNameLength"/> characters at most (the schema's limit, spelt in the expression).</summary>
     private const string NameExpression = @"^[A-Za-z0-9][A-Za-z0-9 ._+-]{0,63}\z";

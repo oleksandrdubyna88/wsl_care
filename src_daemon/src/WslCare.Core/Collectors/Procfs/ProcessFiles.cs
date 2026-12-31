@@ -134,6 +134,11 @@ public static class CommandLineText
     /// one rule every road R1–R4 of the design's inventory reaches through here).</summary>
     public static string Shown(IReadOnlyList<string> argv) => CommandLineRedaction.Shown(argv, Limits());
 
+    /// <summary>A command that the product starts itself, whole: redacted, not cut. A full Docker id is no secret there — the product read it
+    /// from Docker, and the record of a removal must name what was removed.</summary>
+    public static string OwnCommand(IReadOnlyList<string> argv) =>
+        string.Join(' ', CommandLineRedaction.Redact(argv, Limits(), argument => argv[0] == "docker" && Docker.DockerJson.IsFullId(argument)));
+
     /// <summary>The arguments after the one rule (a delegation: <see cref="CommandLineRedaction.Redact"/>).</summary>
     public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv) => CommandLineRedaction.Redact(argv, Limits());
 }

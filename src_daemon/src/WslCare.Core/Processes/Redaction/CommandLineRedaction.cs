@@ -19,10 +19,13 @@ public static class CommandLineRedaction
 
     /// <summary>The arguments as the view may show them: each judged by <see cref="ArgumentJudge"/> in the context of the argument
     /// before it and the program (the first argument's file name), then made printable.</summary>
-    public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv, RedactionLimits limits)
+    public static IReadOnlyList<string> Redact(IReadOnlyList<string> argv, RedactionLimits limits) => Redact(argv, limits, static _ => false);
+
+    /// <summary>The same, but an argument that <paramref name="known"/> names is shown without being judged.</summary>
+    internal static IReadOnlyList<string> Redact(IReadOnlyList<string> argv, RedactionLimits limits, Func<string, bool> known)
     {
         var program = argv.Count > 0 ? CommandLineText.FileNameOf(argv[0]) : string.Empty;
-        return [.. argv.Select((argument, i) => ShownText.Printable(ArgumentJudge.Judge(argument, i > 0 ? argv[i - 1] : string.Empty, program, limits)))];
+        return [.. argv.Select((argument, i) => known(argument) ? argument : ShownText.Printable(ArgumentJudge.Judge(argument, i > 0 ? argv[i - 1] : string.Empty, program, limits)))];
     }
 
     /// <summary>The argv as one line: redacted, joined, then cut to <see cref="RedactionLimits.ShownChars"/>.</summary>

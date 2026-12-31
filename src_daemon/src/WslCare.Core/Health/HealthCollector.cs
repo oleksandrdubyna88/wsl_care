@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using WslCare.Core.Config;
 using WslCare.Core.Collectors;
 using WslCare.Core.Collectors.Procfs;
@@ -182,7 +183,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
         new(
             lines.Count(l => l.Contains(AllocationFailure, StringComparison.Ordinal)),
             OomKills.Of(lines),
-            [.. lines.Take(KernelLinesKept).Select(l => l.Length <= KernelLineChars ? l : l[..KernelLineChars] + "...")]);
+            [.. lines.Take(KernelLinesKept).Select(FreeText.Shown).Select(l => l.Length <= KernelLineChars ? l : l[..KernelLineChars] + "...")]);
 
     private Task<Reading<string>> RunAsync(ToolCommand command, CancellationToken cancellationToken) =>
         ToolAnswers.RunAsync(commands, command, cancellationToken);

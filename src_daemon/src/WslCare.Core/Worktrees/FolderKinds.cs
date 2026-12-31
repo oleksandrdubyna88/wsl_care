@@ -1,3 +1,4 @@
+using WslCare.Core.Processes.Redaction;
 using System.Text;
 
 using WslCare.Core.Collectors;
@@ -112,7 +113,7 @@ public static class FolderKinds
 
     private static string Printable(string text, int maxChars)
     {
-        var clean = new string([.. text.Where(c => !char.IsControl(c))]).Trim();
+        var clean = ShownText.Printable(text.Trim());
         return clean.Length > maxChars ? clean[..maxChars] : clean;
     }
 }
