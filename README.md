@@ -985,7 +985,11 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
 - **The full view** is on the Logs page, *Now*: Memory, Top holders, Swap, Disk, Folders, Containers, Container starts, Cleanup,
   Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons (*Check now* and *Clean…* are in the side panel). *Start WSL and check* and
   *Install daemon*'s terminal are the only two things in the extension that start WSL.
-- **Every number is a setting** (application scope, each with its range — `src_vs_code/README.md` lists them): the call
+- **The Settings page** (the gear, `src_vs_code/src/settingsPage/`) shows the daemon's own settings (`config get --json`) and
+  changes those of this WSL with `config set` / `config reset`, as the user. What may be changed, its range and its safe direction
+  come from `contracts/config-keys.json` (`npm run bundle` refuses a stale copy; `node scripts/setting-keys.mjs` renews it). A
+  change in the loose direction is asked first. Only `src/config/configCall.ts` builds the write.
+- **Every number of the extension is a setting** (application scope, each with its range — `src_vs_code/README.md` lists them): the call
   ceilings (`wslCare.timeouts.*`), the durable poll (`wslCare.cleanup.*`), the Logs page's index bound. A ceiling's minimum
   is the daemon's own worst case for that call plus 10 s, derived from the daemon's per-command ceilings in ONE place
   (`src/client/worstCases.ts`); a cleanup's preview waits for one Docker snapshot PER Docker row it asks.

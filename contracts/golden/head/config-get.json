@@ -1,0 +1,1617 @@
+{
+  "schemaVersion": 1,
+  "observeOnly": false,
+  "configError": [],
+  "values": [
+    {
+      "key": "dryRun",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "distro",
+      "value": "Ubuntu",
+      "layer": "default"
+    },
+    {
+      "key": "refreshSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A1",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A2",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A3",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A4",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A5",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A5Testcontainers",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A6",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A6Unused",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A7",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A8",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A9",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A10",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A11",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A12",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A13",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A14",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A15",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A16",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A17",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A19",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A21",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A23",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "volumes.anonymousMaxCount",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "volumes.anonymousMaxGb",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "volumes.anonymousOlderThanDays",
+      "value": 1,
+      "layer": "default"
+    },
+    {
+      "key": "containers.stoppedOlderThanDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "containers.testcontainersOlderThanHours",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "images.unusedOlderThanDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "images.unusedMaxGb",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "buildCache.maxGb",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "buildCache.olderThanDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "npm.maxCacheGb",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "journal.keepDays",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "buildServers.idleHours",
+      "value": 4,
+      "layer": "default"
+    },
+    {
+      "key": "processes.idleOlderThanHours",
+      "value": 8,
+      "layer": "default"
+    },
+    {
+      "key": "processes.families",
+      "value": [
+        "dotnet-build-servers",
+        "testhost",
+        "language-servers"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "processes.aiAgentsIdleHours",
+      "value": 4,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.memAvailableWarnPercent",
+      "value": 25,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.memAvailableActPercent",
+      "value": 15,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.swapWarnGb",
+      "value": 4,
+      "layer": "default"
+    },
+    {
+      "key": "aiAgents.warnGb",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "aiAgents.sessionWarnMb",
+      "value": 500,
+      "layer": "default"
+    },
+    {
+      "key": "aiAgents.extra",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.watched",
+      "value": [
+        "coai-mcp",
+        "playwright-mcp"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.programs",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "temp.allowGlobs",
+      "value": [
+        "coai-*",
+        "wsl-care-test-*",
+        "stage-*",
+        "mindex-*",
+        "git-commit-*",
+        "docrag-*",
+        "bge-seed-*"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "systemd.ignoredFailedUnits",
+      "value": [
+        "getty@tty1.service"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "processes.runawayPrograms",
+      "value": [
+        "bash",
+        "sh",
+        "dash",
+        "zsh",
+        "tail",
+        "node",
+        "python3",
+        "dotnet",
+        "testhost"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "update.check",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeIgnoreLetters",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "archive.olderThanDays",
+      "value": 14,
+      "layer": "default"
+    },
+    {
+      "key": "archive.windowsIdleDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "archive.clockSkewMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "archive.baseFolder",
+      "value": "/mnt/v/ai-archive",
+      "layer": "user"
+    },
+    {
+      "key": "archive.agents",
+      "value": [
+        "claude-code",
+        "codex",
+        "gemini-cli",
+        "antigravity"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.roots",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.projectFileExtensions",
+      "value": [
+        ".csproj",
+        ".fsproj",
+        ".vbproj",
+        ".esproj",
+        ".sqlproj",
+        ".vcxproj"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.buildArtifactPatterns",
+      "value": [
+        ".dll",
+        ".exe",
+        ".pdb",
+        ".json",
+        ".cache",
+        ".so",
+        ".dylib",
+        ".a",
+        ".lib",
+        ".obj",
+        ".wasm",
+        ".gz",
+        ".br",
+        "obj:.cs",
+        ".props",
+        ".targets",
+        ".editorconfig",
+        ".txt",
+        ".map",
+        ".js",
+        ".mjs",
+        ".up2date",
+        ".sn",
+        ".rsp",
+        ".def",
+        ".sourcelink",
+        ".resources",
+        ".xml",
+        ".nupkg",
+        ".snupkg",
+        ".baml",
+        ".ilk",
+        ".exp",
+        ".res",
+        ".tlog",
+        ".lastbuildstate",
+        ".stamp",
+        "none"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.wslAutomountRoots",
+      "value": [
+        "/mnt/"
+      ],
+      "layer": "default"
+    },
+    {
+      "key": "idle.cpuPercent",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "idle.minutes",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "clock.referenceUrl",
+      "value": "https://www.microsoft.com",
+      "layer": "default"
+    },
+    {
+      "key": "clock.referenceToleranceSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "clock.manualStartWarns",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "clock.maxDriftSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "logging.minimumLevel",
+      "value": "Information",
+      "layer": "default"
+    },
+    {
+      "key": "logging.retentionDays",
+      "value": 14,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.gitPath",
+      "value": "",
+      "layer": "default"
+    },
+    {
+      "key": "walk.intervalHours",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "walk.maxExclusionsNamed",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "agents.measureBudgetSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "runs.stopMarkerRetentionHours",
+      "value": 24,
+      "layer": "default"
+    },
+    {
+      "key": "preview.maxItems",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "clock.minimumGapMinutes",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "clock.driftObservationsApartMinutes",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "trim.periodDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "aptCache.triggerMb",
+      "value": 200,
+      "layer": "default"
+    },
+    {
+      "key": "toolCaches.triggerGb",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "editorServers.keepNewest",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "processes.cpuWindowSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "processes.termGraceSeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "runs.historyRetentionDays",
+      "value": 90,
+      "layer": "default"
+    },
+    {
+      "key": "events.startsRetentionDays",
+      "value": 14,
+      "layer": "default"
+    },
+    {
+      "key": "events.retryFirstSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "events.retryMaxSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "events.retryFactor",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "events.stalenessSlackMinutes",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "events.topImages",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "events.segmentMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.pageCacheWarnGib",
+      "value": 15,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.pageCacheActGib",
+      "value": 12,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.pageCacheActAvailablePercent",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.inactiveAnonWarnGib",
+      "value": 15,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.order7WarnBlocks",
+      "value": 32,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.memoryPressureWarn",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.cpuPressureWarnPercent",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.ioPressureWarnPercent",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.swapFreeWarnGb",
+      "value": 4,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.committedWarnPercent",
+      "value": 80,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.rootUsedWarnPercent",
+      "value": 80,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.buildOutputWarnGb",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.tmpEntriesWarn",
+      "value": 10000,
+      "layer": "default"
+    },
+    {
+      "key": "containers.noLimitWarnPercent",
+      "value": 25,
+      "layer": "default"
+    },
+    {
+      "key": "journal.maxGb",
+      "value": 1,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.journalHistoryWarnDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.clockJumpsWarnPer4h",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.clockJumpsStepperFloorPer4h",
+      "value": 600,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.timeJumpsBackWarnPer4h",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.collectorFreshMinutes",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "wslConfig.recommendedMemoryGb",
+      "value": 36,
+      "layer": "default"
+    },
+    {
+      "key": "wslConfig.recommendedSwapGb",
+      "value": 16,
+      "layer": "default"
+    },
+    {
+      "key": "wslConfig.vmmemAdviceGb",
+      "value": 24,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.wslMemoryCriticalPercent",
+      "value": 90,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.hostCommitWarnPercent",
+      "value": 80,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.hostCommitCriticalPercent",
+      "value": 90,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.hostCompressionWarnGb",
+      "value": 8,
+      "layer": "default"
+    },
+    {
+      "key": "processes.topCount",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "walk.maxEntries",
+      "value": 2000000,
+      "layer": "default"
+    },
+    {
+      "key": "walk.maxSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "agents.walkBudgetSeconds",
+      "value": 180,
+      "layer": "default"
+    },
+    {
+      "key": "agents.sessionMaxEntries",
+      "value": 500000,
+      "layer": "default"
+    },
+    {
+      "key": "agents.maxPackageJsonBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "agents.lookupCeilingSeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "requests.maxRead",
+      "value": 64,
+      "layer": "default"
+    },
+    {
+      "key": "requests.maxQueued",
+      "value": 32,
+      "layer": "default"
+    },
+    {
+      "key": "requests.maxBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "requests.graceSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "requests.futureSkewSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "requests.lockWaitSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "act.maxShownNames",
+      "value": 10000,
+      "layer": "default"
+    },
+    {
+      "key": "act.maxListBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "act.stdinTimeoutSeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "stops.maxMarkerBytes",
+      "value": 4096,
+      "layer": "default"
+    },
+    {
+      "key": "timer.firstDryWindowDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "timer.periodHours",
+      "value": 4,
+      "layer": "default"
+    },
+    {
+      "key": "timer.lateSlackMinutes",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "timer.randomizedDelayMinutes",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "timer.accuracyMinutes",
+      "value": 1,
+      "layer": "default"
+    },
+    {
+      "key": "timer.runLimitMinutes",
+      "value": 276,
+      "layer": "default"
+    },
+    {
+      "key": "timer.bootDelayMinutes",
+      "value": 15,
+      "layer": "default"
+    },
+    {
+      "key": "timer.busyWaitMinutes",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "timer.busyCheckSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "units.nice",
+      "value": 19,
+      "layer": "default"
+    },
+    {
+      "key": "units.memoryMaxMb",
+      "value": 1024,
+      "layer": "default"
+    },
+    {
+      "key": "units.stopTimeoutSeconds",
+      "value": 90,
+      "layer": "default"
+    },
+    {
+      "key": "units.eventsRestartSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "docker.probeTimeoutSeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "docker.listTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "docker.diskUsageTimeoutSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "docker.removeTimeoutSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "docker.pruneTimeoutSeconds",
+      "value": 900,
+      "layer": "default"
+    },
+    {
+      "key": "docker.batchSize",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "docker.smallOutputCapBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "docker.largeOutputCapBytes",
+      "value": 67108864,
+      "layer": "default"
+    },
+    {
+      "key": "docker.actionOutputCapBytes",
+      "value": 4194304,
+      "layer": "default"
+    },
+    {
+      "key": "docker.maxDaemonJsonBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.timeoutSeconds",
+      "value": 15,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.searchTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.outputCapBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.searchOutputCapBytes",
+      "value": 4194304,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.unitOutputCapBytes",
+      "value": 65536,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.unitStartTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "systemd.unitStopTimeoutSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "journal.vacuumTimeoutSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "memory.syncTimeoutSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "memory.dropCachesTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "memory.compactTimeoutSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "aptCache.cleanTimeoutSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "snap.removeTimeoutSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "buildServers.shutdownTimeoutSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "buildServers.idleMinutes",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "trim.timeoutSeconds",
+      "value": 600,
+      "layer": "default"
+    },
+    {
+      "key": "npm.cleanTimeoutSeconds",
+      "value": 600,
+      "layer": "default"
+    },
+    {
+      "key": "nuget.clearTimeoutSeconds",
+      "value": 600,
+      "layer": "default"
+    },
+    {
+      "key": "toolCaches.trimTimeoutSeconds",
+      "value": 600,
+      "layer": "default"
+    },
+    {
+      "key": "toolCaches.whereTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "toolCaches.whereOutputCapBytes",
+      "value": 65536,
+      "layer": "default"
+    },
+    {
+      "key": "clock.stepTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "clock.referenceTimeoutSeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "update.timeoutSeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "update.outputCapBytes",
+      "value": 4194304,
+      "layer": "default"
+    },
+    {
+      "key": "health.windowsClockTimeoutSeconds",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "health.windowsDiskTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "disk.eventsSinceDays",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "disk.eventsMaxRead",
+      "value": 5000,
+      "layer": "default"
+    },
+    {
+      "key": "disk.eventGroupsMax",
+      "value": 500,
+      "layer": "default"
+    },
+    {
+      "key": "disk.vhdxGapWarnGib",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "disk.vhdxGrowthWarnGibPerDay",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "disk.hostFreeWarnGib",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "disk.wslcWarnGib",
+      "value": 200,
+      "layer": "default"
+    },
+    {
+      "key": "disk.growthMinHours",
+      "value": 1,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeWarnGib",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeCriticalGib",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeWarnPercent",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeCriticalPercent",
+      "value": 3,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeMinSizeGib",
+      "value": 8,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeFreeAbsoluteMinSizeGib",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "health.snapTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "health.outputCapBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "health.kernelLinesKept",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "health.kernelLineChars",
+      "value": 200,
+      "layer": "default"
+    },
+    {
+      "key": "health.maxWslConfigBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "commands.outputCapBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "commands.systemDriveLookupSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "commands.maxTimeoutHours",
+      "value": 24,
+      "layer": "default"
+    },
+    {
+      "key": "commands.drainGraceMilliseconds",
+      "value": 2000,
+      "layer": "default"
+    },
+    {
+      "key": "userFiles.maxSmallFileBytes",
+      "value": 4096,
+      "layer": "default"
+    },
+    {
+      "key": "userFiles.maxJsonBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "userFiles.maxLinkBytes",
+      "value": 65536,
+      "layer": "default"
+    },
+    {
+      "key": "records.maxReasonChars",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "records.lockTimeoutSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "records.maxStateFileBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "records.maxHistoryBytes",
+      "value": 268435456,
+      "layer": "default"
+    },
+    {
+      "key": "logs.maxDetailsRead",
+      "value": 50,
+      "layer": "default"
+    },
+    {
+      "key": "logs.maxRangeDays",
+      "value": 366,
+      "layer": "default"
+    },
+    {
+      "key": "processes.killWaitSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "processes.shownCommandChars",
+      "value": 200,
+      "layer": "default"
+    },
+    {
+      "key": "processes.secretMinChars",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "processes.shownSafeArgs",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "processes.maxJudgedArgChars",
+      "value": 4096,
+      "layer": "default"
+    },
+    {
+      "key": "processes.signalSliceMilliseconds",
+      "value": 200,
+      "layer": "default"
+    },
+    {
+      "key": "processes.fdScanMilliseconds",
+      "value": 10000,
+      "layer": "default"
+    },
+    {
+      "key": "processes.runawayCpuHours",
+      "value": 1,
+      "layer": "default"
+    },
+    {
+      "key": "processes.runawayAgeDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "events.segmentSlackSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "events.earlyEndSeconds",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "running.heartbeatSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "running.wedgedAfterSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "running.readRetries",
+      "value": 3,
+      "layer": "default"
+    },
+    {
+      "key": "running.readRetryMilliseconds",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "running.noProgressMinutes",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "config.maxLayerBytes",
+      "value": 262144,
+      "layer": "default"
+    },
+    {
+      "key": "patterns.matchTimeoutMilliseconds",
+      "value": 250,
+      "layer": "default"
+    },
+    {
+      "key": "files.renameRetryMilliseconds",
+      "value": 2000,
+      "layer": "default"
+    },
+    {
+      "key": "files.renameRetrySleepMilliseconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "files.lockJitterMinMilliseconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "files.lockJitterMaxMilliseconds",
+      "value": 25,
+      "layer": "default"
+    },
+    {
+      "key": "agentCpu.maxEntries",
+      "value": 512,
+      "layer": "default"
+    },
+    {
+      "key": "agentCpu.maxBytes",
+      "value": 262144,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.cpuWindowMilliseconds",
+      "value": 1000,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.idleCpuPercent",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.idleMinAgeMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.activityWindowMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.startsWindowMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.warnInstances",
+      "value": 12,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.warnCpuPercent",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.warnStarts",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.maxInstances",
+      "value": 256,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.maxLogEntries",
+      "value": 20000,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.logListMilliseconds",
+      "value": 1000,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.maxStartsListed",
+      "value": 50,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.cpuIntervalMinSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "mcpServers.cpuIntervalMaxMinutes",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "mcpWatchdog.idleMinutes",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "mcpWatchdog.orphanIdleMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "mcpWatchdog.busyMinutes",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "mcpWatchdog.periodMinutes",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "mcpWatchdog.runLimitMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "windowsTasks.watchLogonDelaySeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "windowsTasks.archiveLogonDelayMinutes",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "windowsTasks.archiveEveryHours",
+      "value": 4,
+      "layer": "default"
+    },
+    {
+      "key": "windowsTasks.cleanupLogonDelayMinutes",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "windowsTasks.cleanupEveryHours",
+      "value": 24,
+      "layer": "default"
+    },
+    {
+      "key": "temp.olderThanDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "temp.scanMaxNodes",
+      "value": 200000,
+      "layer": "default"
+    },
+    {
+      "key": "temp.scanMaxSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "temp.maxItemsPerRun",
+      "value": 5000,
+      "layer": "default"
+    },
+    {
+      "key": "temp.maxTopLevelEntries",
+      "value": 500000,
+      "layer": "default"
+    },
+    {
+      "key": "archive.removeAfterHours",
+      "value": 24,
+      "layer": "default"
+    },
+    {
+      "key": "archive.marginDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "archive.agentRetentionDays",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "archive.urgentWithinDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "archive.maxDeferHours",
+      "value": 24,
+      "layer": "default"
+    },
+    {
+      "key": "archive.minFreeGb",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "archive.copyBufferKib",
+      "value": 1024,
+      "layer": "default"
+    },
+    {
+      "key": "archive.runBudgetMinutes",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "archive.finishGraceMinutes",
+      "value": 5,
+      "layer": "default"
+    },
+    {
+      "key": "archive.minRunMinutes",
+      "value": 2,
+      "layer": "default"
+    },
+    {
+      "key": "archive.previewTimeoutSeconds",
+      "value": 120,
+      "layer": "default"
+    },
+    {
+      "key": "archive.reachabilitySeconds",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "archive.progressSilenceSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "archive.restoreLimitMinutes",
+      "value": 59,
+      "layer": "default"
+    },
+    {
+      "key": "archive.maxSessionsPerRun",
+      "value": 1000,
+      "layer": "default"
+    },
+    {
+      "key": "archive.maxRestoreEntries",
+      "value": 1000,
+      "layer": "default"
+    },
+    {
+      "key": "archive.maxIndexBytes",
+      "value": 67108864,
+      "layer": "default"
+    },
+    {
+      "key": "archive.maxStateFileBytes",
+      "value": 16777216,
+      "layer": "default"
+    },
+    {
+      "key": "archive.childOutputCapBytes",
+      "value": 1048576,
+      "layer": "default"
+    },
+    {
+      "key": "archive.progressLineMaxBytes",
+      "value": 256,
+      "layer": "default"
+    },
+    {
+      "key": "archive.inUseScanSeconds",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "archive.leaseSettleMilliseconds",
+      "value": 2000,
+      "layer": "default"
+    },
+    {
+      "key": "archive.keptEntryDays",
+      "value": 14,
+      "layer": "default"
+    },
+    {
+      "key": "archive.restoredKeepDays",
+      "value": 180,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.maxRoots",
+      "value": 8,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.idleDays",
+      "value": 3,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.artifactSkewMinutes",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.scanMaxEntries",
+      "value": 5000000,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.scanMaxSeconds",
+      "value": 900,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.reportTop",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.reportMaxAgeDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.reclaimableWarnGib",
+      "value": 20,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.gitTimeoutSeconds",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.gitNamesPerCall",
+      "value": 64,
+      "layer": "default"
+    },
+    {
+      "key": "worktrees.gitCommandLineMaxChars",
+      "value": 7000,
+      "layer": "default"
+    }
+  ]
+}

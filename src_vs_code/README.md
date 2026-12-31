@@ -25,6 +25,10 @@ you confirm it. **Windows with WSL only**; the daemon is installed separately, i
   named — "archive of AI sessions" (its detail per agent), "restore of archived sessions" (the sessions put back), "stop of
   client-gone relays". Shown exactly
   as the daemon answers; the chosen period survives a reload.
+- **The Settings page** (the gear in the panel's title) — the settings of the chosen machine's `wsl-care` daemon, on one page:
+  whether the timer only counts or cleans, then every cleanup, when to clean, when to warn, and all other settings with a search.
+  Each shows where its value comes from, and your own can be reset. A change that lets more be removed is asked first. The settings
+  of a server are shown and not changed, and so are the few that only the Windows program uses. **Settings of the extension** opens the table under *Settings* below in VS Code.
 - **The Archive page** (**Open archive…** in *AI agents*, or *AI OS Care: Open the AI-session archive*) — what this
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is
@@ -56,8 +60,10 @@ you confirm it. **Windows with WSL only**; the daemon is installed separately, i
   `--version` — and, for the cleanups' results and the Logs page, three about runs: `runs show <run> --json`,
   `runs --from <instant> --to <instant> --json` and `logs --from <instant> --to <instant> --json` — and, for the archive,
   `archive status --json`, `archive preview --json` and `archive check-base <folder> --json`, and for the Archive page
-  `archive list --json`. They run as your own user and change nothing.
-- **One setting, and only when you choose it.** **Choose archive folder…** opens a folder dialog; the daemon checks the
+  `archive list --json`, and for the Settings page `config get --json`. They run as your own user and change nothing.
+- **A setting, and only when you change it.** The Settings page writes one setting at a time, as `config set <key> <value>` or
+  `config reset <key>` — as your own user, never as root. A setting that only an administrator may change has no control there.
+- **The archive folder.** **Choose archive folder…** opens a folder dialog; the daemon checks the
   folder (as your user, the one that will write the archive) and says why when it cannot hold the archive — then nothing is
   written. An accepted folder is shown with the daemon's warnings, and only **Use this folder** writes it, as
   `config set archive.baseFolder <the folder>` — as your own user, never as root. **Stop archiving** writes the empty value;
@@ -130,8 +136,8 @@ knows already. The buttons at the top of the panel and of the Logs page then cho
 below them shows its state, memory, swap, disk and the age of the reading. The panel shows the figures and the totals of the chosen
 machine, and the Logs page all its rows and its history. The status bar shows a server only when it is critical.
 
-The extension runs five commands there by itself, and each only reads: `wsl-care status --json` every few minutes, and `logs`, `runs`,
-`runs show` and `preview` for the server that you chose. They change nothing on the server except the daemon's own log of the call.
+The extension runs six commands there by itself, and each only reads: `wsl-care status --json` every few minutes, and `logs`, `runs`,
+`runs show`, `preview` and `config get` for the server that you chose. They change nothing on the server except the daemon's own log of the call.
 
 *Check now*, *Clean…* and *Stop* work on the chosen server too. *Clean…* shows what the `wsl-care` daemon of that server would remove and
 asks first. For these three the alias must log in as root on the server; another account can only read, and the panel says so. Volumes are

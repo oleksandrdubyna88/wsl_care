@@ -27,7 +27,7 @@ critical('judgedFolderOf: the accepted report\'s folder, as the daemon spelt it 
 });
 
 critical('the outcome is read by the exit alone: 0 written (its line), 2 refused, 81 not as root, 70 a defect', () => {
-  assert.deepEqual(configOutcomeOf(exited(0, 'archive.baseFolder = /mnt/v/ai-archive (user)\n'), 'Ubuntu'), { kind: 'written', line: 'archive.baseFolder = /mnt/v/ai-archive (user)' });
+  assert.deepEqual(configOutcomeOf(exited(0, 'archive.baseFolder = /mnt/v/ai-archive (user)\n'), 'Ubuntu'), { kind: 'written', line: 'archive.baseFolder = /mnt/v/ai-archive (user)', notes: '' });
   assert.deepEqual(configOutcomeOf(exited(2, '', 'wsl-care: archive.baseFolder: refused (on-system-drive): no. Nothing was written.\n'), 'Ubuntu'), { kind: 'refused', messages: ['wsl-care: archive.baseFolder: refused (on-system-drive): no. Nothing was written.'] });
   assert.equal(configOutcomeOf(exited(81, '', 'wsl-care: run it as that user.\n'), 'Ubuntu').kind, 'notAsRoot');
   assert.equal(configOutcomeOf(exited(70, '', 'wsl-care: internal error: x\n'), 'Ubuntu').kind, 'internalDefect');

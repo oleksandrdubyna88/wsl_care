@@ -13,6 +13,7 @@ import type { GuardRecorder } from './windowsTime/guardUi';
 import type { WindowsTimeRecorder } from './windowsTime/windowsTimeUi';
 import type { LogsPanel } from './logsPage/logsPanel';
 import type { ArchivePanel } from './archivePage/archivePanel';
+import type { SettingsPanel } from './settingsPage/settingsPanel';
 import type { Failure } from './client/outcome';
 import type { RunOptions } from './client/WslCareClient';
 import type { Poller } from './poll/poller';
@@ -70,6 +71,8 @@ export interface WslCareTestApi {
   logs(): LogsPanel;
   /** E10.S2a: the Archive page — its controller (the list, the open months, rendered blocks) as the page's messages reach it. */
   archivePage(): ArchivePanel;
+  /** The Settings page. */
+  settingsPage(): SettingsPanel;
   /** E10.S1: the archive's host — its reads, its view and its two flows — and its recorded dialog, modals and notifications. */
   archive(): ArchiveHost;
   archiveRecorder(): ArchiveRecorder;

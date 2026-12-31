@@ -299,6 +299,9 @@ internal static partial class GoldenContracts
             files.Add(Answered("archive-run.json", archive, run with { Stdout = run.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries)[^1] }, matched));
             files.Add(Answered("archive-status.json", archive, await archive.RunAsync("archive", "status", "--json"), matched));
 
+            // The extension's Settings page: every setting with its value, one of them the user's.
+            files.Add(Answered("config-get.json", archive, await archive.RunAsync("config", "get", "--json"), matched));
+
             // E9.S3: the list of that side's index.
             files.Add(Answered("archive-list.json", archive, await archive.RunAsync("archive", "list", "--json"), matched));
 

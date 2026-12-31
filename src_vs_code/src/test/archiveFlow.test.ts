@@ -68,6 +68,15 @@ critical('choose: pick → check-base of the picked folder → the modal → Use
   assert.deepEqual(w.busy, ['Checking the folder…', '', 'Writing the archive setting…', '']);
 });
 
+critical('choose: another distribution than the page showed, or than the one that judged the folder, is never written', async () => {
+  const w = world();
+  w.recorder.picked = 'V:\\ai-archive';
+  w.recorder.answer = true;
+  assert.equal(await chooseArchiveFolder(w.deps, 'Debian'), 'refused');
+  assert.equal(await chooseArchiveFolder({ ...w.deps, target: () => Promise.resolve({ ...TARGET, distro: 'Debian' }) }), 'failed');
+  assert.deepEqual(w.writes, []);
+});
+
 critical('stop: its modal, then the EMPTY value — and a declined modal writes nothing', async () => {
   const declined = world();
   assert.equal(await stopArchiving(declined.deps), 'cancelled');

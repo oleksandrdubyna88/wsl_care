@@ -21,7 +21,8 @@
  *
  * <p><b>Since E10.S1, the one config write</b> — `config/configCall.ts`'s shape, unprivileged: `-d <distro> --cd / --exec <daemon>
  * config set archive.baseFolder <v>`, where `<v>` is empty or exactly the folder the scenario's `check-base` answer accepted.
- * Every other `config` argv — another key, `config reset`, `-u root` before it — is still refused.</p>
+ * The Settings page's `config get --json` is answered from `config-get.json`. Every other `config` argv — another key, `config reset`,
+ * `-u root` before it — is still refused.</p>
  *
  * <p><b>The bundled Windows exe</b> (`bundledExe`), started as EXACTLY the scenario's absolute path, answers `--version` and
  * `status --json`; everything else is refused (98).</p>
@@ -97,6 +98,9 @@ export const ALLOWED_TAILS: readonly (readonly string[])[] = [
 ];
 
 /** The words that name a privileged or mutating path; a refusal says which one it saw. */
+/** The Settings page's read: the one tail besides the write below that holds the word `config`. */
+const SETTINGS_READ = ['config', 'get', '--json'];
+
 const FORBIDDEN_WORDS = ['-u', '--user', '--timer', '--confirm', '--manual', 'config', 'act', 'collect', '--', '-e', '--shell-type', '--system', '--shutdown', '--terminate', '-t', '--unregister'];
 
 /** The measured `execvpe` refusal of a missing binary (2026-10-03, exit 1, UTF-8 on stderr). */
@@ -158,7 +162,7 @@ function daemonReply(scenario: FakeScenario, argv: readonly string[]): Reply {
   if (d !== '-d' || cd !== '--cd' || slash !== '/' || exec !== '--exec' || binary !== DAEMON) {
     return refuse('not the one shape the client sends: -d <distro> --cd / --exec /opt/wsl-care/bin/wsl-care <verb>', argv);
   }
-  const archive = archiveReadOf(tail);
+  const archive = sameTail(tail, SETTINGS_READ) ? 'config-get.json' : archiveReadOf(tail);
   if (archive !== undefined) {
     return distroReply(scenario, argv) ?? { code: 0, stdout: fs.readFileSync(path.join(scenario.answers, archive)) };
   }
@@ -305,7 +309,7 @@ function decide(scenario: FakeScenario, argv: readonly string[], stdin: Buffer =
     return distroReply(scenario, argv) ?? configReply(scenario, config, argv);
   }
   const forbidden = argv.find((word) => FORBIDDEN_WORDS.includes(word));
-  if (forbidden !== undefined) {
+  if (forbidden !== undefined && !sameTail(argv.slice(6), SETTINGS_READ)) {
     return refuse(`"${forbidden}" is never sent outside the root shapes`, argv);
   }
 
