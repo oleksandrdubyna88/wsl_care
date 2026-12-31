@@ -7,7 +7,8 @@ import { DAY_MS, utcInstantOf } from '../shared/instants';
 /**
  * What the side panel says about the past: the runs, the cleanups and the bytes freed of a day, a week and a month, and the last
  * check. Every total is the daemon's own (`logs`): `freedBytes` counts what real cleanups freed, whatever the dry-run switch is
- * now, and the would-free bytes of dry runs are not read here, because many dry runs count the same bytes many times.
+ * now. The totals leave the would-free bytes of dry runs out, because many dry runs count the same bytes many times; only the
+ * newest run of the timer gives its own (`wouldFreeBytes`), as what a cleanup can free now.
  */
 
 export interface PeriodTotals {
@@ -83,14 +84,14 @@ function pastOf(outcome: ReadOutcome): Pick<Totals, 'lastCheck' | 'wouldFreeByte
   return body === undefined ? { lastCheck: 'notRead', wouldFreeBytes: undefined } : { lastCheck: lastCheckOf(runs), wouldFreeBytes: wouldFreeOf(runs) };
 }
 
-/** What a finished run changes in `status`: the last cleanup and the last full run. */
-function markOf(status: VerbOutcome | undefined): string | undefined {
+/** What a finished run changes in a machine's `status`: the last cleanup and the last full run. */
+function markOf(machine: string, status: VerbOutcome | undefined): string | undefined {
   if (status?.kind !== 'answered' || status.answer.verb !== 'status') {
     return undefined;
   }
   const { body } = status.answer;
 
-  return `${status.distro}|${text(at(body, 'lastCleanup'), 'runId')}|${text(at(body, 'slow.windowsClock'), 'runId')}`;
+  return `${machine}|${status.distro}|${text(at(body, 'lastCleanup'), 'runId')}|${text(at(body, 'slow.windowsClock'), 'runId')}`;
 }
 
 export class TotalsHost {
@@ -112,31 +113,47 @@ export class TotalsHost {
     return () => { this.listeners.delete(listener); };
   }
 
-  /** Reads all of it again; only the newest round is shown. Nothing is asked of a daemon that does not answer `status`. */
+  /**
+   * Reads all of it again; each answer shows when it comes, and only the newest round's do. Nothing is asked of a daemon that does
+   * not answer `status`.
+   */
   async refresh(): Promise<void> {
-    const generation = ++this.generation;
-    const machine = this.options.machine();
-    this.mark = markOf(this.options.status());
-    const totals = this.mark === undefined ? NO_TOTALS : await this.readAll();
-    if (generation === this.generation) {
-      this.totals = totals;
-      this.of = machine;
-      this.listeners.forEach((listener) => listener());
+    const [generation, machine] = [++this.generation, this.options.machine()];
+    this.mark = markOf(machine, this.options.status());
+    this.totals = this.mark === undefined ? NO_TOTALS : this.view();
+    this.of = machine;
+    this.tell();
+    if (this.mark !== undefined) {
+      await this.readAll((part) => { this.put(generation, part); });
     }
   }
 
   /** A new status: the totals are read again when a run ended since the last read. */
   async statusChanged(): Promise<void> {
-    if (this.options.wanted() && markOf(this.options.status()) !== this.mark) {
+    if (this.options.wanted() && markOf(this.options.machine(), this.options.status()) !== this.mark) {
       await this.refresh();
     }
   }
 
-  private async readAll(): Promise<Totals> {
+  private put(generation: number, part: Partial<Totals>): void {
+    if (generation === this.generation) {
+      this.totals = { ...this.totals, ...part };
+      this.tell();
+    }
+  }
+
+  private tell(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private async readAll(put: (part: Partial<Totals>) => void): Promise<void> {
     const now = this.options.wallNow();
     const since = (read: 'logs' | 'runs', days: number): Promise<ReadOutcome> => this.options.read({ read, from: utcInstantOf(now - days * DAY_MS), to: utcInstantOf(now) });
-    const [day, week, month, runs] = await Promise.all([since('logs', 1), since('logs', 7), since('logs', 30), since('runs', 7)]);
-
-    return { day: totalsOf(day), week: totalsOf(week), month: totalsOf(month), ...pastOf(runs) };
+    await Promise.all([
+      since('logs', 1).then((read) => { put({ day: totalsOf(read) }); }),
+      since('logs', 7).then((read) => { put({ week: totalsOf(read) }); }),
+      since('logs', 30).then((read) => { put({ month: totalsOf(read) }); }),
+      since('runs', 7).then((read) => { put(pastOf(read)); }),
+    ]);
   }
 }

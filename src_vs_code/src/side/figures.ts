@@ -47,10 +47,17 @@ function containers(source: Source): Figure {
   return count === undefined ? { value: NOT_READ, level: 'unknown' } : { value: String(count), level: 'none' };
 }
 
-/** What the timer may clean now: its last dry run's figure (it counts every action), else the preview's rows that it may clean. */
+/** The preview's sum over the rows that the timer may clean; `undefined` when one of them has no figure, for a part is not the sum. */
+function previewed(preview: unknown): number | undefined {
+  const sizes = list(preview, 'rows').filter((row) => row.auto === true && row.available !== false).map((row) => num(row, 'reclaimableBytes'));
+  const known = sizes.filter((bytes) => bytes !== undefined);
+
+  return sizes.length === 0 || known.length < sizes.length ? undefined : known.reduce((sum, bytes) => sum + bytes, 0);
+}
+
+/** What the timer may clean now: its last dry run's figure (it counts every action), else the preview's. */
 function canFree(source: Source): Figure {
-  const rows = list(source.preview, 'rows').filter((row) => row.auto === true && row.available !== false);
-  const bytes = source.totals.wouldFreeBytes ?? (rows.length === 0 ? undefined : rows.reduce((sum, row) => sum + (num(row, 'reclaimableBytes') ?? 0), 0));
+  const bytes = source.totals.wouldFreeBytes ?? previewed(source.preview);
 
   return bytes === undefined ? { value: NOT_READ, level: 'unknown' } : { value: sizeText(bytes), level: 'none' };
 }

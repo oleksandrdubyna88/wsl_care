@@ -217,7 +217,7 @@
             "patternErrorMessage": "A Host alias of your OpenSSH configuration: letters, digits, '.', '_' and '-', without a user or options."
           },
           "scope": "application",
-          "markdownDescription": "Linux servers to show in the panel beside WSL: up to 10 `Host` aliases of your own OpenSSH configuration. The extension only reads: it runs `wsl-care status --json` there with Windows' `ssh.exe`. The daemon must be installed on the server, the key must work without a question, and the host key must be known already. Application-wide: a workspace's `.vscode/settings.json` cannot change it."
+          "markdownDescription": "Linux servers to show in the panel beside WSL: up to 10 `Host` aliases of your own OpenSSH configuration. The extension only reads: it runs `wsl-care status --json` there with Windows' `ssh.exe`, and `logs`, `runs` and `runs show` for the server you chose. The daemon must be installed on the server, the key must work without a question, and the host key must be known already. Application-wide: a workspace's `.vscode/settings.json` cannot change it."
         },
         "wslCare.refreshSeconds": {
           "type": "integer",

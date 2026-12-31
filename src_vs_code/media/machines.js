@@ -48,8 +48,20 @@
 
   function render(view) {
     const last = view.tabs.length === 0 ? [button('Open in Logs', { 'open-logs': '' }, undefined, { type: 'openLogs' })] : view.tabs.map(tabButton);
+    const held = focused();
     root.setAttribute('data-tab', view.tab);
     root.replaceChildren(row('machines', view.machines.map(machineButton)), chosen(view), row('tabs', last));
+    const again = held === '' ? null : root.querySelector(held);
+    if (again !== null) {
+      again.focus();
+    }
+  }
+
+  /** The selector of the switch's button that has the focus, or ''. A render replaces the buttons, and the focus must stay. */
+  function focused() {
+    const data = document.activeElement === null ? {} : document.activeElement.dataset;
+    const name = ['machine', 'tab'].find(function (key) { return typeof data[key] === 'string'; });
+    return name === undefined ? '' : 'button[data-' + name + '="' + data[name] + '"]';
   }
 
   function isObject(value) {

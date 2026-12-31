@@ -1,16 +1,16 @@
 // The AI OS Care Logs page's script (plan §7.4, §15j M7 / M8). Loaded from media/ by the static shell of
-// src/panel/panelHtml.ts under a nonce-only CSP. It receives ONE kind of message — { type: 'view', view } built by the
+// src/panel/panelHtml.ts under a nonce-only CSP. It receives ONE kind of message — { type: 'history', view } built by the
 // host's view model (src/logsPage/logsViewModel.ts) — and builds the DOM from it with createElement and textContent ONLY:
 // no innerHTML, no markup strings, nothing parsed, and NO ARITHMETIC — every figure arrives spelt; the page lays it out.
 // eslint.config.mjs refuses every HTML sink, timer and network call here.
 //
-// It sends the host only its closed set (src/logsPage/logsMessages.ts): ready, rendered, refresh, a period's NAME
+// It sends the host only its closed set (src/logsPage/logsMessages.ts): historyReady, historyRendered, historyRefresh, a period's NAME
 // (today, yesterday, thisRun), the date picker's day or two days as typed, and expand / collapse with a run's INDEX —
 // never a run id, never an instant, never a flag.
 (function () {
   'use strict';
 
-  // The Logs page loads two scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
+  // The Logs page loads several scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
   const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
   const root = document.getElementById('logs');
 
@@ -105,7 +105,7 @@
   function header(view) {
     heading.textContent = view.heading;
     updateNotice(view);
-    periods.replaceChildren(...view.periods.map(periodButton), button('Refresh', { action: 'refresh' }, false, function () { return { type: 'refresh' }; }));
+    periods.replaceChildren(...view.periods.map(periodButton), button('Refresh', { action: 'refresh' }, false, function () { return { type: 'historyRefresh' }; }));
     updatePicker(view.picker);
     periodLabel.textContent = view.periodLabel;
     return top;
@@ -216,7 +216,7 @@
 
   /** Only a view message is rendered; anything else is ignored. */
   function isView(data) {
-    return isObject(data) && data.type === 'view' && isLogsView(data.view);
+    return isObject(data) && data.type === 'history' && isLogsView(data.view);
   }
 
   function isLogsView(view) {
@@ -229,7 +229,7 @@
       sections.push(runListSection(view.runList));
     }
     root.replaceChildren(header(view), ...sections);
-    vscode.postMessage({ type: 'rendered', blocks: sections.length });
+    vscode.postMessage({ type: 'historyRendered', blocks: sections.length });
   }
 
   window.addEventListener('message', function (event) {
@@ -238,5 +238,5 @@
     }
   });
 
-  vscode.postMessage({ type: 'ready' });
+  vscode.postMessage({ type: 'historyReady' });
 })();

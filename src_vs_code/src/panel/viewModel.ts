@@ -174,7 +174,7 @@ function serverSections(status: VerbOutcome): ViewSection[] {
 /** The *Now* page of a server: `first`, then its rows. */
 export function buildServerPage(name: string, notice: Notice, status: VerbOutcome | undefined, first: readonly ViewSection[]): PanelView {
   return {
-    heading: `AI OS Care — ${name}`, ...notice, reminders: [], actions: [REFRESH], sections: status === undefined ? [] : [...first, ...serverSections(status)],
+    heading: `AI OS Care — ${name}`, ...notice, reminders: [], actions: [REFRESH], sections: status?.kind === 'answered' ? [...first, ...serverSections(status)] : [],
     ...hostParts(NO_CLEANUP, { ...NO_GUARD, line: '' }), ...sideParts(), relays: NO_RELAYS, windowsDaemon: NO_WINDOWS_DAEMON, windowsTasks: NO_WINDOWS_TASKS,
   };
 }

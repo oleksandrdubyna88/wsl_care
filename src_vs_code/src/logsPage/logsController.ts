@@ -32,7 +32,7 @@ import { periodOf, readsFor, retainedDays, windowOf, type Period, type PeriodWin
  * - **An answer carrying `problem`** (the daemon could not read its history, exit 4) is its own state, `unreadable`: its
  *   zero figures and its "unknown" are never shown as facts (review C1).
  * - **`status` not read, failed, or answered without a cleanup** are three different reasons for a greyed *This run*,
- *   and a new `status` re-posts the view (`statusChanged`, review C3).
+ *   and a new `status` re-posts the view (`changed`, review C3).
  */
 
 /** The `globalState` key of the selected period. Versioned: a later shape is a new key, never a reinterpretation. */
@@ -155,14 +155,12 @@ export class LogsController {
     return this.current;
   }
 
-  /** The store's `status` changed (review C3): *This run* and the capability gate follow it — the view is re-posted. */
-  statusChanged(): void {
-    void this.post();
-  }
-
-  /** Another machine is chosen: its history is read, and nothing of the former one stays. A run belongs to one machine, so *This run* becomes Today. */
-  machineChanged(): Promise<void> {
-    return this.isSameMachine() ? Promise.resolve() : this.refresh();
+  /**
+   * The chosen machine or its `status` changed. A new `status`: *This run* and the capability gate follow it (review C3). Another
+   * machine: its history is read, and the former one's is never posted again. A run belongs to one machine, so *This run* becomes Today.
+   */
+  changed(): Promise<void> {
+    return this.isSameMachine() ? this.post() : this.refresh();
   }
 
   private isSameMachine(): boolean {
@@ -191,8 +189,8 @@ export class LogsController {
 
   private handle(message: LogsMessage): Promise<void> {
     const handlers: { readonly [K in LogsMessage['type']]: (m: Extract<LogsMessage, { type: K }>) => Promise<void> } = {
-      ready: () => (this.isSameMachine() && this.hasAnswer() ? this.post() : this.refresh()),
-      refresh: () => this.refresh(),
+      historyReady: () => (this.isSameMachine() && this.hasAnswer() ? this.post() : this.refresh()),
+      historyRefresh: () => this.refresh(),
       today: () => this.select({ kind: 'today' }),
       yesterday: () => this.select({ kind: 'yesterday' }),
       thisRun: () => this.thisRun(),
@@ -200,7 +198,7 @@ export class LogsController {
       range: (m) => this.range(m.from, m.to),
       expand: (m) => this.expand(m.index),
       collapse: (m) => { this.details.delete(m.index); return this.post(); },
-      rendered: (m) => { this.rendered = m.blocks; return Promise.resolve(); },
+      historyRendered: (m) => { this.rendered = m.blocks; return Promise.resolve(); },
     };
 
     return (handlers[message.type] as (m: LogsMessage) => Promise<void>)(message);

@@ -126,11 +126,12 @@ configuration (`%USERPROFILE%\.ssh\config`) into `wslCare.sshHosts`:
 ```
 
 Each server needs three things: the `wsl-care` daemon, a key that works without a question, and a host key that this computer
-knows already. The *Servers* section then shows the worst state, memory, swap, disk, the daemon version, the age of the reading,
-and each check that warns. The status bar shows a server only when it is critical.
+knows already. The buttons at the top of the panel and of the Logs page then choose the machine: this WSL, or a server. The line
+below them shows its state, memory, swap, disk and the age of the reading. The panel shows the figures and the totals of the chosen
+machine, and the Logs page all its rows and its history. The status bar shows a server only when it is critical.
 
-The extension runs one command there, `wsl-care status --json`. It changes nothing on the server except the daemon's own log of
-that call. It reads and stores no key or password and never accepts an unknown host key of the server. A jump host (`ProxyJump`)
+The extension runs four commands there, and each only reads: `wsl-care status --json` every few minutes, and `logs`, `runs` and
+`runs show` for the server that you chose. They change nothing on the server except the daemon's own log of the call. It reads and stores no key or password and never accepts an unknown host key of the server. A jump host (`ProxyJump`)
 follows your own OpenSSH configuration: set `BatchMode yes` and `StrictHostKeyChecking yes` for it there.
 
 ## Settings

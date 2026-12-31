@@ -153,7 +153,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       await until('the panel asked doctor', () => api.calls().some((c) => c.endsWith('doctor --json')));
       await api.settled();
       await until('the webview reported its figures', () => api.lastRendered() === 10);
-      assert.equal(daemonCalls(api).filter((c) => c.endsWith('preview --all --json')).length, 1);
+      assert.deepEqual(['preview --all --json', 'doctor --json'].map((verb) => daemonCalls(api).filter((c) => c.endsWith(verb)).length), [1, 1]);
     },
   },
   {
@@ -225,7 +225,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       await until('the Logs page reported its blocks', () => logs.lastRendered() === 5);
       await until('the Now half reported its rows', () => api.logs().lastRendered() === FIELD_MAP.length);
       const reads = daemonCalls(api).filter((c) => / (logs|runs) --from /.test(c));
-      assert.deepEqual([...new Set(reads.map((c) => c.split(' ')[6]))].sort(), ['logs', 'runs'], JSON.stringify(reads));
+      assert.deepEqual(reads.map((c) => c.split(' ')[6]).sort(), ['logs', 'runs'], JSON.stringify(reads));
       assert.ok(reads.every((c) => c.startsWith('-d Ubuntu --cd / --exec /opt/wsl-care/bin/wsl-care ') && c.endsWith(' --json')), JSON.stringify(reads));
       assert.equal(logs.view().blocks[0]?.lines[0]?.value, '0.3 GB', 'the golden logs answer reached the page');
     },

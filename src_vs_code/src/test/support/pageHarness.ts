@@ -124,6 +124,8 @@ export interface Page {
   key(element: Element, key: string): DispatchedEvent;
   /** Types into an INPUT of the page: sets its value, then dispatches `input` the way a click bubbles. */
   type(element: Element, text: string): DispatchedEvent;
+  /** The person moves the focus to an element, as with the Tab key. */
+  focus(element: Element): void;
   /** The element the page last gave focus to — `document.activeElement` — or undefined while none has. */
   readonly activeElement: Element | undefined;
   /** The elements the test handed in by id. */
@@ -447,6 +449,7 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
     ids,
     message: (data) => runBounded(context, sandbox, () => listeners.window.forEach((run) => run({ data }))),
     click: (element) => { deliver(element, 'click'); },
+    focus: (element) => { membrane.focus(element); },
     key: (element, key) => deliver(element, 'keydown', key),
     type: (element, text) => {
       assert.ok(attached(element, [body]), `this ${element.tagName} received an input but is not in the running page`);

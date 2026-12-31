@@ -100,13 +100,13 @@ critical('a critical server leaves the status bar when its newest read failed: t
   assert.equal(machinesOf(undefined, empty.host.view(), 0)[1]?.level, 'unknown', 'no verdict is not "ok"');
 });
 
-critical('three reads at once, one for each server, and a server taken out of the setting is not contacted', async () => {
+critical('three reads at once, one for each server; a server taken out of the setting is not contacted, and its late answer is not the answer of the one that took its name', async () => {
   const names = ['a', 'b', 'c', 'd', 'e'];
   const asked: string[] = [];
   const done = new Map<string, () => void>();
   const { host } = hostOf(names, (alias) => {
     asked.push(alias);
-    return new Promise((resolve) => { done.set(alias, () => { resolve({ kind: 'failed', reason: 'x' }); }); });
+    return new Promise((resolve) => { done.set(alias, () => { resolve({ kind: 'failed', reason: `read ${asked.length}` }); }); });
   });
   host.look();
   assert.deepEqual(asked, ['a', 'b', 'c']);
@@ -118,6 +118,9 @@ critical('three reads at once, one for each server, and a server taken out of th
   done.get('b')?.();
   await settle();
   assert.deepEqual(asked, ['a', 'b', 'c', 'e'], 'd is gone, and the read of a that still runs is not doubled');
+  done.get('a')?.();
+  await settle();
+  assert.deepEqual([asked.at(-1), host.view().find((s) => s.alias === 'a')?.failure], ['a', undefined], 'a is asked again');
 });
 
 additional('the schedule: nothing without focus, not before the interval, less often after three failures, at most an hour', async () => {

@@ -56,10 +56,14 @@ function findingsSection(answer: StatusAnswer): ViewSection {
   return { id: 'server-findings', title: 'Findings', rows: [row] };
 }
 
-/** A server's reading in the shape the shared views take: its alias stands where a distribution's name stands. */
+function noAnswer(state: ServerState): VerbOutcome | undefined {
+  return state.failure === undefined ? undefined : { kind: 'serverFailed', verb: 'status', server: state.alias, reason: state.failure };
+}
+
+/** A server's reading in the shape the shared views take: its alias stands where a distribution's name stands. `undefined` before its first read ended. */
 export function outcomeOf(state: ServerState): VerbOutcome | undefined {
   return state.good === undefined
-    ? undefined
+    ? noAnswer(state)
     : { kind: 'answered', verb: 'status', distro: state.alias, answer: state.good.read.answer, daemonVersion: state.good.read.version ?? { kind: 'notRead', reason: 'no version' } };
 }
 

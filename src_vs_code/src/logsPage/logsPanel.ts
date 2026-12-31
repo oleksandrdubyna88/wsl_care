@@ -16,7 +16,7 @@ import type { Period } from './period';
  * - the page is the panel's STATIC shell (`panel/panelHtml.ts`, page `logs`): a fresh nonce per render, the same
  *   nonce-only CSP, scripts on, command URIs OFF, resources only from `media/` (§7.2's rules, one implementation) — and
  *   the panel's ONE stylesheet, `media/panel.css`;
- * - what the page sends goes to the controller's closed set; what the controller builds is posted back as `{type: 'view'}`;
+ * - what the page sends goes to the controller's closed set; what the controller builds is posted back as `{type: 'history'}`, and the *Now* half as `{type: 'view'}`;
  * - exactly ONE panel receives the views (`panel/panelSlot.ts`, review K3; shared with the Archive page since E10.S2a): it is created or revealed synchronously, before any
  *   await, and a panel VS Code restores while one is open is disposed;
  * - a page open when the window reloads is restored by `registerWebviewPanelSerializer` (the manifest's
@@ -42,7 +42,7 @@ export class LogsPanel implements vscode.Disposable {
   private rendered: number | undefined;
 
   constructor(private readonly extensionUri: vscode.Uri, options: Omit<LogsControllerOptions, 'post'>, private readonly now: LogsNow, private readonly log: (line: string) => void) {
-    this.controller = new LogsController({ ...options, post: (view) => this.send({ type: 'view', view }) });
+    this.controller = new LogsController({ ...options, post: (view) => this.send({ type: 'history', view }) });
   }
 
   /** Opens (or reveals) the page: on the *History* of `period` when given, else as it was. */
@@ -73,8 +73,7 @@ export class LogsPanel implements vscode.Disposable {
   changed(): void {
     if (this.isOpen()) {
       this.postNow();
-      this.controller.statusChanged();
-      this.follow(this.controller.machineChanged());
+      this.follow(this.controller.changed());
     }
   }
 
@@ -99,7 +98,7 @@ export class LogsPanel implements vscode.Disposable {
     this.now.refresh();
   }
 
-  /** Both halves are in one document, and each takes only its own closed set. */
+  /** Both halves are in one document. Their closed sets have no type in common, so each message has one reader. */
   private receive(raw: unknown): void {
     this.follow(this.controller.receive(raw));
     const [chosen, message] = [parseSwitchMessage(raw), parsePageMessage(raw)];

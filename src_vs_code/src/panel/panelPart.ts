@@ -86,8 +86,8 @@ export function onPanelChange(store: OutcomeStore, actions: PanelActions, listen
   return () => { stops.forEach((stop) => stop()); };
 }
 
-/** What a page may ask while a SERVER is chosen: every other action acts on this WSL, which the page does not show then. */
-const ON_A_SERVER: ReadonlySet<PageMessage['type']> = new Set(['refresh', 'openSettings', 'openRunLogs', 'enableGpu']);
+/** What a page may ask while a SERVER is chosen: every other action acts on this WSL or on this computer, which the page does not show then. */
+const ON_A_SERVER: ReadonlySet<PageMessage['type']> = new Set(['refresh', 'openSettings', 'openRunLogs']);
 
 export function allowedOn(message: PageMessage, serverChosen: boolean): boolean {
   return !serverChosen || ON_A_SERVER.has(message.type);

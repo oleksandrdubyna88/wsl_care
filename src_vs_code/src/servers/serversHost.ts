@@ -35,7 +35,7 @@ export const MAX_AT_ONCE = 3;
 export const PATIENT_FAILURES = 3;
 export const LONGEST_MS = 60 * 60_000;
 
-/** The wait after the newest read: the set one, doubled for each failure from the third on, at most an hour. */
+/** The wait after the newest read: the set one, doubled for each failure from the third on, up to an hour; a longer set one stays. */
 export function waitMs(refreshMs: number, failures: number): number {
   const doublings = Math.max(0, failures - PATIENT_FAILURES + 1);
 
@@ -47,6 +47,8 @@ export class ServersHost {
   private queue: readonly SshAlias[] = [];
   /** The servers whose `ssh` runs now, one read for each at most, also when an alias leaves the setting and comes back. */
   private readonly inFlight = new Set<SshAlias>();
+  /** The reads whose alias left the setting meanwhile: the alias can name another server when it comes back, so their answer is dropped. */
+  private readonly outdated = new Set<SshAlias>();
   private readonly listeners = new Set<() => void>();
   private readonly stopLooking: () => void;
 
@@ -65,11 +67,14 @@ export class ServersHost {
     return () => { this.listeners.delete(listener); };
   }
 
-  /** Reads each server that is due; nothing while the window has no focus. The listeners are told each time: ages go on. */
+  /** Reads each server that is due, and tells the listeners when a shown age went on; nothing while the window has no focus. */
   look(): void {
-    this.tell();
-    if (this.options.focused()) {
-      this.ask((state) => waitMs(this.options.refreshMs(), state.failures));
+    if (!this.options.focused()) {
+      return;
+    }
+    const asked = this.ask((state) => waitMs(this.options.refreshMs(), state.failures));
+    if (!asked && this.view().some((state) => state.good !== undefined)) {
+      this.tell();
     }
   }
 
@@ -83,6 +88,8 @@ export class ServersHost {
     const hosts = new Set(this.options.hosts());
     this.states = new Map([...this.states].filter(([alias]) => hosts.has(alias)));
     this.queue = this.queue.filter((alias) => hosts.has(alias));
+    [...this.inFlight].filter((alias) => !hosts.has(alias)).forEach((alias) => this.outdated.add(alias));
+    this.tell();
     this.look();
   }
 
@@ -96,12 +103,18 @@ export class ServersHost {
     return this.states.get(alias) ?? { alias, reading: false, good: undefined, failure: undefined, failures: 0, startedAt: undefined };
   }
 
-  private ask(wait: (state: ServerState) => number): void {
+  /** Whether a server was due. The listeners are told one time for all of them. */
+  private ask(wait: (state: ServerState) => number): boolean {
     const now = this.options.now();
     const due = this.view().filter((state) => !state.reading && !this.inFlight.has(state.alias) && (state.startedAt === undefined || now - state.startedAt >= wait(state)));
-    due.forEach((state) => this.replace({ ...state, reading: true }));
+    due.forEach((state) => this.put({ ...state, reading: true }));
     this.queue = [...this.queue, ...due.map((state) => state.alias)];
     this.pump();
+    if (due.length > 0) {
+      this.tell();
+    }
+
+    return due.length > 0;
   }
 
   private pump(): void {
@@ -111,20 +124,24 @@ export class ServersHost {
       this.inFlight.add(alias);
       void this.readOne(alias).finally(() => {
         this.inFlight.delete(alias);
+        if (this.outdated.delete(alias)) {
+          this.look();
+        }
         this.pump();
       });
     }
   }
 
   private async readOne(alias: SshAlias): Promise<void> {
-    this.replace({ ...this.stateOf(alias), startedAt: this.options.now() });
+    this.put({ ...this.stateOf(alias), startedAt: this.options.now() });
     const read = await this.options.read(alias).catch((e: unknown): ServerRead => {
       this.options.log(`servers: a read ended with a defect: ${String(e)}`);
 
       return { kind: 'failed', reason: 'the read ended with a defect; see the log' };
     });
-    if (this.options.hosts().includes(alias)) {
-      this.replace(this.after(this.stateOf(alias), read));
+    if (this.options.hosts().includes(alias) && !this.outdated.has(alias)) {
+      this.put(this.after(this.stateOf(alias), read));
+      this.tell();
     }
   }
 
@@ -134,9 +151,8 @@ export class ServersHost {
       : { ...state, reading: false, failure: read.reason, failures: state.failures + 1 };
   }
 
-  private replace(state: ServerState): void {
+  private put(state: ServerState): void {
     this.states = new Map([...this.states, [state.alias, state]]);
-    this.tell();
   }
 
   private tell(): void {

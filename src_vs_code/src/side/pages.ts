@@ -3,7 +3,7 @@ import type { HistoryRead } from '../client/verbs';
 import type { PageMessage } from '../panel/messages';
 import { allowedOn, onPanelChange, panelViewOf, runPageMessage, type PanelActions } from '../panel/panelPart';
 import type { PanelView } from '../panel/view';
-import { NO_CLEANUP, repairActions, statusNotice } from '../panel/viewModel';
+import { NO_CLEANUP, NO_GPU, repairActions, statusNotice } from '../panel/viewModel';
 import type { MachineChoice } from '../servers/machineChoice';
 import { machinesOf } from '../servers/machines';
 import type { ServerState } from '../servers/serversHost';
@@ -24,9 +24,10 @@ export interface PagesOptions {
   readonly store: OutcomeStore;
   readonly actions: PanelActions;
   readonly choice: MachineChoice;
-  readonly servers: { readonly view: () => readonly ServerState[]; readonly onChange: (listener: () => void) => () => void };
+  readonly servers: { readonly view: () => readonly ServerState[]; readonly refresh: () => void; readonly onChange: (listener: () => void) => () => void };
   readonly readWsl: (request: HistoryRead) => Promise<ReadOutcome>;
   readonly readServer: (alias: SshAlias, request: HistoryRead) => Promise<ReadOutcome>;
+  /** Whether the side panel is seen: only it shows the totals. */
   readonly visible: () => boolean;
   /** The monotonic clock, for the age of a server's reading. */
   readonly now: () => number;
@@ -34,7 +35,7 @@ export interface PagesOptions {
   readonly log: (line: string) => void;
 }
 
-type SideMachine = Omit<SideInput, 'totals' | 'gpu' | 'wallNow'>;
+type SideMachine = Omit<SideInput, 'totals' | 'wallNow'>;
 
 export class Pages {
   private readonly totals: TotalsHost;
@@ -43,7 +44,10 @@ export class Pages {
   constructor(private readonly options: PagesOptions) {
     const { store, choice, servers, visible, wallNow } = options;
     this.totals = new TotalsHost({ read: (request) => this.read(request), status: () => this.status(), machine: () => choice.key(), wanted: visible, wallNow });
-    this.stops = [store, choice, servers].map((source) => source.onChange(() => this.follow(this.totals.statusChanged())));
+    this.stops = [
+      ...[store, choice, servers].map((source) => source.onChange(() => this.follow(this.totals.statusChanged()))),
+      choice.onChange(() => { this.readChosen(); }),
+    ];
   }
 
   dispose(): void {
@@ -68,9 +72,12 @@ export class Pages {
     return server === undefined ? this.options.readWsl(request) : this.options.readServer(server.alias, request);
   }
 
-  /** *Refresh*: every machine is asked again, then the totals of the chosen one. */
+  /** *Refresh* asks the chosen machine again, and the servers whose last read is not recent. The totals do not wait for the slow parts. */
   refresh(): void {
-    this.follow(this.options.actions.refresh().then(() => this.totals.refresh()));
+    this.refreshMachine();
+    if (this.options.visible()) {
+      this.follow(this.totals.refresh());
+    }
   }
 
   machines(tab?: LogsTab): SwitchView {
@@ -80,9 +87,9 @@ export class Pages {
   }
 
   sideView(): SideView {
-    const { actions, wallNow } = this.options;
+    const { wallNow } = this.options;
 
-    return buildSideView({ ...this.sideMachine(), totals: this.totals.view(), gpu: actions.gpu(), wallNow: wallNow() });
+    return buildSideView({ ...this.sideMachine(), totals: this.totals.view(), wallNow: wallNow() });
   }
 
   /** The *Now* half of the Logs page. */
@@ -102,6 +109,22 @@ export class Pages {
     }
   }
 
+  /** This WSL's round also asks the servers (`panelRefresh` in `extension.ts`); a chosen server's leaves this WSL alone. */
+  private refreshMachine(): void {
+    if (this.options.choice.server() === undefined) {
+      this.follow(this.options.actions.refresh());
+    } else {
+      this.options.servers.refresh();
+    }
+  }
+
+  /** A machine that was just chosen: this WSL is asked only when its slow parts were never read. */
+  private readChosen(): void {
+    if (this.options.choice.server() !== undefined || this.options.store.snapshot().preview === undefined) {
+      this.refreshMachine();
+    }
+  }
+
   private snapshot(): Snapshot {
     const server = this.options.choice.server();
 
@@ -112,11 +135,11 @@ export class Pages {
     const { actions, choice, now } = this.options;
     const [server, snapshot] = [choice.server(), this.snapshot()];
     if (server !== undefined) {
-      return { server: true, snapshot, ...serverNotice(server, now()), reminders: [], actions: [], controls: { ...NO_CLEANUP, reason: '' } };
+      return { server: true, snapshot, ...serverNotice(server, now()), reminders: [], actions: [], gpu: NO_GPU, controls: { ...NO_CLEANUP, reason: '' } };
     }
     const reminders = actions.reminders();
 
-    return { server: false, snapshot, ...statusNotice(snapshot), reminders, actions: repairActions(snapshot, reminders), controls: actions.cleanup() };
+    return { server: false, snapshot, ...statusNotice(snapshot), reminders, actions: repairActions(snapshot, reminders), gpu: actions.gpu(), controls: actions.cleanup() };
   }
 
   private follow(work: Promise<void>): void {

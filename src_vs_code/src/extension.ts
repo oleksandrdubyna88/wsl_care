@@ -596,7 +596,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const actions = panelActions(parts, { refresh: refreshAll, install, openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
     store, actions, choice, servers: parts.servers, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
-    visible: () => panel.isVisible() || logs.isOpen(), now: () => performance.now(), wallNow: () => Date.now(), log: (line) => parts.log.error(line),
+    visible: () => panel.isVisible(), now: () => performance.now(), wallNow: () => Date.now(), log: (line) => parts.log.error(line),
   });
   const panel: PanelProvider = sidePanel(context, pages, choice);
   context.subscriptions.push(
