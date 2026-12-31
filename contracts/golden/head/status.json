@@ -2458,6 +2458,19 @@
       }
     },
     {
+      "id": "daemon.update",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a newer release is published",
+      "reason": "curl (the daemon's published releases) exited 98: fake curl: no scripted answer for: curl --disable --silent --show-error --fail --max-redirs 0 --proto =https --proto-redir =https --max-time 10 --user-agent wsl-care --url https://api.github.com/repos/oleksandrdubyna88/wsl_care/releases?per_page=100",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
       "id": "host.rebootRequired",
       "level": "unknown",
       "value": "",

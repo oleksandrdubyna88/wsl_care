@@ -151,6 +151,7 @@ public static class ThresholdRules
         ClockDrift(inputs.Health.WindowsClock, inputs.PreviousClock, inputs.Health.TimeSync, config),
         .. ClockVerdicts.Evaluate(inputs.Health, config, inputs.Host),
         FailedUnitsVerdict.Evaluate(inputs.Health.FailedUnits, config),
+        UpdateVerdict.Evaluate(inputs.Health.Update, config),
         RebootVerdict.Evaluate(inputs.Health.Reboot),
         RunawayVerdict.Evaluate(inputs.Processes, config),
         WslPro(inputs.Health.WslPro),

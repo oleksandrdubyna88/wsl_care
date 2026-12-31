@@ -110,7 +110,7 @@ public sealed partial class CommandPolicyTests
             SystemdCommands.Search(since, new JournalScope.Unit("systemd-resolved"), "Clock change detected"),
             SystemdCommands.Search(since, new JournalScope.Kernel(), "page allocation failure|invoked oom-killer|oom-kill:constraint"),
             SystemdCommands.Search(since, new JournalScope.Unit("systemd-resolved"), "wsl-care-live-contract-matches-nothing"),
-            HealthCommands.WindowsClock, WindowsDiskCommands.WindowsDisk, HealthCommands.SnapList,
+            HealthCommands.WindowsClock, WindowsDiskCommands.WindowsDisk, HealthCommands.SnapList, DaemonUpdates.Releases,
         ];
         return [.. all];
     }

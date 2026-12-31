@@ -160,6 +160,11 @@
     "cpuPercent": 20,
     "minutes": 5
   },
+  "update": {
+    "check": true,
+    "timeoutSeconds": 10,
+    "outputCapBytes": 4194304
+  },
   "clock": {
     "maxDriftSeconds": 5,
     "minimumGapMinutes": 60,

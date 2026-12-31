@@ -80,6 +80,9 @@ public sealed record HealthSample(
     /// <c>journalctl</c> answered) — what <c>journal.history</c> counts its days from; missing, with that reason, when it was not recorded.</summary>
     public Reading<DateTimeOffset> JournalReadAt { get; init; } = Reading.Missing<DateTimeOffset>("the instant the journal was read was not recorded");
 
+    /// <summary>The installed release against the newest published one (#257).</summary>
+    public Reading<UpdateCheck> Update { get; init; } = Reading.Missing<UpdateCheck>("not read");
+
     /// <summary>Whether the system asks for a restart (#256).</summary>
     public Reading<RebootNotice> Reboot { get; init; } = Reading.Missing<RebootNotice>("not read");
 

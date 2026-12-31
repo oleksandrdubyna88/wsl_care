@@ -313,6 +313,16 @@
       }
     },
     {
+      "id": "daemon.update",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a newer release is published",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
       "id": "host.rebootRequired",
       "level": "unknown",
       "value": "",
