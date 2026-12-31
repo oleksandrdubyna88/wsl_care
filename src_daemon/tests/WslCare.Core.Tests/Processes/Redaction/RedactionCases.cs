@@ -28,14 +28,8 @@ internal static class RedactionCases
     /// <summary>A JWT-shaped token: header, payload and signature, each invented and base64url.</summary>
     public const string Jwt = "ey" + "JhbGciOiJIUzI1NiJ9" + "." + "eyJzdWIiOiJpbnZlbnRlZCJ9" + "." + "aW52ZW50ZWRzaWc";
 
-    public const string SessionGuid = "6f1c2b7e-3a94-4d05-8c1e-9b2a7d4f5e60";
-
     /// <summary>48 base64url characters: no prefix a list could know.</summary>
     public const string Blob48 = "q7Hn2Vx9LmT4bKd8RzY3wPc6Jf1sGa5UeN0oXiBlZrMt4Kd9";
-
-    public const string Hex32 = "3f9a1c7e5b2d84a06f1e9c3b7d5a2048";
-
-    public const string Hex40 = "9c1e7a3f5b2d8406a1f93c7e5b2d84a06f1e9c3b";
 
     public const string Hex64 = "3f9a1c7e5b2d84a06f1e9c3b7d5a20489c1e7a3f5b2d8406a1f93c7e5b2d84a0";
 

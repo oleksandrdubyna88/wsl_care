@@ -133,7 +133,7 @@ function valued(raw: Raw, keys: readonly string[]): PageMessage | undefined {
   return reader !== undefined && keys.length === reader.keys ? reader.read(raw) : undefined;
 }
 
-/** Every message type the page may send — what the flow catalogue derives its `message <type>` rows from. */
+/** Every message type the page may send. */
 export const PAGE_MESSAGE_TYPES: readonly PageMessage['type'][] = [...BARE, ...Object.keys(READERS)] as PageMessage['type'][];
 
 /** The message, or `undefined` for anything outside the closed set — which the host drops. */

@@ -9,7 +9,6 @@ using WslCare.Core.Collectors.Procfs;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Json;
-using WslCare.Core.Processes;
 using WslCare.Core.Records;
 using WslCare.TestSupport;
 

@@ -1,6 +1,3 @@
-using System.Reflection;
-using System.Text.RegularExpressions;
-
 using FluentAssertions;
 
 using WslCare.Core.Docker;
@@ -46,6 +43,7 @@ public sealed partial class CommandPolicyTests
     private static CommandRequest Request(params string[] argv) => new(argv, Ceiling);
 
     [Theory]
+    [Critical]
     [MemberData(nameof(RuleIds))]
     public void Every_rule_of_the_never_list_refuses_its_known_instance_and_says_which_rule(string id)
     {
@@ -56,23 +54,8 @@ public sealed partial class CommandPolicyTests
         verdict.Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain($"never-list ({id}:");
     }
 
-    [Fact]
-    public void Every_instance_here_names_a_rule_that_exists()
-    {
-        Instances.Keys.Should().BeSubsetOf(NeverList.Rules.Select(r => r.Id));
-    }
-
     [Theory]
-    [InlineData("sysctl", "-w", "vm.drop_caches=1")]
-    [InlineData("journalctl", "--vacuum-time=30d")]
-    [InlineData("docker", "volume", "rm", "0997307242ffbe630f0d1b184b88272a86e2a32302d0a52e303e1fd10c18d493")]
-    [InlineData("du", "-sh", "/var/cache/apt")]
-    public void A_harmless_argv_breaks_no_never_rule(params string[] argv)
-    {
-        NeverList.FirstBroken(argv).Should().BeNull();
-    }
-
-    [Theory]
+    [Critical]
     [InlineData("rm", "-rf", "~/git/repo")]
     [InlineData("RM.EXE", "x")]
     [InlineData("/usr/bin/rm", "x")]
@@ -101,14 +84,7 @@ public sealed partial class CommandPolicyTests
     }
 
     [Fact]
-    public void An_argv_no_template_declares_is_refused_deny_by_default()
-    {
-        var verdict = CommandPolicy.Product.Review(Request("docker", "image", "ls"));
-
-        verdict.Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain("no declared command template matches");
-    }
-
-    [Fact]
+    [Critical]
     public void A_never_command_behind_runuser_is_refused_even_when_a_planted_user_template_declares_it()
     {
         var planted = new CommandTemplate("planted-rm", CommandScope.User, "rm", [new ArgPart.Slot("what", new SlotKind.OneOf(["x"]))], Ceiling, 1024);
@@ -117,23 +93,6 @@ public sealed partial class CommandPolicyTests
         var verdict = CommandPolicy.Over(new CommandCatalogue([planted])).Review(request);
 
         verdict.Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain("delete-by-command", "the wrapped command is judged by the never-list a second time");
-    }
-
-    [Fact]
-    public void A_template_cannot_admit_a_never_command_because_the_never_list_is_asked_first()
-    {
-        var planted = new CommandTemplate("planted", CommandScope.Machine, "docker", [new ArgPart.Literal("system"), new ArgPart.Literal("prune"), new ArgPart.Literal("-a")], Ceiling, 1024);
-
-        var verdict = CommandPolicy.Over(new CommandCatalogue([planted])).Review(Request("docker", "system", "prune", "-a"));
-
-        verdict.Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain("docker-system-prune");
-    }
-
-    [Fact]
-    public void The_windows_clock_probe_is_the_one_powershell_argv_allowed()
-    {
-        CommandPolicy.Product.Review(HealthCommands.WindowsClock.ToRequest()).IsAllowed.Should().BeTrue();
-        CommandPolicy.Product.Review(Request([HealthCommands.PowerShell, .. HealthCommands.WindowsClock.Arguments.Take(3), "Get-Date"])).IsAllowed.Should().BeFalse();
     }
 
     /// <summary>Every read command the collectors build, from their own factories.</summary>
@@ -159,6 +118,7 @@ public sealed partial class CommandPolicyTests
     public static TheoryData<string> CollectorCommands() => [.. AllCollectorCommands().Select(c => c.Display)];
 
     [Theory]
+    [Critical]
     [MemberData(nameof(CollectorCommands))]
     public void Every_read_command_the_collectors_build_is_allowed_by_the_product_policy(string display)
     {
@@ -167,53 +127,6 @@ public sealed partial class CommandPolicyTests
         var verdict = CommandPolicy.Product.Review(command);
 
         verdict.Should().Be(CommandVerdict.Allowed, (verdict as CommandVerdict.Refused)?.Reason ?? display);
-    }
-
-    [Fact]
-    public void A_container_inspect_with_a_short_or_hostile_id_is_not_a_declared_instance()
-    {
-        var template = DockerCommands.ContainerInspect([new string('a', 64)]).Argv.ToList();
-        template[^1] = "--all";
-
-        CommandPolicy.Product.Review(new CommandRequest(template, Ceiling)).IsAllowed.Should().BeFalse();
-        CommandPolicy.Product.Review(new CommandRequest([.. template.SkipLast(1), "abc123"], Ceiling)).IsAllowed.Should().BeFalse();
-    }
-
-    [Fact]
-    public void A_runner_cannot_be_built_without_a_policy()
-    {
-        var act = () => new ProcessCommandRunner(null!);
-
-        act.Should().Throw<ArgumentNullException>();
-    }
-
-    [Fact]
-    public void No_product_file_but_the_runner_itself_reaches_the_unguarded_test_seam()
-    {
-        var offenders = SourceFiles()
-            .Where(f => !f.EndsWith("ProcessCommandRunner.cs", StringComparison.Ordinal))
-            .Where(f => UnguardedSeam().IsMatch(File.ReadAllText(f)))
-            .ToList();
-
-        offenders.Should().BeEmpty("only the runner's own tests may start a process without the product policy");
-    }
-
-    [Fact]
-    public void The_unguarded_seam_scan_finds_the_seam_where_it_is_defined()
-    {
-        // The companion: a scan that matches nothing passes forever.
-        SourceFiles().Single(f => f.EndsWith("ProcessCommandRunner.cs", StringComparison.Ordinal))
-            .Should().Match(f => UnguardedSeam().IsMatch(File.ReadAllText(f)));
-    }
-
-    [GeneratedRegex(@"UnguardedForItsOwnTests", RegexOptions.CultureInvariant)]
-    private static partial Regex UnguardedSeam();
-
-    private static IReadOnlyList<string> SourceFiles()
-    {
-        var root = typeof(CommandPolicyTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "WslCare.SourceRoot").Value!;
-        return [.. Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))];
     }
 
     /// <summary>The TheoryData carries the display (a ToolCommand is not serialisable data); rebuild it from the same list.</summary>

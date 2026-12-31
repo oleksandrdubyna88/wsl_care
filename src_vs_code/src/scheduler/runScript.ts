@@ -8,8 +8,8 @@ import { SCHEDULER_RESULT } from './schedulerAnswer';
  * The ONE place the extension spells how a registered task is STARTED now (WR-E4 of PLAN_windows_runner.md §3.8): `$task.Run($null)` on the
  * person's own task under the extension's folder — the same call Task Scheduler's own "Run" makes, so the run is exactly what the next trigger
  * would start (the registered copy, the person's account, an interactive token, the least privilege). A peer of `registerScript.ts`, which stays
- * the one home of register and delete (E3, rejected finding 3): a run is another verb with its own exits. The tripwire's own pattern for the
- * start of a task (`test/support/noRealWsl.ts` `TASK_RUN`) is held to this module by `registrationPath.test.ts`.
+ * the one home of register and delete (E3, rejected finding 3): a run is another verb with its own exits. `eslint.config.mjs` keeps
+ * the start of a task in this module, and the tests' tripwire refuses one (`test/support/noRealWsl.ts` `TASK_RUN`).
  *
  * The folder and the task name are the only variable text, both through {@link taskWord}. The script is COM only (`Schedule.Service`): a
  * run needs no cmdlet, so there is no module to import (no exit 33) and no PowerShell 7 module-path risk. It names no daemon, no argv and no

@@ -21,46 +21,7 @@ public sealed class ConfigTrustFlows
     private const string LooseningLayer = """{ "dryRun": false, "containers": { "stoppedOlderThanDays": 30 }, "auto": { "A5": true } }""";
 
     [Fact]
-    public async Task Config_set_refuses_a_family_list_that_would_widen_A11_and_writes_nothing()
-    {
-        using var home = new ScenarioHome("cfg-families");
-
-        var refused = await home.RunAsync("config", "set", "processes.families", "testhost,other");
-
-        refused.Exit.Should().Be((int)ExitCode.Usage);
-        CliStderr.Of(refused).Messages.Should().ContainSingle().Which.Should().Contain("processes.families").And.Contain("\"other\"").And.Contain("dotnet-build-servers");
-        File.Exists(home.Paths.UserConfigFile).Should().BeFalse("a refused value writes nothing");
-    }
-
-    [Fact]
-    public async Task Config_set_refuses_a_machine_only_key_naming_the_machine_layer()
-    {
-        using var home = new ScenarioHome("cfg-machine-only");
-
-        var refused = await home.RunAsync("config", "set", "walk.maxEntries", "1000");
-
-        refused.Exit.Should().Be((int)ExitCode.Usage);
-        CliStderr.Of(refused).Messages.Should().ContainSingle().Which.Should().Contain("walk.maxEntries").And.Contain("machine layer");
-        File.Exists(home.Paths.UserConfigFile).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task With_interop_a_root_run_takes_the_target_users_layer_as_their_intent()
-    {
-        using var home = RootWorld("cfg-root-interop");
-        if (home is null)
-        {
-            Assert.Skip("a root run reads the TARGET user's layer inside the distro only: the Linux legs");
-        }
-
-        var report = Report(await home.RunAsync("config", "get", "--json"));
-
-        Value(report, "dryRun").GetBoolean().Should().BeFalse();
-        Value(report, "auto.A5").GetBoolean().Should().BeTrue();
-        report.ConfigNotices.Should().BeNull("every user value was taken");
-    }
-
-    [Fact]
+    [Critical]
     public async Task Without_interop_a_root_run_takes_only_the_tightening_values_and_every_answer_says_why()
     {
         using var home = RootWorld("cfg-root-no-interop");

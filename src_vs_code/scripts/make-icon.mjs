@@ -2,8 +2,8 @@
 /**
  * Writes media/icon.png — the Marketplace icon (plan §15f #6) — from the code that DRAWS it,
  * src/test/support/iconPng.ts (compiled into out/). No third-party art and no image tool: a rounded square, a gauge ring
- * and a dot, rasterised by hand and encoded with Node's zlib. icon.test.ts holds the committed file's pixels equal to
- * that code, so the icon cannot drift from its recipe.
+ * and a dot, rasterised by hand and encoded with Node's zlib. Run it again after a change of
+ * that code.
  *
  *     npm run icon:make     (compiles first; reads out/)
  */

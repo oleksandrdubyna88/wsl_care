@@ -123,26 +123,6 @@ internal static class Live
         return (string.Empty, string.Empty);
     }
 
-    /// <summary>A systemd tool's answer; no such tool, or a host not booted with systemd, is unavailable.</summary>
-    public static async Task<string> SystemdAsync(ToolCommand command)
-    {
-        var outcome = await RunAsync(command);
-        switch (outcome)
-        {
-            case CommandOutcome.FailedToStart failed:
-                Unavailable($"{command.Executable} is not on PATH here — not a systemd host ({failed.Reason})");
-                break;
-            case CommandOutcome.Exited { ExitCode: not 0 } exited when exited.Stderr.Text.Contains("not been booted with systemd", StringComparison.Ordinal):
-                Unavailable($"this host was not booted with systemd: {exited.Stderr.Text.Trim()}");
-                break;
-            case CommandOutcome.Exited { ExitCode: 0 } ok:
-                return ok.Stdout.Text;
-        }
-
-        Assert.Fail($"{command.Display} did not answer: {outcome}");
-        return string.Empty;
-    }
-
     /// <summary>A skip with its reason — or, when <see cref="RequireVariable"/> is set, a failure.</summary>
     public static void Unavailable(string reason)
     {

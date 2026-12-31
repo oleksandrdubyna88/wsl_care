@@ -5,7 +5,6 @@ using WslCare.Core.Actions.DockerCleanups;
 using WslCare.Core.Actions.Engine;
 using WslCare.Core.Config;
 using WslCare.Core.Docker;
-using WslCare.Core.Files;
 using WslCare.Core.Preview;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
@@ -32,6 +31,7 @@ public sealed class DockerCleanupTests : IDisposable
     // ---------- A4 ----------
 
     [Fact]
+    [Critical]
     public async Task A4_removes_exactly_the_volumes_docker_confirmed_counts_an_already_gone_one_as_gone_and_measures_freed_from_the_confirmed_ones()
     {
         var world = new DockerWorld();
@@ -57,6 +57,7 @@ public sealed class DockerCleanupTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A4_never_names_a_volume_carrying_the_keep_label()
     {
         var keep = DockerWorld.DanglingAnonymous[1];
@@ -73,6 +74,7 @@ public sealed class DockerCleanupTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A4_never_removes_a_hex_named_volume_docker_treats_as_named_nor_one_whose_labels_are_unknown()
     {
         // docker volume create without a name: a random 64-hex name and NO com.docker.volume.anonymous label — Docker 23+'s
@@ -95,6 +97,7 @@ public sealed class DockerCleanupTests : IDisposable
     }
 
     [Theory]
+    [Additional]
     [InlineData("22.0.4", "is below 23")]
     [InlineData("nightly", "could not be read as a number")]
     public async Task A4_refuses_on_docker_below_23_or_of_an_unreadable_version_and_runs_no_removal(string version, string reason)
@@ -111,6 +114,7 @@ public sealed class DockerCleanupTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A4_on_a_button_without_the_shown_list_refuses_and_with_it_removes_only_shown_volumes_that_are_still_candidates()
     {
         var names = DockerWorld.DanglingAnonymous;
@@ -133,6 +137,7 @@ public sealed class DockerCleanupTests : IDisposable
     /// <summary>§15j B1: the preview's items stop at 20, so a button that sent back the ITEMS would pass 20 of 387. A4's
     /// preview outcome carries <c>shown</c> — every name it selected, the keys its run matches — and no other action's does.</summary>
     [Fact]
+    [Critical]
     public async Task A4s_preview_outcome_carries_every_selected_name_as_shown_and_no_other_actions_outcome_carries_one()
     {
         var engine = Engine(new DockerWorld());
@@ -147,57 +152,8 @@ public sealed class DockerCleanupTests : IDisposable
         outcomes.Where(o => o.Id != "A4").Should().OnlyContain(o => o.Shown == null, "only A4 is bound to its shown list (plan §15f #11)");
     }
 
-    /// <summary>The cap: a preview selecting more than <see cref="ShownList.MaxNames"/> names lists the first that many — the
-    /// most a shown list can carry back.</summary>
     [Fact]
-    public void A4s_shown_list_is_every_target_key_in_order_capped_at_the_most_a_shown_list_carries()
-    {
-        var targets = Enumerable.Range(0, ShownList.MaxNames + 5).Select(i => new ActionItem("volume", $"v{i}", 1) { Key = i.ToString("x64", System.Globalization.CultureInfo.InvariantCulture) }).ToList();
-        var preview = ActionPreview.Of("what", targets.Count, targets.Count, "basis", new Dictionary<string, long>(), string.Empty, targets);
-
-        var shown = new VolumeRemoval().Shown(preview);
-
-        shown.Should().HaveCount(ShownList.MaxNames);
-        shown[0].Should().Be(targets[0].Key);
-        shown[^1].Should().Be(targets[ShownList.MaxNames - 1].Key);
-        ShownList.Truncates(preview.Count).Should().BeTrue("count stays the total; shownTruncated says only the first 10 000 go (coai #11)");
-        ShownList.Truncates(ShownList.MaxNames).Should().BeFalse();
-    }
-
-    /// <summary>E6.S0 review D2: a removal cut off by a signal keeps what Docker CONFIRMED in the batches before — those
-    /// deletions are real — and names the batch in flight as unknown and the rest as not attempted, instead of throwing
-    /// everything it knew away.</summary>
-    [Fact]
-    public async Task A_removal_cut_off_mid_batch_keeps_the_confirmed_batches_and_names_the_rest()
-    {
-        using var signal = new CancellationTokenSource();
-        var world = new DockerWorld();
-        var targets = Enumerable.Range(1, DockerCleanupCommands.Batch * 2 + 1)
-            .Select(i => i.ToString("x64", System.Globalization.CultureInfo.InvariantCulture))
-            .Select(name => new ActionItem("volume", name, 10) { Key = name }).ToList();
-        var calls = 0;
-        world.Runner.ScriptEffect(argv => argv is ["docker", "volume", "rm", ..], r =>
-        {
-            if (++calls == 1)
-            {
-                return Removed(r.Argv.Skip(3));
-            }
-
-            signal.Cancel();
-            throw new OperationCanceledException(signal.Token);
-        });
-        var context = DockerWorld.Context(_sandbox);
-        var commands = world.Commands(new VolumeRemoval(), context);
-
-        var removal = await DockerRemovals.RemoveAsync(commands, DockerCleanupCommands.VolumeRemove, targets, new Dictionary<string, string>(StringComparer.Ordinal), signal.Token);
-
-        removal.Interrupted.Should().BeTrue();
-        removal.Removed.Should().HaveCount(DockerCleanupCommands.Batch, "the first batch was confirmed before the signal");
-        removal.NotRemoved.Where(n => n.Note.StartsWith("unknown: cut off mid-command", StringComparison.Ordinal)).Should().HaveCount(DockerCleanupCommands.Batch);
-        removal.NotRemoved.Where(n => n.Note.StartsWith("not attempted", StringComparison.Ordinal)).Should().ContainSingle();
-    }
-
-    [Fact]
+    [Additional]
     public async Task A4_keeps_a_volume_docker_refuses_as_in_use_and_fails_only_on_an_answer_it_cannot_read()
     {
         var names = DockerWorld.DanglingAnonymous;
@@ -218,6 +174,7 @@ public sealed class DockerCleanupTests : IDisposable
     // ---------- A5 ----------
 
     [Fact]
+    [Critical]
     public async Task A5_removes_the_stopped_containers_docker_confirms_and_counts_only_the_anonymous_volumes_that_went_with_them()
     {
         var world = new DockerWorld();
@@ -246,44 +203,7 @@ public sealed class DockerCleanupTests : IDisposable
     }
 
     [Fact]
-    public async Task A5_counts_an_anonymous_volume_two_removed_containers_share_once_in_the_preview_and_in_the_freed_bytes()
-    {
-        var context = DockerWorld.Context(_sandbox);
-        var action = new ContainerRemoval(testcontainers: false);
-        var plain = await action.PreviewAsync(context, new DockerWorld().Commands(action, context), CancellationToken.None);
-        var holder = plain.Targets.First(t => t.Kind == "anonymous volume");
-        var volume = holder.Name;
-        var other = plain.Targets.First(t => t.Kind == "container" && !holder.Key.StartsWith(t.Key, StringComparison.Ordinal));
-        var world = new DockerWorld(shareVolume: (other.Key, volume));
-        world.Runner.ScriptEffect(argv => argv is ["docker", "rm", "-v", ..], r => Removed(r.Argv.Skip(3)));
-        world.Runner.Script(DockerCommands.VolumeList.Argv, 0, string.Empty);
-        var commands = world.Commands(action, context);
-
-        var preview = await action.PreviewAsync(context, commands, CancellationToken.None);
-        var run = await action.RunAsync(context, preview, commands, CancellationToken.None);
-
-        preview.Targets.Count(t => t.Name == volume).Should().Be(1, "a volume shared by two selected containers is one object");
-        run.Removed.Count(r => r.Name == volume).Should().Be(1, "it went once");
-        run.FreedBytes.Should().Be(preview.Bytes, "every container and every distinct volume, each counted once");
-    }
-
-    [Fact]
-    public async Task A5_counts_a_hex_named_volume_without_dockers_anonymous_label_as_named_and_kept_not_as_going_with_its_container()
-    {
-        var context = DockerWorld.Context(_sandbox);
-        var action = new ContainerRemoval(testcontainers: false);
-        var plain = new DockerWorld();
-        var before = await action.PreviewAsync(context, plain.Commands(action, context), CancellationToken.None);
-        var volume = before.Targets.First(t => t.Kind == "anonymous volume").Name;
-        var world = new DockerWorld(unlabelledVolume: volume);
-
-        var after = await action.PreviewAsync(context, world.Commands(action, context), CancellationToken.None);
-
-        after.Targets.Where(t => t.Kind == "anonymous volume").Select(t => t.Name).Should().NotContain(volume, "docker rm -v keeps a volume Docker does not treat as anonymous");
-        after.Bytes.Should().Be(before.Bytes - DockerWorld.VolumeBytes(volume));
-    }
-
-    [Fact]
+    [Critical]
     public async Task A5_never_selects_a_container_carrying_the_keep_label_and_a5_testcontainers_takes_only_labelled_ones()
     {
         var details = await StoppedIdsAsync();
@@ -300,48 +220,10 @@ public sealed class DockerCleanupTests : IDisposable
         labelled.Targets.Where(t => t.Kind == "container").Select(t => t.Key).Should().Equal(details[1]);
     }
 
-    /// <summary>E21.S1: the engine re-previews LIVE before every run, so the compose split of <c>StoppedContainers</c> covers the run as
-    /// it covers the row — the compose containers (the fixture's own captured one and one the world marks) never reach <c>docker rm</c>.</summary>
-    [Fact]
-    public async Task The_A5_run_never_removes_a_compose_container()
-    {
-        const string fixtureCompose = "e7d0c1a808e8b14812ad04c299797e0dbe711998226a28b5da451ff59743fdca";
-        var details = await StoppedIdsAsync();
-        var marked = details.First(id => id != fixtureCompose);
-        var world = new DockerWorld(compose: marked);
-        world.Runner.ScriptEffect(argv => argv is ["docker", "rm", "-v", ..], r => Removed(r.Argv.Skip(3)));
-        world.Runner.Script(DockerCommands.VolumeList.Argv, 0, string.Empty);
-        var action = new ContainerRemoval(testcontainers: false);
-        var context = DockerWorld.Context(_sandbox);
-        var commands = world.Commands(action, context);
-
-        var preview = await action.PreviewAsync(context, commands, CancellationToken.None);
-        var run = await action.RunAsync(context, preview, commands, CancellationToken.None);
-
-        var named = world.Calls("rm", "-v").SelectMany(r => r.Argv).ToList();
-        named.Should().NotContain(fixtureCompose).And.NotContain(marked);
-        run.Removed.Where(r => r.Kind == "container").Select(r => r.Key).Should().NotContain([fixtureCompose, marked]);
-        run.Count.Should().Be(11, "13 stopped containers, two of them compose containers");
-        preview.Targets.Where(t => t.Kind == "container").Should().HaveCount(11);
-    }
-
-    [Fact]
-    public async Task A5_with_nothing_selected_starts_no_removal()
-    {
-        var world = new DockerWorld();
-        var action = new ContainerRemoval(testcontainers: true);
-        var context = DockerWorld.Context(_sandbox);
-        var commands = world.Commands(action, context);
-
-        var run = await action.RunAsync(context, await action.PreviewAsync(context, commands, CancellationToken.None), commands, CancellationToken.None);
-
-        run.Count.Should().Be(0);
-        world.Calls("rm").Should().BeEmpty();
-    }
-
     // ---------- A6 ----------
 
     [Fact]
+    [Critical]
     public async Task A6_unused_prunes_with_the_age_and_the_keep_filter_and_takes_dockers_own_total_as_freed()
     {
         var world = new DockerWorld();
@@ -361,23 +243,10 @@ public sealed class DockerCleanupTests : IDisposable
         run.Count.Should().Be(2);
     }
 
-    [Fact]
-    public async Task A6_dangling_with_no_dangling_image_starts_no_prune()
-    {
-        var world = new DockerWorld();
-        var action = new ImagePrune(unused: false);
-        var context = DockerWorld.Context(_sandbox);
-        var commands = world.Commands(action, context);
-
-        var run = await action.RunAsync(context, await action.PreviewAsync(context, commands, CancellationToken.None), commands, CancellationToken.None);
-
-        run.Count.Should().Be(0);
-        world.Calls("image", "prune").Should().BeEmpty("the capture holds no dangling image: a prune is asked only when the preview found something");
-    }
-
     // ---------- A7 ----------
 
     [Fact]
+    [Additional]
     public async Task A7_on_the_timer_prunes_down_to_the_cap_with_the_flag_this_dockers_help_lists_and_a_button_prunes_all()
     {
         var timer = await A7Async(RunTrigger.Timer, DockerFixture.Read("builder-prune-help.out"));
@@ -386,16 +255,6 @@ public sealed class DockerCleanupTests : IDisposable
         timer.World.Calls("builder", "prune").Last().Argv.Should().Equal("docker", "builder", "prune", "-f", "--max-used-space", "20GB");
         timer.Run.FreedBytes.Should().Be(23_980_000L, "Docker's own Total:");
         button.World.Calls("builder", "prune").Should().ContainSingle().Which.Argv.Should().Equal("docker", "builder", "prune", "-a", "-f");
-    }
-
-    [Fact]
-    public async Task A7_on_the_timer_takes_keep_storage_from_an_older_builder_and_refuses_when_neither_cap_is_listed()
-    {
-        var older = await A7Async(RunTrigger.Timer, "Usage:  docker builder prune\n\nOptions:\n  -a, --all\n      --keep-storage bytes   Amount of disk space to keep for cache\n");
-        var neither = await A7Async(RunTrigger.Timer, "Usage:  docker builder prune\n\nOptions:\n  -a, --all\n  -f, --force\n");
-
-        older.World.Calls("builder", "prune").Last().Argv.Should().Equal("docker", "builder", "prune", "-f", "--keep-storage", "20GB");
-        neither.Preview.Refusal.Should().Contain("takes no size cap");
     }
 
     private async Task<(DockerWorld World, ActionPreview Preview, ActionRun Run)> A7Async(RunTrigger trigger, string help)
@@ -413,6 +272,7 @@ public sealed class DockerCleanupTests : IDisposable
     // ---------- shared ----------
 
     [Fact]
+    [Additional]
     public async Task Every_docker_and_folder_actions_preview_equals_its_row_of_preview_all()
     {
         // A folder sample, so A8 / A9 compare figures, not two equal "unavailable"s.

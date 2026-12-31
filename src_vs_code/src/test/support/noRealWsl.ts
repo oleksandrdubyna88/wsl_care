@@ -9,8 +9,7 @@ import * as path from 'node:path';
  * <p>Why a tripwire and not a convention: the client builds `%SystemRoot%\System32\wsl.exe` from the environment, and a
  * test that handed it the real environment and the real runner would reach the owner's WSL — start a stopped distro,
  * run whatever is installed there. Every test injects a recording runner or the strict fake instead; this makes the
- * one that forgot fail loudly, wherever it is (plan §16 E5.S1: "no test can reach the real wsl.exe (asserted)").
- * `noRealWsl.test.ts` asserts the tripwire is armed in the very process it runs in.</p>
+ * one that forgot fail loudly, wherever it is. `scripts/run-tests.mjs` refuses to run without it.</p>
  *
  * <p>It refuses by the program's NAME, so it also refuses the fake's requested file — which is fine: the fake runner
  * starts `node` with the fake script and only passes the requested path along as data.</p>

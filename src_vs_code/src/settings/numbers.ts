@@ -4,7 +4,7 @@ import { MARGIN_S, WORST_CASE_S, WSL_LIST_MINIMUM_S } from '../client/worstCases
  * Every number of the extension's E6 work is a setting (the owner's standing rule, 2026-10-05): the call ceilings, the
  * durable poll's interval, ceiling and grace, the preview's expiry, the journal's budget and the Logs page's index bound —
  * application scope (a workspace's `.vscode/settings.json` cannot steer them), each with its range and default. ONE table:
- * `package.json`'s `contributes.configuration` is held EQUAL to it by `numbers.test.ts`, and a ceiling's MINIMUM is its
+ * `package.json`'s `contributes.configuration` says the same, and a ceiling's MINIMUM is its
  * call's derived worst case plus the margin (`client/worstCases.ts`) — so no setting can put a ceiling at or below the
  * daemon's own worst case (`ceilings.test.ts`).
  */

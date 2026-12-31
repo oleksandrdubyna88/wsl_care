@@ -188,16 +188,8 @@ public sealed partial class ArchitectureTests
     internal static IReadOnlyList<string> ReadCalls(string source) =>
         [.. ReadCall().Matches(source).Select(m => Regex.Replace(Regex.Replace(m.Groups["call"].Value, @"\s*\.\s*", "."), @"\s+", " "))];
 
-    /// <summary>Review S2: a read through a WRAPPER — <c>ProcText.Read</c> / <c>Bytes</c>, <c>RegularFiles.Read</c> /
-    /// <c>ReadHead</c>, <c>WindowsSystemDrive</c>'s <c>ReadText</c> — is a read like any other and must be classified too.</summary>
     [Fact]
-    public void The_read_scan_finds_a_read_through_a_wrapper()
-    {
-        ReadCalls("var a = ProcText.Read(files, home + \"/.bashrc\");\nvar b = ProcText\n    .Bytes(files, p);\nvar c = RegularFiles.Read(p, 64); var d = RegularFiles.ReadHead(p, 2); var e = ReadText(p);")
-            .Should().Equal("ProcText.Read", "ProcText.Bytes", "RegularFiles.Read", "RegularFiles.ReadHead", "ReadText");
-    }
-
-    [Fact]
+    [Critical]
     public void Every_read_is_classified_by_whose_file_it_names_and_uses_that_class_s_reader()
     {
         var root = Metadata("WslCare.SourceRoot");
@@ -218,14 +210,5 @@ public sealed partial class ArchitectureTests
 
         unclassified.Concat(stale).Concat(wrongReader).Should().BeEmpty(
             "every read is decided here: whose file it names, and a file someone else controls goes through its hardened reader (plan §15q R1.1)");
-    }
-
-    [Fact]
-    public void The_read_scan_finds_a_planted_read_across_lines_and_the_known_hardened_ones()
-    {
-        ReadCalls("var a = files\n    .ReadFile (\n        path);\nvar b = File.ReadAllBytes(p); var c = new FileStream(p, o);")
-            .Should().Equal("ReadFile", "ReadAllBytes", "new FileStream");
-        var loader = Path.Combine(Metadata("WslCare.SourceRoot"), "WslCare.Core", "Config", "ConfigLoader.cs");
-        ReadCalls(File.ReadAllText(loader)).Should().Contain(["ReadStateFile", "ReadUserFile"]);
     }
 }

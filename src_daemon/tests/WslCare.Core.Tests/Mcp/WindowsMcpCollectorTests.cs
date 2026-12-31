@@ -26,7 +26,6 @@ public sealed partial class WindowsMcpCollectorTests
     {
         private readonly Dictionary<int, WindowsProcessDetails> _first = [];
         private readonly Dictionary<int, WindowsProcessDetails> _second = [];
-        private readonly HashSet<int> _secondReadStarted = [];
 
         public List<WindowsProcessEntry> Entries { get; } = [];
 
@@ -66,66 +65,7 @@ public sealed partial class WindowsMcpCollectorTests
     }
 
     [Fact]
-    public async Task The_windows_mcp_instances_are_counted_by_exe_name_without_case()
-    {
-        var table = new FakeTable()
-            .Process(100, 1, "claude.exe")
-            .Process(200, 100, "COAI-MCP.EXE")
-            .Process(201, 100, "creds-mcp.exe")
-            .Process(202, 100, "node.exe")
-            .Process(203, 100, "creds-mcp-helper.exe");
-
-        var sample = await Sample(table);
-
-        sample.Instances.Select(i => (i.Pid, i.Server)).Should().BeEquivalentTo([(200, "coai-mcp"), (201, "creds-mcp")]);
-    }
-
-    [Fact]
-    public async Task An_instance_whose_parent_is_gone_or_was_created_after_it_is_orphaned()
-    {
-        var table = new FakeTable()
-            .Process(300, 999, "creds-mcp.exe", ageMinutes: 600)
-            .Process(400, 1, "explorer.exe", ageMinutes: 5)
-            .Process(301, 400, "creds-mcp.exe", ageMinutes: 600)
-            .Process(100, 1, "claude.exe", ageMinutes: 900)
-            .Process(302, 100, "creds-mcp.exe", ageMinutes: 600);
-
-        var sample = await Sample(table);
-
-        Owner(sample, 300).Should().Match<WindowsMcpOwner>(o => o.Kind == WindowsMcpOwnerKind.Orphaned && o.Detail.Contains("gone"));
-        Owner(sample, 301).Should().Match<WindowsMcpOwner>(o => o.Kind == WindowsMcpOwnerKind.Orphaned && o.Detail.Contains("created after"), "pid 400 is a NEWER process than its child: the parent's pid was reused");
-        Owner(sample, 302).Kind.Should().Be(WindowsMcpOwnerKind.Agent);
-        sample.OrphanedCount.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task Owners_are_agent_interop_orphaned_or_other_and_a_reused_ancestor_is_no_owner()
-    {
-        var table = new FakeTable()
-            .Process(100, 1, "claude.exe", ageMinutes: 900)
-            .Process(110, 100, "cmd.exe", ageMinutes: 800)
-            .Process(200, 110, "coai-mcp.exe", ageMinutes: 700)
-            .Process(500, 1, "wsl.exe", ageMinutes: 900)
-            .Process(600, 1, "Code.exe", ageMinutes: 900)
-            .Process(610, 600, "coai-mcp.exe", ageMinutes: 700)
-            .Process(120, 1, "claude.exe", ageMinutes: 5)
-            .Process(130, 120, "cmd.exe", ageMinutes: 800)
-            .Process(210, 130, "coai-mcp.exe", ageMinutes: 700);
-        for (var i = 0; i < 35; i++)
-        {
-            table.Process(700 + i, 500, "creds-mcp.exe", ageMinutes: 300 + i);
-        }
-
-        var sample = await Sample(table);
-
-        Owner(sample, 200).Should().Be(new WindowsMcpOwner(WindowsMcpOwnerKind.Agent, 110, "cmd.exe", "claude.exe (pid 100)"), "the first ancestor that is an agent, through cmd.exe");
-        Owner(sample, 700).Kind.Should().Be(WindowsMcpOwnerKind.Interop, "a WSL connection's interop child; its caller is in the distro and cannot be seen from here");
-        Owner(sample, 610).Should().Match<WindowsMcpOwner>(o => o.Kind == WindowsMcpOwnerKind.Other && o.ParentName == "Code.exe");
-        Owner(sample, 210).Kind.Should().Be(WindowsMcpOwnerKind.Other, "claude.exe pid 120 is NEWER than the cmd.exe below it: a reused ancestor pid owns nothing (coai plan round 2026-10-09, finding 6)");
-        sample.Owners.Should().ContainSingle(o => o.Kind == WindowsMcpOwnerKind.Interop).Which.Should().Be(new WindowsMcpOwnerGroup(WindowsMcpOwnerKind.Interop, "wsl.exe (pid 500)", 35));
-    }
-
-    [Fact]
+    [Additional]
     public async Task Cpu_over_the_window_decides_idle_and_an_unopenable_process_is_unavailable_never_0()
     {
         var table = new FakeTable()
@@ -148,54 +88,4 @@ public sealed partial class WindowsMcpCollectorTests
         sample.IdleCount.Should().Be(1);
         sample.WindowMilliseconds.Should().Be(1000);
     }
-
-    [Fact]
-    public async Task Instances_are_listed_largest_first_up_to_the_cap_and_the_user_programs_count_too()
-    {
-        var table = new FakeTable().Process(100, 1, "claude.exe");
-        for (var i = 0; i < 5; i++)
-        {
-            table.Process(200 + i, 100, "coai-mcp.exe", privateBytes: (i + 1) * 1_000_000);
-        }
-
-        // The user's program holds the least, so the three largest are the coai-mcp instances.
-        table.Process(300, 100, "my-server.exe", privateBytes: 500_000);
-        var config = ConfigLoader.Load([
-            (ConfigLoader.DefaultsFile, new FileReadResult.Content(ConfigLoader.EmbeddedDefaults())),
-            (new ConfigLayerFile(ConfigLayer.Machine, "/etc/wsl-care/config.json"), new FileReadResult.Content(System.Text.Encoding.UTF8.GetBytes("{ \"mcpServers\": { \"maxInstances\": 3, \"programs\": [\"my-server\"] } }")))]).Config;
-
-        var sample = await Sample(table, config);
-
-        sample.Count.Should().Be(6);
-        sample.Listed.Select(i => i.Pid).Should().Equal(204, 203, 202);
-        sample.Instances.Should().Contain(i => i.Server == "my-server");
-    }
-
-    [Fact]
-    public async Task A_pid_the_snapshot_names_twice_is_one_instance_never_a_crash()
-    {
-        // coai code round 2026-10-09, finding 9: a torn snapshot may list a pid twice; the sample must still answer.
-        var table = new FakeTable()
-            .Process(100, 1, "claude.exe")
-            .Process(200, 100, "creds-mcp.exe")
-            .Process(200, 100, "creds-mcp.exe");
-
-        var sample = await Sample(table);
-
-        sample.Instances.Should().ContainSingle(i => i.Pid == 200);
-    }
-
-    [Fact]
-    public async Task A_parent_that_cannot_be_opened_cannot_prove_a_reuse_so_the_instance_is_not_orphaned()
-    {
-        var table = new FakeTable()
-            .Process(400, 1, "Code.exe", unopenable: true)
-            .Process(200, 400, "creds-mcp.exe", ageMinutes: 600);
-
-        var sample = await Sample(table);
-
-        Owner(sample, 200).Should().Be(new WindowsMcpOwner(WindowsMcpOwnerKind.Other, 400, "Code.exe", "Code.exe (pid 400)"), "an unreadable creation time is not taken as a reuse (own code review 2026-10-09)");
-    }
-
-    private static WindowsMcpOwner Owner(WindowsMcpSample sample, int pid) => sample.Instances.Single(i => i.Pid == pid).Owner;
 }

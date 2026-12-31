@@ -20,12 +20,6 @@ internal static partial class ReleaseFiles
 
     public static string AssetContract => Script(Path.Combine("lib", "daemon-assets.sh"));
 
-    public static string Ruleset(string name) => Path.Combine(Root, ".github", "rulesets", name);
-
-    public static string ReleasePleaseConfig => Path.Combine(Root, "release-please-config.json");
-
-    public static string ReleasePleaseManifest => Path.Combine(Root, ".release-please-manifest.json");
-
     public static string VersionFile => Path.Combine(Root, "src_daemon", "version.txt");
 
     public static string ExtensionManifest => Path.Combine(Root, "src_vs_code", "package.json");
@@ -56,47 +50,14 @@ internal static partial class ReleaseFiles
     public static IReadOnlyList<string> DaemonRids =>
         Single(DaemonRidsLine(), File.ReadAllText(AssetContract), "DAEMON_RIDS").Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-    public static string DaemonVersionPattern => Single(DaemonPatternLine(), File.ReadAllText(AssetContract), "DAEMON_VERSION_PATTERN");
-
-    public static string InstallerVersionPattern => Single(InstallerPatternLine(), File.ReadAllText(ShippedFiles.InstallScript), "install.sh VERSION_PATTERN");
-
-    /// <summary>The RIDs install.sh maps a machine to (<c>RID=linux-…</c>).</summary>
-    public static IReadOnlyList<string> InstallerRids => [.. InstallerRid().Matches(File.ReadAllText(ShippedFiles.InstallScript)).Select(m => m.Groups[1].Value).Distinct()];
-
-    /// <summary>The files install.sh requires inside an archive's top folder — its unpack loop, <c>for file in …; do</c>.</summary>
-    public static IReadOnlyList<string> InstallerRequiredMembers =>
-        Single(InstallerMembers(), File.ReadAllText(ShippedFiles.InstallScript), "install.sh unpack loop").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
-    /// <summary>Plan E14 S2b: the units install.sh installs only when a release ships them (its OPTIONAL_UNITS line) — a release built
-    /// from this repository ships them.</summary>
-    public static IReadOnlyList<string> InstallerOptionalMembers =>
-        [.. Single(OptionalUnitsLine(), File.ReadAllText(ShippedFiles.InstallScript), "install.sh OPTIONAL_UNITS").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(u => "systemd/" + u)];
-
-    public static string TrimmedVersion => File.ReadAllText(VersionFile).Trim();
-
     private static string Single(Regex pattern, string text, string what)
     {
         var matches = pattern.Matches(text);
         return matches.Count == 1 ? matches[0].Groups[1].Value : throw new InvalidOperationException($"expected exactly one {what}, found {matches.Count}");
     }
 
-    [GeneratedRegex("""^readonly OPTIONAL_UNITS="([^"]+)"$""", RegexOptions.Multiline)]
-    private static partial Regex OptionalUnitsLine();
-
     [GeneratedRegex("""^readonly DAEMON_RIDS="([^"]+)"$""", RegexOptions.Multiline)]
     private static partial Regex DaemonRidsLine();
-
-    [GeneratedRegex("""^readonly DAEMON_VERSION_PATTERN='([^']+)'$""", RegexOptions.Multiline)]
-    private static partial Regex DaemonPatternLine();
-
-    [GeneratedRegex("""^readonly VERSION_PATTERN='([^']+)'$""", RegexOptions.Multiline)]
-    private static partial Regex InstallerPatternLine();
-
-    [GeneratedRegex("""RID=(linux-[a-z0-9]+)""")]
-    private static partial Regex InstallerRid();
-
-    [GeneratedRegex("""^\s*for file in ([^;]+); do\s*$""", RegexOptions.Multiline)]
-    private static partial Regex InstallerMembers();
 }
 
 /// <summary>Readings of one parsed workflow file.</summary>
@@ -105,8 +66,6 @@ internal static class WorkflowShape
     public static YamlMap Jobs(YamlMap workflow) => workflow["jobs"].Map;
 
     public static IReadOnlyList<YamlMap> Steps(YamlMap job) => [.. job["steps"].Items.Select(i => i.Map)];
-
-    public static string Uses(YamlMap step) => step.Find("uses")?.Text ?? string.Empty;
 
     public static string Run(YamlMap step) => step.Find("run")?.Text ?? string.Empty;
 
@@ -118,38 +77,4 @@ internal static class WorkflowShape
         YamlMap m => m.Scalars(),
         _ => throw new InvalidOperationException("permissions is neither a map nor a scalar"),
     };
-
-    /// <summary>The matrix's include entries of a job, each as key → value.</summary>
-    public static IReadOnlyList<IReadOnlyDictionary<string, string>> MatrixInclude(YamlMap job) =>
-        [.. job["strategy"].Map["matrix"].Map["include"].Items.Select(i => i.Map.Scalars())];
-
-    public static IReadOnlyDictionary<string, string> RunnerPerRid(YamlMap job) =>
-        MatrixInclude(job).ToDictionary(e => e["rid"], e => e["os"], StringComparer.Ordinal);
-
-    /// <summary>The check names a job reports: its name with every <c>${{ matrix.X }}</c> filled per include entry.</summary>
-    public static IReadOnlyList<string> CheckNames(string id, YamlMap job)
-    {
-        var name = job.Find("name")?.Text ?? id;
-        if (!name.Contains("${{ matrix.", StringComparison.Ordinal))
-        {
-            return [name];
-        }
-
-        return [.. MatrixInclude(job).Select(entry => entry.Aggregate(name, (text, pair) => text.Replace($"${{{{ matrix.{pair.Key} }}}}", pair.Value, StringComparison.Ordinal)))];
-    }
-
-    /// <summary>The index of the first step whose <c>run</c> contains <paramref name="text"/> or whose <c>uses</c> starts with it.</summary>
-    public static int StepIndex(YamlMap job, string text)
-    {
-        var steps = Steps(job);
-        for (var i = 0; i < steps.Count; i++)
-        {
-            if (Run(steps[i]).Contains(text, StringComparison.Ordinal) || Uses(steps[i]).StartsWith(text, StringComparison.Ordinal))
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
 }

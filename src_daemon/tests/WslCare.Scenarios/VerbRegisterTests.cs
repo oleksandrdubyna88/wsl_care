@@ -13,6 +13,7 @@ public sealed class VerbRegisterTests
     public static TheoryData<string> RegisteredUsages => [.. CommandLine.Commands.Select(c => c.Usage)];
 
     [Theory]
+    [Critical]
     [MemberData(nameof(RegisteredUsages))]
     public async Task Every_registered_verb_runs_its_example_against_the_built_cli_without_crashing(string usage)
     {

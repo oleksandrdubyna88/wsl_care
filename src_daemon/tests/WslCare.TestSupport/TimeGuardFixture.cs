@@ -19,10 +19,4 @@ public static class TimeGuardFixture
 
     public static DateTimeOffset CapturedAt =>
         DateTimeOffset.Parse(Read("captured-at.txt").Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
-
-    /// <summary>The probe's tagged answer of 2026-10-08 with the service line replaced — the shape the owner saw before the
-    /// restart (Stopped, Manual: research/2026-10-08_windows_time_stopped.md O1). DERIVED from the capture, said so.</summary>
-    public static string ProbeWithService(string status, string startType) =>
-        Read("powershell-clock.out").Replace("w32time.status=Running", "w32time.status=" + status, StringComparison.Ordinal)
-            .Replace("w32time.startType=Manual", "w32time.startType=" + startType, StringComparison.Ordinal);
 }

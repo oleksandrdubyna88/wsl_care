@@ -1080,13 +1080,25 @@ npm ci --ignore-scripts               # the kit is fetched here, and no install 
 unset NODE_AUTH_TOKEN                 # PowerShell: Remove-Item Env:NODE_AUTH_TOKEN
 npm rebuild                           # the install scripts the build needs (esbuild, vsce-sign), without the token
 npm run typecheck && npm run lint   # typecheck runs the host's tsconfig and the page's (tsconfig.webview.json)
-npm test        # compile, bundle (dist/extension.js, dist/webview/full.js + full.css), then every test — no test can start the real wsl.exe
+npm test        # compile, bundle (dist/extension.js, dist/webview/full.js + full.css), then both suites — no test can start the real wsl.exe
+npm run test:critical     # one suite; npm run test:additional is the other
 npm run test:host   # the extension in a real VS Code 1.85.0 and stable (downloads into .vscode-test/; xvfb-run on Linux)
 npm run fetch:windows-daemon   # bin/wsl-care.exe: the attested daemon-v<bundledDaemon> member (gh signed in)
 npm run package        # vsce package --target win32-x64: ai-os-care-win32-x64-<version>.vsix (runs the stamped bundle first)
 npm run check:vsix     # the leak checks on that .vsix (after npm test, which compiles the checker)
 npm run icon:make      # redraw media/icon.png from its recipe (src/test/support/iconPng.ts) — no third-party art
 ```
+
+## Tests
+
+There are two suites and no other. **Critical** holds the breaks nobody can live with: a lost file, a stopped process that
+was not chosen, a wrong command as root, an update that does not start. **Additional** holds the breaks that cost a user
+something and that a person can work around. In C# a test carries `[Critical]` or `[Additional]`; in TypeScript it is
+declared with `critical(…)` or `additional(…)`. What a rule can hold, a rule holds: `scripts/source-rules.mjs` and
+`src_vs_code/eslint.config.mjs`.
+
+`docs/test-triage-2026-12-31.tsv` records the decision for each of the 4,794 tests that existed on 2026-12-31: kept, removed
+or turned into a rule, why, and which test covers a removed one.
 
 ## Release
 
@@ -1197,6 +1209,12 @@ node scripts/low-priority.mjs dotnet build wsl_care.slnx -c Release -m:4
 node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Core.Tests/bin/Release/net10.0/WslCare.Core.Tests.exe
 node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Cli.Tests/bin/Release/net10.0/WslCare.Cli.Tests.exe
 node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Cli.Tests/bin/Release/net10.0/WslCare.Cli.Tests.exe --filter-method "*Version*"
+
+# One suite: every test carries [Critical] or [Additional] (WslCare.TestSupport/Suites)
+node scripts/low-priority.mjs ./src_daemon/tests/WslCare.Core.Tests/bin/Release/net10.0/WslCare.Core.Tests.exe --filter-trait suite=critical
+
+# The rules a source file can break on its own: the two seams, the policy, the workflows, private data, a test without a mark
+node scripts/source-rules.mjs
 
 # The scenario harness: the BUILT wsl-care over a temp WSL_CARE_ROOT, fake docker/systemctl/journalctl/powershell
 # alone on its PATH

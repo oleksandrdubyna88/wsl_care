@@ -22,10 +22,10 @@
  * A SECOND bundle follows it (W0 of todo/PLAN_disk_health_E18.md): src/webview/fullView.ts -> dist/webview/full.js, an IIFE for the
  * browser (the Chromium of VS Code 1.85) with the kit's components compiled in, and dist/webview/full.css — the kit's stylesheet,
  * which esbuild emits beside it. Both ship in the .vsix (vsix-files.txt); the stylesheet holds no url(), @import or @font-face,
- * because the webview's CSP is default-src 'none' (webviewBundle.test.ts).
+ * because the webview's CSP is default-src 'none'.
  *
- * Run through `npm run bundle` (which cleans dist/ first) and, from vsce, through `vscode:prepublish`. manifest.test.ts
- * reads the list of bundles (scripts/bundle-entries.json) back.
+ * Run through `npm run bundle` (which cleans dist/ first) and, from vsce, through `vscode:prepublish`. The list of bundles
+ * is scripts/bundle-entries.json.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

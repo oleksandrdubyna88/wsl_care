@@ -5,7 +5,7 @@ import { windowsPowerShell } from '../wsl/wslExecutable';
  * What every PowerShell this extension starts shares, ELEVATED or not (moved out of `elevatedLauncher.ts` by the coai code round of WR-E3,
  * findings 1, 2 and 5): the `-EncodedCommand` form, the path PowerShell reads inside single quotes, Windows PowerShell's absolute path, and the bound
  * on one command line. The unelevated side (the Windows tasks, the registration script, the Task Scheduler read) imports THIS module; nothing
- * reachable from it imports the elevated launcher (`unelevatedBoundary.test.ts`).
+ * reachable from it imports the elevated launcher (`eslint.config.mjs`).
  */
 /** `-EncodedCommand`'s form: base64 of the UTF-16LE text, as PowerShell documents it. */
 export function encoded(script: string): string {

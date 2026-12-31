@@ -23,12 +23,6 @@ export const FAKE_SCRIPT = path.join(EXTENSION_ROOT, 'out', 'test', 'fake', 'fak
 /** The bundle esbuild writes — what ships. */
 export const BUNDLE = path.join(EXTENSION_ROOT, 'dist', 'extension.js');
 
-/** The full view's script esbuild writes (W0 of `todo/PLAN_disk_health_E18.md`) — a second file of the .vsix, run by a webview. */
-export const WEBVIEW_BUNDLE = path.join(EXTENSION_ROOT, 'dist', 'webview', 'full.js');
-
-/** The stylesheet esbuild emits beside it: the kit's `components.css`, imported by the entry. */
-export const WEBVIEW_STYLES = path.join(EXTENSION_ROOT, 'dist', 'webview', 'full.css');
-
 /** `contracts/golden/` — written by the daemon's scenario harness (E5.S0), only READ here (plan §15g m7). */
 export const GOLDEN_ROOT = path.join(REPOSITORY_ROOT, 'contracts', 'golden');
 
@@ -45,28 +39,6 @@ export function goldenFile(name: string, set = 'head'): Body {
 /** One golden answer by its verb, parsed. */
 export function golden(set: string, verb: 'status' | 'preview' | 'doctor'): Body {
   return goldenFile(`${verb}.json`, set);
-}
-
-/** Every `.ts` file under `dir`, recursively, as absolute paths. */
-export function tsFilesUnder(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return tsFilesUnder(full);
-    }
-
-    return entry.name.endsWith('.ts') ? [full] : [];
-  });
-}
-
-/** A path relative to `src_vs_code/`, with forward slashes — how the structural tests name a file. */
-export function fromExtensionRoot(file: string): string {
-  return path.relative(EXTENSION_ROOT, file).split(path.sep).join('/');
-}
-
-/** The shipped sources: everything under `src/` but `src/test/`. */
-export function shippedSources(): string[] {
-  return tsFilesUnder(SOURCE_ROOT).filter((file) => !fromExtensionRoot(file).startsWith('src/test/'));
 }
 
 /** The panel's page script — what the webview runs, loaded from `media/` (`localResourceRoots`). */

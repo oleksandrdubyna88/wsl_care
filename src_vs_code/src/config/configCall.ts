@@ -14,8 +14,7 @@ import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
  * (`JudgedFolder`: nothing else type-checks) or the empty value that stops the archive — and nothing else: no other key, no
  * `config reset`, never `-u` (the daemon refuses the key as root, 81, and the user layer is the person's own). Its argv is built
  * by the client's `daemonArgv`, as `rootCall.ts`'s is, and started only through the runner seam it is handed — this module
- * imports no process API (`structure.test.ts`), and the bundle scan holds its region to an exact set of literals
- * (`bundleScan.test.ts`).
+ * imports no process API, and `eslint.config.mjs` refuses a root word here.
  *
  * <p>`config set` answers in TEXT (the key's effective value, one line), not JSON: its exit is read on its own. 0 is written; 2
  * (refused: the daemon's own judgment of the folder failed, or the value broke the key's rule), 81 (the distribution's default

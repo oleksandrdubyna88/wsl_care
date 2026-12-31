@@ -318,7 +318,10 @@ the one that *Install daemon* installs, and the one in the `.vsix`. The release 
 node scripts/low-priority.mjs dotnet build wsl_care.slnx -c Debug -m:4
 ./src_daemon/tests/WslCare.Core.Tests/bin/Debug/net10.0/WslCare.Core.Tests   # the same for Cli.Tests and Scenarios
 cd src_vs_code && npm ci && npm test
+node scripts/source-rules.mjs   # from the root: the rules one source file can break
 ```
+
+Two suites, Critical and Additional: `--filter-trait suite=critical` in C#, `npm run test:critical` in the extension.
 
 Test projects are programs (xUnit v3). Do not use `dotnet test`. `npm ci` needs a token with `read:packages` in
 `NODE_AUTH_TOKEN`, because the webview kit is in GitHub Packages.

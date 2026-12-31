@@ -48,7 +48,7 @@ const bounded = (ms, what) => new Promise((_, reject) => {
 async function launch(version, mode) {
   const folder = mkdtempSync(join(tmpdir(), 'wsl-care-host-'));
   const scenario = join(folder, 'scenario.json');
-  writeFileSync(scenario, JSON.stringify({ distros: [{ name: 'Ubuntu', running: true }], defaultDistro: 'Ubuntu', binary: 'present', answers: GOLDEN, log: join(folder, 'calls.jsonl') }));
+  writeFileSync(scenario, JSON.stringify({ distros: [{ name: 'Ubuntu', running: true }], defaultDistro: 'Ubuntu', answers: GOLDEN, log: join(folder, 'calls.jsonl') }));
   const env = { WSL_CARE_HOST_MODE: mode, WSL_CARE_HOST_GOLDEN: GOLDEN, WSL_CARE_FAKE_SCENARIO: scenario };
   if (mode === 'fake') {
     env.WSL_CARE_TEST_FAKE_WSL = FAKE;

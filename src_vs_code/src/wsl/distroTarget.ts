@@ -9,7 +9,7 @@ import { isDistroName } from './distros';
  * `wsl.exe`'s own listing can mint.
  *
  * It lives under `wsl/` so that `state/`, `poll/`, `panel/`, `install/` and the pages may import it: none of them may import
- * `root/` or `config/` (`structure.test.ts`), and it imports nothing from the client, `root/` or `config/` itself.
+ * `root/` or `config/`, and it imports nothing from the client, `root/` or `config/` itself.
  */
 
 /** A name `wsl.exe` LISTED — minted only by {@link listedNameOf} (and, for a persisted name, {@link persistedNameOf}): never a raw string across a boundary. */

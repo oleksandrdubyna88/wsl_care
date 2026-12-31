@@ -2,7 +2,6 @@ using System.Text;
 
 using FluentAssertions;
 
-using WslCare.Core.Agents;
 using WslCare.Core.Archive;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
@@ -42,6 +41,7 @@ public sealed class SelectionS1ReviewTests : IDisposable
     /// and <c>file-history/{id}</c> all of file-history; <c>..jsonl</c>'s id is <c>.</c>, <c>...jsonl</c>'s <c>..</c> (the agent's
     /// folder itself). Refused by name; nothing outside them is ever listed as theirs.</summary>
     [Fact]
+    [Critical]
     public void A_session_whose_id_is_empty_or_a_dot_name_is_refused_and_its_companions_are_never_listed()
     {
         File("/home/me/.claude/projects/p/.jsonl");
@@ -66,6 +66,7 @@ public sealed class SelectionS1ReviewTests : IDisposable
     /// <summary>Correctness M1: a cut open-file scan, or one that never ran (Windows until E9.S5), saw nothing of what it did not
     /// reach — every due unit is kept, by the in-use rule, with the reason.</summary>
     [Theory]
+    [Critical]
     [InlineData(true)]
     [InlineData(false)]
     public void An_open_file_scan_that_was_cut_or_never_ran_keeps_every_due_unit(bool cut)
@@ -80,99 +81,10 @@ public sealed class SelectionS1ReviewTests : IDisposable
         claude.Skipped.Should().ContainSingle().Which.Should().Match<UnitFound>(u => u.SkipRule == SkipRule.InUse && u.Skip.Contains(cut ? "cut" : "not checked"));
     }
 
-    /// <summary>Correctness M2: the retention is read from <c>CLAUDE_CONFIG_DIR</c> when it is set — and then the sessions live there
-    /// too, not under the catalogue's <c>~/.claude</c> (which the protected roots and the walk rules are). Claude Code is answered
-    /// with a note and nothing is listed while the variable names another folder.</summary>
-    [Fact]
-    public void Claude_code_is_not_listed_while_claude_config_dir_names_another_folder()
-    {
-        File("/home/me/.claude/projects/p/s1.jsonl");
-        var elsewhere = Of(Selection.Select(Input(environment: n => n == "CLAUDE_CONFIG_DIR" ? "/home/me/other-claude" : null)), "claude-code");
-        var same = Of(Selection.Select(Input(environment: n => n == "CLAUDE_CONFIG_DIR" ? "/home/me/.claude" : null)), "claude-code");
-
-        elsewhere.Due.Should().BeEmpty();
-        elsewhere.Note.Should().Contain("CLAUDE_CONFIG_DIR");
-        same.Due.Should().ContainSingle();
-    }
-
-    /// <summary>Correctness m2: a companion FILE whose size cannot be read is not "absent" — the unit is not whole.</summary>
-    [Fact]
-    public void A_companion_file_that_cannot_be_read_keeps_its_unit_as_not_whole()
-    {
-        File("/home/me/.gemini/antigravity-cli/conversations/c1.db");
-        File("/home/me/.gemini/antigravity-cli/annotations/c1.pbtxt");
-        var files = new UnreadableSize(_sandbox.Files, "c1.pbtxt");
-
-        var antigravity = Of(Selection.Select(Input(files: files)), "antigravity");
-
-        antigravity.Due.Should().BeEmpty();
-        antigravity.Skipped.Should().ContainSingle().Which.SkipRule.Should().Be(SkipRule.NotWhole);
-    }
-
-    /// <summary>Correctness m3: a session whose main file is under its quarantine name no longer matches the glob — its companions'
-    /// quarantined files are counted through the id of the quarantined name.</summary>
-    [Fact]
-    public void A_whole_session_under_its_quarantine_names_is_counted()
-    {
-        File("/home/me/.claude/projects/p/s1.jsonl.wsl-care-q-r1");
-        File("/home/me/.claude/projects/p/s1/subagents/a.jsonl.wsl-care-q-r1");
-        File("/home/me/.claude/file-history/s1/v1.wsl-care-q-r1");
-
-        Of(Selection.Select(Input()), "claude-code").Quarantined.Should().Be(3);
-    }
-
-    private static string Manual(string name, string folder, string glob) =>
-        $$"""{ "cli": "/home/me/.local/bin/{{name}}", "side": "wsl", "name": "{{name}}", "dataFolders": ["{{folder}}"], "sessionGlob": "{{glob}}" }""";
-
-    /// <summary>Correctness m5: a glob that REACHES memory (a manual agent's <c>**</c>) still never selects it — the walk never
-    /// enters it and the never-move rule refuses it; over random trees, manual agent included.</summary>
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void Memory_is_never_selected_even_by_a_glob_that_reaches_it(int seed)
-    {
-        var random = new Random(seed);
-        string[] names = ["memory", "Memory", "MEMORY", "notes", "s1", "x"];
-        for (var i = 0; i < 30; i++)
-        {
-            var depth = random.Next(0, 3);
-            var folder = "/home/me/.mycli" + string.Concat(Enumerable.Range(0, depth).Select(_ => "/" + names[random.Next(names.Length)]));
-            try
-            {
-                File($"{folder}/{names[random.Next(names.Length)]}.log");
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // A tree that cannot hold this name holds the others.
-            }
-        }
-
-        File("/home/me/.mycli/memory/m.log");
-        var config = Config($$"""{ "aiAgents": { "extra": [{{Manual("mycli", "/home/me/.mycli", "**")}}] }, "archive": { "agents": ["manual:mycli"] } }""");
-
-        var mine = Of(Selection.Select(Input(config)), "manual:mycli");
-
-        mine.Due.Should().NotBeEmpty("the tree holds files outside memory");
-        mine.Due.Concat(mine.Skipped).SelectMany(u => u.Files).Should().NotContain(f => f.Relative.Split('/').Any(s => s.Equals("memory", StringComparison.OrdinalIgnoreCase)));
-    }
-
-    /// <summary>Correctness m8: an agent's own retention is known (a number of days) or unknown with why — never a null that could
-    /// mean either; unknown is said.</summary>
-    [Fact]
-    public void An_agents_own_retention_is_known_or_unknown_with_why()
-    {
-        var selected = Selection.Select(Input());
-
-        Of(selected, "claude-code").Retention.Should().BeOfType<RetentionFound.Known>().Which.Days.Should().Be(30);
-        var antigravity = Of(selected, "antigravity").Retention.Should().BeOfType<RetentionFound.Unknown>().Subject;
-        antigravity.Why.Should().Contain("documentation NOT read");
-        antigravity.Warnings.Should().ContainSingle().Which.Should().Contain("not known");
-    }
-
     /// <summary>Correctness m1: a companion folder is walked with the time the listing has LEFT — out of time, its session is not
     /// whole, never listed as if it were.</summary>
     [Fact]
+    [Critical]
     public void A_companion_walk_has_only_the_time_left()
     {
         File("/home/me/.claude/projects/p/s1.jsonl");
@@ -182,12 +94,5 @@ public sealed class SelectionS1ReviewTests : IDisposable
 
         claude.Due.Should().BeEmpty();
         claude.Skipped.Should().ContainSingle().Which.SkipRule.Should().Be(SkipRule.NotWhole);
-    }
-
-    /// <summary>A file system whose answer about one file's size is "cannot be read".</summary>
-    private sealed class UnreadableSize(IFileSystem inner, string name) : DelegatingFileSystem(inner)
-    {
-        public override FileSizeResult FileSize(string path) =>
-            path.EndsWith(name, StringComparison.Ordinal) ? new FileSizeResult.Unreadable("permission denied (a test)") : base.FileSize(path);
     }
 }

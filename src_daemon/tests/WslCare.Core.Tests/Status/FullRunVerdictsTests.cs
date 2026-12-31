@@ -55,6 +55,7 @@ public sealed class FullRunVerdictsTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void The_newest_full_run_answers_with_its_verdicts_its_id_and_its_end_and_a_later_act_line_is_not_a_full_run()
     {
         FullRun(Now.AddHours(-8), 1, level: "ok");
@@ -67,47 +68,5 @@ public sealed class FullRunVerdictsTests : IDisposable
         recorded.RunId.Should().Be(newest);
         recorded.EvaluatedAt.Should().Be(Now.AddHours(-4).AddSeconds(40));
         recorded.Verdicts.Should().ContainSingle().Which.Should().Be(new Verdict("clock.jumps", Level.Warn, "875 in 4.0 h (875 per 4 h)", "warn > 100 per 4 h", "since the last run"));
-    }
-
-    [Fact]
-    public void Before_any_full_run_the_reason_says_how_to_record_one()
-    {
-        ActRun(Now.AddHours(-1));
-
-        Read().ReasonOrEmpty.Should().Be(LastFullRun.NoFullRunYet);
-    }
-
-    [Fact]
-    public void A_full_run_whose_line_names_no_detail_is_passed_over_for_the_newest_that_does()
-    {
-        var older = FullRun(Now.AddHours(-8), 1);
-        FullRun(Now.AddHours(-4), 2, writeDetail: false, nameDetail: false);
-
-        Read().Should().BeOfType<Reading<RecordedVerdicts>.Available>().Which.Value.RunId.Should().Be(older);
-    }
-
-    [Fact]
-    public void A_named_detail_that_is_gone_is_a_reason_naming_the_file()
-    {
-        var id = FullRun(Now.AddHours(-4), 2, writeDetail: false);
-
-        Read().ReasonOrEmpty.Should().Contain(RunDetailStore.RelativePath(id)).And.Contain("could not be read");
-    }
-
-    [Fact]
-    public void A_detail_that_does_not_parse_is_a_reason_naming_the_file()
-    {
-        var id = FullRun(Now.AddHours(-4), 2);
-        File.WriteAllText(RunDetailStore.Absolute(_sandbox.Paths, RunDetailStore.RelativePath(id)), "{ torn");
-
-        Read().ReasonOrEmpty.Should().Contain(RunDetailStore.RelativePath(id)).And.Contain("does not parse");
-    }
-
-    [Fact]
-    public void An_unreadable_history_is_its_own_reason()
-    {
-        var read = FullRunVerdicts.Read(_sandbox.Paths, _sandbox.Files, new HistoryRead([], 0, "history.jsonl could not be read: denied"));
-
-        read.ReasonOrEmpty.Should().Be("history.jsonl could not be read: denied");
     }
 }

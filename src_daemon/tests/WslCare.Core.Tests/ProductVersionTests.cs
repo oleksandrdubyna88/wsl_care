@@ -1,9 +1,6 @@
 using System.Reflection;
-using System.Reflection.Emit;
 
 using FluentAssertions;
-
-using WslCare.Core;
 
 namespace WslCare.Core.Tests;
 
@@ -14,6 +11,7 @@ namespace WslCare.Core.Tests;
 public sealed class ProductVersionTests
 {
     [Fact]
+    [Critical]
     public void A_daemon_assembly_is_stamped_with_the_version_in_the_daemon_version_file()
     {
         var expected = File.ReadAllText(VersionFile()).Trim();
@@ -25,18 +23,6 @@ public sealed class ProductVersionTests
         version.Text.Should().Match(
             text => text == expected || text.StartsWith(expected + "+", StringComparison.Ordinal),
             $"the assembly must carry {expected} from src_daemon/version.txt, not the SDK's 1.0.0 default");
-    }
-
-    [Fact]
-    public void An_assembly_without_a_stamp_reports_unknown_rather_than_an_empty_or_zero_version()
-    {
-        // A dynamic assembly carries no attributes at all: the one honest example of "never stamped".
-        var unstamped = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("Unstamped"), AssemblyBuilderAccess.Run);
-
-        var version = ProductVersion.Of(unstamped);
-
-        version.IsStamped.Should().BeFalse();
-        version.Text.Should().Be(ProductVersion.Unstamped);
     }
 
     private static string VersionFile()

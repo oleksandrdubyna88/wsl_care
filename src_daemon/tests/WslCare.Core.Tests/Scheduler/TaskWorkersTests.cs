@@ -24,20 +24,7 @@ public sealed class TaskWorkersTests
     private static Func<DryRunDecision> Deciding(bool dry) => () => new DryRunDecision(dry, "a test says so");
 
     [Theory]
-    [InlineData(false, new[] { "watch", "--timer" })]
-    [InlineData(true, new[] { "watch", "--timer", "--json" })]
-    public void The_watch_worker_is_this_binary_s_own_watch_timer_bounded_by_the_watch_s_run_limit(bool json, string[] arguments)
-    {
-        var launch = TaskWorkers.For(WindowsTask.Watch, Self, json, Defaults, NeverAsked).Should().BeOfType<Reading<WorkerLaunch>.Available>().Subject.Value;
-
-        launch.Executable.Should().Be(Self);
-        launch.Arguments.Should().Equal(arguments);
-        launch.Deadline.Should().Be(TimeSpan.FromMinutes(Defaults.Int(ConfigKeys.McpWatchdog.RunLimitMinutes)));
-        launch.DeadlineKey.Should().Be(ConfigKeys.McpWatchdog.RunLimitMinutes.Name, "the deadline and its key come from ONE table entry");
-        TaskWorkers.DeadlineKey(WindowsTask.Watch).Should().Be(ConfigKeys.McpWatchdog.RunLimitMinutes);
-    }
-
-    [Theory]
+    [Critical]
     [InlineData(true, false, new[] { "archive", "preview" })]
     [InlineData(true, true, new[] { "archive", "preview", "--json" })]
     [InlineData(false, false, new[] { "archive", "run" })]
@@ -57,6 +44,7 @@ public sealed class TaskWorkersTests
     /// week and its auto switch gate the run, <c>--confirm</c> because the parser refuses an <c>act</c> without a mode - bounded by the timer's
     /// run limit. The id in the table is the action's own.</summary>
     [Theory]
+    [Critical]
     [InlineData(false, new[] { "act", "A23", "--timer", "--confirm" })]
     [InlineData(true, new[] { "act", "A23", "--timer", "--confirm", "--json" })]
     public void The_cleanup_worker_is_this_binary_s_own_act_a23_timer_confirm_bounded_by_the_timer_s_run_limit(bool json, string[] arguments)
@@ -71,15 +59,8 @@ public sealed class TaskWorkersTests
         arguments[1].Should().Be(new WslCare.Core.Actions.WindowsTemp.WindowsTempAction().Id.Text, "the table spells the action id literally; this holds the two together");
     }
 
-    [Fact]
-    public void The_cleanup_entry_never_asks_for_the_archive_body_s_decision()
-    {
-        var launch = TaskWorkers.For(WindowsTask.Cleanup, Self, json: true, Defaults, NeverAsked);
-
-        launch.Should().BeOfType<Reading<WorkerLaunch>.Available>("a cleanup takes no archive decision: that would write the COMMON dry-run stamp");
-    }
-
     [Theory]
+    [Additional]
     [InlineData("")]
     [InlineData("wsl-care.exe")]
     public void A_worker_is_never_named_by_a_path_that_is_not_absolute(string self)

@@ -16,7 +16,7 @@ import type { HandOffOutcome, HeldPreview, PreviewedAction, PreviewOutcome, Rest
 
 /**
  * The host-side cleanup controller (E6.S2) — the API E6.S3's buttons call, and the ONLY module that imports
- * `rootCall.ts` (`structure.test.ts`). Each root op is one HOST transaction, in this order, and stops at the first refusal
+ * `rootCall.ts` (`eslint.config.mjs`). Each root op is one HOST transaction, in this order, and stops at the first refusal
  * having started nothing further:
  *
  * 1. the target — `WslCareClient.rootTarget(target)`: the validated, listed, RUNNING distribution the caller's `DistroTarget` names (E18.W1a:

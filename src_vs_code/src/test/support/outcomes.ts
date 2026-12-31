@@ -2,7 +2,6 @@ import { parseAnswer, parseDaemonVersion } from '../../client/handshake';
 import type { Failure, VerbOutcome } from '../../client/outcome';
 import type { Verb } from '../../client/verbs';
 import type { DistroList } from '../../wsl/distroTarget';
-import type { Snapshot } from '../../state/outcomeStore';
 import type { Body } from './body';
 import { golden } from './paths';
 
@@ -39,34 +38,15 @@ export function goldenOutcomes(set = 'head'): { status: VerbOutcome; preview: Ve
   return { status: answered('status', headBody('status', set)), preview: answered('preview', headBody('preview', set)), doctor: answered('doctor', headBody('doctor', set)) };
 }
 
-/** The panel's snapshot of a refreshed panel over one golden set — typed, never `as Snapshot` (TypeScript doctrine §3). */
-export function goldenSnapshot(set = 'head'): Snapshot {
-  return { checking: false, ...goldenOutcomes(set) };
-}
-
-function parentOf(body: Body, path: string): { parent: Record<string, unknown>; key: string } {
+/** Sets `value` at a dotted path of `body` (every step before the last must exist). */
+export function setAt(body: Body, path: string, value: unknown): Body {
   const keys = path.split('.');
   const key = keys.pop() ?? '';
   let parent: Record<string, unknown> = body;
   for (const step of keys) {
     parent = parent[step] as Record<string, unknown>;
   }
-
-  return { parent, key };
-}
-
-/** Sets `value` at a dotted path of `body` (every step before the last must exist). */
-export function setAt(body: Body, path: string, value: unknown): Body {
-  const { parent, key } = parentOf(body, path);
   parent[key] = value;
-
-  return body;
-}
-
-/** Removes the field at a dotted path of `body` — an older daemon that predates it. */
-export function removeAt(body: Body, path: string): Body {
-  const { parent, key } = parentOf(body, path);
-  delete parent[key];
 
   return body;
 }

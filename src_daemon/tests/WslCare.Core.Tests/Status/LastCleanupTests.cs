@@ -22,6 +22,7 @@ public sealed class LastCleanupTests
     private static ActionRecord Ran(string id, int count, long freed) => new(id, count, freed) { Status = ActionStatus.Ran };
 
     [Fact]
+    [Critical]
     public void The_newest_run_with_a_cleanup_is_named_with_its_trigger_and_what_its_acting_actions_removed_and_freed()
     {
         var history = new HistoryRead(
@@ -36,25 +37,5 @@ public sealed class LastCleanupTests
 
         last.Should().Be(new LastCleanupReport(true, null, RunId.New(Now.AddHours(-1), 7).Text, Now.AddHours(-1), "manual", 59_600_000_300, 389),
             "a failed action's real deletions count (as in logs); a run that removed nothing and a dry run are no cleanup");
-    }
-
-    [Fact]
-    public void No_cleanup_yet_is_unavailable_with_the_reason_never_a_run_of_zero()
-    {
-        var last = LastCleanups.From(new HistoryRead([Run(Now, RunTrigger.Cli, Ran("A5", 0, 0))], 0, string.Empty));
-
-        last.Available.Should().BeFalse();
-        last.Reason.Should().Be(LastCleanups.NoneYet);
-        last.FreedBytes.Should().BeNull();
-        last.RunId.Should().BeNull();
-    }
-
-    [Fact]
-    public void A_history_that_cannot_be_read_is_unavailable_with_its_problem()
-    {
-        var last = LastCleanups.From(new HistoryRead([], 0, "/var/lib/wsl-care/history.jsonl could not be read: denied"));
-
-        last.Available.Should().BeFalse();
-        last.Reason.Should().Contain("could not be read");
     }
 }

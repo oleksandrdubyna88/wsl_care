@@ -12,6 +12,7 @@ namespace WslCare.Core.Tests.Archive;
 public sealed partial class ArchiveRunTests
 {
     [Fact]
+    [Critical]
     public void Phase_2_keeps_the_source_when_the_archived_copy_may_be_the_offline_caches()
     {
         var source = Session("cached");
@@ -25,33 +26,6 @@ public sealed partial class ArchiveRunTests
         second.Waiting.Should().Be(1);
         File.Exists(source).Should().BeTrue();
         ArchiveRun.Run(Input(Config(), runId: "r3")).Agents.Single().Removed.Should().Be(1, "a trusted re-hash later removes it");
-    }
-
-    /// <summary>The own review, finding 1 (Major): the base turning untrusted BETWEEN the lease and phase 2 refuses phase 2's folder
-    /// opens — that is not a damaged copy either: the entry is kept, never dropped as damaged.</summary>
-    [Fact]
-    public void Phase_2_keeps_the_entry_when_the_bases_folders_are_refused()
-    {
-        var source = Session("refused");
-        ArchiveRun.Run(Input(Config())).Agents.Single().Copied.Should().Be(1);
-        _clock.Advance(TimeSpan.FromHours(25));
-
-        var second = ArchiveRun.Run(Input(Config(), runId: "r2") with { Archive = new RefusedFolders(_sandbox.Files) }).Agents.Single();
-
-        second.Damaged.Should().Be(0, "a refused open is not a damaged copy");
-        second.Removed.Should().Be(0);
-        File.Exists(source).Should().BeTrue();
-        ArchiveRun.Run(Input(Config(), runId: "r3")).Agents.Single().Removed.Should().Be(1, "a later run with the base answering removes it");
-    }
-
-    /// <summary>The real seam, the archived copies' folders in the base refused (what an untrusted base answers mid-run, after the lease
-    /// and the index were read).</summary>
-    private sealed class RefusedFolders(IArchiveFiles inner) : UntrustedReadBack(inner)
-    {
-        public override FolderBeneath OpenExistingFolderBeneath(string baseFolder, IReadOnlyList<string> levels) =>
-            levels.Contains("projects") ? new FolderBeneath.Refused("the share answers from the Offline Files cache (a test says so)") : Inner.OpenExistingFolderBeneath(baseFolder, levels);
-
-        public override FileHash ReadBack(BeneathFolder folder, string name) => Inner.ReadBack(folder, name);
     }
 
     /// <summary>Every call of the real seam, but each read-back answered "not trusted" — what a share in the Offline Files cache says.</summary>

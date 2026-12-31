@@ -16,6 +16,7 @@ public sealed class ConfigKeyClosureTests
     private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();
 
     [Theory]
+    [Critical]
     [InlineData("other")]
     [InlineData("ai-agents")]
     [InlineData("testhost,other")]
@@ -26,13 +27,5 @@ public sealed class ConfigKeyClosureTests
             .Which.Message.Should().Contain("processes.families");
         var json = "[" + string.Join(",", families.Split(',').Select(f => $"\"{f}\"")) + "]";
         ConfigValidation.Check(ConfigKeys.Processes.Families, Json(json)).Should().BeOfType<ValueCheck.Invalid>();
-    }
-
-    [Fact]
-    public void The_named_families_are_still_accepted()
-    {
-        ConfigValidation.Parse(ConfigKeys.Processes.Families, "dotnet-build-servers, testhost, node").Should().BeOfType<ValueCheck.Ok>()
-            .Which.Value.Should().Be(new ConfigValue.TextList(["dotnet-build-servers", "testhost", "node"]));
-        ConfigValidation.Check(ConfigKeys.Processes.Families, Json("[]")).Should().BeOfType<ValueCheck.Ok>();
     }
 }

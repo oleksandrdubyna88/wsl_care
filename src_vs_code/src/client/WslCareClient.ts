@@ -16,7 +16,7 @@ import { PREVIEW_CONTAINER_ASSUMPTION, RUN_READ_CALLS, runReadTail, VERBS, type 
 
 /**
  * The extension's one client of the `wsl-care` daemon — and the ONLY module that builds `wsl.exe` argv
- * (`structure.test.ts`). Every call it makes is one of:
+ * (`eslint.config.mjs`). Every call it makes is one of:
  *
  * - `wsl.exe --list --quiet` — is the configured distribution one WSL reports?
  * - `wsl.exe -l -v` — which is the default (the `*` row), when none is configured? And, for a PICKED distribution (E18.W1a), is it

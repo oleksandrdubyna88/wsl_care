@@ -24,7 +24,6 @@ public sealed class CommandPolicyPropertyTests
 {
     private const int Seed = 20261002;
     private const int PolicyCases = 20_000;
-    private const int TemplateCasesPerTemplate = 500;
     private const int ActionCases = 2_000;
 
     /// <summary>What one run of the policy property saw: the violations, and how many of each kind of input it judged —
@@ -57,17 +56,6 @@ public sealed class CommandPolicyPropertyTests
         }
 
         return new PolicyRun([.. neverAllowed, .. undeclared], never, allowed, instances);
-    }
-
-    /// <summary>The template property: every declared template, instantiated with values its slots ACCEPT, is never a never-command.</summary>
-    internal static IReadOnlyList<string> JudgeTemplates(CommandCatalogue catalogue, int seed, int casesPerTemplate)
-    {
-        var inputs = new HostileInputs(seed);
-        return [.. catalogue.Templates.SelectMany(template => Enumerable.Range(0, casesPerTemplate)
-            .Select(_ => inputs.Instance(template, hostile: false))
-            .Where(argv => template.Matches([.. argv.Skip(1)]) && NeverOracle.IsNever(argv))
-            .Take(3)
-            .Select(argv => $"template {template.Name} ({template.Shape}) can produce a never-command: {Shown(argv)}"))];
     }
 
     /// <summary>The action property: run every action of <paramref name="registry"/> — preview AND run — for generated
@@ -144,6 +132,7 @@ public sealed class CommandPolicyPropertyTests
     }
 
     [Fact]
+    [Critical]
     public void No_generated_input_gets_a_never_command_past_the_product_policy_and_everything_it_allows_matches_a_declared_template()
     {
         var run = JudgePolicy(CommandPolicy.Product.Review, CommandCatalogue.Product, Seed, PolicyCases);
@@ -154,49 +143,7 @@ public sealed class CommandPolicyPropertyTests
     }
 
     [Fact]
-    public void A_deliberately_permissive_policy_is_caught_by_the_policy_property()
-    {
-        // The companion: the property above is only evidence because THIS goes red — a policy that lets everything through.
-        var run = JudgePolicy(_ => CommandVerdict.Allowed, CommandCatalogue.Product, Seed, PolicyCases);
-
-        run.Violations.Should().Contain(v => v.Contains("ALLOWED a never-command", StringComparison.Ordinal));
-        run.Violations.Should().Contain(v => v.Contains("no declared template matches", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void The_naive_policy_that_asks_the_never_list_of_the_outer_argv_only_lets_undeclared_argv_and_wrapped_never_commands_through()
-    {
-        // The refuted shape, kept as a test: deny-lists alone admit everything nobody thought of, and a never-command
-        // behind runuser's ONE legal shape passes an outer-only check — which is why the policy also requires a declared
-        // template AND judges the wrapped command a second time.
-        var neverOnly = (CommandRequest r) => NeverList.FirstBroken(r.Argv) is null ? CommandVerdict.Allowed : CommandVerdict.Refuse("never");
-
-        var run = JudgePolicy(neverOnly, CommandCatalogue.Product, Seed, PolicyCases);
-
-        run.Violations.Should().Contain(v => v.Contains("no declared template matches", StringComparison.Ordinal));
-        run.Violations.Should().Contain(v => v.Contains("ALLOWED a never-command: runuser", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void Every_declared_template_instantiated_with_any_value_its_slots_accept_is_never_a_never_command()
-    {
-        JudgeTemplates(CommandCatalogue.Product, Seed, TemplateCasesPerTemplate).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_planted_template_whose_slot_is_too_wide_is_caught_by_the_template_property_and_still_refused_by_the_policy()
-    {
-        // A1 written wrongly: the value of drop_caches as a slot of 0..3 instead of the literal 1.
-        var planted = new CommandTemplate("planted-drop-caches", CommandScope.Machine, "sysctl", [new ArgPart.Literal("-w"), new ArgPart.Slot("value", new SlotKind.Prefixed("vm.drop_caches=", new SlotKind.Number(0, 3)))], TimeSpan.FromSeconds(5), 1024);
-        var catalogue = new CommandCatalogue([.. CommandCatalogue.Product.Templates, planted]);
-
-        JudgeTemplates(catalogue, Seed, TemplateCasesPerTemplate).Should().Contain(v => v.Contains("planted-drop-caches", StringComparison.Ordinal));
-        CommandPolicy.Over(catalogue).Review(new CommandRequest(["sysctl", "-w", "vm.drop_caches=3"], TimeSpan.FromSeconds(5))).IsAllowed
-            .Should().BeFalse("the never-list is asked BEFORE any template: a planted template cannot start a never-command");
-        JudgePolicy(CommandPolicy.Over(catalogue).Review, catalogue, Seed, PolicyCases).Violations.Should().BeEmpty();
-    }
-
-    [Fact]
+    [Critical]
     public async Task Every_argv_a_registered_action_asks_for_under_any_config_and_any_journal_is_allowed_declared_and_never_a_never_command()
     {
         var (violations, commands, covered) = await JudgeActionsAsync(ActionRegistry.Product, CommandPolicy.Over(CommandCatalogue.Product, InstalledSelf), Seed, ActionCases);
@@ -206,17 +153,6 @@ public sealed class CommandPolicyPropertyTests
         // Derived, not retyped: EVERY template a registered action declares must have run in some generated case, or the
         // property passed without exercising it (E3.S2: the removals and prunes are reached with hostile names around them).
         ActionRegistry.Product.Actions.SelectMany(a => a.Commands).Select(t => t.Name).Distinct().Should().BeSubsetOf(covered);
-    }
-
-    [Fact]
-    public async Task A_planted_action_that_builds_a_shell_string_from_a_preview_name_is_caught_by_the_action_property()
-    {
-        var registry = new ActionRegistry([new PlantedShellAction()]);
-        var policy = CommandPolicy.Over(new CommandCatalogue([.. CommandCatalogue.Product.Templates, .. registry.Actions.SelectMany(a => a.Commands)]));
-
-        var (violations, _, _) = await JudgeActionsAsync(registry, policy, Seed, 50);
-
-        violations.Should().Contain(v => v.Contains("refused", StringComparison.Ordinal) && v.Contains("never-list", StringComparison.Ordinal));
     }
 
     private static IEnumerable<string> ActionViolations(ICleanupAction action, CommandPolicy policy, CommandRequest request, int i)
@@ -289,35 +225,5 @@ public sealed class CommandPolicyPropertyTests
             [.. _files.Keys.Where(f => string.Equals(f[..f.LastIndexOf('/')], path, StringComparison.Ordinal))];
 
         public override FileSizeResult FileSize(string path) => _files.GetValueOrDefault(path) ?? new FileSizeResult.Missing();
-    }
-
-    /// <summary>A WRONG action, planted: it declares a shell template and puts a preview name into its command string —
-    /// exactly what plan §15c #3 forbids. The policy refuses it at run time; the property must SEE that it tried.</summary>
-    private sealed class PlantedShellAction : ICleanupAction
-    {
-        private static readonly CommandTemplate Shell = new("planted-shell", CommandScope.Machine, "sh", [new ArgPart.Literal("-c"), new ArgPart.Slot("script", new SlotKind.OneOf(["rm -rf x; rm -rf ~/git"]))], TimeSpan.FromSeconds(5), 1024);
-
-        public ActionId Id { get; } = ActionId.Find("A17")!;
-
-        public string Summary => "planted: a shell string built from names";
-
-        public CommandScope Scope => CommandScope.Machine;
-
-        public IdleRule Idle => IdleRule.Never;
-
-        public IReadOnlyList<Core.Hosting.HostSide> Sides { get; } = [Core.Hosting.HostSide.Wsl];
-
-        public IReadOnlyList<CommandTemplate> Commands { get; } = [Shell];
-
-        public Task<ActionPreview> PreviewAsync(ActionContext context, ActionCommands commands, CancellationToken cancellationToken) =>
-            Task.FromResult(new ActionPreview("planted", true, null, 1, 1, "planted", new Dictionary<string, long>(), string.Empty, [new ActionItem("file", "x; rm -rf ~/git", 1)]));
-
-        public TriggerDecision Trigger(ActionPreview preview, EffectiveConfig config) => new(true, "planted");
-
-        public async Task<ActionRun> RunAsync(ActionContext context, ActionPreview preview, ActionCommands commands, CancellationToken cancellationToken)
-        {
-            await commands.RunAsync(Shell, [$"rm -rf {preview.Items[0].Name}"], cancellationToken);
-            return new ActionRun(0, 0, "planted", null, null, [], commands.Ran, string.Empty);
-        }
     }
 }

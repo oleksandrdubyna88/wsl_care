@@ -8,7 +8,7 @@ import { at, parseXml } from './xmlTree';
 /**
  * What the packaged `.vsix` may hold, checked on the ARTEFACT (plan §15g M8; the family's *Verify the ARTEFACT* rule):
  * `scripts/check-vsix.mjs` unzips the file vsce built and hands its entries here. Each check names the entry and why;
- * an empty list is a pass. The checks, each with its planted-instance test in `vsixCheck.test.ts`:
+ * an empty list is a pass. The checks:
  *
  * 1. **The entry list is exactly the allowlist** — `vsix-files.txt` (what `vsce ls --no-dependencies` printed, checked
  *    in) under `extension/`, with vsce's three renames, plus the two files vsce writes itself. Nothing missing, nothing

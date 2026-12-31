@@ -23,6 +23,7 @@ public sealed class ReleaseExtensionInstallPinFlows
     /// unit is defective, so a new install gets 0.1.2 while 0.1.0 still renders and acts. The guard admits it only when every
     /// release it names is published (non-draft) and the stamp is at or above the pin, and emits it as `install_daemon`.</summary>
     [Fact]
+    [Additional]
     public async Task The_guard_admits_an_install_pin_above_both_minima_only_when_it_is_published_and_the_stamp_reaches_it()
     {
         Linux();

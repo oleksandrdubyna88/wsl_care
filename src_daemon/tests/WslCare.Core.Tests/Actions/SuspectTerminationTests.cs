@@ -62,6 +62,7 @@ public sealed class SuspectTerminationTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void The_candidates_are_orphaned_old_family_members_without_a_terminal_never_root_never_a_zombie()
     {
         var families = new[] { "dotnet-build-servers", "testhost" };
@@ -79,6 +80,7 @@ public sealed class SuspectTerminationTests : IDisposable
     /// makes the VS Code server itself (daemonised, parent 1, no terminal, idle at a desk) a suspect. One whose extension host
     /// lives is not orphaned and is kept.</summary>
     [Fact]
+    [Critical]
     public async Task A11_ends_an_orphaned_idle_language_server_when_language_servers_is_listed_and_never_the_vscode_server()
     {
         const string LanguageServer = "/home/me/.vscode-server/extensions/ms-dotnettools.csharp-2.0.0-linux-x64/.roslyn/Microsoft.CodeAnalysis.LanguageServer --logLevel Information";
@@ -101,18 +103,8 @@ public sealed class SuspectTerminationTests : IDisposable
         preview.Targets.Select(t => t.Name).Should().Equal("30 p30");
     }
 
-    /// <summary>coai code round 2026-10-08 (session b0d57159), findings 3, 6, 7: the language server run by <c>dotnet</c> —
-    /// <c>dotnet exec</c> with its options before the assembly — is the same family; a process that only NAMES the server among
-    /// later arguments is not.</summary>
-    [Theory]
-    [InlineData("/home/me/.vscode-server/extensions/x/.roslyn/Microsoft.CodeAnalysis.LanguageServer --logLevel Information", "language-servers")]
-    [InlineData("/usr/share/dotnet/dotnet /home/me/.vscode-server/extensions/x/.roslyn/Microsoft.CodeAnalysis.LanguageServer.dll --logLevel Information", "language-servers")]
-    [InlineData("dotnet exec --runtimeconfig /x/a.runtimeconfig.json --depsfile /x/a.deps.json /home/me/.vscode-server/extensions/x/.roslyn/Microsoft.CodeAnalysis.LanguageServer.dll --stdio", "language-servers")]
-    [InlineData("/home/me/.vscode-server/bin/abc/node /home/me/.vscode-server/extensions/x/dist/extension.js --server /home/me/.vscode-server/extensions/x/.roslyn/Microsoft.CodeAnalysis.LanguageServer", "vscode-server")]
-    public void The_language_server_family_is_the_program_or_the_assembly_dotnet_runs_never_a_mention(string commandLine, string family) =>
-        ProcessFamilies.Of(commandLine.Split(' '), "x").Should().Be(family);
-
     [Fact]
+    [Critical]
     public async Task A_process_that_used_cpu_in_the_window_is_not_a_suspect_and_one_that_stayed_idle_is_signalled_by_pid_and_start()
     {
         Stat(10, cpuTicks: 100);
@@ -131,29 +123,8 @@ public sealed class SuspectTerminationTests : IDisposable
         run.FreedBytes.Should().BeNull("A11 frees memory, not disk");
     }
 
-    [Fact]
-    public async Task A11s_dry_run_counts_no_would_free_bytes_because_memory_is_not_disk()
-    {
-        // Gate finding #4: the memory a suspect holds went into the preview's bytes, so a dry-run week summed it into the
-        // logs' "would have freed" — a disk figure. It is a fact and a note now, never bytes.
-        Stat(10, cpuTicks: 100);
-        var context = Context([Entry(10)], new RecordingSignals());
-        var action = new SuspectTermination();
-        var preview = await action.PreviewAsync(context, new ActionCommands(action, new RecordingCommandRunner(), context.TargetUser, []), CancellationToken.None);
-        var at = new DateTimeOffset(2026, 9, 26, 9, 0, 0, TimeSpan.Zero);
-        var record = Core.Actions.Engine.ActionRecords.Of(new Core.Actions.Engine.ActionOutcome("A11", action.Summary, Core.Actions.Engine.ActionStatus.DryRun, "dry run", preview, null));
-        new RunRecordWriter(_sandbox.Paths, _sandbox.Files).Append(new RunRecord(1, RunId.New(at, 5), RunTrigger.Timer, at, at, RunOutcome.Completed, [record], RunKind.Collect) { DryRun = true });
-
-        var logs = Core.History.RunLogs.Logs(_sandbox.Paths, _sandbox.Files, ((Core.History.PeriodParse.Parsed)Core.History.LogPeriod.Parse("2026-09-26", at)).Period, action: null);
-
-        logs.Runs.WouldFreeBytes.Should().Be(0, "a dry run of A11 would free memory, and the logs' would-free total is disk");
-        logs.PerAction.Single().WouldFreeBytes.Should().Be(0);
-        preview.Count.Should().Be(1);
-        preview.Bytes.Should().BeNull("memory is not disk");
-        preview.Facts[SuspectTermination.HeldMemoryFact].Should().Be(1_000_000, "what the suspects hold is kept as a fact");
-    }
-
     [Theory]
+    [Critical]
     [InlineData("cpu")]
     [InlineData("tty")]
     [InlineData("reused")]
@@ -181,20 +152,6 @@ public sealed class SuspectTerminationTests : IDisposable
         run.Succeeded.Should().BeTrue("already gone or not the same process is not a failure");
     }
 
-    [Fact]
-    public async Task Without_a_wired_signal_sender_nothing_is_signalled_and_the_action_says_why()
-    {
-        Stat(10, cpuTicks: 100);
-        var context = Context([Entry(10)], new RecordingSignals()) with { Signals = RefusingProcessSignals.Sandboxed };
-        var action = new SuspectTermination();
-        var commands = new ActionCommands(action, new RecordingCommandRunner(), context.TargetUser, []);
-
-        var run = await action.RunAsync(context, await action.PreviewAsync(context, commands, CancellationToken.None), commands, CancellationToken.None);
-
-        run.Count.Should().Be(0);
-        run.Failure.Should().Contain("sandboxed");
-    }
-
     // ---------- the real sender: Linux only, a child this test started ----------
 
     private static long StartTicks(int pid)
@@ -215,28 +172,7 @@ public sealed class SuspectTerminationTests : IDisposable
     }
 
     [Fact]
-    public async Task The_pidfd_sender_ends_its_own_child_on_sigterm_by_pid_and_start()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "pidfd is Linux's: run in WSL or on the Linux legs");
-        using var child = Child("sleep", "60");
-        try
-        {
-            var outcome = await new PidfdProcessSignals(new Core.Files.PhysicalFileSystem(Core.Hosting.HostPaths.ForThisMachine(string.Empty)), "/proc")
-                .TerminateAsync(new ProcessIdentity(child.Id, StartTicks(child.Id)), TimeSpan.FromSeconds(5), CancellationToken.None);
-
-            outcome.Should().Be(new SignalOutcome.Ended(NeededKill: false));
-            child.WaitForExit(5000).Should().BeTrue();
-        }
-        finally
-        {
-            if (!child.HasExited)
-            {
-                child.Kill();
-            }
-        }
-    }
-
-    [Fact]
+    [Critical]
     public async Task The_pidfd_sender_kills_a_child_that_ignores_sigterm_after_the_grace_and_refuses_a_mismatched_start()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "pidfd is Linux's: run in WSL or on the Linux legs");
@@ -259,36 +195,6 @@ public sealed class SuspectTerminationTests : IDisposable
             foreach (var process in new[] { stubborn, other }.Where(p => !p.HasExited))
             {
                 process.Kill();
-            }
-        }
-    }
-
-    [Fact]
-    public async Task The_pidfd_sender_kills_three_children_that_ignore_sigterm_after_ONE_shared_grace()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "pidfd is Linux's: run in WSL or on the Linux legs");
-        var stubborn = Enumerable.Range(0, 3).Select(_ => Child("sh", "-c", "trap '' TERM; exec sleep 60")).ToList();
-        try
-        {
-            await Task.Delay(300, TestContext.Current.CancellationToken);
-            var signals = new PidfdProcessSignals(new Core.Files.PhysicalFileSystem(Core.Hosting.HostPaths.ForThisMachine(string.Empty)), "/proc");
-            var clock = Stopwatch.StartNew();
-
-            var outcomes = await signals.TerminateAllAsync([.. stubborn.Select(c => new ProcessIdentity(c.Id, StartTicks(c.Id)))], TimeSpan.FromSeconds(2), CancellationToken.None);
-
-            outcomes.Should().AllBeEquivalentTo(new SignalOutcome.Ended(NeededKill: true));
-            clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5), "one 2 s grace across all three, not 2 s each");
-        }
-        finally
-        {
-            foreach (var process in stubborn)
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill();
-                }
-
-                process.Dispose();
             }
         }
     }

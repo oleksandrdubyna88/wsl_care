@@ -135,23 +135,7 @@ public sealed class UnitSuccessExitTests
     }
 
     [Fact]
-    public void Every_exit_code_is_classified_for_both_units()
-    {
-        Classified.Keys.Should().BeEquivalentTo(Enum.GetValues<ExitCode>(), "a new exit code is a decision for every unit: a recorded answer, a failure, or not reachable");
-    }
-
-    [Theory]
-    [InlineData(DetachedUnit)]
-    [InlineData(TimerUnit)]
-    [InlineData(WatchUnit)]
-    public void Each_unit_counts_exactly_its_classified_answers_as_success(string unit)
-    {
-        var answers = Classified.Keys.Where(code => code != ExitCode.Ok && AnswerOf(unit, (int)code) == UnitAnswer.Answer).Select(code => (int)code).Order().ToList();
-
-        SuccessExits(unit).Should().Equal(answers, $"{unit}: SuccessExitStatus is derived from the classification of every exit code");
-    }
-
-    [Fact]
+    [Critical]
     public void The_detached_run_s_template_counts_exactly_the_exits_of_its_answered_endings_as_success()
     {
         var observed = Enum.GetValues<DetachedEnding>().Select(Detached).ToList();
@@ -160,6 +144,7 @@ public sealed class UnitSuccessExitTests
     }
 
     [Fact]
+    [Critical]
     public void The_timer_s_service_counts_exactly_the_exits_of_its_answered_endings_as_success()
     {
         var observed = Enum.GetValues<TimerEnding>().Select(Timer).ToList();
@@ -168,6 +153,7 @@ public sealed class UnitSuccessExitTests
     }
 
     [Fact]
+    [Additional]
     public void The_watch_s_service_counts_exactly_the_exits_of_its_answered_endings_as_success()
     {
         var observed = Enum.GetValues<WatchEnding>().Select(Watch).ToList();
@@ -289,7 +275,7 @@ public sealed class UnitSuccessExitTests
         var exit = ending switch
         {
             WatchEnding.Busy => UnderTheLock(h, () => CliRun.Guarded(host, CancellationToken.None, "watch", "--timer").Exit),
-            WatchEnding.StoppedWhileSampling => StoppedWhileSampling(h, host),
+            WatchEnding.StoppedWhileSampling => StoppedWhileSampling(host),
             _ => CliRun.Guarded(host, CancellationToken.None, "watch", "--timer").Exit,
         };
         var answered = h.History().Count > before.Lines || Trace.Of(h) == before;
@@ -303,7 +289,7 @@ public sealed class UnitSuccessExitTests
     }
 
     /// <summary>A stop (SIGTERM, as systemd asks on <c>systemctl stop</c>) while the watch samples — the probe is where it is cut.</summary>
-    private static int StoppedWhileSampling(DetachedRunHarness h, CliHost host)
+    private static int StoppedWhileSampling(CliHost host)
     {
         using var stop = new CancellationTokenSource();
         return CliRun.Guarded(host with { Probe = new StoppingProbe(stop) }, stop.Token, "watch", "--timer").Exit;

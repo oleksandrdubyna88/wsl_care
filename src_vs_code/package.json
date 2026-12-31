@@ -539,6 +539,8 @@
     "lint": "eslint .",
     "bundle": "node scripts/clean.mjs dist && node scripts/bundle.mjs",
     "test": "npm run compile && npm run bundle && node scripts/run-tests.mjs",
+    "test:critical": "npm run compile && npm run bundle && node scripts/run-tests.mjs critical",
+    "test:additional": "npm run compile && npm run bundle && node scripts/run-tests.mjs additional",
     "vscode:prepublish": "npm run bundle",
     "test:host": "npm run compile && npm run bundle && node scripts/run-host.mjs",
     "package": "vsce package --no-dependencies --target win32-x64",

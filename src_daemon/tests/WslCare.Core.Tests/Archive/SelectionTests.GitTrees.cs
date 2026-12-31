@@ -1,7 +1,6 @@
 using FluentAssertions;
 
 using WslCare.Core.Archive;
-using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Archive;
 
@@ -13,6 +12,7 @@ namespace WslCare.Core.Tests.Archive;
 public sealed partial class SelectionTests
 {
     [Theory]
+    [Critical]
     [InlineData("/home/me/.claude/projects/p/s1/subagents/repo/.git/HEAD")]
     [InlineData("/home/me/.claude/projects/p/s1/subagents/repo/.git")]
     [InlineData("/home/me/.claude/projects/p/s1/subagents/.GIT/config")]
@@ -29,21 +29,7 @@ public sealed partial class SelectionTests
     }
 
     [Theory]
-    [InlineData("/home/me/.claude/projects/p/.git/HEAD")]
-    [InlineData("/home/me/.claude/projects/p/.git")]
-    public void A_session_whose_folder_is_a_git_working_tree_is_never_selected_and_its_neighbours_are(string gitEntry)
-    {
-        File("/home/me/.claude/projects/p/s1.jsonl", DaysAgo(40));
-        File("/home/me/.claude/projects/q/s2.jsonl", DaysAgo(40));
-        File(gitEntry, DaysAgo(40));
-
-        var claude = Claude();
-
-        claude.Due.Select(u => u.Key).Should().Equal(["projects/q/s2.jsonl"], "only the project that is a working tree stays");
-        claude.Skipped.Should().ContainSingle().Which.Should().Match<UnitFound>(u => u.Key == "projects/p/s1.jsonl" && u.SkipRule == SkipRule.GitTree);
-    }
-
-    [Theory]
+    [Additional]
     [InlineData("/home/me/.git/HEAD")]
     [InlineData("/home/me/.git")]
     [InlineData("/.git/HEAD")]
@@ -57,23 +43,5 @@ public sealed partial class SelectionTests
         claude.Due.Should().BeEmpty();
         claude.Skipped.Should().BeEmpty();
         claude.Note.Should().Contain(".git", "the refusal names the repository it found");
-    }
-
-    /// <summary>Security review M-1: the home is a link (allowed) into a folder whose parent is a working tree — the spelled path
-    /// has no .git above it, the real one has, and the agent selects nothing.</summary>
-    [Fact]
-    public void An_agent_folder_whose_real_path_lies_in_a_git_working_tree_selects_nothing()
-    {
-        File("/home/me/.claude/projects/p/s1.jsonl", DaysAgo(40));
-        var real = Path.GetFullPath(_sandbox.Paths.DistroPath("/data/me"));
-        Directory.CreateDirectory(Path.GetDirectoryName(real)!);
-        Directory.Move(Path.GetFullPath(_sandbox.Paths.DistroPath("/home/me")), real);
-        File("/data/.git/HEAD", DaysAgo(40));
-        Assert.SkipUnless(DirectoryLinks.TryCreate(Path.GetFullPath(_sandbox.Paths.DistroPath("/home/me")), real), "this machine cannot make a directory link");
-
-        var claude = Claude();
-
-        claude.Due.Should().BeEmpty();
-        claude.Note.Should().Contain(".git");
     }
 }

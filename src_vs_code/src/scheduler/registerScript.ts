@@ -5,7 +5,7 @@ import { NOT_FOUND_HRESULT } from './queryScript';
  * The ONE place the extension spells how a scheduled task is registered and deleted (WR-E3 of PLAN_windows_runner.md §3.8; extracted,
  * text-preserving, from `windowsTime/guardScripts.ts` — reuse-first step 2.2, because the Windows tasks needed the same two scripts):
  * `Register-ScheduledTask`, `CreateFolder(`, `DeleteTask(` and `DeleteFolder(` are spelt here and nowhere else in the shipped sources
- * (`registrationPath.test.ts`). The guard runs these scripts ELEVATED, the Windows tasks UNELEVATED; this module cannot tell, and builds
+ * (`eslint.config.mjs`). The guard runs these scripts ELEVATED, the Windows tasks UNELEVATED; this module cannot tell, and builds
  * no process request.
  *
  * Into a script go only: the folder and the task names (each of the shape `^[a-z-]+$`, else a `RangeError` — the callers pass

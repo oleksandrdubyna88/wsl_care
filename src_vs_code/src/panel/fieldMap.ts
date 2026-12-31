@@ -4,8 +4,7 @@
  * fill — the epic it arrives in.
  *
  * <p>One table, two readers: `viewModel.ts` renders the panel FROM it (the path in a row is the path the renderer
- * reads), and ARCHITECTURE.md § *The panel's field map* carries the same table generated from it
- * (`fieldMap.test.ts` holds the document equal to `fieldMapMarkdown()`; `npm run fieldmap:doc` rewrites it). A row
+ * reads), and ARCHITECTURE.md § *The panel's field map* describes it. A row
  * cannot be added, moved or re-pointed in one place only.</p>
  *
  * <p>Refresh triggers (§15g M1): `poll` rows come from `status`, which the FOCUSED window asks every

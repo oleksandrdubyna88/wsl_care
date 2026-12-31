@@ -15,10 +15,6 @@ export interface FakeWorld {
   readonly folder: string;
   /** Every call the fake received, in order: its argv joined with spaces. */
   calls(): string[];
-  /** Every call's requested file — what the client asked the runner to start. */
-  files(): (string | null)[];
-  /** The stdin of every call that had one (E6.S2: A4's shown list on `--only -`), as text, in order. */
-  stdins(): string[];
   /** Changes the scenario between calls — what a test does to stage the next answer. */
   rewrite(patch: Partial<FakeScenario>): void;
   dispose(): void;
@@ -30,13 +26,10 @@ export type ScenarioInput = Omit<FakeScenario, 'answers' | 'log'> & { readonly a
 export const UBUNTU_RUNNING: ScenarioInput = {
   distros: [{ name: 'Ubuntu', running: true }, { name: 'docker-desktop', running: true }],
   defaultDistro: 'Ubuntu',
-  binary: 'present',
 };
 
 interface LoggedCall {
   readonly argv: readonly string[];
-  readonly file: string | null;
-  readonly stdin?: string;
 }
 
 export function fakeWorld(input: ScenarioInput): FakeWorld {
@@ -52,8 +45,6 @@ export function fakeWorld(input: ScenarioInput): FakeWorld {
     runner: nodeScriptRunner(FAKE_SCRIPT, { WSL_CARE_FAKE_SCENARIO: file }),
     folder,
     calls: () => logged().map((c) => c.argv.join(' ')),
-    files: () => logged().map((c) => c.file),
-    stdins: () => logged().flatMap((c) => (c.stdin === undefined ? [] : [c.stdin])),
     rewrite: (patch) => fs.writeFileSync(file, JSON.stringify({ ...(JSON.parse(fs.readFileSync(file, 'utf8')) as FakeScenario), ...patch })),
     dispose: () => fs.rmSync(folder, { recursive: true, force: true }),
   };

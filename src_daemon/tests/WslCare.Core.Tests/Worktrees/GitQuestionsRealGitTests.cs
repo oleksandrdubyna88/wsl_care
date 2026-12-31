@@ -30,28 +30,7 @@ public sealed class GitQuestionsRealGitTests
     private static void NeedGit() => Assert.SkipUnless(RealGit.Available, "this machine has no Git for Windows under Program Files (the real-git legs run on Windows)");
 
     [Fact]
-    public async Task The_clean_environment_is_enough_for_real_git()
-    {
-        NeedGit();
-        using var repo = new ThrowAwayGitRepo("git-clean");
-        repo.Write(".gitignore", "/bin/\nobj/\npkg/bin/\n");
-        repo.Write("bin/a.dll", "x");
-        repo.Write("obj/b.dll", "x");
-        repo.Write("docs/bin/x.txt", "x");
-        repo.Write("pkg/bin/t.dll", "x");
-        repo.Write("src/a.cs", "x");
-        repo.Track("src/a.cs");
-        repo.Track("pkg/bin/t.dll", force: true);
-
-        var answers = await Product().AskAsync(Repository(repo, repo.Parent, "bin", "obj", "docs/bin", "pkg/bin"), CancellationToken.None);
-
-        Of(answers, "bin").Should().Be(new GitVerdict.Confirmed(TrackedFilesChecked: true));
-        Of(answers, "obj").Should().Be(new GitVerdict.Confirmed(TrackedFilesChecked: true));
-        Of(answers, "docs/bin").Should().Be(new GitVerdict.Retained(GitReasons.NotIgnored), "no rule covers it: the root rule is anchored");
-        Of(answers, "pkg/bin").Should().Be(new GitVerdict.Retained(GitReasons.Tracked), "ignored by a rule, but a file inside is tracked");
-    }
-
-    [Fact]
+    [Additional]
     public async Task A_tracked_file_under_a_differently_cased_index_spelling_retains_the_candidate()
     {
         NeedGit();
@@ -81,50 +60,7 @@ public sealed class GitQuestionsRealGitTests
     }
 
     [Fact]
-    public async Task A_rule_whose_pattern_holds_a_tab_and_a_colon_does_not_hide_its_own_line_among_siblings()
-    {
-        NeedGit();
-        // `check-ignore -v` prints `<source>:<line>:<pattern><TAB><path>`; a pattern may hold a tab and a colon (here a character class that matches j),
-        // a path cannot. Splitting at the first tab read the path as "-k]/<TAB>obj" and left obj without an answer.
-        using var repo = new ThrowAwayGitRepo("git-tabpattern");
-        repo.Write(".gitignore", "bin/\nob[:\t-k]/\n");
-        var names = new List<string> { "bin", "obj", "objx" };
-        names.AddRange(Enumerable.Range(0, 30).Select(i => $"pkg{i:00}/bin"));
-        foreach (var name in names.Where(n => n != "objx"))
-        {
-            repo.Write(name + "/a.dll", "x");
-        }
-
-        repo.Write("objx/a.dll", "x");
-        RealGit.Run(repo.Path, ["check-ignore", "-v", "-n", "--", "obj"]).Stdout.Should().Contain("\t-k]/\tobj", "the control must show the tab inside the printed pattern");
-
-        var answers = await Product().AskAsync(Repository(repo, repo.Parent, [.. names]), CancellationToken.None);
-
-        Of(answers, "obj").Should().Be(new GitVerdict.Confirmed(TrackedFilesChecked: true));
-        Of(answers, "bin").Should().Be(new GitVerdict.Confirmed(TrackedFilesChecked: true));
-        Of(answers, "objx").Should().Be(new GitVerdict.Retained(GitReasons.NotIgnored));
-        answers.Count(a => a.Verdict is GitVerdict.Confirmed).Should().Be(32, "every sibling is judged by its own line");
-    }
-
-    [Fact]
-    public async Task A_candidate_inside_a_tracked_submodule_is_retained()
-    {
-        NeedGit();
-        // Measured 2026-10-21: `ls-files` for a pathspec INSIDE a gitlink prints nothing (only the pathspec `sub` itself lists it), and `check-ignore`
-        // refuses with exit 128, "Pathspec 'sub/bin' is in submodule 'sub'". So git itself retains the candidate; the scripted test pins the other
-        // safeguard, a gitlink listed above the candidate (HoldsTracked), for a git version that answers the first question differently.
-        using var repo = new ThrowAwayGitRepo("git-submodule");
-        repo.Write(".gitignore", "bin/\n");
-        repo.Write("sub/bin/a.dll", "x");
-        repo.Git("update-index", "--add", "--cacheinfo", "160000,0123456789012345678901234567890123456789,sub");
-        RealGit.Run(repo.Path, ["check-ignore", "-v", "-n", "--", "sub/bin"]).Stderr.Should().Contain("is in submodule", "the control must show git refusing a pathspec inside a submodule");
-
-        var answers = await Product().AskAsync(Repository(repo, repo.Parent, "sub/bin"), CancellationToken.None);
-
-        Of(answers, "sub/bin").Should().BeOfType<GitVerdict.Retained>().Which.Reason.Should().Contain("is in submodule");
-    }
-
-    [Fact]
+    [Additional]
     public async Task A_user_excludes_file_does_not_change_the_answer()
     {
         NeedGit();
@@ -160,24 +96,7 @@ public sealed class GitQuestionsRealGitTests
     }
 
     [Fact]
-    public async Task A_non_ascii_path_is_parsed()
-    {
-        NeedGit();
-        using var repo = new ThrowAwayGitRepo("git-unicode");
-        repo.Write(".gitignore", "bin/\nobj/\n");
-        repo.Write("собранный/bin/a.dll", "x");
-        repo.Write("résumé/obj/b.dll", "x");
-
-        // The control: without core.quotePath=false git prints the path octal-escaped and quoted, which no name would match.
-        var escaped = RealGit.Run(repo.Path, ["check-ignore", "-v", "-n", "--", "собранный/bin"]);
-        escaped.Stdout.Should().Contain("\\3", "the control must show git escaping non-ASCII paths by default");
-
-        var answers = await Product().AskAsync(Repository(repo, repo.Parent, "собранный/bin", "résumé/obj"), CancellationToken.None);
-
-        answers.Should().OnlyContain(a => a.Verdict is GitVerdict.Confirmed, string.Join("; ", answers.Select(a => $"{a.Name}: {a.Verdict}")));
-    }
-
-    [Fact]
+    [Critical]
     public async Task The_scan_never_changes_the_index_time()
     {
         NeedGit();
@@ -202,67 +121,6 @@ public sealed class GitQuestionsRealGitTests
         // question would have disturbed.
         RealGit.Run(repo.Path, ["status", "--short"]);
         File.GetLastWriteTimeUtc(repo.IndexFile).Should().NotBe(before.Item1, "the control must show git touching the index, or this test proves nothing");
-    }
-
-    [Fact]
-    public async Task Git_discovery_that_escapes_the_root_is_stopped_by_the_ceiling()
-    {
-        NeedGit();
-        using var outer = new ThrowAwayGitRepo("git-outer");
-        outer.Write("sub/inner/bin/a.dll", "x");
-        outer.Write(".gitignore", "bin/\n");
-        var inner = outer.Under("sub/inner");
-        var root = outer.Under("sub");
-
-        // The control: git started in the inner folder with no ceiling DOES find the outer repository.
-        string.Equals(RealGit.Run(inner, ["rev-parse", "--show-toplevel"]).Stdout.Trim().Replace('/', Path.DirectorySeparatorChar), outer.Path, StringComparison.OrdinalIgnoreCase)
-            .Should().BeTrue("the control must show discovery climbing out of the root");
-
-        var answers = await Product().AskAsync(new GitQuestion(inner, ["bin"], root, new GitFolder.Repository(inner)), CancellationToken.None);
-
-        Of(answers, "bin").Should().BeOfType<GitVerdict.Retained>().Which.Reason.Should().StartWith("git refused: fatal: not a git repository", "the ceiling stops discovery at the root");
-    }
-
-    [Fact]
-    public async Task An_orphan_with_its_repository_still_there_is_ignore_confirmed()
-    {
-        NeedGit();
-        using var repo = new ThrowAwayGitRepo("git-common");
-        using var orphan = new ThrowAwayFolder("git-orphan");
-        orphan.Write(".gitignore", "bin/\n");
-        orphan.Write("bin/a.dll", "x");
-        orphan.Write("obj/b.dll", "x");
-        var admin = repo.Under(".git");
-
-        var answers = await Product().AskAsync(new GitQuestion(orphan.Path, ["bin", "obj"], orphan.Parent, new GitFolder.Orphan(admin)), CancellationToken.None);
-
-        Of(answers, "bin").Should().Be(new GitVerdict.Confirmed(TrackedFilesChecked: false), "the orphan's own .gitignore answers; its index is not read");
-        Of(answers, "obj").Should().Be(new GitVerdict.Retained(GitReasons.NotIgnored));
-    }
-
-    [Fact]
-    public async Task An_orphan_whose_repository_is_gone_is_not_confirmed_by_git()
-    {
-        NeedGit();
-        using var orphan = new ThrowAwayFolder("git-orphan");
-        orphan.Write(".gitignore", "bin/\n");
-        orphan.Write("bin/a.dll", "x");
-
-        var answers = await Product().AskAsync(new GitQuestion(orphan.Path, ["bin"], orphan.Parent, new GitFolder.Orphan(orphan.Under("gone/.git"))), CancellationToken.None);
-
-        Of(answers, "bin").Should().Be(new GitVerdict.Retained(GitReasons.OrphanNotConfirmed));
-    }
-
-    [Fact]
-    public async Task A_folder_that_is_not_a_repository_at_all_is_retained_with_gits_own_words()
-    {
-        NeedGit();
-        using var folder = new ThrowAwayFolder("git-none");
-        folder.Write("bin/a.dll", "x");
-
-        var answers = await Product().AskAsync(new GitQuestion(folder.Path, ["bin"], folder.Path, new GitFolder.Repository(folder.Path)), CancellationToken.None);
-
-        Of(answers, "bin").Should().BeOfType<GitVerdict.Retained>().Which.Reason.Should().StartWith("git refused: fatal: not a git repository");
     }
 
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));

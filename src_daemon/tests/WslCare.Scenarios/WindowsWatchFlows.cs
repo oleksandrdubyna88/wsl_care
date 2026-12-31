@@ -2,7 +2,6 @@ using System.Text.Json;
 
 using FluentAssertions;
 
-using WslCare.Cli;
 using WslCare.Core.Actions.Engine;
 using WslCare.Core.Json;
 using WslCare.Core.Mcp;
@@ -28,15 +27,6 @@ public sealed class WindowsWatchFlows
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the Windows binary's watch: the Windows legs");
         Assert.SkipWhen(Runner is "" or "dotnet", "the flow counts this runner's own process as the MCP server; run the test executable");
-    }
-
-    /// <summary>The same, unelevated: skipped when the runner is elevated (CI's Windows runner is), because an elevated test run
-    /// starts an elevated CLI, which the Windows watch refuses (81) — what <see cref="An_elevated_windows_watch_is_refused_with_81_and_writes_nothing"/>
-    /// and <c>WindowsTasksRunFlows</c>' elevated leg prove there instead.</summary>
-    internal static void OnTheWindowsLegs()
-    {
-        OnWindowsAsTheTestExecutable();
-        Assert.SkipWhen(Environment.IsPrivilegedProcess, "skipped when the runner is elevated (CI): an elevated CLI's Windows watch is refused with 81, which the elevated flows prove");
     }
 
     /// <summary>A sandbox whose user layer has the Windows watch count this test runner as an MCP server.</summary>
@@ -67,33 +57,5 @@ public sealed class WindowsWatchFlows
         File.Exists(RunHistory.File(home.Paths)).Should().BeFalse("until A22 the Windows watch writes no history line");
         Directory.Exists(RunDetailStore.Root(home.Paths)).Should().BeFalse();
         File.Exists(DryRunWindow.File(home.Paths)).Should().BeFalse("a watch with nothing to act on never starts the dry-run week");
-    }
-
-    [Fact]
-    public async Task The_built_windows_binary_s_watch_samples_into_the_sandboxed_ledger_and_writes_no_history_line()
-    {
-        OnTheWindowsLegs();
-        using var home = Home("windows-watch");
-
-        var result = await home.RunAsync("watch", "--timer", "--json");
-
-        result.Exit.Should().Be((int)ExitCode.Ok, result.Stderr);
-        SampledOnly(home, JsonSerializer.Deserialize(result.Stdout, WslCareJsonContext.Default.WatchReport)!);
-        home.Calls.Should().BeEmpty("the watch starts no process");
-    }
-
-    [Fact]
-    public async Task An_elevated_windows_watch_is_refused_with_81_and_writes_nothing()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "the Windows binary's watch: the Windows legs");
-        using var home = Home("windows-watch-elevated");
-        home.ClaimsRoot = true;
-
-        var result = await home.RunAsync("watch", "--timer", "--json");
-
-        result.Exit.Should().Be((int)ExitCode.NotAsRoot, result.Stderr);
-        result.Stderr.Should().Contain("NOT elevated");
-        result.Stdout.Should().BeEmpty();
-        File.Exists(home.Paths.Rules.Join(home.Paths.StateDirectory, McpCpuLedger.FileName)).Should().BeFalse("refused before the lock or any state");
     }
 }

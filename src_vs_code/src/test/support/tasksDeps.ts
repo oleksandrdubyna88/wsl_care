@@ -12,27 +12,25 @@ import { EXTENSION } from './windowsTasks';
 export interface QuietTasks {
   readonly recorder: TasksRecorder;
   readonly store: MapStore;
-  readonly sleeps: number[];
   readonly deps: Pick<TasksHostDeps, 'ui' | 'engine' | 'durable' | 'nowUtcMs' | 'sleep' | 'opTimeoutMs' | 'stageTimeoutMs' | 'busyRetryMs' | 'extensionFolder' | 'log'>;
 }
 
-export function quietTasks(extensionFolder = EXTENSION.fsPath, now = () => 1_000_000): QuietTasks {
+export function quietTasks(now: () => number): QuietTasks {
   const recorder = newTasksRecorder();
   const store = new MapStore();
-  const sleeps: number[] = [];
 
   return {
-    recorder, store, sleeps,
+    recorder, store,
     deps: {
       ui: recordingTasksUi(recorder),
       engine: fixedEngine(PS51_READ),
       durable: store,
       nowUtcMs: now,
-      sleep: (ms) => { sleeps.push(ms); return Promise.resolve(); },
+      sleep: () => Promise.resolve(),
       opTimeoutMs: () => 60_000,
       stageTimeoutMs: () => 60_000,
       busyRetryMs: () => 3_000,
-      extensionFolder,
+      extensionFolder: EXTENSION.fsPath,
       log: () => undefined,
     },
   };

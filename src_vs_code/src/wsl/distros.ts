@@ -9,7 +9,7 @@ import { textLines } from './wslText';
 /**
  * The setting's shape: letters, digits, `.`, `_` and `-`, at most 64, starting with a letter or digit. Never starting
  * with `-` is the point — a name is placed right after `-d`, and one that began with a dash would be read by
- * `wsl.exe` as an option (`-u`). The VS Code setting's schema uses this same pattern (`manifest.test.ts`).
+ * `wsl.exe` as an option (`-u`). The VS Code setting's schema uses this same pattern.
  */
 export const DISTRO_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 

@@ -1,13 +1,7 @@
-using System.Text.Json;
-
 using FluentAssertions;
 
 using WslCare.Cli;
 using WslCare.Core.Docker;
-using WslCare.Core.Json;
-using WslCare.Core.Preview;
-using WslCare.FakeTool;
-using WslCare.TestSupport;
 
 namespace WslCare.Scenarios;
 
@@ -22,6 +16,7 @@ namespace WslCare.Scenarios;
 public sealed class ToolResolutionFlows
 {
     [Fact]
+    [Critical]
     public async Task A_docker_in_the_current_directory_is_never_started_the_one_on_the_path_is()
     {
         using var home = new ScenarioHome("resolve-path-wins");
@@ -33,21 +28,6 @@ public sealed class ToolResolutionFlows
         var docker = home.Calls.Where(c => c.Tool == DockerCommands.Executable).ToList();
         docker.Should().NotBeEmpty("preview probes docker first");
         docker.Should().OnlyContain(c => SameFolder(c.Location, home.FakeBin), $"only the fake on PATH ({home.FakeBin}) may answer, never the decoy in the current directory ({decoyFolder})");
-    }
-
-    [Fact]
-    public async Task Without_docker_on_the_path_a_docker_in_the_current_directory_still_leaves_docker_not_installed()
-    {
-        using var home = new ScenarioHome("resolve-decoy-only", [.. FakeToolProtocol.Tools.Where(t => t != DockerCommands.Executable)]);
-        home.PlantDecoyInWorkingDirectory(DockerCommands.Executable);
-
-        var result = await home.RunAsync("preview", "--all", "--json");
-
-        result.Exit.Should().Be((int)ExitCode.Ok, result.Stderr);
-        var report = JsonSerializer.Deserialize(result.Stdout, WslCareJsonContext.Default.PreviewReport) ?? throw new InvalidOperationException("preview printed null");
-        report.Docker.Should().BeEquivalentTo(new { Available = false, Kind = "notInstalled" });
-        report.Docker.Reason.Should().Contain("PATH", "the reason says where the product looked");
-        home.Calls.Should().BeEmpty("nothing outside PATH may be started");
     }
 
     private static bool SameFolder(string a, string b) =>

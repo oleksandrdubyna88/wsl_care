@@ -2,7 +2,6 @@ using System.Text.Json.Nodes;
 
 using FluentAssertions;
 
-using WslCare.Cli;
 using WslCare.Core.Actions;
 using WslCare.Core.Actions.Engine;
 using WslCare.Core.Archive;

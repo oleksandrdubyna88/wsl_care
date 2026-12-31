@@ -11,7 +11,7 @@ import { safeText } from '../text/safeText';
 import { judgedFolderOf, type JudgedFolder } from './judgedFolder';
 
 /**
- * The archive's two flows (E10.S1, plan §15s), and the ONE importer of the user-layer writer (`structure.test.ts`):
+ * The archive's two flows (E10.S1, plan §15s), and the ONE importer of the user-layer writer (`eslint.config.mjs`):
  *
  * - *Choose archive folder…* — the person picks a folder; the daemon JUDGES it (`archive check-base <path>`, unprivileged, by the
  *   process that will write the archive); a refusal is told with its rule and nothing is written; an accepted folder is shown in
@@ -23,7 +23,7 @@ import { judgedFolderOf, type JudgedFolder } from './judgedFolder';
  * (`archiveHost.ts` reads `archive status` again), never the value this flow believes it wrote.
  */
 
-/** The writer's target, re-exported: nothing but this flow imports `config/configCall.ts` (`structure.test.ts`). */
+/** The writer's target, re-exported: nothing but this flow imports `config/configCall.ts` (`eslint.config.mjs`). */
 export type { ConfigTarget } from '../config/configCall';
 
 export interface ArchiveUi {

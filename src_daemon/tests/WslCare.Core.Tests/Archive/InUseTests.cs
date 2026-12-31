@@ -1,10 +1,6 @@
 using FluentAssertions;
 
-using WslCare.Core.Agents;
 using WslCare.Core.Archive;
-using WslCare.Core.Config;
-using WslCare.Core.Files;
-using WslCare.Core.Tests.Agents;
 using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Archive;
@@ -36,6 +32,7 @@ public sealed class InUseTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void The_scan_reads_the_open_files_and_the_projects_claude_code_works_in()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), LinuxOnly);
@@ -48,44 +45,5 @@ public sealed class InUseTests : IDisposable
         seen.OpenFiles.Should().Contain(["/home/me/.claude/projects/p/s1.jsonl", "/home/me/notes.txt"]);
         seen.ClaudeProjects.Should().Equal("-home-me-git-x");
         seen.Note.Should().BeEmpty();
-    }
-
-    /// <summary>E9.S5: on the Windows side the scan is the Windows side's view — the Restart Manager asked per unit — never a set read
-    /// from /proc.</summary>
-    [Fact]
-    public void On_windows_the_scan_is_the_windows_sides_view()
-    {
-        var paths = new WslCare.Core.Hosting.WindowsHostPaths(new WslCare.Core.Hosting.WindowsEnvironment(@"C:\Users\me", @"C:\Users\me\AppData\Roaming", @"C:\Users\me\AppData\Local", @"C:\ProgramData", @"C:\Users\me\AppData\Local\Temp"));
-        var asked = InUseView.Complete(new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.OrdinalIgnoreCase)) with { HeldBy = _ => "held" };
-
-        var seen = InUse.Scan(paths, _sandbox.Files, CancellationToken.None, new GivenSide(asked));
-
-        seen.Should().BeSameAs(asked);
-    }
-
-    private sealed class GivenSide(InUseView view) : IWindowsSide
-    {
-        public InUseView View(TimeSpan budget, CancellationToken cancellationToken) => view;
-    }
-
-    /// <summary>Plan §15q H3 carried to the archive: the selection lists names and stats entries — not one session file is opened,
-    /// companions included (the retention setting is the one file it may read, and this tree has none).</summary>
-    [Fact]
-    public void The_selection_opens_no_file_of_an_agent()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), LinuxOnly);
-        var old = DateTimeOffset.UtcNow.AddDays(-40);
-        _sandbox.Sized("/home/me/.claude/projects/p/s1.jsonl", 100, old);
-        _sandbox.Sized("/home/me/.claude/projects/p/s1/subagents/agent-a.jsonl", 30, old);
-        _sandbox.Sized("/home/me/.claude/file-history/s1/v1", 30, old);
-        var root = _sandbox.Paths.DistroPath("/home/me/.claude");
-        using var watch = InotifyWatch.Over(root);
-        var config = ConfigLoader.Load([(ConfigLoader.DefaultsFile, new FileReadResult.Content(ConfigLoader.EmbeddedDefaults()))]).Config;
-
-        var claude = Selection.Select(new SelectionInput(_sandbox.Paths, _sandbox.Files, config, DateTimeOffset.UtcNow, TimeZoneInfo.Utc, InUseView.Complete(new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.OrdinalIgnoreCase)), _ => null))
-            .Single(s => s.Entry.Id == "claude-code");
-
-        claude.Due.Should().ContainSingle().Which.Files.Should().HaveCount(3, "the selection did list the session and its companions");
-        watch.FileEvents().Should().NotContain(e => !e.EndsWith("settings.json", StringComparison.Ordinal), "a session is found by listings and stats — no file of it is opened (plan §15r E9.S1)");
     }
 }

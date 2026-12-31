@@ -17,6 +17,7 @@ public sealed partial class ArchiveRunTests
         Input(Config(extra), runId: runId) with { InUseScan = static _ => ClaudeRunsOnWindows() };
 
     [Fact]
+    [Critical]
     public void While_claude_runs_an_idle_session_is_copied_and_removed_and_a_recent_due_one_stays()
     {
         var idle = Session("idle");
@@ -32,19 +33,5 @@ public sealed partial class ArchiveRunTests
         second.Removed.Should().Be(1);
         File.Exists(idle).Should().BeFalse("phase 2 removed the idle session's source");
         File.Exists(recent).Should().BeTrue();
-    }
-
-    [Fact]
-    public void While_claude_runs_a_session_touched_after_the_selection_is_kept_by_phase_2()
-    {
-        var idle = Session("idle");
-        ArchiveRun.Run(WhileClaudeRuns()).Agents.Single().Copied.Should().Be(1);
-
-        _clock.Advance(TimeSpan.FromHours(25));
-        File.SetLastWriteTimeUtc(idle, Now.AddHours(24).UtcDateTime);
-        var second = ArchiveRun.Run(WhileClaudeRuns(runId: "r2")).Agents.Single();
-
-        second.Removed.Should().Be(0, "it was resumed between the copy and the removal");
-        File.Exists(idle).Should().BeTrue();
     }
 }

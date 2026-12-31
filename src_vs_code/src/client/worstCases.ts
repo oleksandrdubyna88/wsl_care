@@ -62,7 +62,7 @@ export function worstCasesOf(limits: DaemonLimits) {
      * The BUNDLED Windows exe's `status --json` (E19.S2b): it starts no process either, reads the Windows process table and samples
      * each MCP server across ONE `mcpServers.cpuWindowMilliseconds` (`WindowsMcpCollector`; the distro's table is not read on Windows),
      * and lists no run logs. The bound kept is the distro status's own — window plus listing — so it holds should the Windows side
-     * ever list logs as well; `ceilings.test.ts` holds the two equal.
+     * ever list logs as well.
      */
     windowsStatus: (limits.mcpCpuWindowMs + limits.mcpLogListMs) / 1000,
     /** Answers before the machine is read. Also the root check. */

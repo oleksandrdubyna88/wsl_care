@@ -27,6 +27,7 @@ public sealed class RealPwshDiskScriptTests
     private static string MsiPwsh => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7", HealthCommands.Pwsh);
 
     [Fact]
+    [Additional]
     public async Task The_actual_disk_script_under_the_msi_pwsh_answers_every_section_the_parser_reads()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "the MSI PowerShell 7 is a Windows program; the Linux legs run the script through the fake");

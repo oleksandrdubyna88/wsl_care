@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- xunit.v3 does not contribute an implicit using of its own. -->
     <Using Include="Xunit" />
+    <Using Include="WslCare.TestSupport.Suites" />
   </ItemGroup>
 
   <ItemGroup>

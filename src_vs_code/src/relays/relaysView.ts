@@ -23,7 +23,7 @@ export interface RelaysControls {
 
 export const STOP_RELAYS_LABEL = 'Stop client-gone relays…';
 
-/** The relays' page actions and their labels — what `commandButtons.test.ts` checks a page button against. */
+/** The relays' page actions and their labels. */
 export const RELAYS_LABELS: Readonly<Record<'stopRelays', string>> = { stopRelays: STOP_RELAYS_LABEL };
 
 /**

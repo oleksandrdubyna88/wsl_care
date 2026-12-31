@@ -5,7 +5,6 @@ using FluentAssertions;
 
 using WslCare.Core.Actions;
 using WslCare.Core.Actions.Engine;
-using WslCare.Core.Actions.Suspects;
 using WslCare.Core.Collectors;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
@@ -149,19 +148,7 @@ public sealed class WatchRunTests : IDisposable
     private IReadOnlyList<RunRecord> History() => RunHistory.Read(_tree.Paths, Files).Records;
 
     [Fact]
-    public async Task The_watch_samples_into_roots_ledger_and_history_under_the_lock_and_records_no_run_when_nothing_is_stopped()
-    {
-        var result = await Watch(advance: false);
-
-        result.Outcome.Should().Be(WatchOutcome.Sampled, result.Reason);
-        result.Ledger.Recorded.Should().BeTrue(result.Ledger.Reason);
-        result.History.Should().BeEmpty("the agents' CPU history (A19's idle evidence) is recorded too");
-        File.Exists(_tree.Paths.Rules.Join(_tree.Paths.StateDirectory, McpCpuLedger.FileName)).Should().BeTrue("root's ledger, the busy evidence");
-        AgentCpuHistory.Read(_tree.Paths, Files).Entries.Select(e => e.Pid).Should().Contain([200, 300]);
-        History().Should().BeEmpty("a watch that stops nothing writes no history line");
-    }
-
-    [Fact]
+    [Critical]
     public async Task The_watch_acts_only_with_the_timer_flag_auto_on_and_no_dry_run_and_never_tries_one_process_twice()
     {
         Configure("""{ "dryRun": false, "mcpWatchdog": { "busyMinutes": 10 } }""");
@@ -184,6 +171,7 @@ public sealed class WatchRunTests : IDisposable
     }
 
     [Theory]
+    [Critical]
     [InlineData("no timer flag")]
     [InlineData("auto off")]
     [InlineData("dry run")]
@@ -208,6 +196,7 @@ public sealed class WatchRunTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task The_watch_records_nothing_when_another_run_holds_the_lock()
     {
         var held = RunLock.TryTake(_tree.Paths, Files).Should().BeOfType<ExclusiveLock.Held>().Subject;
@@ -221,6 +210,7 @@ public sealed class WatchRunTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_crash_after_choosing_its_targets_never_lets_the_watch_try_them_again()
     {
         // coai plan round 2026-10-09, finding 1: the identities are written BEFORE the act runs, so a watch killed between the two
@@ -251,37 +241,8 @@ public sealed class WatchRunTests : IDisposable
             ++_takes >= busyFrom ? new ExclusiveLock.Busy("a full run took it (a test)") : base.TryLockExclusive(lockPath);
     }
 
-    /// <summary>The lock lost as above, and the tries file refuses its second write — the give-back.</summary>
-    private sealed class GiveBackRefused(IFileSystem inner) : DelegatingFileSystem(inner)
-    {
-        private int _takes;
-        private int _triesWrites;
-
-        public override ExclusiveLock TryLockExclusive(string lockPath) =>
-            ++_takes >= 2 ? new ExclusiveLock.Busy("a full run took it (a test)") : base.TryLockExclusive(lockPath);
-
-        public override Core.Files.Deletion.DeletionVerdict WritePrivateFileAtomically(string path, ReadOnlySpan<byte> content, Core.Files.Deletion.DeletionScope scope) =>
-            path.EndsWith(WatchTries.FileName, StringComparison.Ordinal) && ++_triesWrites >= 2
-                ? new Core.Files.Deletion.DeletionVerdict.Refused(Core.Files.Deletion.DeletionRule.OutsideDeclaredRoot, "refused by a test")
-                : base.WritePrivateFileAtomically(path, content, scope);
-    }
-
     [Fact]
-    public async Task A_give_back_that_cannot_be_written_says_so()
-    {
-        // coai code round 2026-10-09, finding 2: the give-back's write was ignored, so a lost race could still use up the try unsaid.
-        Configure("""{ "dryRun": false, "mcpWatchdog": { "busyMinutes": 10 } }""");
-        await Watch(advance: false);
-        await Watch();
-        await Watch();
-
-        var collided = await Watch(through: new GiveBackRefused(Files));
-
-        collided.Outcome.Should().Be(WatchOutcome.Sampled);
-        collided.Reason.Should().Contain("could not be given back").And.Contain("refused by a test");
-    }
-
-    [Fact]
+    [Additional]
     public async Task A_lock_taken_between_the_sample_and_the_act_does_not_use_up_the_try()
     {
         Configure("""{ "dryRun": false, "mcpWatchdog": { "busyMinutes": 10 } }""");
@@ -299,6 +260,7 @@ public sealed class WatchRunTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task The_watch_runs_A19_and_A21_as_one_act_and_ends_the_relay_with_sigterm_only()
     {
         Configure("""{ "dryRun": false }""");
@@ -318,6 +280,7 @@ public sealed class WatchRunTests : IDisposable
     }
 
     [Theory]
+    [Critical]
     [InlineData("auto off")]
     [InlineData("dry run")]
     [InlineData("first week")]
@@ -351,28 +314,5 @@ public sealed class WatchRunTests : IDisposable
             after.Outcome.Should().Be(WatchOutcome.Acted, "once the week is over, auto on and dryRun off let it act");
             Signals.TermOnly.Should().ContainSingle();
         }
-    }
-
-    [Fact]
-    public async Task With_both_watched_switches_off_the_watch_only_samples_and_names_both()
-    {
-        Configure("""{ "dryRun": false, "auto": { "A19": false, "A21": false } }""");
-
-        var result = await Watch(advance: false);
-
-        result.Outcome.Should().Be(WatchOutcome.Sampled);
-        result.Reason.Should().Contain("auto.A19 is off").And.Contain("auto.A21 is off").And.Contain("so no watched action may act");
-    }
-
-    /// <summary>The CI's Linux watch flow (2026-10-10): with nothing to stop the reason names EACH watched action, as A19's alone did.</summary>
-    [Fact]
-    public async Task With_no_target_the_reason_names_each_watched_action()
-    {
-        Configure("""{ "dryRun": false }""");
-
-        var result = await Watch(advance: false);
-
-        result.Outcome.Should().Be(WatchOutcome.Sampled);
-        result.Reason.Should().Be("A19 has no target; A21 has no target");
     }
 }

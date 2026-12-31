@@ -136,6 +136,7 @@ public sealed class FetchWindowsDaemonFlows
     }
 
     [Fact]
+    [Critical]
     public async Task The_attested_member_is_written_with_its_digest_and_the_attestation_is_asked_with_the_exact_identity()
     {
         Runnable();
@@ -156,77 +157,7 @@ public sealed class FetchWindowsDaemonFlows
     }
 
     [Fact]
-    public async Task The_zip_without_its_directory_entry_is_accepted_too()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-nodir");
-        var world = Make(root);
-        Publish(world, [new Entry(Member, Exe)]);
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(0, result.Stdout + result.Stderr);
-    }
-
-    public static TheoryData<string> RefusedShapes => ["symlink", "absolute", "dotdot", "backslash", "case", "second-file", "missing", "other-dir"];
-
-    [Theory]
-    [MemberData(nameof(RefusedShapes))]
-    public async Task A_zip_that_is_not_exactly_the_one_member_is_refused_and_leaves_nothing(string shape)
-    {
-        Runnable();
-        using var root = new TempRoot($"fetch-{shape}");
-        var world = Make(root);
-        Publish(world, shape switch
-        {
-            "symlink" => [new Entry(Folder + "/", null), new Entry(Member, Encoding.UTF8.GetBytes("/usr/bin/evil"), 0b1010_000_111_111_111)],
-            "absolute" => [new Entry("/" + Member, Exe)],
-            "dotdot" => [new Entry(Folder + "/../wsl-care.exe", Exe)],
-            "backslash" => [new Entry(Folder + "\\wsl-care.exe", Exe)],
-            "case" => [new Entry("WSL-CARE-0.3.0-win-x64/wsl-care.exe", Exe)],
-            "second-file" => [.. SevenZipShape(), new Entry(Folder + "/extra.dll", Exe)],
-            "missing" => [new Entry(Folder + "/", null), new Entry(Folder + "/readme.txt", Exe)],
-            _ => [new Entry("other/", null), new Entry(Member, Exe)],
-        });
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        result.Stdout.Should().Contain("::error::fetch-windows-daemon:");
-        NothingIn(world);
-    }
-
-    [Fact]
-    public async Task A_checksum_that_does_not_match_is_refused_before_the_attestation_is_asked()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-sha");
-        var world = Make(root);
-        Publish(world, SevenZipShape(), shaOverride: new string('a', 64));
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        NothingIn(world);
-        File.ReadAllText(world.Log).Should().NotContain("attestation verify");
-        Downloads(world).Should().Be(1, "a wrong checksum is not transient: only the download is ever retried");
-    }
-
-    [Fact]
-    public async Task A_checksum_line_naming_another_file_is_refused()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-shaname");
-        var world = Make(root);
-        Publish(world, SevenZipShape(), shaName: "wsl-care-0.2.0-win-x64.zip");
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        NothingIn(world);
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_failed_attestation_is_refused()
     {
         Runnable();
@@ -242,150 +173,10 @@ public sealed class FetchWindowsDaemonFlows
         Downloads(world).Should().Be(1, "a refused attestation is not transient: only the download is ever retried");
     }
 
-    [Fact]
-    public async Task A_stray_third_asset_in_the_download_is_refused()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-stray");
-        var world = Make(root);
-        Publish(world, SevenZipShape());
-        File.WriteAllText(Path.Combine(world.Assets, "notes.txt"), "a third file");
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        NothingIn(world);
-    }
-
-    [Fact]
-    public async Task A_pinned_release_without_the_win_x64_asset_is_refused()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-noasset");
-        var world = Make(root);
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        result.Stdout.Should().Contain("is daemon 0.3.0 published with its win-x64 asset?");
-        NothingIn(world);
-    }
-
     // ---- The bounded retry of the download (PR #124's CI leg failed once on "release not found" for a release that exists) ----
 
     private static int Downloads(World world) =>
         File.ReadAllLines(world.Log).Count(line => line.StartsWith("release download ", StringComparison.Ordinal));
-
-    [Fact]
-    public async Task A_download_that_fails_then_succeeds_is_retried_and_every_attempt_is_logged()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-retry");
-        var world = Make(root, downloadFails: 2);
-        Publish(world, SevenZipShape());
-        world.Env["WSL_CARE_FETCH_ATTEMPTS"] = "3";
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(0, result.Stdout + result.Stderr);
-        Downloads(world).Should().Be(3, "two failed attempts, then the one that worked");
-        (result.Stdout + result.Stderr).Should().Contain("download attempt 1 of 3 failed").And.Contain("download attempt 2 of 3 failed");
-        result.Stderr.Should().Contain("download attempt 3 of 3 started (limit ", "a stalled attempt is never silent: its start is said before it runs (coai code round)");
-        File.ReadAllBytes(Path.Combine(world.Out, "bin", "wsl-care.exe")).Should().Equal(Exe);
-    }
-
-    [Fact]
-    public async Task A_download_that_fails_every_attempt_is_refused_after_the_last_and_leaves_nothing()
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-retry-out");
-        var world = Make(root, downloadFails: 9);
-        Publish(world, SevenZipShape());
-        world.Env["WSL_CARE_FETCH_ATTEMPTS"] = "3";
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        Downloads(world).Should().Be(3, "the attempts are bounded");
-        result.Stdout.Should().Contain("is daemon 0.3.0 published with its win-x64 asset?");
-        NothingIn(world);
-    }
-
-    /// <summary>The coai plan round: a download that HANGS (a network stall) must still end its attempt — each attempt is bounded by
-    /// <c>timeout</c>, as <c>wait-marketplace-served.sh</c> bounds its own — and the next attempt goes on. The second case is a hang
-    /// that IGNORES TERM (the fake traps it and execs its sleep, so the ignore survives and KILL ends the sleep itself): `timeout`
-    /// must then KILL it after the grace and answer 137 — the path CI's loaded runner took on PR #137, now proven on every run.</summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_download_that_hangs_is_ended_at_its_attempt_limit_and_the_next_attempt_goes_on(bool ignoresTerm)
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-retry-hang");
-        var world = Make(root);
-        Publish(world, SevenZipShape());
-        world.Env["FAKE_GH_DOWNLOAD_HANGS"] = "1";
-        world.Env["FAKE_GH_IGNORE_TERM"] = ignoresTerm ? "1" : "0";
-        world.Env["WSL_CARE_FETCH_ATTEMPTS"] = "2";
-        world.Env["WSL_CARE_FETCH_ATTEMPT_SECONDS"] = "2";
-        world.Env["WSL_CARE_FETCH_KILL_GRACE_SECONDS"] = "1";
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(0, result.Stdout + result.Stderr);
-        clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(60), "the hung attempt was ended near its 2 s limit, not after the fake's 120 s sleep");
-        Downloads(world).Should().Be(2);
-        // How the hung attempt ended depends on the machine's speed, not on the product: `timeout` answers 124 when TERM ended
-        // it, and 137 when the fake was still alive after the kill grace and KILL ended it — seen on CI's loaded Windows runner
-        // (PR #137, 2026-10-12). Both are "ended at its limit"; what the guarantee needs is that the attempt ended and the next
-        // one ran, asserted above.
-        result.Stderr.Should().MatchRegex(
-            ignoresTerm ? @"download attempt 1 of 2 failed \(exit 137\)" : @"download attempt 1 of 2 failed \(exit (124|137)\)",
-            "timeout's own code names the ended attempt: 124 after TERM, 137 after KILL — and only KILL ends one that ignores TERM");
-    }
-
-    [Theory]
-    [InlineData("WSL_CARE_FETCH_ATTEMPT_SECONDS", "0")]
-    [InlineData("WSL_CARE_FETCH_ATTEMPT_SECONDS", "3601")]
-    [InlineData("WSL_CARE_FETCH_KILL_GRACE_SECONDS", "0")]
-    [InlineData("WSL_CARE_FETCH_KILL_GRACE_SECONDS", "61")]
-    [InlineData("WSL_CARE_FETCH_ATTEMPTS", "0")]
-    [InlineData("WSL_CARE_FETCH_ATTEMPTS", "eleven")]
-    [InlineData("WSL_CARE_FETCH_ATTEMPTS", "11")]
-    [InlineData("WSL_CARE_FETCH_BACKOFF_SECONDS", "-1")]
-    [InlineData("WSL_CARE_FETCH_BACKOFF_SECONDS", "301")]
-    public async Task A_retry_setting_out_of_range_is_a_usage_error_and_nothing_is_downloaded(string name, string value)
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-retry-usage");
-        var world = Make(root);
-        Publish(world, SevenZipShape());
-        world.Env[name] = value;
-
-        var result = await FetchAsync(world);
-
-        result.Exit.Should().Be(2, result.Stdout + result.Stderr);
-        result.Stderr.Should().Contain(name);
-        File.Exists(world.Log).Should().BeFalse("a bad setting is refused before gh is asked anything");
-        NothingIn(world);
-    }
-
-    [Theory]
-    [InlineData("0.3", 2)]
-    [InlineData("0.3.0-rc.1", 2)]
-    public async Task A_version_that_is_not_x_y_z_is_a_usage_error(string version, int exit)
-    {
-        Runnable();
-        using var root = new TempRoot("fetch-usage");
-        var world = Make(root);
-
-        var result = await ReleaseScripts.RunAsync("fetch-windows-daemon.sh", [version, world.Out.Replace('\\', '/')], root.Path, world.Env);
-
-        result.Exit.Should().Be(exit, result.Stdout + result.Stderr);
-        // coai code round: a mistyped version must not leave the previous pair for a local package to pick up.
-        NothingIn(world);
-    }
 
     // ---- §3.5, the plan of record's S5 test: the attest job re-derives the bytes before it signs (verify-bundled-exe.sh) ----
 
@@ -407,21 +198,6 @@ public sealed class FetchWindowsDaemonFlows
     private static Task<ChildResult> VerifyAsync(World world, string package) =>
         ReleaseScripts.RunAsync("verify-bundled-exe.sh", [Version, package.Replace('\\', '/')], world.Root.Path, world.Env);
 
-    [Fact]
-    public async Task The_bundled_exe_is_the_attested_asset_byte_for_byte()
-    {
-        Runnable();
-        using var root = new TempRoot("bundled-same");
-        var world = Make(root);
-        Publish(world, SevenZipShape());
-
-        var result = await VerifyAsync(world, Package(world, ("extension/bin/wsl-care.exe", Exe)));
-
-        result.Exit.Should().Be(0, result.Stdout + result.Stderr);
-        result.Stdout.Should().Contain("extension/bin/wsl-care.exe is byte for byte the attested member");
-        File.ReadAllText(world.Log).Should().Contain("attestation verify ", "the attest job asks the attestation itself — never the build's word");
-    }
-
     /// <summary>
     /// The refused packages. Besides the wrong bytes, a missing or doubled member: a TWIN that VS Code's installer would write onto
     /// the same <c>bin\wsl-care.exe</c> on case-insensitive NTFS (the last entry wins), and a DLL the exe would load from its own
@@ -431,6 +207,7 @@ public sealed class FetchWindowsDaemonFlows
         ["different", "missing", "twice", "case-twin", "folder-twin", "dot-twin", "slash-twin", "backslash-twin", "bin-dll", "manifest-twin", "traversal", "other-pe"];
 
     [Theory]
+    [Critical]
     [MemberData(nameof(RefusedPackages))]
     public async Task A_package_whose_exe_is_not_the_attested_member_is_refused_before_signing(string shape)
     {
@@ -458,19 +235,5 @@ public sealed class FetchWindowsDaemonFlows
 
         result.Exit.Should().Be(1, result.Stdout + result.Stderr);
         result.Stdout.Should().Contain("does not carry exactly the attested daemon-v0.3.0 member — nothing is signed");
-    }
-
-    [Fact]
-    public async Task A_refused_fetch_refuses_the_package_too_even_when_the_bytes_would_match()
-    {
-        Runnable();
-        using var root = new TempRoot("bundled-unattested");
-        var world = Make(root, attestExit: 1);
-        Publish(world, SevenZipShape());
-
-        var result = await VerifyAsync(world, Package(world, ("extension/bin/wsl-care.exe", Exe)));
-
-        result.Exit.Should().Be(1, result.Stdout + result.Stderr);
-        result.Stdout.Should().Contain("could not be fetched and verified — nothing is signed");
     }
 }

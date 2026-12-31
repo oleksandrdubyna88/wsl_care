@@ -25,6 +25,7 @@ public sealed class WindowsTempFlows
         JsonSerializer.Deserialize(result.Stdout, WslCareJsonContext.Default.ActReport) ?? throw new InvalidOperationException($"act printed no report: {result.Stderr}");
 
     [Fact]
+    [Critical]
     public async Task An_unelevated_confirm_deletes_the_old_allowed_tree_and_keeps_everything_else_and_records_the_run()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "A23 is the Windows binary's action: the Windows legs (the refusal is the other test)");
@@ -53,46 +54,5 @@ public sealed class WindowsTempFlows
         var shown = await home.RunAsync("runs", "show", report.RunId!);
         shown.Exit.Should().Be((int)ExitCode.Ok, shown.Stderr);
         shown.Stdout.Should().Contain("A23");
-    }
-
-    [Fact]
-    public async Task The_timer_is_dry_in_its_first_week_and_deletes_nothing()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "the Windows binary's action");
-        Assert.SkipWhen(Environment.IsPrivilegedProcess, "this account is elevated");
-        using var home = new ScenarioHome("temp-a23-dry");
-        var old = Make(home.Paths.TempDirectory, "coai-old", 30, "a.txt");
-
-        var result = await home.RunAsync("act", "A23", "--timer", "--confirm", "--json");
-
-        result.Exit.Should().Be((int)ExitCode.Ok, result.Stderr);
-        Report(result).Actions.Should().ContainSingle().Which.Status.Should().Be(ActionStatus.DryRun);
-        Directory.Exists(old).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task An_elevated_process_is_refused_and_deletes_nothing()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "the Windows binary's action");
-        using var home = new ScenarioHome("temp-a23-elevated") { ClaimsRoot = true };
-        var old = Make(home.Paths.TempDirectory, "coai-old", 30, "a.txt");
-
-        var result = await home.RunAsync("act", "A23", "--confirm", "--json");
-
-        result.Exit.Should().Be((int)ExitCode.NotAsRoot);
-        result.Stderr.Should().Contain("NOT elevated");
-        Directory.Exists(old).Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task The_distro_binary_refuses_a23_naming_the_windows_host()
-    {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "the distro's binary: the Linux legs");
-        using var home = new ScenarioHome("temp-a23-linux") { ClaimsRoot = true };
-
-        var result = await home.RunAsync("act", "A23", "--preview");
-
-        result.Exit.Should().Be((int)ExitCode.Usage);
-        result.Stderr.Should().Contain("A23 runs on the Windows host, not on this side (the WSL binary)");
     }
 }

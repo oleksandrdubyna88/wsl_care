@@ -1,8 +1,5 @@
 using Serilog;
 using Serilog.Core;
-
-using WslCare.Cli;
-using WslCare.Core.Config;
 using WslCare.TestSupport;
 
 namespace WslCare.Cli.Tests;

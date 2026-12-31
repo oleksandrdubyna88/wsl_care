@@ -2,12 +2,10 @@ using System.Text.Json;
 
 using WslCare.Core.Actions;
 using WslCare.Core.Actions.Engine;
-using WslCare.Core.Docker;
 using WslCare.Core.Files;
 using WslCare.Core.Json;
 using WslCare.Core.Records;
 using WslCare.Core.Systemd;
-using WslCare.FakeTool;
 using WslCare.TestSupport;
 
 namespace WslCare.Scenarios;
@@ -39,19 +37,16 @@ internal static class ReadContractScenes
     /// <summary>A4's synthetic morning: 387 anonymous volumes, as on 2026-10-02.</summary>
     public const int A4Volumes = 387;
 
-    /// <summary>One past the shown-list cap (<c>ShownList.MaxNames</c> = 10 000): the capped golden (E6.S2, plan §15k #11).</summary>
-    public const int CappedVolumes = 10_001;
-
     /// <summary>Stages <paramref name="state"/> in the sandbox: a <c>running.json</c> or a request file, as a run would leave it.</summary>
     public static void Stage(ScenarioHome home, string state)
     {
         switch (state)
         {
             case "live":
-                Running(home, Own(home, heartbeat: DateTimeOffset.UtcNow));
+                Running(home, Own(heartbeat: DateTimeOffset.UtcNow));
                 break;
             case "wedged":
-                Running(home, Own(home, heartbeat: DateTimeOffset.UtcNow.AddMinutes(-10)));
+                Running(home, Own(heartbeat: DateTimeOffset.UtcNow.AddMinutes(-10)));
                 break;
             case "dead":
                 Running(home, Dead());
@@ -79,7 +74,7 @@ internal static class ReadContractScenes
 
     /// <summary>A run held by THIS test process — alive for the whole scenario — with its real start, so the CLI judges it by
     /// the real process table exactly as it would a running <c>act</c>.</summary>
-    private static RunningFile Own(ScenarioHome home, DateTimeOffset heartbeat)
+    private static RunningFile Own(DateTimeOffset heartbeat)
     {
         var pid = Environment.ProcessId;
         var start = new SystemProcessTable().Lookup(pid) is ProcessLookup.Alive alive ? alive.StartUtc : throw new InvalidOperationException("this test process cannot read its own start");

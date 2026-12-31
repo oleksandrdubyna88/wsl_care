@@ -3,7 +3,7 @@
 // model (src/archivePage/archiveViewModel.ts) — and builds the DOM from it with createElement and textContent ONLY: no innerHTML,
 // no markup strings, nothing parsed, and NO ARITHMETIC — every figure arrives spelt; the page lays it out. The rendering of this
 // page lives in this ONE file, so it can move into the shared webview kit (todo/PLAN_disk_health.md E18) as a whole.
-// src/test/archivePage/archivePage.test.ts runs this file in a strict DOM that throws on every HTML sink.
+// eslint.config.mjs refuses every HTML sink, timer and network call here.
 //
 // It sends the host only its closed set (src/archivePage/archiveMessages.ts): ready, rendered, refresh, showPaths / hidePaths,
 // expandMonth / collapseMonth / selectMonth with a month's INDEX and toggleEntry with an entry's INDEX — each with the view's

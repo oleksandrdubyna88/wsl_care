@@ -43,6 +43,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # The rules one source file can break on its own: which file may delete, start or signal; what the policy may not read;
+      # how a workflow is written; no private name, folder or address; one suite mark on every C# test. About a second.
+      - name: Source rules
+        run: node scripts/source-rules.mjs
+
       - name: Lint every workflow
         env:
           ACTIONLINT_VERSION: '1.7.12'

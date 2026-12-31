@@ -34,6 +34,7 @@ public sealed class ArchiveSidesTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void Two_sides_and_two_hosts_write_disjoint_folders_and_indexes_under_one_base()
     {
         var reports = Sides.Select((side, i) => ArchiveRun.Run(Input(Home(i), side))).ToList();
