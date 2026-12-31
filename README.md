@@ -443,7 +443,7 @@ floor warns at about 245 GiB, acceptable for a warning. The Windows binary's
 
 **Before the evening** (E14 S5, a report: nothing acts on these):
 - `memory.swapFree` warns when the swap LEFT is under `thresholds.swapFreeWarnGb` (4). The 2026-10-07 evening had 2.4 GB of
-  12 GB left. A swap smaller than the key is judged by `memory.swap` only.
+  12 GB left. A swap no larger than the key is judged by `memory.swap` only.
 - `memory.committed` warns when what the kernel PROMISED (`Committed_AS`) is above `thresholds.committedWarnPercent` (80) of
   `MemTotal`. The evening was at 104 %, a calm machine at about 46 %. Linux over-commits, so this warns of promises, not of use;
   the extension's status bar therefore leaves it out (the panel lists it), while `memory.swapFree` colours the bar.

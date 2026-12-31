@@ -37,7 +37,7 @@ public static partial class ConfigKeys
         /// <c>wsl-care busy</c>. Default 10.</summary>
         public static readonly ConfigKey.IntKey IoPressureWarnPercent = new("thresholds.ioPressureWarnPercent", 0, 100) { Trust = KeyTrust.Display };
 
-        /// <summary>E14 S5: swap LEFT (<c>SwapFree</c>, GB) under this warns — <c>memory.swapFree</c>; a swap smaller than the key is
+        /// <summary>E14 S5: swap LEFT (<c>SwapFree</c>, GB) under this warns — <c>memory.swapFree</c>; a swap no larger than the key is
         /// judged by <c>memory.swap</c> only. Default 4 (the 2026-10-07 evening had 2.4 GB of 12 left).</summary>
         public static readonly ConfigKey.IntKey SwapFreeWarnGb = new("thresholds.swapFreeWarnGb", 0, GbCeiling) { Trust = KeyTrust.Display };
 

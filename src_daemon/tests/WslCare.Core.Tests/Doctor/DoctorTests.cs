@@ -84,6 +84,22 @@ public sealed class DoctorTests : IDisposable
         report.Checks.Where(c => c.State == DoctorRun.Problem).Select(c => c.Id).Should().Contain(["lastRun", "unit.wsl-care.timer", "unit.wsl-care-watch.timer", "unit.wsl-care-events.service", "eventsFollower", "collector.sysstat"], "E14 S2b: a stopped watch timer is a problem too — A19 would act on the 4-hour timer only");
     }
 
+    /// <summary>#270: the installer waits for a healthy doctor, so on a machine without Docker it ended as FAILED. A Docker that is
+    /// there and does not answer is still a problem.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(false, DoctorRun.NotChecked)]
+    [InlineData(true, DoctorRun.Problem)]
+    public async Task Without_docker_a_follower_that_recorded_nothing_is_no_problem_and_with_it_it_is(bool dockerFound, string expected)
+    {
+        Installed(lastRun: Now.AddHours(-1), covered: Now.AddDays(-30));
+
+        var report = await RunAsync(Runner().Script(DockerCommands.Version.Argv, new CommandOutcome.FailedToStart("no docker") { NotFound = !dockerFound }));
+
+        report.Checks.Single(c => c.Id == "eventsFollower").State.Should().Be(expected);
+        report.Healthy.Should().Be(!dockerFound);
+    }
+
     /// <summary>The PR #16 retro round (consultation 0d924598): <c>lastRun</c> speaks of the last full run, so frequent <c>act</c>
     /// lines must not hide a timer that stopped running full checks.</summary>
     [Fact]
