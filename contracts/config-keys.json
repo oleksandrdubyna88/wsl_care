@@ -1581,6 +1581,32 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "thresholds.tmpEntriesWarn",
+      "shape": "int",
+      "min": 100,
+      "max": 10000000,
+      "default": 10000,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
+      "name": "containers.noLimitWarnPercent",
+      "shape": "int",
+      "min": 1,
+      "max": 100,
+      "default": 25,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "journal.maxGb",
       "shape": "int",
       "min": 0,

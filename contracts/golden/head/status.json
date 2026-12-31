@@ -2497,6 +2497,19 @@
       }
     },
     {
+      "id": "containers.noMemoryLimit",
+      "level": "ok",
+      "value": "0",
+      "limit": "warn when a container without a memory limit holds > 25 % of the memory (containers.noLimitWarnPercent)",
+      "reason": "0 of 10 containers have no memory limit, and none of them is large; the limit of 10 could not be read",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
       "id": "systemd.wslPro",
       "level": "warn",
       "value": "enabled, active",
@@ -2606,6 +2619,19 @@
       "value": "0 GB",
       "limit": "warn > 100 GB",
       "reason": "/golden-root/home/user/git does not exist",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "tmp.entries",
+      "level": "ok",
+      "value": "0",
+      "limit": "warn > 10000 entries (thresholds.tmpEntriesWarn)",
+      "reason": "files and folders directly in /tmp",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",

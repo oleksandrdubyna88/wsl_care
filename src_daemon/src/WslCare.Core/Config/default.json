@@ -33,7 +33,8 @@
   },
   "containers": {
     "stoppedOlderThanDays": 7,
-    "testcontainersOlderThanHours": 2
+    "testcontainersOlderThanHours": 2,
+    "noLimitWarnPercent": 25
   },
   "images": {
     "unusedOlderThanDays": 7,
@@ -105,6 +106,7 @@
     "committedWarnPercent": 80,
     "rootUsedWarnPercent": 80,
     "buildOutputWarnGb": 100,
+    "tmpEntriesWarn": 10000,
     "journalHistoryWarnDays": 7,
     "clockJumpsWarnPer4h": 100,
     "clockJumpsStepperFloorPer4h": 600,

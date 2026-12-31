@@ -121,6 +121,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             TimeJumpsBack = jumpsBack,
             WindowsDisk = disk,
             Reboot = RebootNotice.Read(files, linux),
+            Temp = TempEntries.Read(files, linux.TempDirectory, clock, cancellationToken),
             Update = await update.ConfigureAwait(false),
             JournalReadAt = Reading.Of(journalReadAt),
         };

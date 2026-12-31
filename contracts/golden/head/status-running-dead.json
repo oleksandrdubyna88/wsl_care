@@ -343,6 +343,16 @@
       }
     },
     {
+      "id": "containers.noMemoryLimit",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a container without a memory limit holds > 25 % of the memory (containers.noLimitWarnPercent)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
       "id": "systemd.wslPro",
       "level": "unknown",
       "value": "",
@@ -427,6 +437,16 @@
       "level": "unknown",
       "value": "",
       "limit": "warn > 100 GB",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "tmp.entries",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 10000 entries (thresholds.tmpEntriesWarn)",
       "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
       "basis": {
         "source": "fullRun"

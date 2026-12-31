@@ -491,6 +491,7 @@ public static class CollectRun
             folders.Bind(a => a.Value.Find(FolderSizes.NpmCache) is { Measured: true } npm ? Reading.Of(npm.Bytes) : Reading.Missing<long>("~/.npm was not measured")))
         {
             Processes = sample.Vm.Bind(vm => vm.Processes),
+            Containers = sample.Vm.Bind(vm => vm.Containers),
             BuildOutput = folders.Bind(a => a.Value.Find(FolderSizes.BuildOutput) is { } output ? Reading.Of(output) : Reading.Missing<FolderSize>("the newest folder sample has no build output")),
         };
 

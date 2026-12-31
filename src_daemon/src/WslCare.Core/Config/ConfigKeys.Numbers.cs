@@ -45,6 +45,8 @@ public static partial class ConfigKeys
         Thresholds.CommittedWarnPercent,
         Thresholds.RootUsedWarnPercent,
         Thresholds.BuildOutputWarnGb,
+        Thresholds.TmpEntriesWarn,
+        Containers.NoLimitWarnPercent,
         Journal.MaxGb,
         Thresholds.JournalHistoryWarnDays,
         Thresholds.ClockJumpsWarnPer4h,

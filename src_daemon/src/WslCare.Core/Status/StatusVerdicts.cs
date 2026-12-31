@@ -44,6 +44,7 @@ public static class StatusVerdicts
             sample.Vm.Bind(vm => vm.Memory),
             sample.Vm.Bind(vm => vm.RootVolume),
             Reading.Missing<WslConfigAudit>(WslConfigReadByFullRun),
+            sample.Vm.Bind(vm => vm.Processes),
             config);
         var carried = ThresholdRules.UnreadFullRun(config).Select(unread => Carried(unread, fullRun, now)).ToList();
         var sampledHost = SampledHost(sample, hostWslConfig, config).Select(v => v with { Basis = basis }).ToList();

@@ -51,6 +51,9 @@ public sealed record ProcessEntry(
     /// of the same pid can tell it is still this process (plan §15q E7.S2d, final round 3 finding 6).</summary>
     public Reading<long> StartTicks { get; init; } = Reading.Missing<long>("the snapshot did not read the start ticks");
 
+    /// <summary>What of it lies in swap (<c>VmSwap</c>).</summary>
+    public Reading<long> SwapBytes { get; init; } = Reading.Missing<long>("the snapshot did not read the swap");
+
     /// <summary>Its cgroup v2 path: a systemd service's processes are under a <c>*.service</c> segment.</summary>
     public Reading<string> Cgroup { get; init; } = Reading.Missing<string>("the snapshot did not read the cgroup");
 
@@ -177,6 +180,7 @@ public sealed class ProcessCollector(IFileSystem files, LinuxHostPaths paths, Ti
             Script = CommandLineText.ScriptOf(raw.Argv),
             StartTicks = raw.Stat.Map(s => s.StartTicks),
             Cgroup = raw.Cgroup,
+            SwapBytes = raw.Status.SwapBytes,
             Program = view.Program,
             ArgumentsShown = view.Arguments,
             ArgumentsTotal = view.Total,
