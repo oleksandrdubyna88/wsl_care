@@ -89,10 +89,15 @@ const STAMPED: Scenario = {
   run: async (api) => assert.equal(api.buildVersion(), MANIFEST.version),
 };
 
-/** Opens the Machines page and presses *Install* or *Update* of this WSL. */
+/** Opens the Machines page and waits for its own check of this WSL, so that no call of it reaches the next scenario. */
+async function openMachines(api: WslCareTestApi): Promise<void> {
+  await vscode.commands.executeCommand('wslCare.installDaemon');
+  await until('the Machines page checked this WSL', () => !/^(not checked yet|checking…)$/.test(api.machinesPage().controller.view().rows[0]?.works ?? 'checking…'));
+}
+
+/** Presses *Install* or *Update* of this WSL. */
 async function install(api: WslCareTestApi, answer: boolean): Promise<void> {
   api.install().answer = answer;
-  await vscode.commands.executeCommand('wslCare.installDaemon');
   await api.machinesPage().controller.receive({ type: 'install', key: 'wsl' });
 }
 
@@ -103,10 +108,12 @@ const WINDOWS_FAKE: readonly Scenario[] = [
   },
   STAMPED,
   {
-    name: 'the Machines page opens, and installs in ONE root terminal of it only after a yes',
-    run: (api) => asRelease('0.0.1', async () => {
+    name: 'the Machines page opens, checks this WSL, and installs in ONE root terminal of it only after a yes',
+    run: (api) => asRelease('0.1.0', async () => {
       scenario(RUNNING);
       await api.refreshPanel();
+      await openMachines(api);
+      assert.match(api.machinesPage().controller.view().rows[0]?.works ?? '', /^(yes|no: )/);
       await install(api, false);
       assert.equal(api.install().prompts.length, 1, JSON.stringify(api.machinesPage().controller.view()));
       assert.equal(api.install().terminals.length, 0);
@@ -381,6 +388,7 @@ const ELSEWHERE: readonly Scenario[] = [
   {
     name: 'off Windows, the Machines page says so and opens no terminal',
     run: async (api) => {
+      await openMachines(api);
       await install(api, true);
       assert.match(api.machinesPage().controller.view().rows[0]?.works ?? '', /Windows/);
       assert.equal(api.install().terminals.length, 0);

@@ -388,6 +388,15 @@ wsl_conf_default() {
   ' "$ROOT$WSL_CONF"
 }
 
+# Whether this is WSL, by the rule of the daemon (HostKinds.Of): a kernel release that can not be read counts as WSL.
+on_wsl() {
+  release=$(cat "$ROOT/proc/sys/kernel/osrelease" 2> /dev/null) || return 0
+  case "$release" in
+    '' | *[Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # Whether /etc/wsl.conf has a [user] section at all.
 wsl_conf_has_user_section() {
   [ -f "$ROOT$WSL_CONF" ] || return 1
@@ -676,6 +685,7 @@ purge_paths() {
 
 install_preflight() {
   preflight_common
+  [ -z "$DISTRO_NAME" ] || on_wsl || fail preflight "--distro-name is for WSL only, and this is a plain Linux machine: run this again without it"
   case $(uname -m) in
     x86_64 | amd64) RID=linux-x64 ;;
     aarch64 | arm64) RID=linux-arm64 ;;
@@ -1082,6 +1092,11 @@ apply_wsl_conf() {
       fi
       ;;
     advise)
+      if ! on_wsl; then
+        say "With one login account (uid >= 1000) the timer cleans for it too. With several, only what belongs to the machine itself is cleaned."
+        say "To name one of them: re-run with --set-default-user <name>. It is written to $WSL_CONF, which wsl-care reads on a server as well."
+        return 0
+      fi
       say "No default user is named in $WSL_CONF. wsl-care then acts for the single login account (uid >= 1000) and"
       say "refuses its per-user cleanups when there are several. To name one: re-run with --set-default-user <name>,"
       say "or add [user] default=<name> to $WSL_CONF yourself. Nothing was written there."
@@ -1102,6 +1117,10 @@ apply_wsl_conf() {
       } > "$next" || fail wsl-conf "could not write $next"
       chmod 0644 "$next"
       mv -f "$next" "$ROOT$WSL_CONF" || fail wsl-conf "could not replace $WSL_CONF"
+      if ! on_wsl; then
+        say "added [user] default=$DEFAULT_USER to $WSL_CONF (--set-default-user): the timer cleans for that account"
+        return 0
+      fi
       say "added [user] default=$DEFAULT_USER to $WSL_CONF (--set-default-user). In WSL it also becomes the login"
       say "user from the next start of the distro (wsl --terminate <distro> from Windows)."
       ;;
@@ -1162,7 +1181,7 @@ distro_name_said() {
     say "would record the distro name $DISTRO_NAME (through the first full run)"
   elif [ -n "$DISTRO_NAME" ]; then
     say "recording the distro name $DISTRO_NAME (through the first full run, as WSL_DISTRO_NAME)"
-  elif [ "$DISTRO_NAME_GIVEN" = 1 ]; then
+  elif [ "$DISTRO_NAME_GIVEN" = 1 ] && on_wsl; then
     say "--distro-name is empty: no distro name is recorded now; a root"
     say "collect started through wsl.exe records it later (the panel's Run full check now does)"
   fi

@@ -53,4 +53,34 @@ public sealed class InstallDefaultUserFlows
         result.Stdout.Should().Contain("names the default user \"zed\"");
         result.Stderr.Should().Contain("--set-default-user alice ignored");
     }
+
+    /// <summary>#255: on a plain Linux machine the installer refuses the name of a distribution, and its advice names no command of WSL.</summary>
+    [Fact]
+    [Critical]
+    public async Task On_a_server_the_installer_refuses_a_distribution_name_and_gives_no_WSL_command()
+    {
+        Linux();
+        using var world = new InstallWorld("server-words");
+        world.Write("/proc/sys/kernel/osrelease", "6.8.0-88-generic\n");
+        var before = world.Tree();
+
+        var refused = await world.RunAsync("--distro-name", "Ubuntu");
+
+        refused.Exit.Should().NotBe(0);
+        refused.Stderr.Should().Contain("--distro-name is for WSL only");
+        world.Tree().Should().Equal(before, "a refusal changes nothing");
+
+        // The documented line gives an empty name outside WSL, where the variable is not set.
+        var installed = await world.RunAsync("--distro-name", "");
+
+        Succeeded(installed);
+        installed.Stdout.Should().Contain("With several, only what belongs to the machine itself is cleaned").And.NotContain("wsl.exe");
+
+        using var second = new InstallWorld("server-user");
+        second.Write("/proc/sys/kernel/osrelease", "6.8.0-88-generic\n");
+        var named = await second.RunAsync("--set-default-user", "alice");
+
+        Succeeded(named);
+        named.Stdout.Should().Contain("the timer cleans for that account").And.NotContain("wsl --terminate");
+    }
 }
