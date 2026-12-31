@@ -41,7 +41,7 @@ public sealed class ContainerRemoval(bool testcontainers) : ICleanupAction
         var row = CleanupPreviews.A5Row(look.Snapshot, context.Config, look.Now, testcontainers);
         var selection = Reading.Combine(look.Snapshot.Inventory, look.Snapshot.Details, (inventory, details) =>
             CleanupTargets.StoppedContainers(inventory, details, testcontainers, CleanupPreviews.A5Cutoff(context.Config, look.Now, testcontainers)));
-        return RowPreviews.From(row, selection.Map(Items).ValueOr([]), new Dictionary<string, long>(StringComparer.Ordinal));
+        return RowPreviews.FromDocker(look.Snapshot, row, selection.Map(Items).ValueOr([]), new Dictionary<string, long>(StringComparer.Ordinal));
     }
 
     /// <summary>Plan §5 A5: any exist.</summary>

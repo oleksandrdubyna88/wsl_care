@@ -21,12 +21,17 @@ public static class ClockVerdicts
     /// said in ONE place so <c>clock.fight</c> and <c>clock.jumps</c> never explain the same capture two ways (code round).</summary>
     public const string SharedClockWriters = "the one clock every WSL distro shares has up to three writers — Docker Desktop's /initd (a step to Windows' time every 30 s while it runs, ≈ 480 per 4 h), WSL's own chronyd (the Hyper-V host clock) and timesyncd (NTP) — and they disagree by Windows' offset to NTP";
 
+    /// <summary>Who sets the clock of a Linux machine of its own (#255): no Windows and no Docker Desktop is there to name.</summary>
+    private const string OwnClockWriters = "the clock of a Linux machine has one keeper, timesyncd or chrony (NTP), so more steps come from a second time service, a guest agent or a suspended virtual machine";
+
+    public static string Writers(Hosting.HostKind host) => host == Hosting.HostKind.Linux ? OwnClockWriters : SharedClockWriters;
+
     public static double TimeJumpsBackWarnPer4h => Tuning.Current.Int(ConfigKeys.Thresholds.TimeJumpsBackWarnPer4h);
 
-    public static IReadOnlyList<Verdict> Evaluate(HealthSample health, EffectiveConfig config)
+    public static IReadOnlyList<Verdict> Evaluate(HealthSample health, EffectiveConfig config, Hosting.HostKind host = Hosting.HostKind.Wsl)
     {
         var judgement = health.ClockJudgement;
-        return [TimeService(health.WindowsClock.TimeServiceReading, judgement, config), Reference(judgement, config), Fight(health.TimeJumpsBack, config.Int(ConfigKeys.Thresholds.TimeJumpsBackWarnPer4h))];
+        return [TimeService(health.WindowsClock.TimeServiceReading, judgement, config), Reference(judgement, config), Fight(health.TimeJumpsBack, config.Int(ConfigKeys.Thresholds.TimeJumpsBackWarnPer4h), host)];
     }
 
     /// <summary>Stopped is a WARNING while the clock agrees (on a workgroup PC Windows trigger-starts it, measured 2026-10-08)
@@ -77,7 +82,7 @@ public static class ClockVerdicts
 
     /// <summary>The fight judged against <paramref name="warnAbove"/>, the SAME effective <c>thresholds.timeJumpsBackWarnPer4h</c>
     /// <c>clock.jumps</c> uses (code round 2: the two read different sources).</summary>
-    public static Verdict Fight(Reading<int> jumpsBack, int warnAbove)
+    public static Verdict Fight(Reading<int> jumpsBack, int warnAbove, Hosting.HostKind host = Hosting.HostKind.Wsl)
     {
         var limit = string.Create(CultureInfo.InvariantCulture, $"warn > {warnAbove} in the last 4 h of this boot (thresholds.timeJumpsBackWarnPer4h)");
         return jumpsBack switch
@@ -87,7 +92,7 @@ public static class ClockVerdicts
                 Level.Warn,
                 string.Create(CultureInfo.InvariantCulture, $"{n} in 4 h"),
                 limit,
-                string.Create(CultureInfo.InvariantCulture, $"the distro's clock was set backwards {n} times in 4 h and journald rotated its file each time, which is why the journal history is short; {SharedClockWriters}; clock.reference names the wrong clock (research/2026-10-12_wsl_clock_fight.md)")),
+                string.Create(CultureInfo.InvariantCulture, $"the distro's clock was set backwards {n} times in 4 h and journald rotated its file each time, which is why the journal history is short; {Writers(host)}{(host == Hosting.HostKind.Wsl ? "; clock.reference names the wrong clock" : string.Empty)}")),
             Reading<int>.Available { Value: var n } => new(FightId, Level.Ok, string.Create(CultureInfo.InvariantCulture, $"{n} in 4 h"), limit, "journald's \"Time jumped backwards\" in the last 4 h of this boot (monotonic clock)"),
             var unknown => new(FightId, Level.Unknown, string.Empty, limit, unknown.ReasonOrEmpty),
         };

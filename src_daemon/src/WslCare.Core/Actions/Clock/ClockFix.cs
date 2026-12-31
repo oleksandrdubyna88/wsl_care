@@ -59,6 +59,8 @@ public sealed class ClockFix : ICleanupAction
 
     public static readonly CommandTemplate ChronyMakestep = new("chronyc-makestep", CommandScope.Machine, "chronyc", [new ArgPart.Literal("makestep")], ConfigKeys.Clock.StepTimeoutSeconds, ConfigKeys.Commands.OutputCapBytes);
 
+    private const string NoWindowsClock = "this machine has no Windows clock to follow: its own time service keeps the clock";
+
     public ActionId Id { get; } = ActionId.Find("A16")!;
 
     public string Summary => "the clock fix: chronyc makestep (chronyd running) or hwclock -s, once per detected drift, at most once an hour";
@@ -79,6 +81,11 @@ public sealed class ClockFix : ICleanupAction
         var max = context.Config.Int(ConfigKeys.Clock.MaxDriftSeconds);
         var chrony = ChronydRuns(context, cancellationToken);
         var what = string.Create(CultureInfo.InvariantCulture, $"{Tool(chrony).Name}: step the distro's clock to the host's, once per drift of more than {max} s (clock.maxDriftSeconds)");
+        if (HostKinds.Of(context.Paths, context.Files) == HostKind.Linux)
+        {
+            return ActionPreview.Unavailable(what, NoWindowsClock) with { Skip = NoWindowsClock };
+        }
+
         var mark = ClockMark.Now(context.Clock);
         var now = await HealthCollector.MeasureWindowsClockAsync(commands.AsRunner(), context.Clock, cancellationToken).ConfigureAwait(false);
         if (!now.Measured)

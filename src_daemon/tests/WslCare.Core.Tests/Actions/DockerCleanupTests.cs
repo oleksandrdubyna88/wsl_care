@@ -56,6 +56,26 @@ public sealed class DockerCleanupTests : IDisposable
         world.Runner.Requests.Should().OnlyContain(r => CommandPolicy.Product.Review(r).IsAllowed);
     }
 
+    /// <summary>#258: a machine without Docker has nothing to clean; a Docker that stopped is a figure nobody read.</summary>
+    [Theory]
+    [Additional]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_a_docker_that_is_not_installed_is_a_skip(bool installed)
+    {
+        var world = new DockerWorld();
+        world.Runner.Script(DockerCommands.Version.Argv, installed
+            ? RecordingCommandRunner.Exited(1, stderr: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock")
+            : new CommandOutcome.FailedToStart("No such file or directory"));
+        var context = DockerWorld.Context(_sandbox) with { Trigger = RunTrigger.Timer };
+        var action = new BuildCachePrune();
+
+        var preview = await action.PreviewAsync(context, world.Commands(action, context), CancellationToken.None);
+
+        preview.Available.Should().BeFalse();
+        preview.Skip.Length.Should().Be(installed ? 0 : preview.Reason!.Length);
+    }
+
     /// <summary>Data of a person: on a server <c>docker compose down</c> leaves a database in an unattached anonymous volume.</summary>
     [Theory]
     [Critical]

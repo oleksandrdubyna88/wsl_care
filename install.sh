@@ -486,7 +486,7 @@ rerun_command() {
 
 preflight_common() {
   os=$(uname -s)
-  [ "$os" = Linux ] || fail preflight "this installs into a WSL Linux distro; this is $(printable "$os")"
+  [ "$os" = Linux ] || fail preflight "this installs into Linux (a WSL distro or a server); this is $(printable "$os")"
   if [ "$DRY_RUN" = 1 ]; then
     say "dry run: nothing will be changed, and root is not needed for it"
   elif [ "$(id -u)" != 0 ]; then
@@ -494,7 +494,7 @@ preflight_common() {
   $(rerun_command)"
   fi
   # sd_booted(3): systemd is PID 1 exactly when this directory exists.
-  [ -d "$ROOT/run/systemd/system" ] || fail preflight "systemd is not running in this distro. Add
+  [ -d "$ROOT/run/systemd/system" ] || fail preflight "systemd is not running here, and wsl-care needs it. In WSL, add
   [boot]
   systemd=true
 to /etc/wsl.conf yourself, restart the distro from Windows (wsl --terminate <distro>), and run this again."
@@ -1003,7 +1003,7 @@ apply_wsl_conf() {
       fi
       ;;
     advise)
-      say "$WSL_CONF names no default user. wsl-care then acts for the single login account (uid >= 1000) and"
+      say "No default user is named in $WSL_CONF. wsl-care then acts for the single login account (uid >= 1000) and"
       say "refuses its per-user cleanups when there are several. To name one: re-run with --set-default-user <name>,"
       say "or add [user] default=<name> to $WSL_CONF yourself. Nothing was written there."
       ;;

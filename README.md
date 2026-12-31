@@ -91,7 +91,8 @@ limits, both unobserved until the first live install (`POST_DEPLOY.md` #11 check
 
 - `MemoryMax=1G` covers the run AND every child it starts (`npm cache clean`, `dotnet nuget locals`, `pip`/`uv`/`pnpm`,
   the Docker CLI, the daily folder walk). If the journal shows a child OOM-killed, raise it in a drop-in
-  (`systemctl edit wsl-care.service`).
+  (`systemctl edit wsl-care.service`). A peak of 1 GB alone is no fault: most of it is the kernel's cache of the file
+  names the folder walk read, which the kernel takes back at the limit.
 - `NoNewPrivileges=yes` also blocks the AppArmor profile change a **snap** application makes as it starts. A Docker
   installed as a snap (`/snap/bin/docker`) would then fail under the timer — every Docker figure unavailable, A4–A7
   refused — while working from a terminal. Docker Desktop's CLI and apt's `docker-ce` are not snaps. If yours is,
@@ -357,7 +358,7 @@ ceiling is shown against the recommendation `memory=36GB` in `.wslconfig` and is
 shown, `.wslconfig` is never written. The run detail's `health.wslConfig.advice` lists each line the file does not already
 say — `[wsl2]` `memory=36GB` (`wslConfig.recommendedMemoryGb`), `swap=16GB` (`wslConfig.recommendedSwapGb`, 0 = no swap line),
 `[experimental]` `autoMemoryReclaim=dropcache` — with what the file says now and the measurement behind it; it is advice for
-you to copy, never applied. Every command is a read; each has its ceiling.
+you to copy, never applied. A file that already sets `memory=` gets no memory line: that size is your decision. Every command is a read; each has its ceiling.
 
 Since E15.S1 the full run also starts a second fixed Windows PowerShell script (after the clock probe; never `status`, never the
 watch) and records in the run detail's `health.windowsDisk` what it read: each distro's virtual disk and Docker's data disk

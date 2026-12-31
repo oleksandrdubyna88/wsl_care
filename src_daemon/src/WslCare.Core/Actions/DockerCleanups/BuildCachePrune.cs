@@ -60,7 +60,7 @@ public sealed class BuildCachePrune : ICleanupAction
             facts[CacheBytesFact] = cache.TotalBytes;
         }
 
-        var preview = RowPreviews.From(row, selection.Map(s => s.Selected.Select(t => RowPreviews.Item("build cache", t)).ToList()).ValueOr([]), facts);
+        var preview = RowPreviews.FromDocker(look.Snapshot, row, selection.Map(s => s.Selected.Select(t => RowPreviews.Item("build cache", t)).ToList()).ValueOr([]), facts);
         return preview.Available && context.Trigger == RunTrigger.Timer ? await CappedAsync(preview, capGb, commands, cancellationToken).ConfigureAwait(false) : preview;
     }
 

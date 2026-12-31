@@ -45,6 +45,14 @@ public static class HealthParsers
     public static Reading<IReadOnlyList<FailedUnit>> FailedUnits(string stdout) =>
         JsonArray(stdout, "systemctl list-units --failed", row => new FailedUnit(Text(row, "unit"), Text(row, "description")));
 
+    /// <summary>The one entry <c>journalctl --lines=+1 --output=json</c> prints: its <c>__REALTIME_TIMESTAMP</c>, microseconds
+    /// since the epoch written as a string.</summary>
+    public static Reading<DateTimeOffset> FirstJournalEntry(string stdout) =>
+        JsonArray($"[{stdout.Trim()}]", "journalctl --lines=+1", row => long.TryParse(Text(row, "__REALTIME_TIMESTAMP"), NumberStyles.None, CultureInfo.InvariantCulture, out var micros) ? micros : 0L)
+            .Bind(entries => entries is [> 0 and var oldest]
+                ? Reading.Of(DateTimeOffset.UnixEpoch.AddTicks(oldest * 10))
+                : Reading.Missing<DateTimeOffset>("journalctl --lines=+1 printed no entry with a time"));
+
     /// <summary>The oldest entry the journal holds: the smallest <c>first_entry</c> (microseconds since the epoch) of
     /// <c>journalctl --list-boots --output=json</c>.</summary>
     public static Reading<DateTimeOffset> OldestJournalEntry(string stdout) =>

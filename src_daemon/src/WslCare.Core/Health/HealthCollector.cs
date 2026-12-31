@@ -93,7 +93,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
         var jumpsBack = await TimeJumpsBackAsync(uptime, cancellationToken).ConfigureAwait(false);
         var failedUnits = (await RunAsync(SystemdCommands.FailedUnits, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FailedUnits);
         var journalBytes = (await RunAsync(SystemdCommands.JournalDiskUsage, cancellationToken).ConfigureAwait(false)).Bind(JournalDiskUsage.Parse);
-        var oldestEntry = (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
+        var oldestEntry = await OldestEntryAsync(cancellationToken).ConfigureAwait(false);
         // journal.history counts from HERE, the instant the journal answered — not from `since` (research/2026-10-12_wsl_clock_fight.md).
         var journalReadAt = clock.GetUtcNow();
         return new HealthSample(
@@ -182,6 +182,14 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     private Task<Reading<string>> RunAsync(ToolCommand command, CancellationToken cancellationToken) =>
         ToolAnswers.RunAsync(commands, command, cancellationToken);
 
+    /// <summary>The journal's oldest entry: asked for by itself, and through the list of boots only where this systemd does not
+    /// know the short question (before 254). A list of 90 boots took over 15 s on a machine that was starting (#258).</summary>
+    private async Task<Reading<DateTimeOffset>> OldestEntryAsync(CancellationToken cancellationToken)
+    {
+        var oldest = (await RunAsync(SystemdCommands.OldestEntry, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.FirstJournalEntry);
+        return oldest.IsAvailable ? oldest : (await RunAsync(SystemdCommands.ListBoots, cancellationToken).ConfigureAwait(false)).Bind(HealthParsers.OldestJournalEntry);
+    }
+
     private async Task<Reading<IReadOnlyList<string>>> SearchAsync(DateTimeOffset since, JournalScope scope, string pattern, CancellationToken cancellationToken)
     {
         var command = SystemdCommands.Search(since, scope, pattern);
@@ -210,8 +218,9 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
     /// <summary>The newest file of a collector's folder and its last write; unavailable when the folder holds none.</summary>
     public Reading<CollectorFreshness> Freshness(string directory, string tool)
     {
+        var readAt = clock.GetUtcNow();
         var stamped = files.ListFiles(directory)
-            .SelectMany(f => files.FileSize(f) is FileSizeResult.Measured m ? [new CollectorFreshness(f, m.ModifiedAt)] : Array.Empty<CollectorFreshness>())
+            .SelectMany(f => files.FileSize(f) is FileSizeResult.Measured m ? [new CollectorFreshness(f, m.ModifiedAt, readAt)] : Array.Empty<CollectorFreshness>())
             .MaxBy(f => f.LastWrite);
         return stamped is null
             ? Reading.Missing<CollectorFreshness>($"{directory} holds no {tool} file: {tool} is not collecting (the installer sets it up, E4)")

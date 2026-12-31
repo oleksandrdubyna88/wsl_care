@@ -28,6 +28,7 @@ public sealed class HealthTests : IDisposable
     {
         Value(HealthParsers.FailedUnits(HealthFixture.Read("systemctl-failed.out"))).Should().Equal(new FailedUnit("getty@tty1.service", "Getty on tty1"));
         Value(HealthParsers.OldestJournalEntry(HealthFixture.Read("journalctl-list-boots.out"))).Should().Be(new DateTimeOffset(2026, 10, 1, 22, 10, 27, TimeSpan.Zero).AddTicks(1418300));
+        Value(HealthParsers.FirstJournalEntry("""{"__REALTIME_TIMESTAMP":"1792924399736826","__MONOTONIC_TIMESTAMP":"16713920"}""" + "\n")).Should().Be(new DateTimeOffset(2026, 10, 25, 10, 33, 19, TimeSpan.Zero).AddTicks(7368260));
         Value(HealthParsers.TimeSync(HealthFixture.Read("timedatectl-show.out"))).Should().Be(new TimeSync(true, true));
         Value(HealthParsers.SystemdVersion(HealthFixture.Read("systemctl-version.out"))).Should().Be("systemd 255 (255.4-1ubuntu8.17)");
         Value(SystemdUnit.Parse(HealthFixture.Read("systemctl-show-wsl-pro.out"))).UnitFileState.Should().Be("enabled");
