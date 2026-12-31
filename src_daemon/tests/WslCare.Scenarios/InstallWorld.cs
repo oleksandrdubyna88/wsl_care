@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using WslCare.Core.Doctor;
 using WslCare.Core.Json;
@@ -368,9 +369,41 @@ internal sealed class InstallWorld : IDisposable
                 [new VersionReport("wsl-care", true, NewestDaemon, null)]),
             WslCareJsonContext.Default.DoctorReport);
 
+    /// <summary>The script <see cref="RunAsync"/> starts: the real one, or its copy that knows this world's gh (<see cref="ServeOwnGh"/>).</summary>
+    public string Script { get; private set; } = ShippedFiles.InstallScript;
+
+    /// <summary>Serves the gh release that the installer brings along, with a gh that answers as the fake one does; <paramref name="prelude"/> are
+    /// shell lines it runs first. The script that runs is a copy of the real one, in which only the sum of that release is this file's.</summary>
+    public void ServeOwnGh(string prelude = "")
+    {
+        var own = _root.Dir("own-gh");
+        ScenarioHome.InstallFakes(own, ["gh"]);
+        var script = File.ReadAllText(ShippedFiles.InstallScript);
+        var version = Regex.Match(script, "GH_OWN_VERSION=\"([0-9.]+)\"").Groups[1].Value;
+        var name = $"gh_{version}_linux_amd64";
+        var archive = _root.Under($"answers/{name}.tar.gz");
+        Directory.CreateDirectory(Path.GetDirectoryName(archive)!);
+        using (var gzip = new GZipStream(File.Create(archive), CompressionLevel.Fastest))
+        using (var tar = new TarWriter(gzip, TarEntryFormat.Ustar, leaveOpen: false))
+        {
+            AddFile(tar, $"{name}/bin/gh", Encoding.UTF8.GetBytes($"#!/bin/sh\n{prelude}exec '{Path.Combine(own, "gh")}' \"$@\"\n"), Executable);
+        }
+
+        Override(Download($"https://github.com/cli/cli/releases/download/v{version}/{name}.tar.gz", archive));
+        var sum = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(archive)));
+        Script = _root.File("install.sh", Regex.Replace(script, "GH_OWN_SHA256_AMD64=\"[0-9a-f]{64}\"", $"GH_OWN_SHA256_AMD64=\"{sum}\""));
+    }
+
+    /// <summary>The same download, but the real script: the served bytes are not the ones it knows.</summary>
+    public void ServeAnotherGh()
+    {
+        ServeOwnGh();
+        Script = ShippedFiles.InstallScript;
+    }
+
     /// <summary>Runs the real <c>install.sh</c> with <paramref name="args"/> under this world.</summary>
     public Task<ChildResult> RunAsync(params string[] args) =>
-        ChildProcess.RunAsync("/bin/sh", [ShippedFiles.InstallScript, .. args], Environment, _root.Path, TimeSpan.FromSeconds(60));
+        ChildProcess.RunAsync("/bin/sh", [Script, .. args], Environment, _root.Path, TimeSpan.FromSeconds(60));
 
     /// <summary>Runs the real <c>install.sh</c> with its stderr joined to its stdout in ONE pipe, so the result's
     /// <see cref="ChildResult.Stdout"/> holds every line in the order it was written — the script's own and those of the
