@@ -55,7 +55,8 @@ public static partial class ConfigKeys
         public static readonly ConfigKey.IntKey TmpEntriesWarn = new("thresholds.tmpEntriesWarn", 100, 100000) { Trust = KeyTrust.Display };
 
         /// <summary>More than this many versions of one agent CLI or editor server in one folder warn (<c>tools.oldVersions</c>, #256).
-        /// Default 5 — a STARTING VALUE: these tools keep two or three by themselves.</summary>
+        /// Default 5 — a STARTING VALUE: a working machine
+        /// had three of each tool.</summary>
         public static readonly ConfigKey.IntKey ToolVersionsWarn = new("thresholds.toolVersionsWarn", 1, 1000) { Trust = KeyTrust.Display };
 
         /// <summary>The root volume warns above this use. Default 80.</summary>

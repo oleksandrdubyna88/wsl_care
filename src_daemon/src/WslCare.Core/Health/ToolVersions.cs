@@ -6,17 +6,18 @@ using WslCare.Core.Hosting;
 namespace WslCare.Core.Health;
 
 /// <summary>One folder where a tool that updates itself keeps each version, and how many stand there.</summary>
-public sealed record VersionFolder(string Path, int Count);
+/// <param name="Cut">Why the listing stopped early, so there are at least <paramref name="Count"/>; empty for a whole one.</param>
+public sealed record VersionFolder(string Path, int Count, string Cut);
 
 /// <summary>The versions that agent CLIs and editor servers leave behind (#256): names from one listing per folder. Nothing in them is
 /// opened, moved or deleted.</summary>
 /// <param name="NotRead">Why a folder could not be counted, one line each.</param>
 public sealed record ToolVersions(IReadOnlyList<VersionFolder> Folders, IReadOnlyList<string> NotRead)
 {
-    /// <summary>More names than any of these folders holds; it bounds one listing.</summary>
-    private const int MaxNames = 1000;
+    /// <summary>It bounds one listing, above the largest <c>thresholds.toolVersionsWarn</c>. One deadline bounds all of them together.</summary>
+    private const int MaxNames = 2000;
 
-    /// <summary>Below a home: where the versions stand, and what one version is there. Another entry (a lock, a list) is no version.</summary>
+    /// <summary>Below a home: where the versions stand, and what one version is there. Another entry (a lock, a list, a link) is no version.</summary>
     private static readonly (string[] Path, EntryKind Version)[] Known =
     [
         ([".local", "share", "claude", "versions"], EntryKind.File),
@@ -34,14 +35,13 @@ public sealed record ToolVersions(IReadOnlyList<VersionFolder> Folders, IReadOnl
             .Select(folder => Count(folder.Path, folder.Version, files.ListEntries(folder.Path, bounds)))
             .ToList();
         return new ToolVersions(
-            [.. read.OfType<Reading<VersionFolder>.Available>().Select(r => r.Value).Where(f => f.Count > 0)],
+            [.. read.OfType<Reading<VersionFolder>.Available>().Select(r => r.Value)],
             [.. read.Where(r => r is not Reading<VersionFolder>.Available).Select(r => r.ReasonOrEmpty)]);
     }
 
     private static Reading<VersionFolder> Count(string path, EntryKind version, EntryListing listing) => listing switch
     {
-        EntryListing.Listed { Complete: true } listed => Reading.Of(new VersionFolder(path, listed.Entries.Count(e => e.Kind == version && !e.Name.StartsWith('.')))),
-        EntryListing.Listed cut => Reading.Missing<VersionFolder>(cut.Note),
+        EntryListing.Listed listed => Reading.Of(new VersionFolder(path, listed.Entries.Count(e => e.Kind == version && !e.Name.StartsWith('.')), listed.Complete ? string.Empty : listed.Note)),
         EntryListing.Unreadable unreadable => Reading.Missing<VersionFolder>(unreadable.Reason),
         _ => throw new System.Diagnostics.UnreachableException("EntryListing is a closed set"),
     };

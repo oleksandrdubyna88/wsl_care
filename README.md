@@ -378,7 +378,7 @@ Eight of those verdicts report what a person otherwise finds by hand; none of th
   percent of the machine's memory. A small one without a limit is only counted in the reason.
 - `tmp.entries` warns above `thresholds.tmpEntriesWarn` (100–100000, 10000) files and folders directly in `/tmp`.
 - `tools.oldVersions` warns when one folder holds more than `thresholds.toolVersionsWarn` (1–1000, 5) versions of an agent CLI or an
-  editor server (Claude Code, Codex, VS Code Server, Cursor Server). It names the folder; nothing deletes a version.
+  editor server (Claude Code, Codex, VS Code Server, Cursor Server). It names the folder and deletes nothing.
 
 `daemon.update` warns when a newer daemon release is published, with both versions. It installs nothing. For it a full run asks
 GitHub once (`api.github.com/repos/oleksandrdubyna88/wsl_care/releases`: no login, the fixed user agent `wsl-care`, nothing about

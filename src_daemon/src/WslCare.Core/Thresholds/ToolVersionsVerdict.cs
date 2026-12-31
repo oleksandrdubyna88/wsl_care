@@ -5,7 +5,7 @@ using WslCare.Core.Health;
 namespace WslCare.Core.Thresholds;
 
 /// <summary><c>tools.oldVersions</c>, PURE: a tool that updates itself left more than <c>thresholds.toolVersionsWarn</c> versions in one
-/// folder (#256). Each is some hundred megabytes, and no cleanup takes them: they stand in the folders of agents.</summary>
+/// folder (#256). Each is some hundred megabytes, and the agents' ones stay: no cleanup touches the folder of an agent.</summary>
 public static class ToolVersionsVerdict
 {
     public const string Id = "tools.oldVersions";
@@ -25,10 +25,11 @@ public static class ToolVersionsVerdict
     {
         var most = read.Folders.Select(f => f.Count).DefaultIfEmpty(0).Max();
         var above = read.Folders.Where(f => f.Count > warn).OrderByDescending(f => f.Count).ThenBy(f => f.Path, StringComparer.Ordinal).ToList();
-        return (above.Count, read.NotRead.Count) switch
+        var unknown = read.NotRead.Concat(read.Folders.Select(f => f.Cut).Where(cut => cut.Length > 0)).ToList();
+        return (above.Count, unknown.Count) switch
         {
-            ( > 0, _) => new(Id, Level.Warn, VerdictText.Number(most), limit, "old versions are kept, and nothing deletes them: " + string.Join(", ", above.Select(f => $"{VerdictText.Number(f.Count)} in {f.Path}"))),
-            (0, > 0) => VerdictText.Unknown(Id, limit, read.NotRead[0]),
+            ( > 0, _) => new(Id, Level.Warn, VerdictText.Number(most), limit, "old versions are kept: " + string.Join(", ", above.Select(f => $"{(f.Cut.Length > 0 ? "at least " : string.Empty)}{VerdictText.Number(f.Count)} in {f.Path}"))),
+            (0, > 0) => VerdictText.Unknown(Id, limit, unknown[0]),
             _ => new(Id, Level.Ok, VerdictText.Number(most), limit, "the most versions of one agent CLI or editor server in one folder"),
         };
     }
