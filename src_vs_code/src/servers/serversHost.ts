@@ -45,7 +45,8 @@ export function waitMs(refreshMs: number, failures: number): number {
 export class ServersHost {
   private states: ReadonlyMap<SshAlias, ServerState> = new Map();
   private queue: readonly SshAlias[] = [];
-  private running = 0;
+  /** The servers whose `ssh` runs now, one read for each at most, also when an alias leaves the setting and comes back. */
+  private readonly inFlight = new Set<SshAlias>();
   private readonly listeners = new Set<() => void>();
   private readonly stopLooking: () => void;
 
@@ -64,8 +65,9 @@ export class ServersHost {
     return () => { this.listeners.delete(listener); };
   }
 
-  /** Reads each server that is due; nothing while the window has no focus. */
+  /** Reads each server that is due; nothing while the window has no focus. The listeners are told each time: ages go on. */
   look(): void {
+    this.tell();
     if (this.options.focused()) {
       this.ask((state) => waitMs(this.options.refreshMs(), state.failures));
     }
@@ -80,7 +82,7 @@ export class ServersHost {
   hostsChanged(): void {
     const hosts = new Set(this.options.hosts());
     this.states = new Map([...this.states].filter(([alias]) => hosts.has(alias)));
-    this.tell();
+    this.queue = this.queue.filter((alias) => hosts.has(alias));
     this.look();
   }
 
@@ -96,19 +98,19 @@ export class ServersHost {
 
   private ask(wait: (state: ServerState) => number): void {
     const now = this.options.now();
-    const due = this.view().filter((state) => !state.reading && (state.startedAt === undefined || now - state.startedAt >= wait(state)));
+    const due = this.view().filter((state) => !state.reading && !this.inFlight.has(state.alias) && (state.startedAt === undefined || now - state.startedAt >= wait(state)));
     due.forEach((state) => this.replace({ ...state, reading: true }));
     this.queue = [...this.queue, ...due.map((state) => state.alias)];
     this.pump();
   }
 
   private pump(): void {
-    while (this.running < MAX_AT_ONCE && this.queue.length > 0) {
+    while (this.inFlight.size < MAX_AT_ONCE && this.queue.length > 0) {
       const [alias, ...rest] = this.queue as readonly [SshAlias, ...SshAlias[]];
       this.queue = rest;
-      this.running += 1;
+      this.inFlight.add(alias);
       void this.readOne(alias).finally(() => {
-        this.running -= 1;
+        this.inFlight.delete(alias);
         this.pump();
       });
     }

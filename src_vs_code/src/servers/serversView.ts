@@ -22,7 +22,7 @@ function verdictsOf(answer: StatusAnswer): readonly Verdict[] {
 function worst(answer: StatusAnswer): ViewLevel {
   const levels = verdictsOf(answer).map((v) => v.level).filter((level) => level !== 'unknown');
 
-  return answer.verdicts === undefined ? 'unknown' : levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'ok');
+  return levels.length === 0 ? 'unknown' : levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
 }
 
 function figure(body: unknown, path: string, field: string, show: (n: number) => string): string {
@@ -56,10 +56,13 @@ function answeredRow(state: ServerState, good: NonNullable<ServerState['good']>,
   const answer = good.read.answer;
   const level = worst(answer);
   const when = age(Math.max(0, now - good.at) / 1000);
-  const trouble = state.failure === undefined ? '' : ` · the newest read failed: ${state.failure}`;
   const items = findings(answer);
+  const seen = `${WORDS[level]} · ${figures(answer)}`;
+  const table = { headers: items.length === 0 ? [] : HEADERS, items };
 
-  return { value: `${WORDS[level]} · ${figures(answer)} · ${when}${trouble}`, state: 'value', level: state.failure === undefined ? level : 'unknown', headers: items.length === 0 ? [] : HEADERS, items };
+  return state.failure === undefined
+    ? { value: `${seen} · ${when}`, state: 'value', level, ...table }
+    : { value: `not read now: ${state.failure} · last seen ${when}: ${seen}`, state: 'blocked', level: 'unknown', ...table };
 }
 
 function silentRow(state: ServerState): Omit<ViewRow, 'id' | 'label'> {

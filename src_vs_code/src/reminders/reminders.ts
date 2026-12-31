@@ -47,7 +47,7 @@ export function dryRunText(runsBody: unknown): string | undefined {
   const bytes = num(run, 'wouldFreeBytes');
   const size = bytes === undefined ? '' : ` The last run would have freed ${sizeText(bytes)}.`;
 
-  return `Dry run is on: the timer cleans nothing.${size} To turn it off, run in the distribution: wsl-care config set dryRun false`;
+  return `The newest timer run was a dry run: it cleaned nothing.${size} A new installation runs dry for its first 7 days. After that, only the setting keeps it dry; to turn it off, run in the distribution: wsl-care config set dryRun false`;
 }
 
 export function remindersOf(old: OldDaemon | undefined, dryRun: string | undefined): readonly Reminder[] {

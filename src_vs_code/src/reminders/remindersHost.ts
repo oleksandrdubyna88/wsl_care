@@ -28,9 +28,12 @@ export const SEEN_KEY = 'wslCare.oldDaemonTold';
 
 const WINDOW_DAYS = 7;
 
+/** Pairs of versions remembered as told: more than one, because each distribution may have its own daemon. */
+const PAIRS_KEPT = 20;
+
 export class RemindersHost {
   private dryRun: string | undefined;
-  private told = '';
+  private told: readonly string[] = [];
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly options: RemindersOptions) {}
@@ -52,6 +55,7 @@ export class RemindersHost {
 
   /** Reads the runs. A read that failed leaves no old sentence behind: the setting may have changed. */
   async refresh(): Promise<void> {
+    this.dryRun = undefined;
     this.dryRun = this.options.status()?.kind === 'answered' ? await this.readDryRun() : undefined;
     this.listeners.forEach((listener) => listener());
   }
@@ -73,10 +77,11 @@ export class RemindersHost {
 
   /** Whether this pair was not told yet. It is marked as told at once, so two statuses in a row tell it one time. */
   private isNews(pair: string): boolean {
-    const known = pair === this.told || this.options.seen.get(SEEN_KEY) === pair;
-    this.told = pair;
+    const stored = this.options.seen.get(SEEN_KEY);
+    const known = [...new Set([...this.told, ...(Array.isArray(stored) ? stored.filter((p) => typeof p === 'string') : [])])];
+    this.told = [...known.filter((p) => p !== pair), pair].slice(-PAIRS_KEPT);
 
-    return !known;
+    return !known.includes(pair);
   }
 
   private async tell(old: OldDaemon): Promise<void> {

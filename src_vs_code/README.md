@@ -126,8 +126,9 @@ Each server needs three things: the `wsl-care` daemon, a key that works without 
 knows already. The *Servers* section then shows the worst state, memory, swap, disk, the daemon version, the age of the reading,
 and each check that warns. The status bar shows a server only when it is critical.
 
-The extension only reads: it runs one command there, `wsl-care status --json`. It reads and stores no key or password, never
-accepts an unknown host key, and starts nothing on a server.
+The extension runs one command there, `wsl-care status --json`. It changes nothing on the server except the daemon's own log of
+that call. It reads and stores no key or password and never accepts an unknown host key of the server. A jump host (`ProxyJump`)
+follows your own OpenSSH configuration: set `BatchMode yes` and `StrictHostKeyChecking yes` for it there.
 
 ## Settings
 
@@ -149,7 +150,7 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 | `wslCare.timeouts.statusSeconds` | 20 | 12–600 | How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds. |
 | `wslCare.timeouts.windowsStatusSeconds` | 20 | 12–600 | How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window and starts no process. |
 | `wslCare.timeouts.serverStatusSeconds` | 20 | 12–120 | How long one read of a server may take, the connection included, before `ssh.exe` is stopped, in seconds. |
-| `wslCare.servers.refreshMinutes` | 5 | 1–1440 | How often the focused window reads each server, in minutes. A server that failed three times is asked less often, at least once an hour. |
+| `wslCare.servers.refreshMinutes` | 5 | 1–1440 | How often the focused window reads each server, in minutes. A server that failed three times is asked less often: up to an hour apart, or at the set interval if that is longer. |
 | `wslCare.timeouts.versionSeconds` | 20 | 10–600 | How long `--version` may take (also the privileged check before a cleanup), in seconds. |
 | `wslCare.timeouts.doctorSeconds` | 120 | 119–3600 | How long `doctor --json` may take, in seconds — at least its worst case: four `systemctl show`, `systemctl --version` and `docker version`, each to its ceiling. |
 | `wslCare.timeouts.previewSeconds` | 350 | 340–7200 | How long `preview --all --json` (one Docker snapshot, up to 100 containers) may take, in seconds. |

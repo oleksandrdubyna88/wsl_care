@@ -75,8 +75,45 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   host.look();
   await settle();
   const row = serversSection(host.view(), clock.now)[0]?.rows[0];
-  assert.equal(row?.level, 'unknown');
-  assert.match(row?.value ?? '', /6 min ago · the newest read failed: the server can not be reached$/);
+  assert.deepEqual([row?.level, row?.state], ['unknown', 'blocked']);
+  assert.match(row?.value ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
+});
+
+critical('a critical server leaves the status bar when its newest read failed: the last state is not the state now', async () => {
+  const reads = [serverReadOf(exited(0, answer('critical'))), serverReadOf(exited(255, '', 'Connection refused'))];
+  const { host, clock } = hostOf(['web'], () => Promise.resolve(reads.shift() ?? assert.fail()));
+  host.look();
+  await settle();
+  assert.equal(serversMark(host.view()).level, 'critical');
+  clock.now += 6 * MINUTE;
+  host.look();
+  await settle();
+  assert.equal(serversMark(host.view()).text, '');
+  const nothing = serverReadOf(exited(0, JSON.stringify({ ...headBody('status'), verdicts: [] })));
+  const empty = hostOf(['web'], () => Promise.resolve(nothing));
+  empty.host.look();
+  await settle();
+  assert.equal(serversSection(empty.host.view(), 0)[0]?.rows[0]?.level, 'unknown', 'no verdict is not "ok"');
+});
+
+critical('three reads at once, one for each server, and a server taken out of the setting is not contacted', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e'];
+  const asked: string[] = [];
+  const done = new Map<string, () => void>();
+  const { host } = hostOf(names, (alias) => {
+    asked.push(alias);
+    return new Promise((resolve) => { done.set(alias, () => { resolve({ kind: 'failed', reason: 'x' }); }); });
+  });
+  host.look();
+  assert.deepEqual(asked, ['a', 'b', 'c']);
+  names.splice(names.indexOf('d'), 1);
+  names.splice(names.indexOf('a'), 1);
+  host.hostsChanged();
+  names.push('a');
+  host.hostsChanged();
+  done.get('b')?.();
+  await settle();
+  assert.deepEqual(asked, ['a', 'b', 'c', 'e'], 'd is gone, and the read of a that still runs is not doubled');
 });
 
 additional('the schedule: nothing without focus, not before the interval, less often after three failures, at most an hour', async () => {
@@ -92,6 +129,12 @@ additional('the schedule: nothing without focus, not before the interval, less o
   clock.now += 4 * MINUTE;
   host.look();
   assert.equal(reads, 1);
+  for (const minutes of [2, 5, 9]) {
+    clock.now += minutes * MINUTE;
+    host.look();
+    await settle();
+  }
+  assert.equal(reads, 3, 'the third failure makes the wait ten minutes');
   assert.deepEqual([0, 2, 3, 4, 20].map((n) => waitMs(5 * MINUTE, n) / MINUTE), [5, 5, 10, 20, 60]);
 });
 

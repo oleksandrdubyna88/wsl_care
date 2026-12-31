@@ -88,7 +88,7 @@ const TASKS = {
 
 /** The servers read over SSH. */
 const SERVERS = {
-  serversRefreshMinutes: { key: 'servers.refreshMinutes', default: 5, minimum: 1, maximum: 1440, description: 'How often the focused window reads each server in `wslCare.sshHosts`, in minutes. A server that failed three times is asked less often, at least once an hour.' },
+  serversRefreshMinutes: { key: 'servers.refreshMinutes', default: 5, minimum: 1, maximum: 1440, description: 'How often the focused window reads each server in `wslCare.sshHosts`, in minutes. A server that failed three times is asked less often: up to an hour apart, or at the set interval if that is longer.' },
 } as const satisfies Readonly<Record<string, NumberSetting>>;
 
 const LOGS = {

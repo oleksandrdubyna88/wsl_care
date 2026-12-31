@@ -11,7 +11,11 @@ import { serverReadOf, type ServerRead } from './sshStatus';
  *
  * The options win over the person's SSH configuration: nothing is asked (`BatchMode`), an unknown host key is refused, and a
  * read opens no forwarding, no agent, no shared connection and no local command. No key or password is read or stored here.
+ * They reach the server alone: a jump host (`ProxyJump`) is a second `ssh` that follows the person's configuration.
  */
+
+/** An empty pipe, closed at once: some builds of Windows' OpenSSH hang after the answer when their input is the NUL device. */
+const NO_INPUT = Buffer.alloc(0);
 
 const OPTIONS: readonly string[] = [
   'BatchMode=yes',
@@ -46,6 +50,6 @@ export class SshCareClient {
       return { kind: 'failed', reason: 'Windows OpenSSH (System32\\OpenSSH\\ssh.exe) is needed, and this extension host does not have it' };
     }
 
-    return serverReadOf(await this.options.runner({ file, args: sshArgs(alias), timeoutMs: this.options.timeoutMs() }));
+    return serverReadOf(await this.options.runner({ file, args: sshArgs(alias), timeoutMs: this.options.timeoutMs(), stdin: NO_INPUT }));
   }
 }

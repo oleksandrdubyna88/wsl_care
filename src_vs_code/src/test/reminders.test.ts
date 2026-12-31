@@ -4,6 +4,7 @@ import type { VerbOutcome } from '../client/outcome';
 import { parseDaemonVersion } from '../client/handshake';
 import { buildPanelView } from '../panel/viewModel';
 import { RemindersHost, type RemindersOptions } from '../reminders/remindersHost';
+import { barView } from '../statusBar/statusBarModel';
 import { answered, headBody } from './support/outcomes';
 import { critical } from './support/suites';
 
@@ -34,6 +35,11 @@ critical('an old daemon is told in the panel with an update button, and in one n
   const reloaded = host('0.1.2', [], first.seen);
   await reloaded.host.statusChanged();
   assert.deepEqual([first.offers, first.updates.length, reloaded.offers], [['0.1.2'], 1, []]);
+  await host('0.5.0', [], first.seen).host.statusChanged();
+  const back = host('0.1.2', [], first.seen);
+  await back.host.statusChanged();
+  assert.deepEqual(back.offers, [], 'a switch between two distributions does not tell again');
+  assert.match(barView(withDaemon('0.1.2')).text, /update daemon$/);
   const view = buildPanelView({ status: withDaemon('0.1.2'), preview: undefined, doctor: undefined, checking: false }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { reminders: first.host.view(), servers: [] });
   assert.match(view.reminders[0]?.text ?? '', /0\.1\.2 is installed/);
   assert.ok(view.actions.some((a) => a.id === 'installDaemon'));
@@ -44,7 +50,7 @@ critical('dry run is told from the newest run of the timer, and not after a real
   const dry = { trigger: 'timer', startedAt: '2026-12-31T04:00:00Z', dryRun: true, wouldFreeBytes: 5_200_000_000 };
   const on = host('99.0.0', [{ ...dry, startedAt: '2026-12-30T04:00:00Z', dryRun: false }, dry]);
   await on.host.refresh();
-  assert.match(on.host.view()[0]?.text ?? '', /cleans nothing.*5\.2 GB/);
+  assert.match(on.host.view()[0]?.text ?? '', /cleaned nothing.*5\.2 GB.*first 7 days/);
   const off = host('99.0.0', [dry, { ...dry, startedAt: '2026-12-31T08:00:00Z', dryRun: false }]);
   await off.host.refresh();
   assert.deepEqual(off.host.view(), []);
