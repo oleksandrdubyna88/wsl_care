@@ -350,7 +350,7 @@ health of the distro (failed units — `systemd.failedUnits` warns only for a un
 systemd unit names with the default `getty@tty1.service`, which hits its start limit on every WSL boot because WSL has no tty1; an
 ignored unit is still named in the reason —, the journal's size and how far back it reaches, clock jumps, the kernel's page
 allocation failures and OOM kills since the last run, time sync, `wsl-pro.service`, `discard` / `fstrim.timer`, whether
-sysstat and atop still collect), the `.wslconfig` audit, once a day the folder sizes (`~/.npm`, `/var/cache/apt`,
+sysstat and atop still collect, whether the system asks for a restart, programs somebody forgot), the `.wslconfig` audit, once a day the folder sizes (`~/.npm`, `/var/cache/apt`,
 disabled snap revisions, `~/git/_wt`, `~/.nuget/packages`, `~/.cache`, `~/.vscode-server`, `bin/` + `obj/` under
 `~/git` — links never followed, a ceiling per folder), and the container starts of the last 24 h. Every threshold of
 plan §4 is judged over it: `ok`, `warn`, `critical`, or `unknown` when the figure could not be read. The VM's memory
@@ -359,6 +359,20 @@ shown, `.wslconfig` is never written. The run detail's `health.wslConfig.advice`
 say — `[wsl2]` `memory=36GB` (`wslConfig.recommendedMemoryGb`), `swap=16GB` (`wslConfig.recommendedSwapGb`, 0 = no swap line),
 `[experimental]` `autoMemoryReclaim=dropcache` — with what the file says now and the measurement behind it; it is advice for
 you to copy, never applied. A file that already sets `memory=` gets no memory line: that size is your decision. Every command is a read; each has its ceiling.
+
+Four of those verdicts report what a person otherwise finds by hand; none of them stops or deletes anything:
+- `kernel.oomKills` is critical when the MACHINE ran out of memory and a warning when only a limited group did — a unit, a scope or a
+  container that hit its own limit; the reason names the group and how often. A kill counts as a group's only when the kernel's own
+  summary of that kill says so. (If the journal lost the end of one kill and the start of the next, the two halves read as one.)
+- `host.rebootRequired` warns while `/run/reboot-required` exists and names the packages; on a system that never writes that
+  file it is `unknown`.
+- `processes.runaway` warns about programs of `processes.runawayPrograms` (default `bash`, `sh`, `dash`, `zsh`, `tail`, `node`,
+  `python3`, `dotnet`, `testhost`; an empty list turns it off) that have no living parent, no terminal and no systemd service above
+  them, and used `processes.runawayCpuHours` (1–8760, 1) hours of CPU or are `processes.runawayAgeDays` (1–3650, 7) days old. AI
+  agents, editor servers, language servers and .NET build servers are left out. It shows pid, program, user, age and CPU, never an
+  argument.
+- `disk.buildOutput` warns when the daily folder walk found more than `thresholds.buildOutputWarnGb` (1–100000, 100) GB in `bin` and
+  `obj` under `~/git`; a walk that reached its ceiling below the limit is `unknown`.
 
 Since E15.S1 the full run also starts a second fixed Windows PowerShell script (after the clock probe; never `status`, never the
 watch) and records in the run detail's `health.windowsDisk` what it read: each distro's virtual disk and Docker's data disk

@@ -30,6 +30,12 @@ public sealed record ThresholdInputs(
 
     /// <summary>What the run's machine is: it decides who can set its clock (<see cref="ClockVerdicts.Writers"/>).</summary>
     public Hosting.HostKind Host { get; init; } = Hosting.HostKind.Wsl;
+
+    /// <summary>The run's process table, what <see cref="RunawayVerdict"/> looks through.</summary>
+    public Reading<ProcessSnapshot> Processes { get; init; } = Reading.Missing<ProcessSnapshot>("not read");
+
+    /// <summary>The newest folder sample's <c>bin</c> and <c>obj</c> under <c>~/git</c>.</summary>
+    public Reading<FolderSize> BuildOutput { get; init; } = Reading.Missing<FolderSize>("not read");
 }
 
 /// <summary>
@@ -138,19 +144,22 @@ public static class ThresholdRules
     private static IReadOnlyList<Verdict> FromFullRun(ThresholdInputs inputs, EffectiveConfig config) =>
     [
         AtLeastOne("kernel.allocationFailures", inputs.Health.Kernel.Map(k => k.AllocationFailures), Level.Critical, "page allocation failures since the last run (the VMBus order-7 signature, plan §4.1)"),
-        AtLeastOne("kernel.oomKills", inputs.Health.Kernel.Map(k => k.OomKills), Level.Critical, "OOM kills since the last run"),
+        MissedChecks.Oom(inputs.Health.Kernel),
         Above("journal.size", inputs.Health.JournalBytes, JournalWarnGib * Gib, Gib, "GiB", "journal on disk (A10 vacuums it)"),
         JournalHistory(inputs.Health),
         ClockJumps(inputs.Health, inputs.SinceLastRun, config, inputs.Host),
         ClockDrift(inputs.Health.WindowsClock, inputs.PreviousClock, inputs.Health.TimeSync, config),
         .. ClockVerdicts.Evaluate(inputs.Health, config, inputs.Host),
         FailedUnitsVerdict.Evaluate(inputs.Health.FailedUnits, config),
+        MissedChecks.Reboot(inputs.Health.Reboot),
+        RunawayVerdict.Evaluate(inputs.Processes, config),
         WslPro(inputs.Health.WslPro),
         Collector("collectors.sysstat", inputs.Health.Sysstat, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
         Collector("collectors.atop", inputs.Health.Atop, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
         Discard(inputs.Health),
         .. DiskRules.Evaluate(inputs.Disk, config),
         VolumeFreeRules.From(inputs.Health, config).Verdict,
+        MissedChecks.BuildOutput(inputs.BuildOutput, config),
         .. HostRules.FullRunVerdicts(HostMemoryFacts.FromWindowsDisk(inputs.Health.WindowsDisk, inputs.Health.WslConfig), config),
         DockerVolumes(inputs.Rows, config),
         Above("docker.A6Unused", RowBytes(inputs.Rows, "A6Unused"), config.Int(ConfigKeys.Images.UnusedMaxGb) * Gb, Gb, "GB", "unused tagged images reclaimable (images.unusedMaxGb)"),

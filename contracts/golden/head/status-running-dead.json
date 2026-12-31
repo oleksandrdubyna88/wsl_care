@@ -226,7 +226,7 @@
       "id": "kernel.oomKills",
       "level": "unknown",
       "value": "",
-      "limit": "critical at 1 or more",
+      "limit": "critical when the machine ran out of memory, warn when only a limited group did",
       "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
       "basis": {
         "source": "fullRun"
@@ -313,6 +313,26 @@
       }
     },
     {
+      "id": "host.rebootRequired",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when the system asks for a restart",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "processes.runaway",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn at 1 or more forgotten programs with 1 h of CPU or 7 days of age",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
       "id": "systemd.wslPro",
       "level": "unknown",
       "value": "",
@@ -387,6 +407,16 @@
       "level": "unknown",
       "value": "",
       "limit": "warn < 30 GiB or < 10 %, critical < 10 GiB or < 3 % (GiB floors only on volumes of 100 GiB or more; volumes under 8 GiB not judged)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.buildOutput",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 100 GB",
       "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
       "basis": {
         "source": "fullRun"

@@ -56,6 +56,10 @@ public sealed record FolderSize(string Id, string Path, long Bytes, long Files, 
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Measured => string.IsNullOrEmpty(Unavailable);
+
+    /// <summary>There is no such folder: nothing is left to measure, so the answer is complete without a size.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool DoesNotExist => !Measured && Complete;
 }
 
 /// <summary>The daily folder sizes of plan §4.4, as one full run measured them.</summary>

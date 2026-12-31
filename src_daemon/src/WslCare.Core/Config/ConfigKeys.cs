@@ -151,6 +151,7 @@ public static partial class ConfigKeys
         McpServers.Watched, McpServers.Programs,
         Temp.AllowGlobs,
         Systemd.IgnoredFailedUnits,
+        Processes.RunawayPrograms,
         Disk.VolumeFreeIgnoreLetters,
         Archive.OlderThanDays, Archive.WindowsIdleDays, Archive.ClockSkewMinutes, Archive.BaseFolder, Archive.Agents,
         Worktrees.Roots, Worktrees.ProjectFileExtensions, Worktrees.BuildArtifactPatterns, Worktrees.WslAutomountRoots,

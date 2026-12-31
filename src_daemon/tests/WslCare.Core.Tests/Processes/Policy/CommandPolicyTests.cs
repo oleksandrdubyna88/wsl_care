@@ -108,7 +108,7 @@ public sealed partial class CommandPolicyTests
             SystemdCommands.JournalDiskUsage, SystemdCommands.ListBoots, SystemdCommands.OldestEntry, SystemdCommands.FailedUnits, SystemdCommands.Version, SystemdCommands.TimeSync,
             .. new List<string> { "wsl-pro.service", "fstrim.timer", "earlyoom.service", "systemd-oomd.service" }.Concat(Core.Doctor.DoctorRun.Units).Select(SystemdCommands.ShowUnit),
             SystemdCommands.Search(since, new JournalScope.Unit("systemd-resolved"), "Clock change detected"),
-            SystemdCommands.Search(since, new JournalScope.Kernel(), "page allocation failure|invoked oom-killer"),
+            SystemdCommands.Search(since, new JournalScope.Kernel(), "page allocation failure|invoked oom-killer|oom-kill:constraint"),
             SystemdCommands.Search(since, new JournalScope.Unit("systemd-resolved"), "wsl-care-live-contract-matches-nothing"),
             HealthCommands.WindowsClock, WindowsDiskCommands.WindowsDisk, HealthCommands.SnapList,
         ];

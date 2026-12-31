@@ -53,7 +53,7 @@ public sealed partial class ArchitectureTests
     /// <summary>The calls each class may use — the hardened readers for every class someone else controls.</summary>
     private static readonly Dictionary<ReadClass, string[]> AllowedCalls = new()
     {
-        [ReadClass.System] = ["ReadFile", "ReadAllText", "ListDirectories", "ListFiles", "ListEntries", "ProcText.Read", "ProcText.Bytes", "ReadText", "RegularFiles.ReadHead"],
+        [ReadClass.System] = ["ReadFile", "ReadRegularFile", "ReadAllText", "ListDirectories", "ListFiles", "ListEntries", "ProcText.Read", "ProcText.Bytes", "ReadText", "RegularFiles.ReadHead"],
         [ReadClass.RootState] = ["ReadFile", "ListDirectories", "ListFiles", "new FileStream"],
         [ReadClass.TrustedState] = ["ReadStateFile"],
         [ReadClass.ConfigLayer] = ["ReadStateFile", "ReadUserFile"],
@@ -115,6 +115,8 @@ public sealed partial class ArchitectureTests
         // PLAN_boot_settle.md: the settle step reads /proc/uptime (the kernel's, no account's file).
         ["WslCare.Core/Collect/RunSettle.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/Health/HealthCollector.cs"] = new() { ["ListFiles"] = (1, ReadClass.System), ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile), ["ProcText.Read"] = (2, ReadClass.System) },
+        // #256: /run/reboot-required and its package list — root writes them, only root can.
+        ["WslCare.Core/Health/RebootNotice.cs"] = new() { ["ReadRegularFile"] = (2, ReadClass.System) },
         ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/History/RunLogs.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunShow.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },

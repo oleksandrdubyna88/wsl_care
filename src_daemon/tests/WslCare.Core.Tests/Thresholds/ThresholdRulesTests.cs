@@ -56,7 +56,7 @@ public sealed class ThresholdRulesTests : IDisposable
     private static HealthSample Health(int allocationFailures = 0, WindowsClockSample? clock = null)
     {
         var unread = HealthSample.Unavailable(Now.AddHours(-4), "not read in this test", clock ?? new WindowsClockSample(Now, 0, 0, "not read in this test"), Reading.Missing<string>("n/a"), Reading.Missing<WslConfigAudit>("not read in this test"));
-        return unread with { Kernel = Reading.Of(new KernelSignals(allocationFailures, 0, [])) };
+        return unread with { Kernel = Reading.Of(new KernelSignals(allocationFailures, OomKills.None, [])) };
     }
 
     private IReadOnlyList<Verdict> Evaluate(Reading<MemorySnapshot> memory, HealthSample? health = null, Reading<WindowsClockSample>? previous = null, double rootPercent = 13, IReadOnlyList<CleanupRow>? rows = null, string config = "") =>
