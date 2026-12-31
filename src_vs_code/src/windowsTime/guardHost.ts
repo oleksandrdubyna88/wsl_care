@@ -3,9 +3,10 @@ import type { Runner } from '../process/runner';
 import { guardEngineLine, type EngineSource } from '../powershell/engineHost';
 import { Listeners } from '../shared/listeners';
 import type { SchedulerHost } from '../scheduler/schedulerHost';
+import { ceilingPassed } from '../state/pendingRun';
 import type { FixPrompt } from './windowsTimeFix';
 import { runGuardOp, type GuardOp, type GuardOutcome } from './guardFlow';
-import { clearPending, readPending } from './guardPending';
+import { clearPending, readPending, type PendingRecord } from './guardPending';
 import { finishedBy, guardStateFromRead, guardView, type GuardState, type GuardView } from './guardState';
 import type { GuardOptions } from './guardTask';
 
@@ -120,12 +121,17 @@ export class WindowsTimeGuardHost {
     }
   }
 
-  /** A pending run whose end Task Scheduler already shows (after a reload, say) is cleared, not waited out. */
+  /** A pending run whose end Task Scheduler shows is cleared once its own time has passed, not waited out to its deadline. */
   private async settlePending(): Promise<void> {
     const pending = readPending(this.deps.durable, this.deps.nowUtcMs());
-    if (pending !== undefined && !this.opRunning && finishedBy(this.current(), pending, this.deps.options())) {
+    if (pending !== undefined && this.settleable(pending)) {
       await clearPending(this.deps.durable);
     }
+  }
+
+  /** The run may be another window's, and a re-install is "present" from its start: until its ceiling passed, the read decides nothing (#249). */
+  private settleable(pending: PendingRecord): boolean {
+    return !this.opRunning && ceilingPassed(pending, this.deps.nowUtcMs()) && finishedBy(this.current(), pending, this.deps.options());
   }
 
   private changed(): void {
