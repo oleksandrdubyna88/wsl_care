@@ -57,7 +57,17 @@ public sealed record OomKills(int Machine, IReadOnlyList<OomGroup> Groups)
     }
 
     private static List<OomGroup> Counted(IEnumerable<string> groups) =>
-        [.. groups.GroupBy(g => g, StringComparer.Ordinal).Select(g => new OomGroup(g.Key, g.Count())).OrderByDescending(g => g.Kills).ThenBy(g => g.Name, StringComparer.Ordinal)];
+        Named([.. groups.GroupBy(g => g, StringComparer.Ordinal).Select(g => new OomGroup(g.Key, g.Count()))]);
+
+    /// <summary>Counted by the whole path; shown by the last segment, with the one above it where two groups share it.</summary>
+    private static List<OomGroup> Named(IReadOnlyList<OomGroup> byPath)
+    {
+        var shared = byPath.GroupBy(g => ShortName(g.Name), StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        return [.. byPath.Select(g => g with { Name = shared.Contains(ShortName(g.Name)) ? WithParent(g.Name) : ShortName(g.Name) })
+            .OrderByDescending(g => g.Kills).ThenBy(g => g.Name, StringComparer.Ordinal)];
+    }
+
+    private static string WithParent(string path) => $"{ShortName(path[..Math.Max(0, path.LastIndexOf('/'))])}/{ShortName(path)}";
 
     private static bool AddGroup(string summary, List<string> groups)
     {
@@ -68,7 +78,7 @@ public sealed record OomKills(int Machine, IReadOnlyList<OomGroup> Groups)
             return false;
         }
 
-        groups.Add(ShortName(path[GroupField.Length..]));
+        groups.Add(path[GroupField.Length..]);
         return true;
     }
 

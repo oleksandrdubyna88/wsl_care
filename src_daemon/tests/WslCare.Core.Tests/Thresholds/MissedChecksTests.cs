@@ -50,7 +50,7 @@ public sealed class MissedChecksTests : IDisposable
     [MemberData(nameof(Kills))]
     public void A_kill_is_only_a_groups_own_when_its_own_summary_says_so(string[] lines, Level level, string count)
     {
-        var verdict = MissedChecks.Oom(Reading.Of(new KernelSignals(0, OomKills.Of(lines), lines)));
+        var verdict = OomVerdict.Evaluate(Reading.Of(new KernelSignals(0, OomKills.Of(lines), lines)));
 
         verdict.Level.Should().Be(level, verdict.Reason);
         verdict.Value.Should().Be(count);
@@ -97,27 +97,29 @@ public sealed class MissedChecksTests : IDisposable
         var config = Config();
         Verdict[] unread =
         [
-            MissedChecks.Oom(Reading.Missing<KernelSignals>(denied)),
-            MissedChecks.Reboot(RebootNotice.Read(new DeniedFile(_sandbox.Files, "reboot-required", denied), Linux)),
+            OomVerdict.Evaluate(Reading.Missing<KernelSignals>(denied)),
+            RebootVerdict.Evaluate(RebootNotice.Read(new DeniedFile(_sandbox.Files, "reboot-required", denied), Linux)),
             RunawayVerdict.Evaluate(Reading.Missing<ProcessSnapshot>(denied), config),
             RunawayVerdict.Evaluate(Table(), config),
             RunawayVerdict.Evaluate(Table(Process(30, "bash", days: 30, cgroup: null)), config),
-            MissedChecks.BuildOutput(Reading.Of(Output(90, complete: false)), config),
-            MissedChecks.BuildOutput(Reading.Of(Output(0, complete: false) with { Unavailable = denied }), config),
+            RunawayVerdict.Evaluate(Table(Process(31, "bash") with { Age = Reading.Missing<TimeSpan>(denied) }), config),
+            BuildOutputVerdict.Evaluate(Reading.Of(Output(90, complete: false)), config),
+            BuildOutputVerdict.Evaluate(Reading.Of(Output(0, complete: false) with { Unavailable = denied }), config),
         ];
 
         unread.Should().OnlyContain(v => v.Level == Level.Unknown && v.Reason.Length > 0);
-        MissedChecks.BuildOutput(Reading.Of(Output(270, complete: false)), config).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 270.0 GB");
-        MissedChecks.BuildOutput(Reading.Of(Output(270)), Config("""{ "thresholds": { "buildOutputWarnGb": 300 } }""")).Level.Should().Be(Level.Ok);
+        BuildOutputVerdict.Evaluate(Reading.Of(Output(270, complete: false)), config).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 270.0 GB");
+        BuildOutputVerdict.Evaluate(Reading.Of(Output(270)), Config("""{ "thresholds": { "buildOutputWarnGb": 300 } }""")).Level.Should().Be(Level.Ok);
     }
 
     private static FolderSize Output(long gb, bool complete = true) => new("git-build-output", "/home/user/git", gb * 1_000_000_000, 1, complete, string.Empty);
 
+    /// <summary>Run it again when <see cref="RebootNotice"/> or <see cref="RebootVerdict"/> changes.</summary>
     [Fact]
     [Additional]
     public void A_restart_is_asked_for_by_the_file_alone_and_its_absence_counts_only_where_the_file_is_written()
     {
-        Verdict Now() => MissedChecks.Reboot(RebootNotice.Read(_sandbox.Files, Linux));
+        Verdict Now() => RebootVerdict.Evaluate(RebootNotice.Read(_sandbox.Files, Linux));
 
         Now().Level.Should().Be(Level.Unknown, "another family of system never writes the file");
         _sandbox.Root.File("etc/debian_version", "13.1\n");
