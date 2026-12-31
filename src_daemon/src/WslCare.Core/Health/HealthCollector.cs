@@ -87,6 +87,8 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
         // E15.S1: after the clock probe and its reference, so its seconds never sit between the two clocks' readings. E15.S1b: under
         // the engine the clock probe's look chose (PwshEngine), the MSI pwsh placed under this distro's automount root.
         var engine = PwshEngine.Choose(clockSample);
+        // #257: beside the slow local probes and after the clock's, whose readings a second process would disturb.
+        var update = DaemonUpdates.AskAsync(commands, ProductVersion.Of(typeof(ProductVersion).Assembly).Text, cancellationToken);
         var disk = await MeasureWindowsDiskAsync(commands, clock, engine, cancellationToken).ConfigureAwait(false);
         var uptime = ProcText.Read(files, $"{linux.ProcRoot}/uptime").Bind(HealthParsers.Uptime);
         var jumpsBack = await TimeJumpsBackAsync(uptime, cancellationToken).ConfigureAwait(false);
@@ -119,7 +121,7 @@ public sealed class HealthCollector(ICommandRunner commands, IFileSystem files, 
             TimeJumpsBack = jumpsBack,
             WindowsDisk = disk,
             Reboot = RebootNotice.Read(files, linux),
-            Update = await DaemonUpdates.AskAsync(commands, ProductVersion.Of(typeof(ProductVersion).Assembly).Text, cancellationToken).ConfigureAwait(false),
+            Update = await update.ConfigureAwait(false),
             JournalReadAt = Reading.Of(journalReadAt),
         };
     }

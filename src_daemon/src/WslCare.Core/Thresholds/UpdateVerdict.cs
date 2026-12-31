@@ -18,7 +18,7 @@ public static class UpdateVerdict
     {
         (false, _) => new(Id, Level.Ok, "off", Limit, "turned off: update.check is off"),
         (_, Reading<UpdateCheck>.Available { Value: { IsBehind: true } behind }) => new(Id, Level.Warn, $"{behind.Installed} → {behind.Newest}", Limit, Behind(behind)),
-        (_, Reading<UpdateCheck>.Available { Value: var current }) => new(Id, Level.Ok, current.Installed.ToString(), Limit, "no newer release is published"),
+        (_, Reading<UpdateCheck>.Available { Value: var current }) => new(Id, Level.Ok, current.Installed.ToString(), Limit, "GitHub lists no newer daemon release"),
         var (_, unread) => VerdictText.Unknown(Id, Limit, unread.ReasonOrEmpty),
     };
 

@@ -58,7 +58,7 @@ public static partial class DaemonUpdates
     {
         if (!Tuning.Current.Config.Bool(ConfigKeys.Update.Check))
         {
-            return Reading.Missing<UpdateCheck>("update.check is off");
+            return Reading.Missing<UpdateCheck>("update.check was off in the last full run; \"sudo wsl-care collect\" asks now");
         }
 
         return ReleaseNumber().Match(installed) is { Success: true } number && Version.TryParse(number.Groups[1].Value, out var version)
@@ -66,8 +66,8 @@ public static partial class DaemonUpdates
             : Reading.Missing<UpdateCheck>("this build has no release version");
     }
 
-    /// <summary>The highest daemon release of the answer, by number and not by place. One answer is enough: it lists the newest first, so an
-    /// older page holds no newer daemon release, and an answer without any daemon release is "not known".</summary>
+    /// <summary>The highest daemon release of the answer, by number and not by place. Only the 100 releases listed first
+    /// are looked at: this repository numbers its releases in the order it publishes them, so a higher one is not behind those.</summary>
     private static Reading<UpdateCheck> Judge(string answer, Version installed)
     {
         try
