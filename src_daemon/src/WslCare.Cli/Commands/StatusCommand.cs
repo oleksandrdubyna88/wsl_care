@@ -56,6 +56,7 @@ internal static class StatusCommand
             Limits = StatusLimits.From(loaded.Config),
             McpServers = McpServersReport.From(mcp),
             InteropRelays = kind == HostKind.Wsl && host.Paths is LinuxHostPaths ? InteropRelaysReport.From(sample.Vm.Bind(vm => vm.Processes), host.Paths, host.Files, loaded.Config) : null,
+            Update = host.Paths is LinuxHostPaths machine ? Core.Updates.UpdateReport.From(new(machine), host.Files, loaded.Config) : null,
             Disk = host.Paths is LinuxHostPaths ? StatusDisk.From(fullRun, now) : StatusDisk.OnWindows,
         };
         report = WithWindowsSide(report, host, sample, hostWslConfig, loaded.Config, cancellationToken);

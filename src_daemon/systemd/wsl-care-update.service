@@ -1,0 +1,26 @@
+# wsl-care-update — installs a newer release of the daemon when there is one (#257). Installed by install.sh to
+# /etc/systemd/system/; started by wsl-care.service after each full run that ended well (OnSuccess=), so it needs no timer.
+# `wsl-care update run --timer` first asks whether update.auto is on and whether a release has been out for
+# update.minAgeHours; most runs end there. Turn it off with `sudo wsl-care update auto off`.
+#
+# A unit of its own and not a step of wsl-care.service: that run has a memory and a time limit made for cleanups, and
+# this one must go on while the program of that unit is replaced.
+#   TimeoutStartSec=infinity  every command it runs has its own time limit
+#   SuccessExitStatus=75      a cleanup was running; the next full run starts this unit again
+#   OnFailure=                the program was ended from outside: what it had replaced is put back
+[Unit]
+Description=wsl-care: install a newer release of the daemon
+Documentation=https://github.com/oleksandrdubyna88/wsl_care
+OnFailure=wsl-care-recover.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/wsl-care/bin/wsl-care update run --timer
+Nice=19
+IOSchedulingClass=idle
+MemoryMax=1G
+NoNewPrivileges=yes
+KillMode=control-group
+TimeoutStartSec=infinity
+TimeoutStopSec=300
+SuccessExitStatus=75

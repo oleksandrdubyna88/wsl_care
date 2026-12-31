@@ -89,14 +89,17 @@ readonly BIN_DIR="/opt/wsl-care/bin"
 readonly BIN_PATH="$BIN_DIR/wsl-care"
 readonly LINK_PATH="/usr/local/bin/wsl-care"
 readonly UNIT_DIR="/etc/systemd/system"
-readonly UNITS="wsl-care.service wsl-care.timer wsl-care-events.service wsl-care-act@.service wsl-care-watch.timer wsl-care-watch.service"
-# E14 S2b: the watch's two units are installed and enabled only when the release ships them. This installer (main) installs the
+readonly UNITS="wsl-care.service wsl-care.timer wsl-care-events.service wsl-care-act@.service wsl-care-watch.timer wsl-care-watch.service wsl-care-update.service wsl-care-recover.service"
+# E14 S2b, #257: the units of the watch and of the automatic update are installed and enabled only when the release ships them. This installer (main) installs the
 # NEWEST daemon release, and a release from before the watch has none — it must still install.
-readonly OPTIONAL_UNITS="wsl-care-watch.timer wsl-care-watch.service"
+readonly OPTIONAL_UNITS="wsl-care-watch.timer wsl-care-watch.service wsl-care-update.service wsl-care-recover.service"
+# What an automatic update keeps beside the program, and the file that says one is not finished (src_daemon, UpdateLayout).
+readonly UPDATE_FOLDERS="/opt/wsl-care/update /opt/wsl-care/previous"
 readonly DROPIN_NAME="50-wsl-care-config.conf"
 readonly CONFIG_DIR="/etc/wsl-care"
 readonly CONFIG_FILE="$CONFIG_DIR/config.json"
 readonly STATE_DIR="/var/lib/wsl-care"
+readonly UPDATE_MARKER="$STATE_DIR/update-pending.json"
 readonly LOG_DIR="/var/log/wsl-care"
 readonly LOCK_FILE="/run/wsl-care.lock"
 readonly WSL_CONF="/etc/wsl.conf"
@@ -524,6 +527,11 @@ shipped() {
   esac
 }
 
+# Ends an automatic update in flight: it puts back what it replaced and stops, so two installations never write the same files.
+stop_update() {
+  if [ -f "$ROOT$UNIT_DIR/wsl-care-update.service" ]; then systemctl_job "$1" stop wsl-care-update.service; fi
+}
+
 # The watch timer's name — or $1 when given — when the release ships it; nothing otherwise (E14 S2b).
 watch_timer() {
   if shipped wsl-care-watch.timer; then printf '%s' "${1:-wsl-care-watch.timer}"; fi
@@ -534,7 +542,7 @@ watch_timer() {
 # before its service), then the service stopped; the unit file and its drop-in go. Nothing when the unit is not there.
 retire() {
   if [ ! -f "$ROOT$UNIT_DIR/$1" ]; then
-    say "this release ships no $1 (a release before the watch, E14 S2b): not installed"
+    say "this release ships no $1: not installed"
     return 0
   fi
   case "$1" in
@@ -546,7 +554,7 @@ retire() {
     run rm -f -- "$ROOT$UNIT_DIR/$1.d/$DROPIN_NAME" || fail install-units "could not remove $UNIT_DIR/$1.d/$DROPIN_NAME"
   fi
   if [ -d "$ROOT$UNIT_DIR/$1.d" ] && [ -z "$(ls -A "$ROOT$UNIT_DIR/$1.d")" ]; then run rmdir -- "$ROOT$UNIT_DIR/$1.d"; fi
-  say "removed $UNIT_DIR/$1: this release ships no watch, and its binary has no watch verb"
+  say "removed $UNIT_DIR/$1: this release does not ship it, and its binary does not know it"
 }
 
 # --- uninstall -----------------------------------------------------------------------------------------
@@ -557,7 +565,7 @@ uninstall() {
   fi
   say "uninstalling wsl-care"
   enabled=""
-  for unit in wsl-care.timer wsl-care-watch.timer wsl-care-events.service; do
+  for unit in wsl-care.timer wsl-care-watch.timer wsl-care-events.service wsl-care-recover.service; do
     if [ -f "$ROOT$UNIT_DIR/$unit" ]; then enabled="$enabled $unit"; fi
   done
   if [ -n "$enabled" ]; then
@@ -570,6 +578,7 @@ uninstall() {
   if [ -f "$ROOT$UNIT_DIR/wsl-care-watch.service" ]; then
     systemctl_job units stop wsl-care-watch.service
   fi
+  stop_update units
   if [ -f "$ROOT$UNIT_DIR/wsl-care-act@.service" ]; then
     # Every detached run still loaded (E6.S1): its unit file is about to go. systemctl matches the pattern against loaded
     # units only, so none loaded is no error. Quoted: the pattern is systemctl's, never the shell's.
@@ -590,6 +599,9 @@ uninstall() {
   if [ -e "$ROOT$BIN_PATH" ]; then run rm -f -- "$ROOT$BIN_PATH"; fi
   # A .new an interrupted install left beside it (E6.S1 review).
   if [ -e "$ROOT$BIN_PATH.new" ] || [ -h "$ROOT$BIN_PATH.new" ]; then run rm -f -- "$ROOT$BIN_PATH.new"; fi
+  for dir in $UPDATE_FOLDERS; do
+    if [ -d "$ROOT$dir" ]; then run rm -rf -- "$ROOT$dir"; fi
+  done
   for dir in "$BIN_DIR" /opt/wsl-care; do
     if [ -d "$ROOT$dir" ] && [ -z "$(ls -A "$ROOT$dir")" ]; then run rmdir -- "$ROOT$dir"; fi
   done
@@ -975,7 +987,10 @@ wait_for_runs() {
 install_files() {
   UPGRADE=0
   if [ -e "$ROOT$BIN_PATH" ]; then UPGRADE=1; fi
-  if [ "$UPGRADE" = 1 ]; then wait_for_runs; fi
+  if [ "$UPGRADE" = 1 ]; then
+    wait_for_runs
+    stop_update install-binary
+  fi
   run install -d -m 0755 "$ROOT/opt/wsl-care" "$ROOT$BIN_DIR" "$ROOT/usr/local/bin" \
     || fail install-binary "could not create $BIN_DIR"
   # Never over the running binary (plan §15k #16): a run in flight keeps its file, a new one starts the new file — the binary
@@ -985,6 +1000,8 @@ install_files() {
     rm -f -- "$ROOT$BIN_PATH.new"
     fail install-binary "could not rename $BIN_PATH.new over $BIN_PATH"
   fi
+  # This installation replaces everything a cut update left half done, so there is nothing to put back any more.
+  if [ -e "$ROOT$UPDATE_MARKER" ]; then run rm -f -- "$ROOT$UPDATE_MARKER"; fi
   if [ ! -h "$ROOT$LINK_PATH" ]; then
     run ln -s "$BIN_PATH" "$ROOT$LINK_PATH" || fail install-binary "could not link $LINK_PATH"
   fi
@@ -1019,6 +1036,8 @@ install_files() {
 write_dropins() {
   for unit in $UNITS; do
     shipped "$unit" || continue
+    # The two units of the automatic update have no value that comes from the configuration.
+    case "$unit" in wsl-care-update.service | wsl-care-recover.service) continue ;; esac
     dir="$UNIT_DIR/$unit.d"
     if [ "$DRY_RUN" = 1 ]; then
       say "would write $dir/$DROPIN_NAME from: $BIN_PATH units dropin $unit"
@@ -1122,6 +1141,7 @@ enable_units() {
   fi
   # shellcheck disable=SC2046 # the watch timer's name or nothing, split on purpose
   systemctl_job enable-units enable --now wsl-care.timer $(watch_timer) wsl-care-events.service
+  if shipped wsl-care-recover.service; then systemctl_job enable-units enable wsl-care-recover.service; fi
   systemctl_job enable-units enable --now sysstat.service atop.service
 }
 

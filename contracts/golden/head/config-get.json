@@ -291,6 +291,16 @@
       "layer": "default"
     },
     {
+      "key": "update.auto",
+      "value": true,
+      "layer": "default"
+    },
+    {
+      "key": "update.minAgeHours",
+      "value": 24,
+      "layer": "default"
+    },
+    {
       "key": "disk.volumeFreeIgnoreLetters",
       "value": [],
       "layer": "default"

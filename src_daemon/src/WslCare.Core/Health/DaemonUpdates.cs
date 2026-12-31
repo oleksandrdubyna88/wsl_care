@@ -12,6 +12,9 @@ namespace WslCare.Core.Health;
 public sealed record UpdateCheck(Version Installed, Version Newest, Reading<DateTimeOffset> Published)
 {
     public bool IsBehind => Newest > Installed;
+
+    /// <summary>What this machine does about it by itself, decided when the question was asked; null when nobody decided.</summary>
+    public Updates.UpdateDecision? Automatic { get; init; }
 }
 
 /// <summary>

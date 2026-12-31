@@ -12,18 +12,23 @@ public static class UpdateVerdict
 {
     public const string Id = "daemon.update";
 
-    private const string Limit = "warn when a newer release is published";
+    private const string Limit = "warn when a newer release is published and this machine does not install it by itself";
 
     public static Verdict Evaluate(Reading<UpdateCheck> check, EffectiveConfig config) => (config.Bool(ConfigKeys.Update.Check), check) switch
     {
         (false, _) => new(Id, Level.Ok, "off", Limit, "turned off: update.check is off"),
-        (_, Reading<UpdateCheck>.Available { Value: { IsBehind: true } behind }) => new(Id, Level.Warn, $"{behind.Installed} → {behind.Newest}", Limit, Behind(behind)),
+        (_, Reading<UpdateCheck>.Available { Value: { IsBehind: true } behind }) => new(Id, behind.Automatic is { } auto && (auto.Waiting || auto.Install is not null) ? Level.Ok : Level.Warn, $"{behind.Installed} → {behind.Newest}", Limit, Behind(behind)),
         (_, Reading<UpdateCheck>.Available { Value: var current }) => new(Id, Level.Ok, current.Installed.ToString(), Limit, "GitHub lists no newer daemon release"),
         var (_, unread) => VerdictText.Unknown(Id, Limit, unread.ReasonOrEmpty),
     };
 
     private static string Behind(UpdateCheck check)
     {
+        if (check.Automatic is { } automatic)
+        {
+            return automatic.Install is null ? automatic.Reason : $"release {check.Newest} is out and is installed automatically after this run";
+        }
+
         var day = check.Published.Map(at => string.Create(CultureInfo.InvariantCulture, $", published on {at.UtcDateTime:yyyy-MM-dd}")).ValueOr(string.Empty);
         return $"release {check.Newest} is out{day}; install it with Install daemon in the VS Code extension, or with install.sh (README)";
     }

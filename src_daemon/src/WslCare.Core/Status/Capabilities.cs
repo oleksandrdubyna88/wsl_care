@@ -81,6 +81,9 @@ public static class Capabilities
     /// (plan E14 S7b.2).</summary>
     public const string StatusInteropRelays = "status.interopRelays";
 
+    /// <summary><c>update next / run / recover / auto</c>, and the <c>update</c> block of <c>status --json</c> (#257).</summary>
+    public const string UpdateSelf = "update.self";
+
     /// <summary>Every capability this build has, in the order they were added.</summary>
-    public static IReadOnlyList<string> All { get; } = [ActShownList, RunsShow, RunningBlock, LogsInstantRange, ActDetach, ActOnlyStdin, ActStop, ConfigContract, AgentsList, AgentsProbe, ConfigAgentsExtra, StatusMcpServers, ArchiveCheckBase, ArchivePreview, ArchiveRun, ArchiveRestore, ArchiveList, ActEntryStdin, ActProcessList, StatusInteropRelays];
+    public static IReadOnlyList<string> All { get; } = [ActShownList, RunsShow, RunningBlock, LogsInstantRange, ActDetach, ActOnlyStdin, ActStop, ConfigContract, AgentsList, AgentsProbe, ConfigAgentsExtra, StatusMcpServers, ArchiveCheckBase, ArchivePreview, ArchiveRun, ArchiveRestore, ArchiveList, ActEntryStdin, ActProcessList, StatusInteropRelays, UpdateSelf];
 }

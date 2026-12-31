@@ -316,7 +316,7 @@
       "id": "daemon.update",
       "level": "unknown",
       "value": "",
-      "limit": "warn when a newer release is published",
+      "limit": "warn when a newer release is published and this machine does not install it by itself",
       "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
       "basis": {
         "source": "fullRun"
@@ -615,7 +615,8 @@
     "archive.list",
     "act.entryStdin",
     "act.processList",
-    "status.interopRelays"
+    "status.interopRelays",
+    "update.self"
   ],
   "running": {
     "state": "wedged",
@@ -662,5 +663,9 @@
     "basis": {
       "source": "fullRun"
     }
+  },
+  "update": {
+    "automatic": true,
+    "minAgeHours": 24
   }
 }
