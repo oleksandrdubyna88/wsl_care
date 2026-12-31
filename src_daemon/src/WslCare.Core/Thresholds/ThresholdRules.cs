@@ -27,6 +27,9 @@ public sealed record ThresholdInputs(
     /// <summary>E15.S2: the virtual disks and their hosting volumes, judged ONCE per run (<see cref="VirtualDisks"/>) — the run detail
     /// and the verdicts project the same facts; unavailable when the run did not read them.</summary>
     public Reading<DiskFacts> Disk { get; init; } = Reading.Missing<DiskFacts>("not read");
+
+    /// <summary>What the run's machine is: it decides who can set its clock (<see cref="ClockVerdicts.Writers"/>).</summary>
+    public Hosting.HostKind Host { get; init; } = Hosting.HostKind.Wsl;
 }
 
 /// <summary>
@@ -138,13 +141,13 @@ public static class ThresholdRules
         AtLeastOne("kernel.oomKills", inputs.Health.Kernel.Map(k => k.OomKills), Level.Critical, "OOM kills since the last run"),
         Above("journal.size", inputs.Health.JournalBytes, JournalWarnGib * Gib, Gib, "GiB", "journal on disk (A10 vacuums it)"),
         JournalHistory(inputs.Health),
-        ClockJumps(inputs.Health, inputs.SinceLastRun, config),
+        ClockJumps(inputs.Health, inputs.SinceLastRun, config, inputs.Host),
         ClockDrift(inputs.Health.WindowsClock, inputs.PreviousClock, inputs.Health.TimeSync, config),
-        .. ClockVerdicts.Evaluate(inputs.Health, config),
+        .. ClockVerdicts.Evaluate(inputs.Health, config, inputs.Host),
         FailedUnitsVerdict.Evaluate(inputs.Health.FailedUnits, config),
         WslPro(inputs.Health.WslPro),
-        Collector("collectors.sysstat", inputs.Health.Sysstat, inputs.Health.Since),
-        Collector("collectors.atop", inputs.Health.Atop, inputs.Health.Since),
+        Collector("collectors.sysstat", inputs.Health.Sysstat, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
+        Collector("collectors.atop", inputs.Health.Atop, config.Int(ConfigKeys.Clock.MaxDriftSeconds)),
         Discard(inputs.Health),
         .. DiskRules.Evaluate(inputs.Disk, config),
         VolumeFreeRules.From(inputs.Health, config).Verdict,
@@ -203,7 +206,9 @@ public static class ThresholdRules
     /// kernel's <c>MemTotal</c> IS the ceiling <c>.wslconfig</c> sets, so the share used is 100 − MemAvailable %.</summary>
     private static Verdict WslConfigMemory(Reading<MemorySnapshot> memory, Reading<WslConfigAudit> audit)
     {
-        var limit = Invariant($"critical > {WslMemoryCriticalPercent:0} % of the VM's ceiling; recommended .wslconfig memory={RecommendedMemoryGb}GB (shown, never written)");
+        // A size the person set is their decision: the recommendation is named again only when that size proves too small (#258).
+        var chosen = audit is Reading<WslConfigAudit>.Available { Value: { Present: true, Settings.Memory.Length: > 0 } };
+        var limit = Invariant($"critical > {WslMemoryCriticalPercent:0} % of the VM's ceiling{(chosen ? string.Empty : Invariant($"; recommended .wslconfig memory={RecommendedMemoryGb}GB (shown, never written)"))}");
         var configured = audit switch
         {
             Reading<WslConfigAudit>.Available { Value: { Present: true, Settings.Memory.Length: > 0 } a } => $".wslconfig memory={a.Settings.Memory}",
@@ -218,7 +223,7 @@ public static class ThresholdRules
                 v.Used > WslMemoryCriticalPercent ? Level.Critical : Level.Ok,
                 Invariant($"{v.Used:0.0} % of {v.Total / Gib:0.0} GiB used; {configured}"),
                 limit,
-                $"the VM's ceiling against the recommendation of memory={RecommendedMemoryGb}GB"),
+                chosen && v.Used <= WslMemoryCriticalPercent ? "the VM's ceiling is the memory= .wslconfig sets" : $"the VM's ceiling against the recommendation of memory={RecommendedMemoryGb}GB"),
             var unknown => Unknown("wslconfig.memory", limit, $"{unknown.ReasonOrEmpty}; {configured}"),
         };
     }
@@ -259,7 +264,7 @@ public static class ThresholdRules
     /// count of steps. The floor needs that count to cover the SAME window (<see cref="RotationsOverTheWindow"/>); an unread
     /// or partial count is no proof of none, so it falls back to warning above the ordinary limit.
     /// </summary>
-    private static Verdict ClockJumps(HealthSample health, TimeSpan since, EffectiveConfig config)
+    private static Verdict ClockJumps(HealthSample health, TimeSpan since, EffectiveConfig config, Hosting.HostKind host)
     {
         var warnAbove = config.Int(ConfigKeys.Thresholds.ClockJumpsWarnPer4h);
         var floor = config.Int(ConfigKeys.Thresholds.ClockJumpsStepperFloorPer4h);
@@ -269,7 +274,7 @@ public static class ThresholdRules
         var rotations = RotationsOverTheWindow(health.TimeJumpsBack, health.Uptime, since, rotationLimit);
         return health.ClockJumps switch
         {
-            Reading<int>.Available { Value: var n } => JudgedJumps(n * 4 / hours, rotations, warnAbove, floor, rotationLimit) switch
+            Reading<int>.Available { Value: var n } => JudgedJumps(n * 4 / hours, rotations, warnAbove, floor, rotationLimit, ClockVerdicts.Writers(host)) switch
             {
                 var (level, reason) => new("clock.jumps", level, Invariant($"{n} in {since.TotalHours:0.0} h ({n * 4 / hours:0} per 4 h)"), limit, reason),
             },
@@ -296,20 +301,20 @@ public static class ThresholdRules
 
     /// <summary>Journal damage first — a rotation count above its limit warns at ANY rate (code round 2: an ordinary rate must
     /// not hide it) — then the rate.</summary>
-    private static (Level Level, string Reason) JudgedJumps(double perFourHours, Reading<int> rotations, int warnAbove, int floor, int rotationLimit) => rotations switch
+    private static (Level Level, string Reason) JudgedJumps(double perFourHours, Reading<int> rotations, int warnAbove, int floor, int rotationLimit, string writers) => rotations switch
     {
-        Reading<int>.Available { Value: var r } when r > rotationLimit => (Level.Warn, Invariant($"the journal is being rotated: clock.fight counts {r} backward jumps in 4 h, above its limit; {ClockVerdicts.SharedClockWriters}")),
-        _ when perFourHours <= warnAbove => (Level.Ok, $"systemd-resolved's \"Clock change detected\" since the last run; {ClockVerdicts.SharedClockWriters}"),
-        _ => AboveTheOrdinaryLimit(perFourHours, rotations, floor),
+        Reading<int>.Available { Value: var r } when r > rotationLimit => (Level.Warn, Invariant($"the journal is being rotated: clock.fight counts {r} backward jumps in 4 h, above its limit; {writers}")),
+        _ when perFourHours <= warnAbove => (Level.Ok, $"systemd-resolved's \"Clock change detected\" since the last run; {writers}"),
+        _ => AboveTheOrdinaryLimit(perFourHours, rotations, floor, writers),
     };
 
     /// <summary>Above <c>thresholds.clockJumpsWarnPer4h</c> with no journal damage seen: ok up to the stepper floor while the
     /// rotation count covers the window; warn above the floor, or when no count can prove the journal undamaged.</summary>
-    private static (Level Level, string Reason) AboveTheOrdinaryLimit(double perFourHours, Reading<int> rotations, int floor) => rotations switch
+    private static (Level Level, string Reason) AboveTheOrdinaryLimit(double perFourHours, Reading<int> rotations, int floor, string writers) => rotations switch
     {
-        Reading<int>.Available { Value: var r } when perFourHours <= floor => (Level.Ok, Invariant($"the rate of a periodic stepper, not journal damage: {ClockVerdicts.SharedClockWriters}; clock.fight counts {r} backward jumps in 4 h, within its limit; systemd-resolved flushes its DNS cache at each step")),
-        Reading<int>.Available => (Level.Warn, $"more clock steps than a periodic stepper explains (above thresholds.clockJumpsStepperFloorPer4h): {ClockVerdicts.SharedClockWriters}"),
-        var unproven => (Level.Warn, $"above the ordinary limit, and no floor applies: {unproven.ReasonOrEmpty}; {ClockVerdicts.SharedClockWriters}; clock.fight judges the journal's damage"),
+        Reading<int>.Available { Value: var r } when perFourHours <= floor => (Level.Ok, Invariant($"the rate of a periodic stepper, not journal damage: {writers}; clock.fight counts {r} backward jumps in 4 h, within its limit; systemd-resolved flushes its DNS cache at each step")),
+        Reading<int>.Available => (Level.Warn, $"more clock steps than a periodic stepper explains (above thresholds.clockJumpsStepperFloorPer4h): {writers}"),
+        var unproven => (Level.Warn, $"above the ordinary limit, and no floor applies: {unproven.ReasonOrEmpty}; {writers}; clock.fight judges the journal's damage"),
     };
 
     /// <summary>Plan §4.5 with §15 #10: a drift is reported only on TWO observations above the threshold at least
@@ -365,12 +370,13 @@ public static class ThresholdRules
         };
     }
 
-    private static Verdict Collector(string id, Reading<CollectorFreshness> freshness, DateTimeOffset now) => freshness switch
+    private static Verdict Collector(string id, Reading<CollectorFreshness> freshness, int maxDriftSeconds) => freshness switch
     {
+        Reading<CollectorFreshness>.Available { Value: var f } when f.IsInTheFuture(maxDriftSeconds) => Unknown(id, FreshLimit, $"{f.Text(maxDriftSeconds)}: a clock was wrong, so its age is not known"),
         Reading<CollectorFreshness>.Available { Value: var f } => new(
             id,
-            now - f.LastWrite > CollectorFreshFor ? Level.Warn : Level.Ok,
-            Invariant($"last sample {(now - f.LastWrite).TotalMinutes:0} min ago ({f.File})"),
+            f.Age > CollectorFreshFor ? Level.Warn : Level.Ok,
+            f.Text(maxDriftSeconds),
             FreshLimit,
             "a history collector that stopped is a gap nobody can fill later"),
         _ => new(id, Level.Warn, string.Empty, FreshLimit, freshness.ReasonOrEmpty),

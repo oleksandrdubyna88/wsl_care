@@ -34,7 +34,7 @@ public sealed class InstallDefaultUserFlows
         written.Should().StartWith(conf, "what was there stays").And.EndWith("[user]\ndefault=alice\n");
         TargetUserDiscovery.DefaultUser(written).Should().Be("alice", "the daemon's own reader finds the user the installer wrote");
         File.GetUnixFileMode(world.At("/etc/wsl.conf")).Should().Be(InstallWorld.Regular);
-        result.Stdout.Should().Contain("WSL itself also logs in as");
+        result.Stdout.Should().Contain("In WSL it also becomes the login");
     }
 
     [Fact]

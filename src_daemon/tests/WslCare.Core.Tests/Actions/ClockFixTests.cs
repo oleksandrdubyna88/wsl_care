@@ -141,4 +141,15 @@ public sealed class ClockFixTests : IDisposable
 
         (await PreviewAsync()).Preview.Skip.Should().Contain("would not bring the distro closer");
     }
+
+    [Fact]
+    [Additional]
+    public async Task A_linux_machine_of_its_own_is_skipped_without_asking_for_a_windows_clock()
+    {
+        _sandbox.Write("/proc/sys/kernel/osrelease", "6.8.0-88-generic\n");
+
+        (await PreviewAsync()).Preview.Skip.Should().NotBeEmpty();
+
+        _runner.Commands.Should().BeEmpty();
+    }
 }

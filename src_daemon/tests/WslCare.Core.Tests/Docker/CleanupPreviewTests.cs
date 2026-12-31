@@ -180,7 +180,7 @@ public sealed class CleanupPreviewTests
     [Additional]
     public async Task When_docker_does_not_answer_every_docker_row_is_unavailable_with_the_reason_and_never_zero()
     {
-        var runner = new RecordingCommandRunner().Script(DockerCommands.Version.Argv, new CommandOutcome.FailedToStart("docker: not found"));
+        var runner = new RecordingCommandRunner().Script(DockerCommands.Version.Argv, new CommandOutcome.FailedToStart("docker: not found") { NotFound = true });
         var snapshot = await CapturedAsync(runner);
 
         var preview = CleanupPreviews.Build(snapshot, VolumeSeenRecord.Empty, Config(), Now);

@@ -154,6 +154,9 @@ public sealed record ActionPreview(
     public static ActionPreview Unavailable(string what, string reason) =>
         new(what, false, reason, 0, null, string.Empty, new Dictionary<string, long>(), string.Empty, []);
 
+    /// <summary>The action has no subject on this machine: nothing was read, and the engine records a skip, not a refusal.</summary>
+    public static ActionPreview NotHere(string what, string reason) => Unavailable(what, reason) with { Skip = reason };
+
     /// <summary>An available preview of <paramref name="targets"/> — all kept as <see cref="Targets"/>, the first
     /// <see cref="MaxItems"/> shown as <see cref="Items"/>.</summary>
     public static ActionPreview Of(string what, int count, long? bytes, string basis, IReadOnlyDictionary<string, long> facts, string refusal, IReadOnlyList<ActionItem> targets) =>

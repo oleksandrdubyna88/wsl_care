@@ -65,7 +65,7 @@ public sealed class VolumeRemoval : ICleanupAction, IBoundToShownList
         var facts = DockerCleanupAnswers.TypeSize(look.Snapshot.Totals, DockerTotal.Volumes) is Reading<long>.Available { Value: var total }
             ? new Dictionary<string, long>(StringComparer.Ordinal) { [VolumesTotalFact] = total }
             : new Dictionary<string, long>(StringComparer.Ordinal);
-        var preview = RowPreviews.From(row, targets, facts);
+        var preview = RowPreviews.FromDocker(look.Snapshot, row, targets, facts);
         return preview.Available ? Shown(preview, context) : preview;
     }
 

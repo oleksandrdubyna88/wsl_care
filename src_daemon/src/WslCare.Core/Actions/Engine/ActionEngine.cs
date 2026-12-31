@@ -380,8 +380,8 @@ public sealed class ActionEngine(EngineContext c)
         First(
             action,
             [
-                () => UnreadStop(preview),
                 () => SkipStop(preview),
+                () => UnreadStop(preview),
                 () => TriggerStop(action, preview, run),
                 () => TargetUserStop(action, run),
                 () => RefusalStop(preview),

@@ -35,6 +35,7 @@ public static class HealthFixture
     [
         (SystemdCommands.FailedUnits.Argv, "systemctl-failed.out"),
         (SystemdCommands.ListBoots.Argv, "journalctl-list-boots.out"),
+        (SystemdCommands.OldestEntry.Argv, "journalctl-oldest-entry.out"),
         (SystemdCommands.TimeSync.Argv, "timedatectl-show.out"),
         (SystemdCommands.Version.Argv, "systemctl-version.out"),
         (SystemdCommands.ShowUnit("fstrim.timer").Argv, "systemctl-show-fstrim.out"),

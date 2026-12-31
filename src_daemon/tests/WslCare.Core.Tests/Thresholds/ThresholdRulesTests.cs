@@ -124,4 +124,17 @@ public sealed class ThresholdRulesTests : IDisposable
         Find(verdicts, "memory.available").Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason.Contains("/proc/meminfo", StringComparison.Ordinal) && v.Value.Length == 0);
         Find(verdicts, "journal.size").Level.Should().Be(Level.Unknown);
     }
+
+    /// <summary>#258: the age was counted to the PREVIOUS run's start, so a collector that had stopped read as fresh.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(-10, Level.Ok)]
+    [InlineData(-200, Level.Warn)]
+    [InlineData(40, Level.Unknown)]
+    public void A_collectors_sample_is_aged_to_the_instant_it_was_read_and_one_from_the_future_is_unknown(int writtenMinutes, Level expected)
+    {
+        var health = Health() with { Sysstat = Reading.Of(new CollectorFreshness("sa02", Now.AddMinutes(writtenMinutes), Now)) };
+
+        Find(Evaluate(Reading.Of(Memory(50)), health), "collectors.sysstat").Level.Should().Be(expected);
+    }
 }

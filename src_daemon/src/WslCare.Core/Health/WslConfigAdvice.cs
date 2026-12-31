@@ -10,7 +10,8 @@ public sealed record WslConfigAdviceLine(string Section, string Line, string Now
 /// <summary>
 /// E14 S5: the <c>.wslconfig</c> advice — SHOWN, NEVER WRITTEN (owner question Q5). One line per setting the file does not
 /// already say (compared without case), each in its section (<c>autoMemoryReclaim</c> is <c>[experimental]</c>'s), each with
-/// what the file says now and the measurement it rests on. PURE.
+/// what the file says now and the measurement it rests on. A <c>memory=</c> the person has set is their decision and gets no
+/// line (#258: 36 GB was advised to a machine set to 16 GB on purpose); <c>wslconfig.memory</c> still says when it is too small. PURE.
 /// </summary>
 public static class WslConfigAdvice
 {
@@ -38,7 +39,7 @@ public static class WslConfigAdvice
         var settings = audit.Present ? audit.Settings : new WslConfigSettings(string.Empty, string.Empty, string.Empty, string.Empty);
         IEnumerable<(string Section, string Key, string Value, string Now, string Basis)> wanted =
         [
-            ("wsl2", "memory", $"{recommended.MemoryGb}GB", settings.Memory, MemoryBasis),
+            .. settings.Memory.Length == 0 ? [("wsl2", "memory", $"{recommended.MemoryGb}GB", settings.Memory, MemoryBasis)] : Array.Empty<(string, string, string, string, string)>(),
             .. recommended.SwapGb > 0 ? [("wsl2", "swap", $"{recommended.SwapGb}GB", settings.Swap, SwapBasis)] : Array.Empty<(string, string, string, string, string)>(),
             ("experimental", "autoMemoryReclaim", "dropcache", settings.AutoMemoryReclaim, ReclaimBasis),
         ];
