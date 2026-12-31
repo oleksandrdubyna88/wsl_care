@@ -49,6 +49,7 @@ internal static class StatusCommand
             Verdicts = [.. StatusVerdicts.From(sample, fullRun, loaded.Config, now, hostWslConfig).Applying(kind), .. StatusVerdicts.Sampled(McpVerdicts.From(mcp, loaded.Config), sample.SampledAt)],
             ProductVersion = Program.VersionText,
             Actions = ThisSidesActions(host),
+            TimerSkips = TimerSkips.From(host.Paths, host.Files, host.Actions),
             Capabilities = Capabilities.All,
             // Read-only: judged, never swept — status is unprivileged (plan §15b #3, §15j M3).
             Running = RunningReports.Read(host.Paths, host.Files, host.Processes, now, Core.Actions.Engine.RunningReadRetry.Default, history),
@@ -138,6 +139,11 @@ internal static class StatusText
         if (report.InteropRelays is { } relays)
         {
             text.AppendLine(InteropRelays(relays));
+        }
+
+        if (report.TimerSkips is { Actions.Count: > 0 } skips)
+        {
+            text.AppendLine($"the timer does not run {string.Join(", ", skips.Actions)}: {Core.Processes.Redaction.ShownText.Printable(skips.Reason)}");
         }
 
         text.AppendLine(Verdicts(report.Verdicts ?? []));
