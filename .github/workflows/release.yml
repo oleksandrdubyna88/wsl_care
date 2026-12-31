@@ -24,10 +24,12 @@ name: release
 #            (.github/scripts/release-guard.sh)
 #   build    per RID, on a runner of its own kind (Native AOT does not cross-compile): the three test executables, the
 #            AOT publish, THE SAME smoke ci-daemon.yml runs (.github/scripts/smoke-daemon.sh, plan §15e #5), the archive
-#            (.github/scripts/package-daemon.sh — the layout install.sh unpacks, plan §15e #1), the attestation of that
-#            archive, and a workflow artifact. It holds `id-token: write` + `attestations: write` and NO write to the
-#            repository (plan §15e #0): it cannot touch the release, so it uploads to the run, not to the draft.
-#   publish  needs EVERY build leg (one red leg publishes nothing): checks the set is complete BEFORE uploading,
+#            (.github/scripts/package-daemon.sh — the layout install.sh unpacks, plan §15e #1), and a workflow artifact.
+#            It restores packages and runs their code, so it holds `contents: read` and nothing else (#222): a bad package
+#            cannot sign a file as a release of this repository.
+#   attest   needs EVERY build leg. The only job that signs: it takes the archives from the run, checks the set and every
+#            .sha256, and attests each archive. No .NET, no package, no build. It cannot touch the release.
+#   publish  needs the attestations (one red leg publishes nothing): checks the set is complete BEFORE uploading,
 #            uploads onto release-please's draft, downloads the draft's assets back and checks THEM — every RID's
 #            archive and a matching .sha256, nothing else (.github/scripts/verify-release-assets.sh) — and only then
 #            flips the draft public. The only job with `contents: write`.
@@ -36,7 +38,7 @@ name: release
 # `gh attestation verify --bundle … --repo oleksandrdubyna88/wsl_care --cert-identity
 # https://github.com/oleksandrdubyna88/wsl_care/.github/workflows/release.yml@refs/tags/daemon-v<version>
 # --deny-self-hosted-runners` — the exact identity of this file at the tag, on a GitHub-hosted runner. A reusable
-# workflow's attestation names the CALLED file as its signer, and a self-hosted runner is refused: moving the build into
+# workflow's attestation names the CALLED file as its signer, and a self-hosted runner is refused: moving `attest` into
 # either breaks every install.
 #
 # A FAILED RELEASE IS FIXED FORWARD. Before `publish` flips the draft nothing is public: fix the cause on main and either
@@ -84,9 +86,6 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
-      # Signs the provenance statement through GitHub's OIDC issuer and stores it — here and in no other job.
-      id-token: write
-      attestations: write
     strategy:
       fail-fast: false
       # The RIDs of .github/scripts/lib/daemon-assets.sh, on the runners ci-daemon.yml tests every pull request on
@@ -152,7 +151,7 @@ jobs:
           echo "ASSET=$asset" >> "$GITHUB_ENV"
           cat "$asset.sha256"
 
-      # The path handed to the two actions below, opened first by a step that is NOT bash (E4 review B1: an MSYS spelling
+      # The path handed to the action below, opened first by a step that is NOT bash (E4 review B1: an MSYS spelling
       # from Git Bash is D:\d\a\… to them, and inside a bash step MSYS would rewrite the variable before any child saw
       # it). ci-daemon.yml runs the same check on every pull request.
       - name: The archive path opens outside bash
@@ -166,12 +165,6 @@ jobs:
             Write-Output "opens outside bash: $((Resolve-Path -LiteralPath $file).Path)"
           }
 
-      # The archive install.sh downloads is the subject; the .sha256 beside it is integrity, the attestation is who
-      # built it (plan §15 #12).
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: ${{ env.ASSET }}
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: daemon-${{ matrix.rid }}
@@ -181,9 +174,51 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  attest:
+    name: release · attest
+    needs: [guard, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Signs the provenance statements through GitHub's OIDC issuer and stores them — here and in no other job.
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+    steps:
+      # The verification script's folder and nothing else: nothing here can be restored or built.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: daemon-*
+          path: from-build
+          merge-multiple: true
+
+      - name: Every archive and its .sha256, checked before anything is signed
+        run: bash .github/scripts/verify-release-assets.sh "$VERSION" from-build
+
+      # Each archive install.sh downloads is a subject of its own; the .sha256 beside it is integrity, the attestation is
+      # who built it (plan §15 #12).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: from-build/wsl-care-${{ env.VERSION }}-linux-x64.tar.gz
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: from-build/wsl-care-${{ env.VERSION }}-linux-arm64.tar.gz
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: from-build/wsl-care-${{ env.VERSION }}-win-x64.zip
+
   publish:
     name: release · publish
-    needs: [guard, build]
+    needs: [guard, attest]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
