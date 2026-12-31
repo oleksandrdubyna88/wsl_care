@@ -28,3 +28,5 @@ arm7	["node","-e","const token='inventedvalue'; console.log(token)"]	node -e <re
 arm7	["dotnet","exec","x.dll","--connectionString","Server=db;Password=Inv3nted"]	dotnet exec x.dll --connectionString <redacted>
 # a bare high-entropy positional (the arm 8 entropy test, no prefix to catch it)
 arm8	["tool","q7Hn2Vx9LmT4bKd8RzY3wPc6Jf1sGa5UeN0oXiBlZrMt4Kd9"]	tool <redacted>
+# a bare hexadecimal positional of a digest length (a session key looks like this)
+arm8	["tool","9f3c1ab47e20d58b9f3c1ab47e20d58b9f3c1ab47e20d58b9f3c1ab47e20d58b"]	tool <redacted>

@@ -56,11 +56,11 @@ function syntaxFor(file) {
 /** The module boundaries, by name: what an import may not match. */
 const IMPORTS = {
   childProcess: { regex: '^(node:)?child_process$', message: 'Only src/process/runner.ts starts a process.' },
-  rootCall: { regex: '(^|/)rootCall$', message: 'Only src/root/cleanupController.ts makes a root call.' },
-  configCall: { regex: 'config/configCall$', message: 'Only src/archive/archiveFlow.ts writes the user layer.' },
-  elevated: { regex: '/elevated(Launcher|Engine)$', message: 'Only the GPU and Windows Time flows elevate.' },
-  elevatedFlows: { regex: '(^|/)(gpu|windowsTime)/', message: 'The Windows tasks run as the person, never through an elevated flow.' },
-  bundledExe: { regex: 'client/WindowsCareClient$|(^|/)bundled/', message: 'The bundled exe never reaches an elevated or root module.' },
+  rootCall: { regex: '(^|/)rootCall(\\.js)?$', message: 'Only src/root/cleanupController.ts makes a root call.' },
+  configCall: { regex: 'config/configCall(\\.js)?$', message: 'Only src/archive/archiveFlow.ts writes the user layer.' },
+  elevated: { regex: '/elevated(Launcher|Engine)(\\.js)?$', message: 'Only the GPU and Windows Time flows elevate.' },
+  elevatedFlows: { regex: '(^|/)(gpu|windowsTime)/|powershell/engineHost', message: 'The Windows tasks run as the person, never through an elevated flow.' },
+  bundledExe: { regex: 'client/WindowsCareClient(\\.js)?$|(^|/)bundled/', message: 'The bundled exe never reaches an elevated or root module.' },
   page: { regex: '(^|/)webview/|vscode-webview-kit', message: 'The host never imports the page half or its kit.' },
   host: { regex: '^vscode$|^node:|^\\.\\./', message: 'A page module imports only its own folder and the kit.' },
   kitEntry: { regex: 'vscode-webview-kit(?!/components(\\.css)?$)', message: "Only the kit's /components and /components.css." },

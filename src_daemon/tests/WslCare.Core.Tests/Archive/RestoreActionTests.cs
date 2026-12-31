@@ -148,15 +148,5 @@ public sealed class RestoreActionTests : IDisposable
         run.Count.Should().Be(0);
     }
 
-    /// <summary>S-m3: a restore's answer names each session by entry id, agent, month and outcome — each judged before root writes it:
-    /// an outcome the archive answers, a month <c>yyyy/MM</c>, an agent the archive moves, a run id that is one.</summary>
-    public static TheoryData<string, string> ForeignRestores => new()
-    {
-        { "an outcome the archive does not answer", Restore(new RestoredSession(Removed1, "claude-code", "projects/p/x.jsonl", "2026/09", "restored /etc/shadow", 2, 200, "n")) },
-        { "a month of another shape", Restore(new RestoredSession(Removed1, "claude-code", "projects/p/x.jsonl", "../../etc", RestoreOutcomes.Restored, 2, 200, "n")) },
-        { "an agent the archive does not move", Restore(new RestoredSession(Removed1, "../evil", "projects/p/x.jsonl", "2026/09", RestoreOutcomes.Restored, 2, 200, "n")) },
-        { "a run id that is no run id", Restore(new RestoredSession(Removed1, "claude-code", "projects/p/x.jsonl", "2026/09", RestoreOutcomes.Restored, 2, 200, "n")).Replace("20261006T120000Z-42", "not a run", StringComparison.Ordinal) },
-    };
-
     private static string Restore(RestoredSession session) => RestoreJson(session);
 }

@@ -202,15 +202,6 @@ public sealed partial class ArchiveActionTests : IDisposable
 
     // ---- S-m3: no child string reaches root's records unjudged ------------------------------------------------------------------
 
-    /// <summary>S-m3: what root writes from a run's answer is closed — a skip rule is one the archive counts by, the run is ROOT's own
-    /// run id; an answer that says otherwise is not believed and nothing of it is recorded.</summary>
-    public static TheoryData<string, string> ForeignStrings => new()
-    {
-        { "a skip rule the archive does not count by", RunJson(RunReport() with { Agents = [RunReport().Agents[0] with { Skipped = [new SkipCount("evil\nrule /etc/shadow", 1, string.Empty, string.Empty)] }] }) },
-        { "another run's id", RunJson(RunReport() with { RunId = "20261006T120000Z-99" }) },
-        { "a run id that is no run id", RunJson(RunReport() with { RunId = "x\" -- /etc/shadow" }) },
-    };
-
     /// <summary>The recorder's children as LIVE processes of the table: from its start until the call returns, the launcher (the pid
     /// the recorder announces, start 9000) and the product binary under it (the next pid, start 9001). A child of the stuck verb
     /// keeps its worker after the call — in state D, as a reader the share stopped serving is left after the kill.</summary>

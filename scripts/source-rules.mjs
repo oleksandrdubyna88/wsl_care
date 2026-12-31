@@ -11,7 +11,8 @@
  * A finding prints the file, the line and the rule, never the text: a leaked name must not be repeated in a public log.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 
 const SRC = 'src_daemon/src/';
 const CORE = `${SRC}WslCare.Core/`;
@@ -19,6 +20,14 @@ const FILES = `${CORE}Files/`;
 const FILE_SEAM = ['PhysicalFileSystem.cs', 'PhysicalFileSystem.Archive.cs', 'PhysicalFileSystem.Archive.Windows.cs',
   'PhysicalFileSystem.Archive.Records.cs', 'BeneathWrites.cs', 'RegularFiles.cs'].map((f) => FILES + f);
 const PROCESS_SEAM = `${CORE}Processes/ProcessCommandRunner.cs`;
+const POLICY_FILES = ['Processes/Policy/NeverList.cs', 'Processes/Policy/CommandPolicy.cs', 'Processes/Policy/CommandCatalogue.cs',
+  'Files/Deletion/DeletionPolicy.cs', 'Files/Deletion/ProtectedRoots.cs'].map((f) => CORE + f);
+const RECURSIVE_DELETERS = [`${SRC}WslCare.Cli/Logging/LogRetention.cs`, `${CORE}Actions/UserCaches/CacheFolders.cs`,
+  `${CORE}Records/RunRetention.cs`, `${CORE}Scheduler/Staging.Sweep.cs`];
+const SIGNAL_SEAM = `${CORE}Processes/ProcessSignals.cs`;
+const JOB_SEAM = `${CORE}Processes/JobSupervisor.Win32.cs`;
+/** A rule that names a file is void once that file is renamed, so each named file must exist. */
+const NAMED = [...FILE_SEAM, ...POLICY_FILES, ...RECURSIVE_DELETERS, PROCESS_SEAM, SIGNAL_SEAM, JOB_SEAM];
 const NATIVE = 'rename|renameat2?|unlink|unlinkat|link|linkat|rmdir|MoveFileExW?|MoveFileW?|DeleteFileW?|RemoveDirectoryW?|CopyFileW?|CopyFile2|ReplaceFileW?';
 const ENDS = '(?:(?:Nt|Zw)?Terminate(?:JobObject|Process|Thread)|AssignProcessToJobObject|CreateProcess\\w*)';
 
@@ -46,6 +55,19 @@ function addresses(text) {
     .filter((m) => !UNIT_TYPES.has(m[2].toLowerCase()) && m[0].toLowerCase() !== 'noreply@anthropic.com' && !RESERVED_DOMAIN.test(m[1].toLowerCase()))
     .map((m) => m.index);
 }
+
+/** Every sentence in which the daemon writes the name of its target user: a copied answer must say `user`. */
+const SENTENCE = /(?:\((?:e?s)\) of (?<a>[\w.-]+) kept|written\); target user: (?<b>[\w.-]+)|the user layer of (?<c>[\w.-]+)|run them as (?<d>[\w.-]+), not as root|is not in (?<e>[\w.-]+)'s bin folders|sessions as (?<f>[\w.-]+):|into the archive as (?<g>[\w.-]+):|their own commands as (?<h>[\w.-]+);|is (?:not )?installed for (?<i>[\w.-]+)(?=:|"|$)|a command run as (?<j>[\w.-]+) must start|the account \\?"(?<k>[\w.-]+)\\?" has no usable|, (?<l>[\w.-]+), \d+(?:\.\d+)? h old:)/gm;
+function sentences(text) {
+  return [...text.matchAll(SENTENCE)]
+    .filter((m) => !INVENTED.has(Object.values(m.groups).find(Boolean).replace(/\.+$/, '').toLowerCase())).map((m) => m.index);
+}
+
+/** The account this machine runs under, unless it is a service: found as a whole word, and never printed. */
+const SERVICE_ACCOUNTS = new Set(['runner', 'runneradmin', 'root', 'vscode', 'codespace', 'user']);
+const ME = userInfo().username.toLowerCase();
+const KNOWN_ME = ME.length >= 3 && !SERVICE_ACCOUNTS.has(ME) && !INVENTED.has(ME) ? ME : 'nobody-runs-this-here';
+const myName = each(new RegExp(`(?<![A-Za-z0-9])${KNOWN_ME.replace(/[^a-z0-9]/g, '\\$&')}(?![A-Za-z0-9])`, 'gi'));
 
 /** The jobs of a workflow in this repository's layout (two-space indent): name, offset and body. */
 function jobs(text) {
@@ -100,17 +122,21 @@ const RULES = [
   { name: 'only the file seam copies, replaces, renames or unlinks', files: outside(...FILE_SEAM),
     find: each(new RegExp(String.raw`\bFile\s*\.\s*(?:Copy|Replace)\s*\(|\bFileOptions\s*\.\s*DeleteOnClose\b|\bSetFileInformationByHandle\b|\bFileDisposition\w*|EntryPoint\s*=\s*"(?:${NATIVE})"|\b(?:extern|partial)\s+[\w.]+\s+(?:${NATIVE})\s*\(|\bnew\s+FileInfo\s*\([^;]*?\)\s*\.\s*(?:CopyTo|Replace)\s*\(`, 'g')),
     bad: '[LibraryImport("libc", EntryPoint = "renameat2")]', ok: 's.Replace("a", "b"); stream.CopyTo(other);' },
-  { name: 'only the signal seam signals a process', files: outside(`${CORE}Processes/ProcessSignals.cs`),
+  { name: 'only the file seam copies or replaces through a FileInfo', files: outside(...FILE_SEAM),
+    find: (text) => [...text.matchAll(/\b(?:FileInfo|var)\s+(\w+)\s*=\s*new\s+FileInfo\b/g)]
+      .flatMap(([, name]) => each(new RegExp(String.raw`\b${name}\s*\.\s*(?:CopyTo|Replace)\s*\(`, 'g'))(text)),
+    bad: 'var info = new FileInfo(a);\ninfo.CopyTo(b);', ok: 'var info = new FileInfo(a); other.Replace("a", "b");' },
+  { name: 'only the signal seam signals a process', files: outside(SIGNAL_SEAM),
     find: each(/"(?:pidfd_send_signal|pidfd_open|kill|tgkill|tkill|sigqueue|killpg)"|\bProcess\s*\.\s*GetProcessById\s*\([^)]*\)\s*\.\s*Kill\b/g),
     bad: '[LibraryImport("libc", EntryPoint = "kill")]', ok: 'child.Kill(true);' },
-  { name: 'only the job supervisor ends a process through a job or by its handle', files: outside(`${CORE}Processes/JobSupervisor.Win32.cs`),
+  { name: 'only the job supervisor ends a process through a job or by its handle', files: outside(JOB_SEAM),
     find: each(new RegExp(String.raw`"${ENDS}"|\b${ENDS}\s*\(`, 'g')),
     bad: '_ = TerminateProcess (handle, 1);', ok: '// ends the job (TerminateJobObject) at the deadline' },
   { name: 'the recursive delete has a closed list of callers, each below the state, log or cache folder',
-    files: outside(`${SRC}WslCare.Cli/Logging/LogRetention.cs`, `${CORE}Actions/UserCaches/CacheFolders.cs`, `${CORE}Records/RunRetention.cs`, `${CORE}Scheduler/Staging.Sweep.cs`),
+    files: outside(...RECURSIVE_DELETERS),
     find: each(/\.\s*DeleteDirectory(?!\w)/g, code), bad: 'Remove(files.DeleteDirectory);', ok: 'files.DeleteEmptyDirectory(path, scope);' },
   { name: 'the policy and the protected folders read no configuration',
-    files: (f) => ['Processes/Policy/NeverList.cs', 'Processes/Policy/CommandPolicy.cs', 'Processes/Policy/CommandCatalogue.cs', 'Files/Deletion/DeletionPolicy.cs', 'Files/Deletion/ProtectedRoots.cs'].some((p) => f === CORE + p),
+    files: (f) => POLICY_FILES.includes(f),
     find: each(/\b(?:EffectiveConfig|ConfigKeys|ConfigLoadResult|ConfigLoader)\b/g), bad: 'EffectiveConfig config', ok: 'PolicyConfig x' },
   { name: '.wslconfig is read and never written',
     files: (f) => product(f) || (/^src_vs_code\/src\/.*\.ts$/.test(f) && !f.startsWith('src_vs_code/src/test/')),
@@ -141,12 +167,18 @@ const RULES = [
   { name: 'no expression inside run:', files: workflow, find: expressionsInRun, bad: '      - run: |\n          echo ${{ github.ref }}', ok: '      - run: echo "$REF"\n        env:\n          REF: ${{ github.ref }}' },
   { name: 'no home or profile folder of a real account', files: () => true, find: homes, bad: ['', 'home', 'somebody', 'x'].join('/'), ok: '/home/user/x /home/<name>/y' },
   { name: 'no e-mail address', files: () => true, find: addresses, bad: ['somebody', 'mail.dev'].join('@'), ok: 'getty@tty1.service a@example.com' },
+  { name: 'no sentence of the daemon with the name of a real target user', files: () => true, find: sentences,
+    bad: ['the user layer', 'of somebody'].join(' '), ok: 'the user layer of user; the user layer of <name>' },
+  { name: 'no name of the account that runs this check', files: () => true, find: myName, bad: `by ${KNOWN_ME}.`, ok: `x${KNOWN_ME}x` },
   { name: 'a C# test carries exactly one of [Critical] and [Additional]', files: (f) => f.startsWith('src_daemon/tests/') && f.endsWith('.cs'),
     find: unmarkedTests, bad: '    [Fact]\n    public void A() { }\n', ok: '    [Theory]\n    [Critical]\n    [InlineData(1)]\n    public void A(int x) { }\n' },
 ];
 
 const broken = RULES.filter((r) => r.find(r.bad).length === 0 || r.find(r.ok).length > 0);
 for (const rule of broken) console.error(`the rule itself is broken: ${rule.name}`);
+
+const gone = NAMED.filter((file) => !existsSync(file));
+for (const file of gone) console.error(`a rule names a file that does not exist: ${file}`);
 
 const read = (file) => {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(file)); } catch { return null; }
@@ -168,5 +200,5 @@ for (const file of tracked) {
 }
 const idle = [...seen].filter(([, n]) => n === 0);
 for (const [rule] of idle) console.error(`the rule reads no file, so it holds nothing: ${rule.name}`);
-if (broken.length + findings + idle.length > 0) process.exit(1);
+if (broken.length + gone.length + findings + idle.length > 0) process.exit(1);
 console.log(`source-rules: ${RULES.length} rules over ${tracked.length} files, nothing found`);

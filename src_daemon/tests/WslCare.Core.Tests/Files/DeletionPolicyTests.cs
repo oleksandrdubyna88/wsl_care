@@ -85,10 +85,12 @@ public sealed class DeletionPolicyTests
     [InlineData("/top/srv", "/top", DeletionRule.GitFolder)]
     [InlineData("/top/scratch", "/top", DeletionRule.ClaudeTemp)]
     [InlineData("/data/stuff", "/data", DeletionRule.GitFolder)]
-    public void Every_kind_of_protected_root_protects_its_ancestors(string path, string root, DeletionRule expected)
+    [InlineData("/cache/old", "/cache", DeletionRule.AgentFolder)]
+    public void A_folder_that_holds_a_protected_root_is_never_deleted_or_moved_whole(string path, string root, DeletionRule expected)
     {
-        var policy = new DeletionPolicy(new ProtectedRoots("/home/me", [], ["/top/srv/git", "/data/stuff/deep/git"], ["/top/scratch/claude"]), PathRules.Linux);
+        var policy = new DeletionPolicy(new ProtectedRoots("/home/me", ["/cache/old/agent"], ["/top/srv/git", "/data/stuff/deep/git"], ["/top/scratch/claude"]), PathRules.Linux);
 
         policy.Decide(Delete(path, root)).Should().BeOfType<DeletionVerdict.Refused>().Which.Rule.Should().Be(expected);
+        policy.Decide(Move(path, root + "/aside", root)).Should().BeOfType<DeletionVerdict.Refused>().Which.Rule.Should().Be(expected);
     }
 }
