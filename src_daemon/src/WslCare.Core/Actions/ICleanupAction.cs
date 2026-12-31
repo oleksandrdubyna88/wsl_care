@@ -237,6 +237,15 @@ public interface ICleanupAction
     /// <summary>Machine-scoped (runs as the daemon) or user-scoped (needs the target user, plan §15c #2).</summary>
     CommandScope Scope { get; }
 
+    /// <summary>Whether it acts for one account, as every action of <see cref="CommandScope.User"/> does; an action of the machine that picks
+    /// that account's processes says so too.</summary>
+    bool NeedsTargetUser => Scope == CommandScope.User;
+
+    /// <summary>Whether the timer runs it when it cannot tell which account it works for. On a machine of its own several people log in and
+    /// nobody's own settings speak for the machine: its machine layer decides about the cleanups of the machine. In WSL the accounts belong to
+    /// one person, who may have switched the cleanup off in a layer that root cannot choose.</summary>
+    bool RunsWithoutTargetUser(HostKind kind) => kind == HostKind.Linux && !NeedsTargetUser;
+
     IdleRule Idle { get; }
 
     /// <summary>The sides it runs on; the other binary refuses it with the reason.</summary>
