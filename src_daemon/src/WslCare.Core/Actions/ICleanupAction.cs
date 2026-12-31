@@ -237,6 +237,10 @@ public interface ICleanupAction
     /// <summary>Machine-scoped (runs as the daemon) or user-scoped (needs the target user, plan §15c #2).</summary>
     CommandScope Scope { get; }
 
+    /// <summary>Whether it acts for one account, as every action of <see cref="CommandScope.User"/> does; an action of the machine that picks
+    /// that account's processes says so too.</summary>
+    bool NeedsTargetUser => Scope == CommandScope.User;
+
     IdleRule Idle { get; }
 
     /// <summary>The sides it runs on; the other binary refuses it with the reason.</summary>

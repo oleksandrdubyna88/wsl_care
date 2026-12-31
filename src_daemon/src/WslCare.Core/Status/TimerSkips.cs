@@ -26,5 +26,5 @@ public sealed record TimerSkips(IReadOnlyList<string> Actions, string Reason)
     /// <summary>On a machine of its own several people log in and nobody's own settings speak for the machine: its machine layer decides
     /// about the cleanups of the machine. In WSL the accounts belong to one person, who may have switched the cleanup off in a layer that
     /// root cannot choose.</summary>
-    public static bool RunsWithoutTargetUser(ICleanupAction action, HostKind kind) => kind == HostKind.Linux && action.Scope == Processes.Policy.CommandScope.Machine;
+    public static bool RunsWithoutTargetUser(ICleanupAction action, HostKind kind) => kind == HostKind.Linux && !action.NeedsTargetUser;
 }

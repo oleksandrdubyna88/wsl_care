@@ -703,7 +703,8 @@ As root, every per-user path — the daily folder walk, the caches above, the us
 **target user's** home (`/etc/wsl.conf` `[user] default=`, else the single login account), never root's; when the target
 is ambiguous the user layer is skipped. In WSL the timer then runs no action at all (a switch you turned off in your layer
 cannot be seen, and a default must not turn it back on). On a server the timer still runs the cleanups of the machine itself
-(`A6`, `A7`, `A9`, `A10` and the like): there the machine layer alone decides about them. `status` names the actions that
+(`A6`, `A7`, `A9`, `A10` and the like): there the machine layer alone decides about them, so switch off in `/etc/wsl-care/config.json` what must not run. That also
+holds for a server that had an older version, where the first week's dry run may be over already. `status` names the actions that
 the timer leaves out (`timerSkips`). A button's machine-scoped actions run in both cases, every user-scoped action refuses
 naming the accounts (set `[user] default=` in `/etc/wsl.conf`, or `install.sh --set-default-user <name>`). `config set` / `config reset` refuse to run as root for the target user (a
 root-owned file would lock them out of their own settings) with exit **81**: run them as yourself.

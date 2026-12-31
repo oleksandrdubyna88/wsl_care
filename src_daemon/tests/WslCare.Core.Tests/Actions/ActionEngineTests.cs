@@ -9,6 +9,7 @@ using WslCare.Core.Collect;
 using WslCare.Core.Collectors;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
+using WslCare.Core.Hosting;
 using WslCare.Core.Json;
 using WslCare.Core.Processes.Policy;
 using WslCare.Core.Records;
@@ -428,5 +429,8 @@ public sealed class ActionEngineTests : IDisposable
         Statuses(timer).Should().BeEquivalentTo(expected.Split(' '));
         TimerSkips.From(_sandbox.Paths, _sandbox.Files, new ActionRegistry([Action("A4"), Action("A10"), ofAUser]))!.Actions.Should().BeEquivalentTo(left.Split(','));
         Statuses(button).Should().Equal("A10:ran");
+        TimerSkips.RunsWithoutTargetUser(ActionRegistry.Product.Find(ActionId.Find("A11")!)!, HostKind.Linux).Should().BeFalse("it ends the target user's processes");
+        _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\n");
+        TimerSkips.From(_sandbox.Paths, _sandbox.Files, new ActionRegistry([ofAUser])).Should().BeNull("one account is the target user");
     }
 }
