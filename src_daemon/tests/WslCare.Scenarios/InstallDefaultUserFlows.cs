@@ -70,7 +70,8 @@ public sealed class InstallDefaultUserFlows
         refused.Stderr.Should().Contain("--distro-name is for WSL only");
         world.Tree().Should().Equal(before, "a refusal changes nothing");
 
-        var installed = await world.RunAsync();
+        // The documented line gives an empty name outside WSL, where the variable is not set.
+        var installed = await world.RunAsync("--distro-name", "");
 
         Succeeded(installed);
         installed.Stdout.Should().Contain("With several login accounts the timer cleans only what belongs to the machine itself").And.NotContain("wsl --terminate").And.NotContain("wsl.exe");

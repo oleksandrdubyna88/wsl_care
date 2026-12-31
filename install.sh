@@ -392,7 +392,7 @@ wsl_conf_default() {
 on_wsl() {
   release=$(cat "$ROOT/proc/sys/kernel/osrelease" 2> /dev/null) || return 0
   case "$release" in
-    '' | *[Mm]icrosoft*) return 0 ;;
+    '' | *[Mm][Ii][Cc][Rr][Oo][Ss][Oo][Ff][Tt]*) return 0 ;;
     *) return 1 ;;
   esac
 }
