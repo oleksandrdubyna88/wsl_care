@@ -224,7 +224,8 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       await until('the Logs page read its answers', () => logs.view().blocks[0]?.state === 'answered' && logs.view().runList.state === 'answered');
       await until('the Logs page reported its blocks', () => logs.lastRendered() === 5);
       await until('the Now half reported its rows', () => api.logs().lastRendered() === FIELD_MAP.length);
-      const reads = daemonCalls(api).filter((c) => / (logs|runs) --from /.test(c));
+      // The page asks for today, which ends in the future; the side panel's totals ask for periods that end now.
+      const reads = daemonCalls(api).filter((c) => / (logs|runs) --from /.test(c) && Date.parse(/ --to (\S+)/.exec(c)?.[1] ?? '') > Date.now());
       assert.deepEqual(reads.map((c) => c.split(' ')[6]).sort(), ['logs', 'runs'], JSON.stringify(reads));
       assert.ok(reads.every((c) => c.startsWith('-d Ubuntu --cd / --exec /opt/wsl-care/bin/wsl-care ') && c.endsWith(' --json')), JSON.stringify(reads));
       assert.equal(logs.view().blocks[0]?.lines[0]?.value, '0.3 GB', 'the golden logs answer reached the page');
@@ -252,7 +253,8 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       const archive = api.archivePage().controller;
       await until('the Archive page read its list', () => archive.view().state === 'answered');
       await until('the Archive page reported its agent block', () => archive.lastRendered() === 1);
-      const reads = daemonCalls(api).filter((c) => / archive /.test(c));
+      // The panel's own refresh may still ask `archive status` and `archive preview`.
+      const reads = daemonCalls(api).filter((c) => / archive list /.test(c));
       assert.deepEqual(reads, ['-d Ubuntu --cd / --exec /opt/wsl-care/bin/wsl-care archive list --json'], JSON.stringify(reads));
       assert.equal(archive.view().agents[0]?.agent, 'claude-code', 'the golden list reached the page');
     },
@@ -391,7 +393,7 @@ const ELSEWHERE: readonly Scenario[] = [
       await api.settled();
       assert.equal(api.statusBar().text, 'AI OS Care: Windows + WSL only');
       await vscode.commands.executeCommand('wslCare.openPanel');
-      await until('the webview reported its rows', () => api.lastRendered() === FIELD_MAP.length);
+      await until('the webview reported that it has no figures', () => api.lastRendered() === 0);
       await api.settled();
       assert.deepEqual(api.calls(), []);
     },
