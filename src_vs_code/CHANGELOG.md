@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.10.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.9.1...extension-v0.10.0) (2026-12-31)
+
+
+### Features
+
+* **daemon:** the daemon installs its own newer releases ([#287](https://github.com/oleksandrdubyna88/wsl_care/issues/287)) ([edb2bd5](https://github.com/oleksandrdubyna88/wsl_care/commit/edb2bd5f3d5176c8828c57c177a2065085a379b8))
+* **extension:** a Machines page that installs, updates and checks the daemon everywhere ([#291](https://github.com/oleksandrdubyna88/wsl_care/issues/291)) ([f31897e](https://github.com/oleksandrdubyna88/wsl_care/commit/f31897ef66ec6ac735100bbebfc20bcaa28ca9c2))
+* **extension:** install and bundle daemon 0.9.0, and record its installation ([#292](https://github.com/oleksandrdubyna88/wsl_care/issues/292)) ([391d7e7](https://github.com/oleksandrdubyna88/wsl_care/commit/391d7e7efe2462bff100f7f363d311dcfa02d757))
+
+
+### Bug Fixes
+
+* **daemon:** a plain Linux server is not asked about Windows, and shows that it needs a restart ([#294](https://github.com/oleksandrdubyna88/wsl_care/issues/294)) ([eaca66f](https://github.com/oleksandrdubyna88/wsl_care/commit/eaca66f129994527a16994a2e22d058dd79d1727))
+
 ## [0.9.1](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.9.0...extension-v0.9.1) (2026-12-31)
 
 
