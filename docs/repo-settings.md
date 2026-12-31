@@ -241,7 +241,7 @@ pull request merged to `main` and CI green there:
 3. Squash-merge it once its checks are green.
 4. `gh workflow run release-please.yml -R "$REPO"` **again** — this run, not the merge, cuts the tag `daemon-v0.1.0`
    and a DRAFT release, and the tag starts `release.yml`: `gh run list -R "$REPO" --workflow release.yml --limit 3`.
-5. `release.yml`: the guard → three build legs (tests, AOT publish, the smoke, the archive, its attestation) → publish
+5. `release.yml`: the guard → three build legs (tests, AOT publish, the smoke, the archive) → attest (the only signing job) → publish
    (completeness checked before upload and again from the draft, then the draft goes public).
 6. `POST_DEPLOY.md` items 8 and 10 against the published release; then install it here
    (`curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh`; no gh login is

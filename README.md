@@ -1206,7 +1206,8 @@ and `win-x64`, an archive and its `.sha256`, each archive with a build-provenanc
 4. **`release.yml`**, on that tag alone: a guard (the tag is `daemon-v<version>`, `version.txt` at the tag agrees, the
    commit is on `main`); per RID on its own runner (`ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-latest` — Native AOT
    does not cross-compile) the three test executables, the AOT publish, the same smoke every pull request runs, the
-   archive, its attestation; then ONE job uploads every asset onto the draft, checks the draft holds every RID's archive
+   archive; then a job that builds nothing and restores no package checks the archives and signs each attestation (the only
+   job that can sign); then ONE job uploads every asset onto the draft, checks the draft holds every RID's archive
    and a matching `.sha256` and nothing else, and only then publishes it. One failed leg publishes nothing; a failure
    leaves an invisible draft, fixed forward — a release tag is never moved or deleted.
 
