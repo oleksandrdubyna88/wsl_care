@@ -226,7 +226,7 @@ Install wsl-care into this WSL distro or this Linux server (run as root).
 
   --version <x.y.z>           install this daemon release instead of the newest daemon-v* release
   --skip-attestation          do not verify the build-provenance attestation (no `gh` needed — otherwise
-                              gh 2.56.0 or newer, no login); printed loudly — the .sha256 integrity check
+                              the machine's gh, or one fetched for this check); printed loudly — the .sha256 integrity check
                               still applies
   --set-default-user <name>   add `[user] default=<name>` to /etc/wsl.conf, only when it names no default
                               user yet — the user wsl-care's per-user cleanups act for (WSL also logs in

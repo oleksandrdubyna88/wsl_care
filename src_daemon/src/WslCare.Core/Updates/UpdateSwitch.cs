@@ -19,7 +19,7 @@ public static class UpdateSwitch
     public static string Set(LinuxHostPaths paths, IFileSystem files, bool on)
     {
         var file = paths.MachineConfigFile;
-        var text = files.ReadRegularFile(file, ConfigKeys.Update.MachineFileBytes) switch
+        var text = files.ReadStateFile(file, ConfigKeys.Update.MachineFileBytes) switch
         {
             FileReadResult.Content content => Encoding.UTF8.GetString(content.Bytes).TrimStart('\uFEFF'),
             FileReadResult.Missing => "{}",
