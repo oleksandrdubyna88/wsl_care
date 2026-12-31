@@ -2,7 +2,7 @@
 // src/panel/panelHtml.ts under a nonce-only CSP. It receives ONE kind of message — { type: 'view', view } built by the
 // host's view model (src/logsPage/logsViewModel.ts) — and builds the DOM from it with createElement and textContent ONLY:
 // no innerHTML, no markup strings, nothing parsed, and NO ARITHMETIC — every figure arrives spelt; the page lays it out.
-// src/test/logsPage/logsPage.test.ts runs this file in a strict DOM that throws on every HTML sink.
+// eslint.config.mjs refuses every HTML sink, timer and network call here.
 //
 // It sends the host only its closed set (src/logsPage/logsMessages.ts): ready, rendered, refresh, a period's NAME
 // (today, yesterday, thisRun), the date picker's day or two days as typed, and expand / collapse with a run's INDEX —

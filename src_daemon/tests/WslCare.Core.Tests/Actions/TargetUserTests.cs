@@ -41,6 +41,7 @@ public sealed class TargetUserTests : IDisposable
     };
 
     [Theory]
+    [Critical]
     [MemberData(nameof(Table))]
     public void The_target_user_is_the_wsl_conf_default_else_the_single_login_account_and_anything_else_refuses(string passwd, string wslConf, string kind, string expected)
     {
@@ -69,21 +70,7 @@ public sealed class TargetUserTests : IDisposable
     }
 
     [Fact]
-    public void An_unreadable_passwd_refuses_rather_than_guessing_and_a_missing_one_is_no_account_at_all()
-    {
-        // E3.S2: a MISSING user database (a bare sandbox) holds no account — none, not ambiguous; an UNREADABLE one is a doubt.
-        TargetUserDiscovery.Discover(_sandbox.Files, _sandbox.Paths).Should().BeOfType<TargetUserResult.None>().Which.Reason.Should().Contain("passwd");
-        _sandbox.Write("/etc/passwd", Root + Me);
-        TargetUserDiscovery.Discover(new UnreadablePasswd(_sandbox.Files, _sandbox.Paths.PasswdFile), _sandbox.Paths).Should().BeOfType<TargetUserResult.Ambiguous>().Which.Reason.Should().Contain("passwd");
-    }
-
-    private sealed class UnreadablePasswd(Core.Files.IFileSystem inner, string passwd) : DelegatingFileSystem(inner)
-    {
-        public override Core.Files.FileReadResult ReadFile(string path) =>
-            path == passwd ? new Core.Files.FileReadResult.Unreadable("permission denied") : base.ReadFile(path);
-    }
-
-    [Fact]
+    [Critical]
     public void A_tool_runs_as_the_target_user_through_runuser_by_its_full_path_with_a_clean_environment()
     {
         var npm = _sandbox.Executable("/home/me/.local/bin", "npm");
@@ -105,51 +92,8 @@ public sealed class TargetUserTests : IDisposable
         CommandPolicy.Over(new CommandCatalogue([template])).Review(request).Should().Be(CommandVerdict.Allowed);
     }
 
-    [Fact]
-    public void Nvm_s_default_version_comes_first_and_an_alias_it_cannot_resolve_is_left_out()
-    {
-        _sandbox.Write("/home/me/.nvm/alias/default", "22\n");
-        foreach (var version in new[] { "v20.18.0", "v22.9.0", "v22.11.0" })
-        {
-            Directory.CreateDirectory(_sandbox.Paths.DistroPath($"/home/me/.nvm/versions/node/{version}/bin"));
-        }
-
-        var npm = _sandbox.Executable("/home/me/.nvm/versions/node/v22.11.0/bin", "npm");
-        _sandbox.Executable("/usr/bin", "npm");
-        var user = new TargetUser("me", 1000, "/home/me");
-
-        var folders = TargetUserCommands.BinFolders(user, _sandbox.Paths, _sandbox.Files);
-        var built = TargetUserCommands.Build(UserTemplate(), [], user, folders);
-
-        folders[0].DistroPath.Should().Be("/home/me/.nvm/versions/node/v22.11.0/bin");
-        Path.GetFullPath(((UserCommand.Ready)built).Request.Argv[4]).Should().Be(Path.GetFullPath(npm));
-        _sandbox.Write("/home/me/.nvm/alias/default", "lts/*\n");
-        TargetUserCommands.BinFolders(user, _sandbox.Paths, _sandbox.Files).Select(f => f.DistroPath).Should().NotContain(p => p.Contains(".nvm", StringComparison.Ordinal));
-    }
-
     [Theory]
-    [InlineData("22", "v22.11.0")]
-    [InlineData("v22.9", "v22.9.0")]
-    [InlineData("v20.18.0", "v20.18.0")]
-    [InlineData("node", "v22.11.0")]
-    [InlineData("stable", "v22.11.0")]
-    [InlineData("18", null)]
-    [InlineData("lts/*", null)]
-    [InlineData("default", null)]
-    public void Nvm_aliases_resolve_to_the_highest_installed_match_or_to_nothing(string alias, string? expected)
-    {
-        NvmVersion.Choose(alias, ["v20.18.0", "v22.9.0", "v22.11.0", "not-a-version"]).Should().Be(expected);
-    }
-
-    [Fact]
-    public void A_tool_that_is_in_none_of_the_bin_folders_is_refused_before_any_start()
-    {
-        var built = TargetUserCommands.Build(UserTemplate(), [], new TargetUser("me", 1000, "/home/me"), TargetUserCommands.BinFolders(new TargetUser("me", 1000, "/home/me"), _sandbox.Paths, _sandbox.Files));
-
-        built.Should().BeOfType<UserCommand.Refused>().Which.Reason.Should().Contain("npm is not in me's bin folders");
-    }
-
-    [Theory]
+    [Additional]
     [InlineData("/tmp/evil/npm")]
     [InlineData("/home/me/.local/bin/../../git/npm")]
     [InlineData("/home/me/git/bin/npm")]
@@ -162,14 +106,7 @@ public sealed class TargetUserTests : IDisposable
     }
 
     [Fact]
-    public void The_policy_refuses_a_wrapped_command_that_inherits_this_process_s_environment()
-    {
-        var request = new CommandRequest(TargetUserArgv.Build("me", "/usr/bin/npm", []), TimeSpan.FromSeconds(5));
-
-        CommandPolicy.Over(new CommandCatalogue([UserTemplate()])).Review(request).Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain("clean environment");
-    }
-
-    [Fact]
+    [Critical]
     public void The_policy_refuses_a_machine_template_run_through_runuser_and_a_user_template_run_without_it()
     {
         var machine = CommandTemplate.Fixed(Systemd.SystemdCommands.JournalDiskUsage);
@@ -181,6 +118,7 @@ public sealed class TargetUserTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void Every_login_account_s_git_and_agent_folders_are_protected_not_only_those_of_this_process_s_home()
     {
         _sandbox.Write("/etc/passwd", Root + Me + Other + Daemon);

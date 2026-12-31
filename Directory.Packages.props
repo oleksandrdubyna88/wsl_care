@@ -25,6 +25,8 @@
          aborts — run the executable.
          Apache-2.0, .NET Foundation; 4.0.1 published 2026-09-12, the version the family pins. -->
     <PackageVersion Include="xunit.v3" Version="4.0.2" />
+    <!-- The part of xunit.v3 that WslCare.TestSupport needs for the [Critical] and [Additional] marks. Same version, always. -->
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="4.0.2" />
 
     <!-- 7.2.2 = the last Apache-2.0 release; 8.x moved to the Xceed Community License
          (non-commercial only). Do NOT bump. -->

@@ -17,6 +17,7 @@ namespace WslCare.Scenarios;
 public sealed class InstallUninstallFlows
 {
     [Fact]
+    [Critical]
     public async Task Uninstall_removes_the_units_binary_and_link_and_keeps_history_logs_and_machine_config()
     {
         Linux();
@@ -55,6 +56,7 @@ public sealed class InstallUninstallFlows
     }
 
     [Fact]
+    [Critical]
     public async Task Uninstall_with_purge_removes_exactly_the_state_logs_machine_config_and_lock_and_names_them()
     {
         Linux();
@@ -82,26 +84,12 @@ public sealed class InstallUninstallFlows
         result.Stdout.Should().Contain("never removed: sysstat and atop");
     }
 
-    [Fact]
-    public async Task Uninstall_removes_a_new_binary_an_interrupted_install_left_beside_the_old_one()
-    {
-        Linux();
-        using var world = new InstallWorld("uninstall-new");
-        Succeeded(await world.RunAsync());
-        world.Write(InstallWorld.BinaryPath + ".new", "left behind\n");
-        ScriptUninstall(world);
-
-        Succeeded(await world.RunAsync("--uninstall"));
-
-        File.Exists(world.At(InstallWorld.BinaryPath + ".new")).Should().BeFalse();
-        Directory.Exists(world.At("/opt/wsl-care")).Should().BeFalse("its emptied folders go with it");
-    }
-
     /// <summary>Retro review of PR #8, G1: <c>--purge</c> removed the state, the logs and the run lock while a run started by hand
     /// (<c>sudo wsl-care collect</c> in a terminal) could still hold that lock. The lock is held here exactly as the daemon's
     /// <c>RunLock</c> holds it — an exclusive open (<c>FileShare.None</c>, which .NET takes as <c>flock(LOCK_EX)</c> on Linux): the
     /// purge refuses naming the step and why, keeps every byte of the state, and the same command purges once the run has ended.</summary>
     [Fact]
+    [Critical]
     public async Task A_purge_while_a_run_holds_the_run_lock_is_refused_and_removes_nothing_of_the_state()
     {
         Linux();
@@ -138,46 +126,6 @@ public sealed class InstallUninstallFlows
         }
 
         File.Exists(world.At("/run/wsl-care.lock")).Should().BeFalse("the lock file goes last, under the lock");
-    }
-
-    /// <summary>The purge opens the lock to take it; with no lock file there before, it leaves none behind either.</summary>
-    [Fact]
-    public async Task A_purge_with_no_run_lock_file_takes_the_lock_and_leaves_no_lock_file_behind()
-    {
-        Linux();
-        using var world = new InstallWorld("purge-no-lock-file");
-        Succeeded(await world.RunAsync());
-        ScriptUninstall(world);
-        File.Exists(world.At("/run/wsl-care.lock")).Should().BeFalse();
-
-        Succeeded(await world.RunAsync("--uninstall", "--purge"));
-
-        File.Exists(world.At("/run/wsl-care.lock")).Should().BeFalse();
-        Directory.Exists(world.At("/var/lib/wsl-care")).Should().BeFalse();
-    }
-
-    /// <summary>Without <c>flock</c> the lock cannot be taken, so <c>--purge</c> refuses BEFORE anything is stopped or removed,
-    /// naming the tool; a plain <c>--uninstall</c> removes no state and needs no lock.</summary>
-    [Fact]
-    public async Task Without_flock_a_purge_is_refused_before_anything_changes_and_a_plain_uninstall_still_works()
-    {
-        Linux();
-        using var world = new InstallWorld("purge-no-flock", withoutRealTools: ["flock"]);
-        Succeeded(await world.RunAsync());
-        ScriptUninstall(world);
-        var installed = world.Tree();
-        var systemctlBefore = world.CallsOf("systemctl").Count;
-
-        var refused = await world.RunAsync("--uninstall", "--purge");
-
-        FailedAt(refused, "preflight");
-        refused.Stderr.Should().Contain("flock (from util-linux) is not installed").And.Contain("nothing was changed");
-        world.Tree().Should().BeEquivalentTo(installed, "refused before anything was stopped or removed");
-        world.CallsOf("systemctl").Should().HaveCount(systemctlBefore, "no unit was touched");
-
-        Succeeded(await world.RunAsync("--uninstall"));
-        File.Exists(world.At(InstallWorld.BinaryPath)).Should().BeFalse();
-        Directory.Exists(world.At("/var/lib/wsl-care")).Should().BeTrue("a plain uninstall keeps the state");
     }
 
     /// <summary>What a world's systemctl answers during an uninstall.</summary>

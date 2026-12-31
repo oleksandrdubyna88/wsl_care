@@ -31,7 +31,7 @@ export const INSTALL_DAEMON = '0.1.2';
  * rides 0.1.0 (B3's first case) — were 0.1.0 cut first, this becomes the next minor. It is the MESSAGE, never the
  * authority: whether the extension may act is decided by `status.capabilities` (`root/actionGate.ts`), so an unstamped
  * build that advertises them acts and a release that does not, does not. *Install daemon* types `INSTALL_DAEMON`, which
- * is never below it (`installDaemon.test.ts`), and the release guard requires it published and verified
+ * is never below it, and the release guard requires it published and verified
  * (`min-daemon.json`).
  */
 export const MIN_DAEMON_FOR_ACTIONS = '0.1.0';
@@ -167,9 +167,8 @@ export function ownVersion(answer: Answer): DaemonVersion | undefined {
 
 /**
  * `have` is at or above `need`, both released `x.y.z` versions — the same field-by-field comparison the render check uses
- * (`older`). Any other text (`unknown`, a pre-release, a `0.0.0` development build) is never "at least". The coai E6.S2 code
- * round #0 holds `MIN_DAEMON_FOR_ACTIONS` at or above `MIN_DAEMON_FOR_RENDER` with it (`minDaemon.test.ts`; the release guard
- * refuses the same in shell).
+ * (`older`). Any other text (`unknown`, a pre-release, a `0.0.0` development build) is never "at least". `MIN_DAEMON_FOR_ACTIONS`
+ * is at or above `MIN_DAEMON_FOR_RENDER`; the release guard refuses anything else.
  */
 export function versionAtLeast(have: string, need: string): boolean {
   const a = parseDaemonVersion(have);

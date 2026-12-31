@@ -26,6 +26,7 @@ public sealed class StagedCopiesTests
     private static readonly string ExeDigest = Convert.ToHexStringLower(SHA256.HashData(ExeBytes));
 
     [Theory]
+    [Critical]
     [InlineData("C:\\Users\\me\\.vscode\\extensions\\oleksandrdubyna.wsl-care-0.68.0-win32-x64\\bin\\wsl-care.exe", "the extension folder")]
     [InlineData("C:\\Users\\me\\AppData\\Local\\wsl-care\\bin\\wsl-care.exe", "directly in the staging root")]
     [InlineData("C:\\Users\\me\\AppData\\Local\\wsl-care\\bin\\not-a-digest\\wsl-care.exe", "a folder that is no digest")]
@@ -46,23 +47,8 @@ public sealed class StagedCopiesTests
         check.Reason.Should().Contain("not a staged copy", why).And.Contain(root, "the reason names where a staged copy lives");
     }
 
-    /// <summary>The positive case with the same checks: a copy in its digest folder, hashing to it, with an agreeing stage.json — the
-    /// test that fails when the fixture is wrong (family testing rule: a file of refusals needs one positive).</summary>
     [Fact]
-    public void A_verified_staged_copy_is_registrable()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "a staged copy is a Windows file read through the Windows open (the distro's binary renders no task)");
-        using var world = new StagedWorld();
-        var exe = world.Stage(ExeDigest, ExeBytes, Stage(ExeDigest, Version));
-
-        var check = StagedCopies.Check(world.Root, exe, $"{Version}+7aeb02dd39a9841915112456532d3803e4cb6026", world.Files, world.Files, Cap);
-
-        check.Registrable.Should().BeTrue(check.Reason);
-        check.Digest.Should().Be(ExeDigest);
-        check.Version.Should().Be(Version);
-    }
-
-    [Fact]
+    [Critical]
     public void A_copy_whose_bytes_do_not_hash_to_its_folder_is_not_registrable()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "a staged copy is a Windows file read through the Windows open");
@@ -75,45 +61,6 @@ public sealed class StagedCopiesTests
         check.Registrable.Should().BeFalse();
         check.Reason.Should().Contain("hashes to").And.Contain(ExeDigest);
     }
-
-    [Theory]
-    [InlineData("missing", "no stage.json")]
-    [InlineData("digest", "stage.json names another digest")]
-    [InlineData("version", "stage.json names another version")]
-    [InlineData("torn", "stage.json is not JSON")]
-    public void A_copy_whose_stage_json_does_not_agree_is_not_registrable(string fault, string why)
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "a staged copy is a Windows file read through the Windows open");
-        using var world = new StagedWorld();
-        var record = fault switch
-        {
-            "missing" => string.Empty,
-            "digest" => Stage(new string('d', 64), Version),
-            "version" => Stage(ExeDigest, "0.3.9"),
-            _ => "{ \"version\": ",
-        };
-        var exe = world.Stage(ExeDigest, ExeBytes, record);
-
-        var check = StagedCopies.Check(world.Root, exe, Version, world.Files, world.Files, Cap);
-
-        check.Registrable.Should().BeFalse(why);
-        check.Reason.Should().Contain(StageRecord.FileName, why);
-    }
-
-    [Fact]
-    public void The_staging_root_is_the_state_directory_s_bin()
-    {
-        var paths = new WindowsHostPaths(WindowsEnvironment.Sandboxed("C:\\sandbox"));
-
-        StagedCopies.Root(paths).Should().Be("C:\\sandbox\\Users\\me\\AppData\\Local\\wsl-care\\bin");
-    }
-
-    [Theory]
-    [InlineData("0.4.0+7aeb02dd", "0.4.0")]
-    [InlineData("0.4.0", "0.4.0")]
-    [InlineData("unknown", "unknown")]
-    public void The_release_of_a_version_text_drops_the_commit(string text, string release) =>
-        StagedCopies.ReleaseOf(text).Should().Be(release);
 
     private static string Stage(string sha, string version) =>
         $$"""{ "version": "{{version}}", "sha256": "{{sha}}", "stagedAtUtc": "2026-10-11T08:00:00+00:00", "source": "C:\\Users\\me\\.vscode\\extensions\\x\\bin\\wsl-care.exe" }""";

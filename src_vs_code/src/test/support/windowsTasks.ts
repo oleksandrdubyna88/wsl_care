@@ -5,7 +5,6 @@ import { WindowsCareClient } from '../../client/WindowsCareClient';
 import type { TaskName } from '../../client/verbs';
 import type { RenderAnswer } from '../../client/windowsTasks';
 import type { ProcessRequest, ProcessResult } from '../../process/runner';
-import type { FakeTasks } from '../fake/fakeWsl';
 import { bodyAt, bodyOf, stringsAt, type Body } from './body';
 import { GOLDEN_ROOT, SOURCE_ROOT } from './paths';
 
@@ -29,16 +28,12 @@ export const STAGED_EXE = `${STAGING_ROOT}\\${STAGED_DIGEST}\\wsl-care.exe`;
 
 /** The extension folder and the bundled exe in it. */
 export const EXTENSION = { scheme: 'file', fsPath: 'C:\\Users\\user\\.vscode\\extensions\\pub.ai-os-care-0.5.0-win32-x64' };
-export const BUNDLED_EXE_FILE = `${EXTENSION.fsPath}\\bin\\wsl-care.exe`;
 
 /** The stage fixtures (hand-written from the daemon's `StageReport` / `StageRemoveReport` records). */
 export const TASKS_FIXTURES = path.join(SOURCE_ROOT, 'test', 'fixtures', 'windows-tasks');
 
 /** The daemon's golden of `tasks render` — only READ here. */
 export const RENDER_GOLDEN = path.join(GOLDEN_ROOT, 'windows-tasks-render.json');
-
-/** The fake's `tasks` scenario with its defaults: the two staged-copy render answers, `stage-staged`, `stage-remove-removed`. */
-export const TASKS_SCENARIO: FakeTasks = { folder: TASKS_FIXTURES, renderGolden: RENDER_GOLDEN };
 
 /** One golden entry of `tasks render`, by its `name`: the answer the daemon printed. */
 export function renderAnswer(name: string): Body {
@@ -69,18 +64,14 @@ export function recording(result: ProcessResult): { runner: (r: ProcessRequest) 
 }
 
 export interface ClientOptions {
-  readonly platform?: string;
-  /** The profile's LocalAppData the client derives its staging folder from; `null` gives it none. */
-  readonly localAppData?: string | null;
   /** The SHA-256 the client computes for the bundled exe (default: the golden's digest). */
   readonly digest?: string;
 }
 
 export function windowsClient(runner: (r: ProcessRequest) => Promise<ProcessResult>, options: ClientOptions = {}): WindowsCareClient {
-  const localAppData = options.localAppData === undefined ? LOCAL_APP_DATA : options.localAppData;
   const digest = options.digest ?? STAGED_DIGEST;
 
-  return new WindowsCareClient({ runner, platform: options.platform ?? 'win32', extension: EXTENSION, timeoutMs: () => 20_000, statusTimeoutMs: () => 20_000, digestOf: () => Promise.resolve(digest), ...(localAppData === null ? {} : { localAppData }) });
+  return new WindowsCareClient({ runner, platform: 'win32', extension: EXTENSION, timeoutMs: () => 20_000, statusTimeoutMs: () => 20_000, digestOf: () => Promise.resolve(digest), localAppData: LOCAL_APP_DATA });
 }
 
 function textAt(body: Body, key: string): string {

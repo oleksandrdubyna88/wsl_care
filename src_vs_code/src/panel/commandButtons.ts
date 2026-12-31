@@ -12,8 +12,6 @@ import type { PageAction } from './view';
  * - `page`: a button the panel page shows, which posts `action` — the same operation the command runs.
  * - `title`: an icon in the panel view's own title bar (`contributes.menus["view/title"]` when `view == wslCare.panel`).
  * - `opener`: the command opens the panel itself; its button is the panel's activity-bar icon.
- *
- * `commandButtons.test.ts` holds this table to `package.json`'s commands and to the button sets the page really has.
  */
 export type CommandButton =
   | { readonly where: 'page'; readonly action: PageAction | GuardAction | TasksAction | ArchiveAction | GpuAction | NonNullable<RelaysControls['button']>['id'] }

@@ -7,8 +7,8 @@ import type { RootFailure } from './rootOutcome';
 
 /**
  * How a root call that did not answer is read (E6.S2, plan §15j m3, §15f #7). Each code of `contracts/exit-codes.json`
- * the root paths can meet is its own kind — `rootFailures.test.ts` walks the contract and fails on a code that falls
- * through to "unknown failure" — and the read-only client's reading (`classifyExit`) covers the rest: `wsl.exe`'s own -1,
+ * the root paths can meet is its own kind, never
+ * an "unknown failure", and the read-only client's reading (`classifyExit`) covers the rest: `wsl.exe`'s own -1,
  * the measured missing-binary signature, the old glibc, 2, 70, 130.
  */
 

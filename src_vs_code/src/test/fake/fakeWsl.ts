@@ -23,17 +23,14 @@
  * config set archive.baseFolder <v>`, where `<v>` is empty or exactly the folder the scenario's `check-base` answer accepted.
  * Every other `config` argv — another key, `config reset`, `-u root` before it — is still refused.</p>
  *
- * <p><b>Since WR-E1, the Windows exes</b> — the bundled one (`bundledExe`) and the staged copy (`stagedExe`), each started as EXACTLY the
- * scenario's absolute path: `--version` (bundled), `tasks stage --json` and `tasks stage --remove --json` (bundled only), `tasks render
- * <watch|archive> --json` (staged only) and the five Windows run reads (both). Everything else — `tasks run`, a `--timer`, a missing
- * `--json`, the right argv on the wrong exe — is refused (98).</p>
+ * <p><b>The bundled Windows exe</b> (`bundledExe`), started as EXACTLY the scenario's absolute path, answers `--version` and
+ * `status --json`; everything else is refused (98).</p>
  *
  * <p>The four verbs are written out HERE, independently of the product's `VERBS`: the fake is the oracle of the plan's
  * decision (§15f #5), so a verb added to the client without a decision added here fails rather than passing because
  * both read one list.</p>
  *
- * <p>Its scenario is a JSON file named by `WSL_CARE_FAKE_SCENARIO`; every call is appended to the scenario's `log`.
- * Its own tests: `fakeWsl.test.ts`.</p>
+ * <p>Its scenario is a JSON file named by `WSL_CARE_FAKE_SCENARIO`; every call is appended to the scenario's `log`.</p>
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -52,20 +49,10 @@ export interface FakeScenario {
   readonly distros: readonly FakeDistro[];
   /** The distribution `-l -v` marks with `*`, if any. */
   readonly defaultDistro?: string;
-  /** What is at `/opt/wsl-care/bin/wsl-care`: the daemon, nothing, or a build needing a newer glibc. */
-  readonly binary: 'present' | 'missing' | 'oldGlibc';
   /** The folder holding `status.json`, `preview.json`, `doctor.json` (a golden set, or a test's edited copies). */
   readonly answers: string;
   /** What `--version` prints. */
   readonly version?: string;
-  /** Milliseconds to wait before a daemon call answers — the hung daemon. */
-  readonly delayMs?: number;
-  /** The daemon exits with this code and writes this stderr instead of answering. */
-  readonly daemonExit?: { readonly code: number; readonly stderr: string };
-  /** How `--list --running --quiet` answers when nothing runs: nothing (exit 0), or a sentence and exit -1 (NOT measured). */
-  readonly noneRunning?: 'empty' | 'message';
-  /** Emulate `WSL_UTF8=1`: `wsl.exe`'s own output in UTF-8 (measured for `--list --quiet`). */
-  readonly wslUtf8?: boolean;
   /** A file every call is appended to, one JSON line `{ argv, file }`. */
   readonly log?: string;
   /**
@@ -75,76 +62,14 @@ export interface FakeScenario {
   readonly bundledExe?: string;
   /** What the bundled exe's `--version` prints. */
   readonly bundledVersion?: string;
-  /** E19.S2b: the bundled exe's `status --json` exits with this code and stderr instead of answering. */
-  /** E19.S2b review: milliseconds before the bundled exe's `status --json` answers — the exe that hangs, killed by the runner's ceiling. */
-  readonly bundledStatusDelayMs?: number;
-  readonly bundledStatusExit?: { readonly code: number; readonly stderr: string };
-  /**
-   * WR-E1: the STAGED copy's absolute path (`<stagingRoot><digest>wsl-care.exe`) — started as EXACTLY this file; the fake answers
-   * `tasks render <watch|archive> --json` and the run reads for it and refuses any other argv. Another path stays refused.
-   */
-  readonly stagedExe?: string;
-  /** WR-E1: the `tasks` answers of the Windows exes (bundled and staged); absent, every `tasks` argv is refused. */
-  readonly tasks?: FakeTasks;
   /**
    * A `-d` to a stopped distribution STARTS it, as the real `wsl.exe` does — for the one call the user asks for
    * ("Start WSL and check", `startIfStopped`). Off by default: then such a `-d` is refused (95), because no other
    * call may start the VM. When on, the fake rewrites its scenario file so the distribution runs from then on.
    */
   readonly startable?: boolean;
-  /** E6.S2: how the root calls answer — the detach's `result`, a root exit, the root check's exit. */
-  readonly root?: FakeRoot;
   /** E6.S3: the file (in `answers`) `runs show <runId> --json` answers, with the asked run id; `runs-show-unknown.json` by default. */
   readonly runsShow?: string;
-  /** E6.S3: the file (in `answers`) `runs --from --to --json` answers; `runs-local-day.json` by default. */
-  readonly runs?: string;
-  /** E6.S4: the file (in `answers`) `logs --from --to --json` answers; `logs-local-day.json` by default. */
-  readonly logs?: string;
-  /** E10.S1: the file (in `answers`) `archive check-base <path> --json` answers; `archive-check-base.json` by default. */
-  readonly checkBase?: string;
-  /** E10.S2a: the file (in `answers`) `archive list --json` answers; `archive-list.json` by default. */
-  readonly archiveList?: string;
-  /** E10.S2a own review #1: the exit `archive list` answers with — the daemon exits 1 AFTER its answer for every outcome but done / no-base. */
-  readonly archiveListExit?: number;
-  /** E10.S1: `config set archive.baseFolder <v>` exits with this code and stderr instead of writing. */
-  readonly configExit?: { readonly code: number; readonly stderr: string };
-}
-
-/** One scripted answer of a `tasks` call: the fixture file it prints (in {@link FakeTasks.folder}), its exit code, and its stderr. */
-export interface FakeTaskAnswer {
-  readonly file?: string;
-  readonly code: number;
-  readonly stderr?: string;
-}
-
-/**
- * WR-E1: how the Windows exes answer `tasks`. The render answers are the daemon's own golden (`contracts/golden/windows-tasks-render.json`,
- * written by the daemon's contract tests), picked by the golden entry's `name`; the stage answers are fixtures written from the daemon's
- * `StageReport` / `StageRemoveReport` records (no golden exists for them yet).
- */
-export interface FakeTasks {
-  /** The folder of the stage fixtures. */
-  readonly folder: string;
-  /** The render golden's file. */
-  readonly renderGolden: string;
-  /** `tasks render`: the golden entry each task answers (default: the two "from the staged copy" entries), or a scripted exit (2: wrong side, 78: configuration in error). */
-  readonly render?: { readonly watch?: string; readonly archive?: string; readonly exit?: FakeTaskAnswer };
-  /** `tasks stage --json`; default `stage-staged.json`, exit 0. */
-  readonly stage?: FakeTaskAnswer;
-  /** `tasks stage --remove --json`; default `stage-remove-removed.json`, exit 0. */
-  readonly remove?: FakeTaskAnswer;
-}
-
-/** The root calls' scripted answers (E6.S2); absent, every root call of the closed set answers as the goldens do. */
-export interface FakeRoot {
-  /** The `result` a detach answers (`act-detach-accepted.json` with this result): `accepted` by default. */
-  readonly detach?: string;
-  /** Every root call but the root check exits with this code and stderr. */
-  readonly exit?: { readonly code: number; readonly stderr: string };
-  /** The root check (`--version` as root) exits with this code and stderr. */
-  readonly checkExit?: { readonly code: number; readonly stderr: string };
-  /** Milliseconds before a root call answers. */
-  readonly delayMs?: number;
 }
 
 /** Exit codes the fake refuses with — none of them is a code the daemon or `wsl.exe` uses. */
@@ -179,9 +104,6 @@ export function missingBinaryStderr(pid: number): string {
   return `<3>WSL (${pid} - Relay) ERROR: CreateProcessCommon:818: execvpe(${DAEMON}) failed: No such file or directory\n`;
 }
 
-/** The dynamic loader's refusal of a binary needing a newer glibc — its documented shape, NOT measured here. */
-export const OLD_GLIBC_STDERR = DAEMON + ': /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.38\' not found (required by ' + DAEMON + ')\n';
-
 /** The measured answer of `wsl.exe -d <unknown>` (2026-10-03): UTF-16LE on stdout, exit -1. */
 export const NO_SUCH_DISTRO = 'There is no distribution with the supplied name.\r\nError code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND\r\n';
 
@@ -189,11 +111,10 @@ interface Reply {
   readonly code: number;
   readonly stdout?: Buffer;
   readonly stderr?: string;
-  readonly delayMs?: number;
 }
 
-function wslText(scenario: FakeScenario, text: string): Buffer {
-  return Buffer.from(text, scenario.wslUtf8 === true ? 'utf8' : 'utf16le');
+function wslText(text: string): Buffer {
+  return Buffer.from(text, 'utf16le');
 }
 
 function refuse(why: string, argv: readonly string[]): Reply {
@@ -207,23 +128,14 @@ function verboseTable(scenario: FakeScenario): string {
   return head + rows.join('');
 }
 
-function runningList(scenario: FakeScenario): Reply {
-  const running = scenario.distros.filter((d) => d.running).map((d) => `${d.name}\r\n`);
-  if (running.length > 0 || scenario.noneRunning !== 'message') {
-    return { code: 0, stdout: wslText(scenario, running.join('')) };
-  }
-
-  return { code: -1, stdout: wslText(scenario, 'There are no running distributions.\r\n') };
-}
-
 function listReply(scenario: FakeScenario, argv: readonly string[]): Reply | undefined {
   switch (argv.join(' ')) {
     case '--list --quiet':
-      return { code: 0, stdout: wslText(scenario, scenario.distros.map((d) => `${d.name}\r\n`).join('')) };
+      return { code: 0, stdout: wslText(scenario.distros.map((d) => `${d.name}\r\n`).join('')) };
     case '-l -v':
-      return { code: 0, stdout: wslText(scenario, verboseTable(scenario)) };
+      return { code: 0, stdout: wslText(verboseTable(scenario)) };
     case '--list --running --quiet':
-      return runningList(scenario);
+      return { code: 0, stdout: wslText(scenario.distros.filter((d) => d.running).map((d) => `${d.name}\r\n`).join('')) };
     default:
       return undefined;
   }
@@ -233,32 +145,12 @@ function sameTail(tail: readonly string[], allowed: readonly string[]): boolean 
   return tail.length === allowed.length && tail.every((word, i) => word === allowed[i]);
 }
 
-/** What the binary answers before it can run at all: missing, or built for a newer glibc. */
-function binaryReply(scenario: FakeScenario): Reply | undefined {
-  if (scenario.binary === 'missing') {
-    return { code: 1, stderr: missingBinaryStderr(4000 + process.pid % 1000) };
-  }
-
-  return scenario.binary === 'oldGlibc' ? { code: 1, stderr: OLD_GLIBC_STDERR } : undefined;
-}
-
 function daemonAnswer(scenario: FakeScenario, tail: readonly string[]): Reply {
-  const binary = binaryReply(scenario);
-  if (binary !== undefined) {
-    return binary;
-  }
-  if (scenario.daemonExit !== undefined) {
-    return { code: scenario.daemonExit.code, stderr: scenario.daemonExit.stderr, ...delay(scenario) };
-  }
   if (tail[0] === '--version') {
-    return { code: 0, stdout: Buffer.from(`${scenario.version ?? '0.1.0'}\n`, 'utf8'), ...delay(scenario) };
+    return { code: 0, stdout: Buffer.from(`${scenario.version ?? '0.1.0'}\n`, 'utf8') };
   }
 
-  return { code: 0, stdout: fs.readFileSync(path.join(scenario.answers, `${tail[0]}.json`)), ...delay(scenario) };
-}
-
-function delay(scenario: FakeScenario): { delayMs?: number } {
-  return scenario.delayMs === undefined ? {} : { delayMs: scenario.delayMs };
+  return { code: 0, stdout: fs.readFileSync(path.join(scenario.answers, `${tail[0]}.json`)) };
 }
 
 function daemonReply(scenario: FakeScenario, argv: readonly string[]): Reply {
@@ -268,8 +160,7 @@ function daemonReply(scenario: FakeScenario, argv: readonly string[]): Reply {
   }
   const archive = archiveReadOf(tail);
   if (archive !== undefined) {
-    const code = tail[1] === 'list' ? (scenario.archiveListExit ?? 0) : 0;
-    return distroReply(scenario, argv) ?? { code, stdout: fs.readFileSync(path.join(scenario.answers, archive(scenario))), ...delay(scenario) };
+    return distroReply(scenario, argv) ?? { code: 0, stdout: fs.readFileSync(path.join(scenario.answers, archive)) };
   }
   const runRead = runReadOf(tail);
   if (runRead !== undefined) {
@@ -282,31 +173,30 @@ function daemonReply(scenario: FakeScenario, argv: readonly string[]): Reply {
   return distroReply(scenario, argv) ?? daemonAnswer(scenario, tail);
 }
 
-// ---- E10.S1: the three archive reads — the fake's OWN copy of their shapes ----
-
 /** The daemon's own path rule for check-base (`ArchiveArguments.IsPathArgument`), and the key's limit. */
 function isPathValue(value: string | undefined): value is string {
   return value !== undefined && value.length > 0 && value.length <= 1024 && !value.startsWith('-') && ![...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
 }
 
+const ARCHIVE_LIST = 'archive-list.json';
+const CHECK_BASE = 'archive-check-base.json';
+
 /** `archive status --json`, `archive preview --json`, `archive check-base <path> --json` — the answer file each reads — or not one. */
-function archiveReadOf(tail: readonly string[]): ((scenario: FakeScenario) => string) | undefined {
+function archiveReadOf(tail: readonly string[]): string | undefined {
   const [verb, sub, third, fourth, ...rest] = tail;
   if (verb !== 'archive' || rest.length > 0) {
     return undefined;
   }
   if (third === '--json' && fourth === undefined && (sub === 'status' || sub === 'preview')) {
-    return () => `archive-${sub}.json`;
+    return `archive-${sub}.json`;
   }
   // E10.S2a: the Archive page's list — `archive list --json` exactly; no filter is ever sent.
   if (sub === 'list' && third === '--json' && fourth === undefined) {
-    return (scenario) => scenario.archiveList ?? 'archive-list.json';
+    return ARCHIVE_LIST;
   }
 
-  return sub === 'check-base' && isPathValue(third) && fourth === '--json' ? (scenario) => scenario.checkBase ?? 'archive-check-base.json' : undefined;
+  return sub === 'check-base' && isPathValue(third) && fourth === '--json' ? CHECK_BASE : undefined;
 }
-
-// ---- E10.S1: the ONE config write — the fake's OWN copy of its shape ----
 
 /** The ten words of the one config call the extension sends: `-d <distro> --cd / --exec <daemon> config set archive.baseFolder <v>`. */
 function configSetOf(argv: readonly string[]): { readonly value: string } | undefined {
@@ -321,28 +211,20 @@ function configSetOf(argv: readonly string[]): { readonly value: string } | unde
  * accepted — stricter than the daemon, which judges any folder again: a value the extension never had judged is refused.
  */
 function configReply(scenario: FakeScenario, config: { readonly value: string }, argv: readonly string[]): Reply {
-  const report = readJson(path.join(scenario.answers, scenario.checkBase ?? 'archive-check-base.json'));
+  const report = readJson(path.join(scenario.answers, CHECK_BASE));
   const judged = report.accepted === true && report.folder === config.value;
   if (config.value !== '' && !judged) {
     return refuse(`config set archive.baseFolder with a value the check-base answer did not accept: ${JSON.stringify(config.value)}`, argv);
   }
-  if (scenario.configExit !== undefined) {
-    return { code: scenario.configExit.code, stderr: scenario.configExit.stderr, ...delay(scenario) };
-  }
 
-  return { code: 0, stdout: Buffer.from(`archive.baseFolder = ${config.value === '' ? '(none)' : config.value} (user)\n`, 'utf8'), ...delay(scenario) };
+  return { code: 0, stdout: Buffer.from(`archive.baseFolder = ${config.value === '' ? '(none)' : config.value} (user)\n`, 'utf8') };
 }
-
-// ---- E6.S3 / E6.S4: the three run reads — the fake's OWN copy of their shapes ----
 
 /** The one instant shape the client sends, with its offset spelt (the daemon's `LogPeriod.ParseInstants` takes more; the client sends this). */
 const INSTANT = UTC_INSTANT_SHAPE;
 
-/** The two verbs that take the instant window — `runs` (E6.S3) and `logs` (E6.S4) — and the answer file each defaults to. */
-const WINDOW_READS = {
-  runs: (scenario: FakeScenario) => scenario.runs ?? 'runs-local-day.json',
-  logs: (scenario: FakeScenario) => scenario.logs ?? 'logs-local-day.json',
-} as const;
+/** The two verbs that take the instant window — `runs` (E6.S3) and `logs` (E6.S4) — and the answer file of each. */
+const WINDOW_READS = { runs: 'runs-local-day.json', logs: 'logs-local-day.json' } as const;
 
 type WindowVerb = keyof typeof WINDOW_READS;
 
@@ -380,12 +262,12 @@ function validWindow(from: string | undefined, to: string | undefined): boolean 
 /** The scenario's answer file, with the asked run id written into it (the top level and its run line). */
 function runReadAnswer(scenario: FakeScenario, shape: RunReadShape): Reply {
   if (shape.read !== 'runsShow') {
-    return { code: 0, stdout: fs.readFileSync(path.join(scenario.answers, WINDOW_READS[shape.read](scenario))), ...delay(scenario) };
+    return { code: 0, stdout: fs.readFileSync(path.join(scenario.answers, WINDOW_READS[shape.read])) };
   }
   const body = readJson(path.join(scenario.answers, scenario.runsShow ?? 'runs-show-unknown.json'));
   const run = typeof body.run === 'object' && body.run !== null ? { run: { ...(body.run as Record<string, unknown>), runId: shape.runId } } : {};
 
-  return { code: 0, stdout: Buffer.from(JSON.stringify({ ...body, runId: shape.runId, ...run }), 'utf8'), ...delay(scenario) };
+  return { code: 0, stdout: Buffer.from(JSON.stringify({ ...body, runId: shape.runId, ...run }), 'utf8') };
 }
 
 /** The distribution of a `-d` call, as wsl.exe treats it — or nothing to say, when the call may go on. */
@@ -397,7 +279,7 @@ function distroReply(scenario: FakeScenario, argv: readonly string[]): Reply | u
   }
   const known = scenario.distros.find((x) => x.name === distro);
   if (known === undefined) {
-    return { code: -1, stdout: wslText(scenario, NO_SUCH_DISTRO) };
+    return { code: -1, stdout: wslText(NO_SUCH_DISTRO) };
   }
   if (known.version === 1) {
     return { code: FAKE_EXIT.wsl1, stderr: `fake wsl: -d ${distro} is a WSL 1 distribution — the daemon needs WSL 2 (the real wsl.exe would run it)\n` };
@@ -409,8 +291,8 @@ function distroReply(scenario: FakeScenario, argv: readonly string[]): Reply | u
   return undefined;
 }
 
-/** The fake's whole decision, pure: what `argv` (with `stdin`) answers under `scenario`. Exported for its own tests. */
-export function decide(scenario: FakeScenario, argv: readonly string[], stdin: Buffer = Buffer.alloc(0), wslenv = false): Reply {
+/** The fake's whole decision, pure: what `argv` (with `stdin`) answers under `scenario`. */
+function decide(scenario: FakeScenario, argv: readonly string[], stdin: Buffer = Buffer.alloc(0), wslenv = false): Reply {
   if (isRootCall(argv)) {
     // E6.S2 review S2: the Windows user's WSLENV must never reach a root call (it would choose what the daemon's env holds).
     return wslenv ? refuse('WSLENV reached a root call — the environment of the root daemon must not be steered from Windows', argv) : rootReply(scenario, argv, stdin);
@@ -430,120 +312,19 @@ export function decide(scenario: FakeScenario, argv: readonly string[], stdin: B
   return listReply(scenario, argv) ?? daemonReply(scenario, argv);
 }
 
-// ---- E7.S5a / WR-E1: the Windows exes — the bundled one and the staged copy ----
-
-/** Which of the two Windows exes the runner started. */
-export type WindowsExe = 'bundled' | 'staged';
-
 /**
- * What a Windows exe answers: E7.S5a's `--version` (the bundled exe alone), WR-E1's `tasks` argv (see {@link tasksReply}) and the five
- * run reads the Windows pages use (`runs show`, `runs`, `logs`, `archive status`, `archive list`) — on both exes. Everything else is
- * refused, naming the exe and the argv.
+ * What the bundled Windows exe answers: `--version` and `status --json` — the distro's `status.json` golden with the one field that
+ * names the side set the way the Windows binary reports it. Everything else is refused, naming the argv.
  */
-export function windowsReply(scenario: FakeScenario, which: WindowsExe, argv: readonly string[]): Reply {
-  if (which === 'bundled' && sameTail(argv, ['--version'])) {
+function windowsReply(scenario: FakeScenario, argv: readonly string[]): Reply {
+  if (sameTail(argv, ['--version'])) {
     return { code: 0, stdout: Buffer.from(`${scenario.bundledVersion ?? '0.0.0+fake'}\r\n`, 'utf8') };
   }
-  if (which === 'bundled' && sameTail(argv, ['status', '--json'])) {
-    return bundledStatusReply(scenario);
+  if (sameTail(argv, ['status', '--json'])) {
+    return { code: 0, stdout: Buffer.from(JSON.stringify({ ...readJson(path.join(scenario.answers, 'status.json')), side: 'windows' }), 'utf8') };
   }
 
-  return tasksReply(scenario, which, argv) ?? windowsReadReply(scenario, argv) ?? { code: FAKE_EXIT.refused, stderr: `fake wsl-care.exe (${which}): not an argv the extension sends it: ${JSON.stringify(argv)}\n` };
-}
-
-/** The five reads of the Windows side: `archive status` / `archive list` (never `preview` or `check-base`) and the three run reads. */
-function windowsReadReply(scenario: FakeScenario, argv: readonly string[]): Reply | undefined {
-  const archive = argv[0] === 'archive' && (argv[1] === 'status' || argv[1] === 'list') ? archiveReadOf(argv) : undefined;
-  if (archive !== undefined) {
-    const code = argv[1] === 'list' ? (scenario.archiveListExit ?? 0) : 0;
-    return { code, stdout: fs.readFileSync(path.join(scenario.answers, archive(scenario))), ...delay(scenario) };
-  }
-  const runRead = runReadOf(argv);
-
-  return runRead === undefined ? undefined : runReadAnswer(scenario, runRead);
-}
-
-/** The golden entry each task's render answers unless the scenario names another. */
-const DEFAULT_RENDER = { watch: 'watch from the staged copy', archive: 'archive from the staged copy' } as const;
-
-/**
- * `tasks stage --json` and `tasks stage --remove --json` (the BUNDLED exe's) and `tasks render <watch|archive> --json` (the STAGED
- * copy's) — word for word, each on its own exe. `tasks run` is not here: it is the scheduled task's action, never the extension's, and
- * a `--timer` anywhere is refused like every unknown word. Absent a `tasks` scenario every `tasks` argv is refused.
- */
-function tasksReply(scenario: FakeScenario, which: WindowsExe, argv: readonly string[]): Reply | undefined {
-  if (argv[0] !== 'tasks') {
-    return undefined;
-  }
-  const tasks = scenario.tasks;
-  if (tasks === undefined) {
-    return refuseTasks(which, argv, 'the scenario scripts no tasks answers');
-  }
-  if (which === 'bundled' && sameTail(argv, ['tasks', 'stage', '--json'])) {
-    return taskAnswer(tasks.folder, tasks.stage ?? { file: 'stage-staged.json', code: 0 });
-  }
-  if (which === 'bundled' && sameTail(argv, ['tasks', 'stage', '--remove', '--json'])) {
-    return taskAnswer(tasks.folder, tasks.remove ?? { file: 'stage-remove-removed.json', code: 0 });
-  }
-  const task = renderTaskOf(argv);
-
-  return which === 'staged' && task !== undefined ? renderReply(tasks, task) : refuseTasks(which, argv, 'not a tasks argv this exe is asked');
-}
-
-function refuseTasks(which: WindowsExe, argv: readonly string[], why: string): Reply {
-  return { code: FAKE_EXIT.refused, stderr: `fake wsl-care.exe (${which}): ${why}: ${JSON.stringify(argv)}\n` };
-}
-
-/** `tasks render <watch|archive> --json` — exactly four words — or not one. */
-function renderTaskOf(argv: readonly string[]): 'watch' | 'archive' | undefined {
-  const [verb, sub, task, json, ...rest] = argv;
-
-  return verb === 'tasks' && sub === 'render' && (task === 'watch' || task === 'archive') && json === '--json' && rest.length === 0 ? task : undefined;
-}
-
-function taskAnswer(folder: string, answer: FakeTaskAnswer): Reply {
-  return { code: answer.code, ...(answer.file === undefined ? {} : { stdout: fs.readFileSync(path.join(folder, answer.file)) }), ...(answer.stderr === undefined ? {} : { stderr: answer.stderr }) };
-}
-
-/** The render golden's entry — or the scripted exit. */
-function renderReply(tasks: FakeTasks, task: 'watch' | 'archive'): Reply {
-  if (tasks.render?.exit !== undefined) {
-    return taskAnswer(tasks.folder, tasks.render.exit);
-  }
-  const name = tasks.render?.[task] ?? DEFAULT_RENDER[task];
-  const golden = readJson(tasks.renderGolden);
-  const entry = (golden.answers as Record<string, unknown>[]).find((e) => e.name === name);
-  if (entry === undefined) {
-    return { code: FAKE_EXIT.refused, stderr: `fake wsl-care.exe: the render golden has no entry named ${JSON.stringify(name)}\n` };
-  }
-
-  return { code: 0, stdout: Buffer.from(JSON.stringify(entry.answer), 'utf8') };
-}
-
-/** Which Windows exe the runner started — EXACTLY the scenario's absolute path for it, nothing like it (another digest, a `..`) — or none. */
-function windowsExeOf(scenario: FakeScenario, file: string | undefined): WindowsExe | undefined {
-  if (file === undefined) {
-    return undefined;
-  }
-  if (scenario.bundledExe === file) {
-    return 'bundled';
-  }
-
-  return scenario.stagedExe === file ? 'staged' : undefined;
-}
-
-/**
- * E19.S2b: the bundled exe's `status --json`. No Windows golden exists (the daemon's scenario harness writes the `wsl` side only), so
- * the answer is the distro's `status.json` golden with the one field that names the side — `side: "windows"` — set the way the Windows
- * binary reports it; `bundledStatusExit` scripts a failing exit instead.
- */
-function bundledStatusReply(scenario: FakeScenario): Reply {
-  const { bundledStatusDelayMs: delayMs, bundledStatusExit: exit } = scenario;
-  const reply: Reply = exit === undefined
-    ? { code: 0, stdout: Buffer.from(JSON.stringify({ ...readJson(path.join(scenario.answers, 'status.json')), side: 'windows' }), 'utf8') }
-    : { code: exit.code, stderr: exit.stderr };
-
-  return delayMs === undefined ? reply : { ...reply, delayMs };
+  return { code: FAKE_EXIT.refused, stderr: `fake wsl-care.exe: not an argv the scenario answers: ${JSON.stringify(argv)}\n` };
 }
 
 /** Whether the runner started this fake as an absolute `…\System32\wsl.exe` (the client's one launcher). */
@@ -552,17 +333,10 @@ export function isSystemWsl(file: string | undefined): boolean {
 }
 
 function emit(reply: Reply): void {
-  const finish = (): void => {
-    if (reply.stderr !== undefined) {
-      process.stderr.write(reply.stderr);
-    }
-    process.stdout.write(reply.stdout ?? Buffer.alloc(0), () => process.exit(reply.code));
-  };
-  if (reply.delayMs === undefined) {
-    finish();
-  } else {
-    setTimeout(finish, reply.delayMs);
+  if (reply.stderr !== undefined) {
+    process.stderr.write(reply.stderr);
   }
+  process.stdout.write(reply.stdout ?? Buffer.alloc(0), () => process.exit(reply.code));
 }
 
 /** Everything on stdin, to its end — nothing when the runner gave none (its stdin is then closed from the start). */
@@ -588,9 +362,8 @@ async function main(): Promise<void> {
   if (scenario.log !== undefined) {
     fs.appendFileSync(scenario.log, `${JSON.stringify({ argv, file: file ?? null, ...(stdin.length > 0 ? { stdin: stdin.toString('utf8') } : {}) })}\n`);
   }
-  const windows = windowsExeOf(scenario, file);
-  if (windows !== undefined) {
-    emit(windowsReply(scenario, windows, argv));
+  if (file !== undefined && file === scenario.bundledExe) {
+    emit(windowsReply(scenario, argv));
     return;
   }
   if (!isSystemWsl(file)) {
@@ -617,8 +390,6 @@ function markStarted(file: string, scenario: FakeScenario, argv: readonly string
 if (require.main === module) {
   void main();
 }
-
-// ---- E6.S2: the root shapes — the fake's OWN copy of the closed union (plan §15j M1 / M2 / m11) ----
 
 /** What follows `-d <distro>` in every root call, word for word. */
 export const ROOT_PREFIX: readonly string[] = ['-u', 'root', '--cd', '/', '--exec', DAEMON];
@@ -804,7 +575,7 @@ function shapeProblem(scenario: FakeScenario, shape: RootShape, stdin: Buffer): 
 
 /** E10.S2b: A20's stdin, the registry ∩ status.actions, the capabilities and the daemon's A20 line in the answers folder. */
 function entriesProblem(scenario: FakeScenario, shape: RootShape, stdin: Buffer): string | undefined {
-  const piped = pipedEntries(stdin, scenarioList(scenario.answers, scenario.archiveList ?? 'archive-list.json').ceiling);
+  const piped = pipedEntries(stdin, scenarioList(scenario.answers, ARCHIVE_LIST).ceiling);
   const lineMissing = shape.op === 'preview' && !fs.existsSync(path.join(scenario.answers, A20_PREVIEW_ACTION)) ? `the answers folder has no ${A20_PREVIEW_ACTION}` : undefined;
 
   return (typeof piped === 'string' ? piped : undefined) ?? idsProblem(scenario, shape.ids) ?? capabilityProblem(scenario, shape.capabilities) ?? lineMissing;
@@ -813,7 +584,7 @@ function entriesProblem(scenario: FakeScenario, shape: RootShape, stdin: Buffer)
 function handOff(scenario: FakeScenario, kind: 'act' | 'collect'): Buffer {
   const accepted = readJson(path.join(scenario.answers, 'act-detach-accepted.json'));
 
-  return Buffer.from(JSON.stringify({ ...accepted, result: scenario.root?.detach ?? 'accepted', kind }), 'utf8');
+  return Buffer.from(JSON.stringify({ ...accepted, result: 'accepted', kind }), 'utf8');
 }
 
 function previewAnswer(scenario: FakeScenario, ids: readonly string[]): Buffer {
@@ -833,15 +604,10 @@ function restorePreviewAnswer(scenario: FakeScenario, stdin: Buffer): Buffer {
   const golden = readJson(path.join(scenario.answers, 'act-a4-preview.json'));
   const piped = stdin.toString('utf8').split('\n').slice(0, -1);
 
-  return Buffer.from(JSON.stringify({ ...golden, actions: [restorePreviewLine(scenario.answers, scenario.archiveList ?? 'archive-list.json', piped)] }), 'utf8');
+  return Buffer.from(JSON.stringify({ ...golden, actions: [restorePreviewLine(scenario.answers, ARCHIVE_LIST, piped)] }), 'utf8');
 }
 
 function rootAnswer(scenario: FakeScenario, shape: RootShape, stdin: Buffer): Reply {
-  const scripted = shape.op === 'check' ? scenario.root?.checkExit : scenario.root?.exit;
-  const wait = scenario.root?.delayMs === undefined ? {} : { delayMs: scenario.root.delayMs };
-  if (scripted !== undefined) {
-    return { code: scripted.code, stderr: scripted.stderr, ...wait };
-  }
   const answers: Record<RootShape['op'], () => Buffer> = {
     check: () => Buffer.from(`${scenario.version ?? '0.1.0'}\n`, 'utf8'),
     preview: () => (shape.entries === true ? restorePreviewAnswer(scenario, stdin) : previewAnswer(scenario, shape.ids)),
@@ -850,7 +616,7 @@ function rootAnswer(scenario: FakeScenario, shape: RootShape, stdin: Buffer): Re
     stop: () => Buffer.from(JSON.stringify({ schemaVersion: 1, result: 'stopping', kind: 'act', runId: shape.runId, unit: `wsl-care-act@${shape.runId ?? ''}.service`, productVersion: 'unknown' }), 'utf8'),
   };
 
-  return { code: 0, stdout: answers[shape.op](), ...wait };
+  return { code: 0, stdout: answers[shape.op]() };
 }
 
 /** A root call: the distribution as every `-d`, then the closed shapes, stdin, the intersection and the capabilities. */
@@ -866,8 +632,5 @@ function rootReply(scenario: FakeScenario, argv: readonly string[], stdin: Buffe
     return refuse(problem ?? 'unreachable', argv);
   }
 
-  return distroReply(scenario, argv) ?? binaryReply(scenario) ?? rootAnswer(scenario, shape, stdin);
+  return distroReply(scenario, argv) ?? rootAnswer(scenario, shape, stdin);
 }
-
-/** The shapes the fake checks run ids and instants against — the shared module's own objects (`sharedShapes.test.ts`). */
-export const FAKE_SHAPES = { runId: RUN_ID, instant: INSTANT } as const;

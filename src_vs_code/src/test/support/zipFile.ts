@@ -1,4 +1,4 @@
-import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { inflateRawSync } from 'node:zlib';
 
 /**
  * A ZIP reader for the one archive this repository inspects — the packaged `.vsix` (plan §15g M8, *Verify the
@@ -106,44 +106,4 @@ export function readZip(zip: Buffer): Map<string, Buffer> {
   }
 
   return entries;
-}
-
-function header(signature: number, size: number): Buffer {
-  const buffer = Buffer.alloc(size);
-  buffer.writeUInt32LE(signature, 0);
-  return buffer;
-}
-
-/** A minimal ZIP of `input` — pairs, so a test can write the same name twice (deflated, no CRC — the reader above does not check it; for planting in tests only). */
-export function writeZip(input: Iterable<readonly [string, Buffer]>): Buffer {
-  const files = [...input];
-  const locals: Buffer[] = [];
-  const centrals: Buffer[] = [];
-  let offset = 0;
-  for (const [name, data] of files) {
-    const nameBytes = Buffer.from(name, 'utf8');
-    const packed = deflateRawSync(data);
-    const local = header(LOCAL, 30);
-    local.writeUInt16LE(8, 8);
-    local.writeUInt32LE(packed.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBytes.length, 26);
-    const central = header(CENTRAL, 46);
-    central.writeUInt16LE(8, 10);
-    central.writeUInt32LE(packed.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(nameBytes.length, 28);
-    central.writeUInt32LE(offset, 42);
-    locals.push(local, nameBytes, packed);
-    centrals.push(central, nameBytes);
-    offset += 30 + nameBytes.length + packed.length;
-  }
-  const directory = Buffer.concat(centrals);
-  const end = header(EOCD, 22);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(directory.length, 12);
-  end.writeUInt32LE(offset, 16);
-
-  return Buffer.concat([...locals, directory, end]);
 }

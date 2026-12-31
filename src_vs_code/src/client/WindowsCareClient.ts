@@ -12,8 +12,7 @@ import { windowsStatusOutcomeOf, windowsStatusUnavailable } from './windowsStatu
 
 /**
  * The client of the Windows daemon (E7.S5a, research/PLAN_bundle_windows_binary.md §3.7; widened by WR-E1,
- * PLAN_windows_runner.md §3.8) — the ONE module that names the exe, in both of its places (`structure.test.ts` and
- * `bundledExeStructure.test.ts` hold it, with planted companions). The exe is one of two files, named by an {@link ExeSource}:
+ * PLAN_windows_runner.md §3.8) — the ONE module that names the exe, in both of its places. The exe is one of two files, named by an {@link ExeSource}:
  *
  * - `bundled` — the `.vsix`'s `bin/wsl-care.exe`, the attested member of `daemon-v<BUNDLED_DAEMON>`, started by ABSOLUTE path under
  *   the extension's own folder (`extensionUri` + `bin/wsl-care.exe`) — never from `PATH`;

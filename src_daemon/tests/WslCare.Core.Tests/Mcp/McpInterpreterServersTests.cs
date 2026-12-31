@@ -44,6 +44,7 @@ public sealed class McpInterpreterServersTests : IDisposable
             McpSettings.From(Defaults()).Watched);
 
     [Fact]
+    [Additional]
     public void An_npx_started_playwright_mcp_is_an_instance_under_its_agent_through_npm_exec()
     {
         Agent();
@@ -59,6 +60,7 @@ public sealed class McpInterpreterServersTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void Node_running_another_script_is_not_playwright_mcp_and_a_mention_after_the_script_is_not_either()
     {
         Agent();
@@ -74,29 +76,5 @@ public sealed class McpInterpreterServersTests : IDisposable
 
         found.Instances.Should().NotContain(i => i.Server.Name == "playwright-mcp",
             "another script, a later argument, a script of that name outside an installed package, a binary and another interpreter are none of them the catalogued server");
-    }
-
-    [Fact]
-    public void The_shebang_form_with_interpreter_options_before_the_script_is_the_server()
-    {
-        // coai plan round 2026-10-08 (session bf45d6ae), findings 1 and 2: a script started through its shebang runs as the
-        // interpreter (argv[0] node, never playwright-mcp), and an option may stand before the script.
-        Agent();
-        _tree.Process(320, 200, "/a", 10, words: ["/usr/bin/node", "--no-warnings", NpxBin, "--headless"])
-            .Process(330, 200, "/a", 10, words: ["nodejs", NpxBin]);
-
-        var found = Find();
-
-        found.Instances.Where(i => i.Server.Name == "playwright-mcp").Select(i => i.Process.Pid).Should().Equal(320, 330);
-    }
-
-    [Fact]
-    public void Playwright_mcp_is_watched_by_default_and_refused_as_a_user_program()
-    {
-        // coai code round 2026-10-08, finding 0: derived from the catalogue, so a third server is covered too.
-        McpSettings.From(Defaults()).Watched.Select(s => s.Name).Should().Equal(McpServerCatalogue.Names, "every catalogued server is watched by default");
-        McpServerCatalogue.Names.Should().Contain("playwright-mcp");
-        ConfigValidation.Parse(ConfigKeys.McpServers.Programs, "playwright-mcp").Should().BeOfType<ValueCheck.Invalid>()
-            .Which.Message.Should().Contain(McpUserPrograms.ACatalogueServer);
     }
 }

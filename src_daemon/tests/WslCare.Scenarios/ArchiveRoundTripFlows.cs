@@ -24,6 +24,7 @@ public sealed class ArchiveRoundTripFlows
 
     /// <summary>preview → the modal's entry ids → run with <c>--entry</c> → the built child restores → A20's measured result.</summary>
     [Fact]
+    [Critical]
     public async Task A20_restores_what_its_preview_showed_through_the_built_cli()
     {
         using var home = await ArchiveRunFlows.Archived("a20-round-trip");
@@ -50,6 +51,7 @@ public sealed class ArchiveRoundTripFlows
     /// <summary>preview → reach → run, the built child moving a due session; then — the side's lock held, as by the user's own run — the
     /// reach answers busy with the CLI's own exit (75), and A13 does nothing this time and says so (C-1).</summary>
     [Fact]
+    [Critical]
     public async Task A13_archives_through_the_built_cli_and_does_nothing_on_a_busy_side()
     {
         using var home = await ArchiveRunFlows.Archived("a13-round-trip");

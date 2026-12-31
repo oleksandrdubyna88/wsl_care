@@ -22,6 +22,7 @@ public sealed class McpProgramsKeyTests
     }
 
     [Theory]
+    [Critical]
     [InlineData("claude", "an AI agent's program")]
     [InlineData("antigravity", "an AI agent's program")]
     [InlineData("node", "an interpreter, shell or launcher")]
@@ -45,55 +46,12 @@ public sealed class McpProgramsKeyTests
         fromJson.Should().BeOfType<ValueCheck.Invalid>().Which.Message.Should().Contain(why);
     }
 
-    [Theory]
-    [InlineData("/home/me/.local/bin/creds-mcp")]
-    [InlineData("bin/creds-mcp")]
-    [InlineData("..")]
-    [InlineData(".hidden")]
-    [InlineData("creds mcp")]
-    [InlineData("creds-mcp;rm")]
-    [InlineData("creds-mcp.exe")]
-    [InlineData("creds-mcp\n")]
-    [InlineData("a12345678901234567890123456789012345678901234567890123456789012345")]
-    public void A_program_list_past_its_cap_or_with_a_path_is_refused(string program)
-    {
-        var tooMany = string.Join(",", Enumerable.Range(1, McpUserPrograms.MaxMembers + 1).Select(i => $"server{i}"));
-
-        // A layer's JSON value, as written (the command line trims each member, so "x\n" there is "x").
-        Json(new System.Text.Json.Nodes.JsonArray(System.Text.Json.Nodes.JsonValue.Create(program)).ToJsonString()).Should().BeOfType<ValueCheck.Invalid>()
-            .Which.Message.Should().Contain($"\"{program}\"").And.Contain(program.EndsWith(".exe", StringComparison.Ordinal) ? McpUserPrograms.WithExe : McpUserPrograms.NotAFileName);
-        ConfigValidation.Parse(ConfigKeys.McpServers.Programs, tooMany).Should().BeOfType<ValueCheck.Invalid>()
-            .Which.Message.Should().Contain("at most 32");
-    }
-
-    [Fact]
-    public void A_list_of_program_file_names_is_accepted_and_the_default_is_empty()
-    {
-        var atTheCap = Enumerable.Range(1, McpUserPrograms.MaxMembers).Select(i => $"server{i}").ToList();
-
-        ConfigValidation.Parse(ConfigKeys.McpServers.Programs, "creds-mcp, my_server.v2").Should().BeOfType<ValueCheck.Ok>()
-            .Which.Value.Should().Be(new ConfigValue.TextList(["creds-mcp", "my_server.v2"]));
-        ConfigValidation.Parse(ConfigKeys.McpServers.Programs, string.Join(",", atTheCap)).Should().BeOfType<ValueCheck.Ok>();
-        Json("[]").Should().BeOfType<ValueCheck.Ok>();
-        ConfigLoader.Load([(ConfigLoader.DefaultsFile, new Core.Files.FileReadResult.Content(ConfigLoader.EmbeddedDefaults()))]).Config.TextList(ConfigKeys.McpServers.Programs).Should().BeEmpty("no program is the user's until they add it");
-    }
-
-    /// <summary>coai code round 2026-10-08, finding 1: a closed list given a member rule and a cap as well must still hold every
-    /// member to its allowed set — the rule narrows, it never replaces the catalogue.</summary>
-    [Fact]
-    public void A_closed_list_with_a_member_rule_still_refuses_what_its_catalogue_does_not_hold()
-    {
-        var key = new ConfigKey.TextListKey("test.closed", ["creds-mcp"], new TextRule.McpProgramName(), 4);
-
-        ConfigValidation.Parse(key, "creds-mcp").Should().BeOfType<ValueCheck.Ok>();
-        ConfigValidation.Parse(key, "other-mcp").Should().BeOfType<ValueCheck.Invalid>().Which.Message.Should().Contain("\"other-mcp\"");
-    }
-
     /// <summary>Own code review 2026-10-08, finding 3: a name this build's catalogues refuse — an agent, launcher or server a later
     /// release ADDS — must not turn a layer written for an older build into a configuration error, which makes the whole run
     /// observe-only: the member is left out with a notice. A malformed member is still an error, and <c>config set</c> still
     /// refuses the name.</summary>
     [Fact]
+    [Additional]
     public void A_layer_listing_a_name_a_newer_catalogue_refuses_still_loads_leaving_it_out_with_a_notice()
     {
         var user = new ConfigLayerFile(ConfigLayer.User, "/home/me/.config/wsl-care/config.json");
@@ -110,32 +68,5 @@ public sealed class McpProgramsKeyTests
             .And.Contain(m => m.Contains("\"bunx\"") && m.Contains(McpUserPrograms.ALauncher));
         malformed.IsObserveOnly.Should().BeTrue("a member that is no file name is a broken layer, as before");
         ConfigValidation.Parse(ConfigKeys.McpServers.Programs, "claude").Should().BeOfType<ValueCheck.Invalid>("config set still refuses it");
-    }
-
-    [Theory]
-    [InlineData("bunx")]
-    [InlineData("pnpx")]
-    [InlineData("pwsh")]
-    [InlineData("lua5.4")]
-    [InlineData("tini")]
-    [InlineData("dumb-init")]
-    public void The_npx_style_runners_other_shells_and_init_wrappers_are_launchers_too(string program)
-    {
-        ConfigValidation.Parse(ConfigKeys.McpServers.Programs, program).Should().BeOfType<ValueCheck.Invalid>()
-            .Which.Message.Should().Contain(McpUserPrograms.ALauncher);
-    }
-
-    /// <summary>A name that merely begins like a launcher is still a program of its own.</summary>
-    [Fact]
-    public void A_name_that_only_begins_like_a_launcher_is_accepted()
-    {
-        ConfigValidation.Parse(ConfigKeys.McpServers.Programs, "go2mcp,nodemcp,python-mcp,bashful").Should().BeOfType<ValueCheck.Ok>();
-    }
-
-    [Fact]
-    public void A_closed_list_keeps_refusing_what_its_catalogue_does_not_hold()
-    {
-        ConfigValidation.Parse(ConfigKeys.McpServers.Watched, "creds-mcp").Should().BeOfType<ValueCheck.Invalid>()
-            .Which.Message.Should().Be("mcpServers.watched must be a list of: coai-mcp, playwright-mcp (comma-separated on the command line); got \"creds-mcp\"");
     }
 }

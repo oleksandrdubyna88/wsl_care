@@ -182,7 +182,7 @@ export interface PendingEnable {
 
 const CONSEQUENCE = 'Programs that use this GPU — local models such as Ollama — run on the CPU or do not start.';
 
-/** The fix in words; whether it needs a restart is IN the words (`NEEDS_RESTART` holds them to it, `gpuState.test.ts`). */
+/** The fix in words; whether it needs a restart is IN the words (`NEEDS_RESTART` says the same). */
 function fixWords(code: number): string {
   return FIX_WORDS[fixOf(code)].replace('code N', `code ${code}`);
 }

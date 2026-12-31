@@ -27,8 +27,7 @@ import { createContext, runInContext, Script, type Context } from 'node:vm';
  * `research/PLAN_kit_components_storybook.md` §4.3): `setAttribute` also takes `id` and `tabindex`; an element also listens
  * for `keydown` and `input`; an element has `focus()`, recorded as the document's `activeElement` (and as `Page.activeElement`);
  * a dispatched event carries its `key` and a `preventDefault()` whose call is recorded (`Page.key`, `Page.type`, the result's
- * `defaultPrevented`). `style`, `on*`, `href`, a `change` or `focus` listener and every other member stay refused —
- * `harness.test.ts` pins both halves.</p>
+ * `defaultPrevented`). `style`, `on*`, `href`, a `change` or `focus` listener and every other member stay refused.</p>
  */
 
 const TIMEOUT_MS = 5000;

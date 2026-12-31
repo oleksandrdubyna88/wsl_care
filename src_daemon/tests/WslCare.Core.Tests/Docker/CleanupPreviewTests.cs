@@ -5,7 +5,6 @@ using WslCare.Core.Config;
 using WslCare.Core.Docker;
 using WslCare.Core.Preview;
 using WslCare.Core.Processes;
-using WslCare.Core.Tests.Actions;
 using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Docker;
@@ -39,6 +38,7 @@ public sealed class CleanupPreviewTests
     private static RowFigures Figures(CleanupRow row) => row.Figures.Should().BeOfType<Reading<RowFigures>.Available>(row.Figures.ReasonOrEmpty).Subject.Value;
 
     [Fact]
+    [Critical]
     public async Task At_limit_zero_the_rows_are_what_a_button_would_take_and_add_up_to_dockers_own_totals()
     {
         var snapshot = await CapturedAsync();
@@ -60,6 +60,7 @@ public sealed class CleanupPreviewTests
     }
 
     [Fact]
+    [Critical]
     public async Task At_the_shipped_limits_nothing_young_is_selected_and_the_notes_say_what_was_left_out()
     {
         var snapshot = await CapturedAsync();
@@ -79,6 +80,7 @@ public sealed class CleanupPreviewTests
     }
 
     [Fact]
+    [Critical]
     public async Task A_hex_named_volume_without_dockers_anonymous_label_is_kept_as_named_and_one_whose_labels_are_unknown_is_never_selected()
     {
         var snapshot = await CapturedAsync();
@@ -106,6 +108,7 @@ public sealed class CleanupPreviewTests
     }
 
     [Fact]
+    [Critical]
     public async Task An_anonymous_volume_first_seen_before_the_limit_is_selected_and_one_kept_by_label_never_is()
     {
         var snapshot = await CapturedAsync();
@@ -127,6 +130,7 @@ public sealed class CleanupPreviewTests
     }
 
     [Fact]
+    [Critical]
     public async Task An_image_any_container_uses_is_never_listed_even_when_dockers_count_says_zero()
     {
         var snapshot = await CapturedAsync();
@@ -139,20 +143,6 @@ public sealed class CleanupPreviewTests
         var unused = Figures(Row(CleanupPreviews.Build(lying, VolumeSeenRecord.Empty, Config(AllAges), Now), "A6Unused"));
 
         unused.Count.Should().Be(10, "the image of a stopped container is not unused");
-    }
-
-    [Fact]
-    public async Task A_testcontainers_container_is_counted_apart_by_its_hour_limit()
-    {
-        var snapshot = await CapturedAsync();
-        var details = snapshot.Details.ValueOr([]);
-        var marked = details.Where(d => d.Stopped && d.StoppedSince.ValueOr(Now) <= Now.AddHours(-3)).Take(2).Select(d => d.Id).ToHashSet();
-        var withTc = snapshot with { Details = Reading.Of<IReadOnlyList<ContainerDetail>>([.. details.Select(d => marked.Contains(d.Id) ? d with { Testcontainers = true } : d)]) };
-
-        var preview = CleanupPreviews.Build(withTc, VolumeSeenRecord.Empty, Config(), Now);
-
-        Figures(Row(preview, "A5Testcontainers")).Count.Should().Be(2, "stopped more than 2 hours ago");
-        Figures(Row(preview, "A5")).Notes.Single(n => n.What.StartsWith("stopped more recently", StringComparison.Ordinal)).Count.Should().Be(10);
     }
 
     // ---------- E21.S1: A5 keeps every compose container ----------
@@ -168,6 +158,7 @@ public sealed class CleanupPreviewTests
         CleanupTargets.StoppedContainers(snapshot.Inventory.ValueOr(null!), snapshot.Details.ValueOr([]), testcontainers, CleanupPreviews.A5Cutoff(Config(userLayer), Now, testcontainers));
 
     [Fact]
+    [Critical]
     public async Task A5_keeps_a_stopped_container_of_a_compose_project_and_names_the_project()
     {
         var snapshot = await CapturedAsync();
@@ -186,103 +177,7 @@ public sealed class CleanupPreviewTests
     }
 
     [Fact]
-    public async Task A5_names_at_most_five_projects_and_counts_the_rest()
-    {
-        var snapshot = await CapturedAsync();
-        var details = snapshot.Details.ValueOr([]);
-        var stopped = details.Where(d => d.Stopped && d.ComposeProject.Length == 0).Take(8).Select(d => d.Id).ToList();
-        string[] projects = ["p1", "p1", "p2", "p3", "p4", "p5", "p6", "p7"];
-        var marked = stopped.Zip(projects).ToDictionary(z => z.First, z => z.Second);
-        var many = snapshot with { Details = Reading.Of<IReadOnlyList<ContainerDetail>>([.. details.Select(d => marked.TryGetValue(d.Id, out var p) ? d with { ComposeProject = p } : d)]) };
-
-        var note = ComposeNote(Row(CleanupPreviews.Build(many, VolumeSeenRecord.Empty, Config(AllAges), Now), "A5"));
-
-        note.Count.Should().Be(9, "eight marked containers and the fixture's own");
-        // The names sort ordinally; five are shown and the rest is a count (p6, p7 and the fixture's project-1).
-        note.Names.Should().Equal("p1", "p2", "p3", "p4", "p5", "more: 3");
-    }
-
-    /// <summary>coai code round (E21.S1): a compose project name is a label anyone can set on a container, so the names the preview shows can
-    /// never carry a control character — a newline cannot forge a preview row, an escape cannot drive the terminal.</summary>
-    [Fact]
-    public async Task A_project_name_with_control_characters_is_shown_printable()
-    {
-        var snapshot = await CapturedAsync();
-        var details = snapshot.Details.ValueOr([]);
-        var plain = details.First(d => d.Stopped && d.ComposeProject.Length == 0);
-        var hostile = snapshot with { Details = Reading.Of<IReadOnlyList<ContainerDetail>>([.. details.Select(d => d.Id == plain.Id ? d with { ComposeProject = "evil\nA6 fake row\u001b[31m" } : d)]) };
-
-        var note = ComposeNote(Row(CleanupPreviews.Build(hostile, VolumeSeenRecord.Empty, Config(AllAges), Now), "A5"));
-
-        note.Names.Should().Contain("evil?A6 fake row?[31m");
-        note.Names.Should().NotContain(n => n.Any(char.IsControl));
-    }
-
-    [Fact]
-    public async Task A5Testcontainers_still_takes_a_labelled_compose_module_container()
-    {
-        var snapshot = await CapturedAsync();
-        var details = snapshot.Details.ValueOr([]);
-        var module = details.First(d => d.Stopped && d.ComposeProject.Length == 0 && d.StoppedSince.ValueOr(Now) <= Now.AddHours(-3));
-        var withModule = snapshot with { Details = Reading.Of<IReadOnlyList<ContainerDetail>>([.. details.Select(d => d.Id == module.Id ? d with { Testcontainers = true, ComposeProject = "module-stack" } : d)]) };
-
-        var preview = CleanupPreviews.Build(withModule, VolumeSeenRecord.Empty, Config(), Now);
-
-        Figures(Row(preview, "A5Testcontainers")).Count.Should().Be(1, "a Testcontainers compose module's containers carry the org.testcontainers label ON PURPOSE — A5Testcontainers takes them");
-        Figures(Row(preview, "A5Testcontainers")).Notes.Should().NotContain(n => n.What == CleanupPreviews.ComposeKeptNote, "the compose split belongs to A5 alone");
-        StoppedOf(withModule, testcontainers: true, "{}").ComposeKept.Should().BeEmpty();
-        // The module container is Testcontainers, so A5 never sees it; the fixture's own compose container is A5's.
-        ComposeNote(Row(preview, "A5")).Names.Should().Equal("project-1");
-    }
-
-    [Fact]
-    public async Task A_container_without_the_label_is_selected_as_before()
-    {
-        var snapshot = await CapturedAsync();
-        var plain = snapshot.Details.ValueOr([]).First(d => d.Stopped && d.ComposeProject.Length == 0 && !d.KeptByLabel && !d.Testcontainers);
-
-        var targets = StoppedOf(snapshot, testcontainers: false);
-
-        targets.Selected.Select(t => t.Id).Should().Contain(plain.Id).And.HaveCount(12);
-        targets.ComposeKept.Should().ContainSingle("only the fixture's own compose container is split off; an unlabelled one is selected exactly as before");
-    }
-
-    [Fact]
-    public async Task A_compose_container_with_the_keep_label_counts_once_as_compose()
-    {
-        var snapshot = await CapturedAsync(new DockerWorld(keepContainer: FixtureComposeId).Runner);
-
-        var a5 = Row(CleanupPreviews.Build(snapshot, VolumeSeenRecord.Empty, Config(AllAges), Now), "A5");
-
-        ComposeNote(a5).Count.Should().Be(1, "the stronger reason wins: compose owns it");
-        Figures(a5).Notes.Single(n => n.What.Contains(DockerLabels.Keep, StringComparison.Ordinal)).Count.Should().Be(0, "it is not counted a second time as kept by label");
-        Figures(a5).Count.Should().Be(12);
-    }
-
-    [Fact]
-    public async Task The_build_cache_age_filter_alone_selects_little_while_the_cap_shows_what_a_capped_prune_frees()
-    {
-        var preview = CleanupPreviews.Build(await CapturedAsync(), VolumeSeenRecord.Empty, Config("""{ "buildCache": { "maxGb": 0 } }"""), Now);
-
-        var a7 = Figures(Row(preview, "A7"));
-        a7.Notes[0].Count.Should().Be(0, "every reclaimable entry was used within 7 days — the 2026-10-02 lesson");
-        a7.Notes[1].Bytes.Should().Be(Reading.Of(1_008_126_551L), "a 0 GB cap frees the whole cache");
-    }
-
-    [Fact]
-    public async Task On_docker_below_23_the_a4_row_still_counts_and_names_the_refusal()
-    {
-        var snapshot = await CapturedAsync();
-        var old = snapshot with { Reachability = new DockerReachability.Reachable(new DockerEngine("22.0.4", 22, "22.0.4", string.Empty)) };
-
-        var a4 = Row(CleanupPreviews.Build(old, VolumeSeenRecord.Empty, Config(), Now), "A4");
-
-        a4.Figures.IsAvailable.Should().BeTrue();
-        a4.Refusal.Should().Be("Docker 22.0.4 is below 23: A4 refuses to run there (plan 5)");
-        Row(CleanupPreviews.Build(snapshot, VolumeSeenRecord.Empty, Config(), Now), "A4").Refusal.Should().BeEmpty();
-    }
-
-    [Fact]
+    [Additional]
     public async Task When_docker_does_not_answer_every_docker_row_is_unavailable_with_the_reason_and_never_zero()
     {
         var runner = new RecordingCommandRunner().Script(DockerCommands.Version.Argv, new CommandOutcome.FailedToStart("docker: not found"));

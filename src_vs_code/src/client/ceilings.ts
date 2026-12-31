@@ -62,7 +62,7 @@ function fixedS(numbers: Numbers, call: FixedCall, limits: DaemonLimits): number
   return Math.max(numbers[SETTING_OF[call]], fixedWorstS(call, worstCasesOf(limits)) + MARGIN_S);
 }
 
-/** Which host call a root op is — `root/rootCall.ts` asks here, so its region keeps only its argv literals (`bundleScan.test.ts`). */
+/** Which host call a root op is — `root/rootCall.ts` asks here, so its region keeps only its argv literals. */
 const ROOT_OP_CALLS: Readonly<Record<string, FixedCall>> = { confirm: 'detach', fullCheck: 'detach', stop: 'stop', rootCheck: 'rootCheck', restoreConfirm: 'detach' };
 
 /** The ids a preview op names when it carries none of its own (E10.S2b: the restore preview is A20's). */

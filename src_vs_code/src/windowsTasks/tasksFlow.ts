@@ -331,7 +331,7 @@ async function remove(deps: TasksFlowDeps): Promise<TasksOutcome> {
 
 /**
  * The principal line a task of THIS extension has: the reader's own SID, an interactive token (`logon=3`), the least privilege (`level=0`) — the numbers
- * of the canonical summary (`SUMMARY_FUNCTION`, pinned by `summaryOfXml.ts`). A registered task whose line is anything else was registered elsewhere (an
+ * of the canonical summary (`SUMMARY_FUNCTION`). A registered task whose line is anything else was registered elsewhere (an
  * elevated run level, another account, a stored password): a start now would run IT, while the modal says "your account, interactive, the least
  * privilege" — so it starts nothing, the install's rule ("a problem starts nothing") applied to a task that already exists.
  */

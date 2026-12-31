@@ -156,16 +156,6 @@ internal static partial class GoldenContracts
         new("detailDayInText", "a run detail's day folder in its path: the UTC day the confirmed act ran (E6.S0)", DetailDayInText(), "runs/2000-01-01/"),
     ];
 
-    /// <summary>
-    /// THE normalisation list, part 4 — identity: <see cref="FixtureIdentity.Rules"/>, the SAME list the captured fixtures
-    /// were anonymised with, applied to every string of every answer (after the sandbox root is rewritten), so a golden
-    /// regenerated from a new capture is anonymised by the code that anonymised the capture — the sandbox's own home
-    /// (<c>/golden-root/home/me</c>) included. Its mappings are learnt from the checked-in captured fixtures. Unlike parts
-    /// 1–3, a part-4 rule need not match: it guards a future capture, and <c>FixturePrivacyTests</c> is what proves no
-    /// identity is left in the files.
-    /// </summary>
-    public static IReadOnlyList<IdentityRule> IdentityRules => FixtureIdentity.Rules;
-
     /// <summary>The identity mappings, learnt once from the checked-in captured fixtures.</summary>
     public static FixtureIdentity Identity => IdentityOnce.Value;
 

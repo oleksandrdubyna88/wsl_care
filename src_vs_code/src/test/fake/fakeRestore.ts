@@ -8,7 +8,7 @@
  * - stdin: not empty, every line 16 lowercase hex digits and ended, none twice, at most the scenario list's `restoreCeiling`;
  * - the preview answers the daemon's OWN A20 line (`act-a20-preview-action.json`, made by `RestoreAction` in `GoldenContracts`) with
  *   `shown`, the items, the count and the bytes narrowed to the piped ids the scenario's `archive list` holds as verified and removed at
- *   their source — what `RestoreAction.Bound` does. `fakeWsl.test.ts` holds the line over the golden's own entry EQUAL to the golden.
+ *   their source — what `RestoreAction.Bound` does.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';

@@ -16,6 +16,7 @@ public sealed partial class ArchitectureTests
     private static partial Regex ExtensionModulesPin();
 
     [Fact]
+    [Additional]
     public void The_daemon_and_the_extension_pin_the_module_path_with_one_statement()
     {
         var root = Metadata("WslCare.SourceRoot");

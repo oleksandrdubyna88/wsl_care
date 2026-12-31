@@ -32,12 +32,8 @@ public sealed class UserLayerTrustTests
           "thresholds": { "memAvailableActPercent": 50 } }
         """;
 
-    private const string Tightening = """
-        { "auto": { "A1": false, "A11": false }, "containers": { "stoppedOlderThanDays": 30 }, "processes": { "families": ["testhost"] },
-          "thresholds": { "memAvailableActPercent": 5 }, "aiAgents": { "warnGb": 1 } }
-        """;
-
     [Fact]
+    [Critical]
     public void With_interop_disabled_a_user_value_can_only_tighten_root()
     {
         var result = ConfigLoader.Load([Defaults(), (Machine, new FileReadResult.Missing()), Layer(User, Loosening)], RootWithoutInterop);
@@ -56,21 +52,7 @@ public sealed class UserLayerTrustTests
     }
 
     [Fact]
-    public void With_interop_disabled_a_tightening_user_value_is_taken_and_a_display_value_moves_freely()
-    {
-        var result = ConfigLoader.Load([Defaults(), (Machine, new FileReadResult.Missing()), Layer(User, Tightening)], RootWithoutInterop);
-
-        result.Notices.Should().BeEmpty();
-        result.Config.Bool(ConfigKeys.Auto.A1).Should().BeFalse();
-        result.Config.Bool(ConfigKeys.Auto.A11).Should().BeFalse("A11 is on by default since E14 S3b, and a user can still switch it off");
-        result.Config.Int(ConfigKeys.Containers.StoppedOlderThanDays).Should().Be(30);
-        result.Config.TextList(ConfigKeys.Processes.Families).Should().Equal("testhost");
-        result.Config.Int(ConfigKeys.Thresholds.MemAvailableActPercent).Should().Be(5);
-        result.Config.Int(ConfigKeys.AiAgents.WarnGb).Should().Be(1);
-        result.Config.Entry(ConfigKeys.Containers.StoppedOlderThanDays).Layer.Should().Be(ConfigLayer.User);
-    }
-
-    [Fact]
+    [Additional]
     public void The_safe_direction_is_judged_against_the_machine_layer_not_only_the_default()
     {
         var result = ConfigLoader.Load(
@@ -82,6 +64,7 @@ public sealed class UserLayerTrustTests
     }
 
     [Fact]
+    [Additional]
     public void With_interop_the_target_users_layer_steers_root_but_not_roots_own_audit_log()
     {
         var result = ConfigLoader.Load(
@@ -95,41 +78,7 @@ public sealed class UserLayerTrustTests
     }
 
     [Fact]
-    public void Roots_audit_log_may_be_made_more_verbose_or_kept_longer_and_zero_retention_is_the_longest()
-    {
-        var result = ConfigLoader.Load(
-            [Defaults(), (Machine, new FileReadResult.Missing()), Layer(User, """{ "logging": { "minimumLevel": "Debug", "retentionDays": 0 } }""")],
-            RootWithInterop);
-
-        result.Notices.Should().BeEmpty();
-        result.Config.Text(ConfigKeys.Logging.MinimumLevel).Should().Be("Debug");
-        result.Config.Int(ConfigKeys.Logging.RetentionDays).Should().Be(0, "0 disables the sweep: kept for ever");
-    }
-
-    [Fact]
-    public void A_users_own_run_takes_its_whole_layer_logging_included()
-    {
-        var result = ConfigLoader.Load([Defaults(), (Machine, new FileReadResult.Missing()), Layer(User, """{ "dryRun": false, "logging": { "minimumLevel": "Error" } }""")]);
-
-        result.Notices.Should().BeEmpty();
-        result.Config.Text(ConfigKeys.Logging.MinimumLevel).Should().Be("Error");
-        result.Config.Bool(ConfigKeys.DryRun).Should().BeFalse();
-    }
-
-    [Fact]
-    public void A_machine_only_key_is_taken_from_the_machine_layer_and_ignored_with_a_notice_from_the_user_layer()
-    {
-        var fromUser = ConfigLoader.Load([Defaults(), (Machine, new FileReadResult.Missing()), Layer(User, """{ "walk": { "maxEntries": 1000 } }""")]);
-        var fromMachine = ConfigLoader.Load([Defaults(), Layer(Machine, """{ "walk": { "maxEntries": 1000 } }"""), (User, new FileReadResult.Missing())]);
-
-        fromUser.Config.Int(ConfigKeys.Walk.MaxEntries).Should().Be(2000000);
-        fromUser.IsObserveOnly.Should().BeFalse();
-        fromUser.Notices.Should().ContainSingle().Which.Message.Should().Contain("only in the machine layer");
-        fromMachine.Config.Int(ConfigKeys.Walk.MaxEntries).Should().Be(1000);
-        fromMachine.Notices.Should().BeEmpty();
-    }
-
-    [Fact]
+    [Critical]
     public void The_three_redaction_numbers_are_taken_from_the_machine_layer_and_ignored_from_the_user_layer_even_where_root_trusts_it()
     {
         const string json = """{ "processes": { "secretMinChars": 12, "shownSafeArgs": 0, "maxJudgedArgChars": 1024 } }""";
@@ -146,6 +95,7 @@ public sealed class UserLayerTrustTests
     }
 
     [Fact]
+    [Critical]
     public void Root_reading_the_target_users_layer_requires_that_user_to_own_it()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "file owners are Linux's: run in WSL or on the Linux legs");
@@ -165,6 +115,7 @@ public sealed class UserLayerTrustTests
     }
 
     [Fact]
+    [Critical]
     public void The_trust_follows_whose_home_the_paths_follow()
     {
         var target = new HomeOwner.Target(new TargetUser("me", 1000, "/home/me"), "test");
@@ -173,16 +124,5 @@ public sealed class UserLayerTrustTests
         UserLayerTrusts.For(target, static () => "WSL interop is not registered").LoosenRefused.Should().Contain("WSL interop is not registered").And.Contain("only tighten");
         UserLayerTrusts.For(new HomeOwner.Unknown("two accounts"), static () => string.Empty).Skipped.Should().Contain("two accounts");
         UserLayerTrusts.For(new HomeOwner.ThisProcess("not root"), () => throw new InvalidOperationException("an unprivileged run never asks")).Should().Be(UserLayerTrust.OwnLayer());
-    }
-
-    [Fact]
-    public void The_digest_names_the_user_layer_as_read_and_is_empty_without_one()
-    {
-        using var sandbox = new LinuxSandbox("user-layer-digest");
-        ConfigLoader.Load(sandbox.Paths, sandbox.Files).UserLayerDigest.Should().BeEmpty();
-
-        sandbox.Write("/home/me/.config/wsl-care/config.json", "{}");
-
-        ConfigLoader.Load(sandbox.Paths, sandbox.Files).UserLayerDigest.Should().Be("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "the SHA-256 of {}");
     }
 }

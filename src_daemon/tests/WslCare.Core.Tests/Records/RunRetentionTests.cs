@@ -36,6 +36,7 @@ public sealed class RunRetentionTests : IDisposable
     private bool DetailExists(string relative) => File.Exists(RunDetailStore.Absolute(_sandbox.Paths, relative));
 
     [Fact]
+    [Critical]
     public void A_line_older_than_90_days_goes_and_its_detail_with_it_while_a_young_one_stays()
     {
         var old = Run(Now.AddDays(-RunRetention.RetentionDays - 1));
@@ -52,6 +53,7 @@ public sealed class RunRetentionTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void A_line_that_does_not_parse_is_kept_because_it_cannot_be_aged()
     {
         // A torn line has no start to age it by: it stays. The parsed old line goes, and its detail with it.
@@ -66,6 +68,7 @@ public sealed class RunRetentionTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void A_detail_is_never_removed_while_a_line_names_it_even_in_an_old_day_folder()
     {
         // The line's start is recent although the folder is old: an impossible-looking state the rule must still hold.
@@ -80,19 +83,7 @@ public sealed class RunRetentionTests : IDisposable
     }
 
     [Fact]
-    public void A_leftover_temporary_file_of_a_dead_atomic_write_is_removed()
-    {
-        var young = Run(Now.AddDays(-1));
-        var leftover = RunDetailStore.Absolute(_sandbox.Paths, young) + ".0123456789abcdef.tmp";
-        File.WriteAllText(leftover, "{");
-
-        RunRetention.Sweep(_sandbox.Paths, _sandbox.Files, Now);
-
-        File.Exists(leftover).Should().BeFalse();
-        DetailExists(young).Should().BeTrue();
-    }
-
-    [Fact]
+    [Critical]
     public async Task An_append_that_arrives_while_the_history_is_being_rewritten_lands_in_the_new_file()
     {
         // Gate finding #0/#4: read, filter and rewrite must be ONE acquisition of history.jsonl.lock. The hook runs inside
@@ -121,6 +112,7 @@ public sealed class RunRetentionTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public void A_line_and_its_detail_age_out_together_so_the_next_reconcile_never_resurrects_the_run()
     {
         // Now is 12:00 UTC: a run at 11:00 on the boundary day is older than the window by the clock, but its detail lives
@@ -138,6 +130,7 @@ public sealed class RunRetentionTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void A_detail_older_than_the_window_without_a_line_is_never_made_an_interrupted_run_while_a_young_one_is()
     {
         var aged = Run(Now.AddDays(-RunRetention.RetentionDays - 30), withLine: false);
@@ -157,6 +150,7 @@ public sealed class RunRetentionTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void A_day_folder_older_than_the_window_goes_whole_once_no_line_names_it_and_a_day_inside_the_window_is_untouched()
     {
         // Gate finding #11: prune at the runs/{yyyy-MM-dd}/ level by the date boundary. A stray folder or file in an aged

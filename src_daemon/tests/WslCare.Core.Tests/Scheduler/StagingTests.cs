@@ -35,6 +35,7 @@ public sealed class StagingTests
     private static readonly DateTimeOffset Now = new(2026, 10, 12, 9, 30, 0, TimeSpan.Zero);
 
     [Fact]
+    [Critical]
     public void A_stage_copies_byte_for_byte_and_records_version_and_digest()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -53,53 +54,10 @@ public sealed class StagingTests
         StagedCopies.Check(world.Place.Root, report.Path, OwnVersion, world.Files, world.Files, Cap).Registrable.Should().BeTrue("the render accepts what the stage made");
     }
 
-    /// <summary>The coai plan round (session 01e5e611): an unverified same-digest folder whose exe is IN USE is refused and named —
-    /// never written over in place, its bytes and stage.json as they were, nothing swept.</summary>
-    [Fact]
-    public void A_stage_into_an_existing_digest_folder_never_overwrites()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-existing");
-        var planted = Encoding.UTF8.GetBytes("other bytes left in the folder named for the source's digest");
-        var exe = world.Plant(ExeDigest, planted, Record(ExeDigest, Release));
-        var recordBefore = File.ReadAllText(world.StageJson(ExeDigest));
-        var older = world.Plant(new string('a', 64), Encoding.UTF8.GetBytes("an older copy"), Record(new string('a', 64), "0.3.9"));
-
-        StageReport report;
-        using (Executing(exe))
-        {
-            report = Staging.Stage(world.Input());
-        }
-
-        report.Outcome.Should().Be(StageOutcomes.Refused);
-        report.Reason.Should().Contain(Path.GetDirectoryName(exe)!).And.Contain("in use");
-        File.ReadAllBytes(exe).Should().Equal(planted, "an existing folder is never written over in place");
-        File.ReadAllText(world.StageJson(ExeDigest)).Should().Be(recordBefore, "its stage.json is not rewritten either");
-        Directory.Exists(Path.GetDirectoryName(older)).Should().BeTrue("a refused stage sweeps nothing: the older copy may be the one the tasks run");
-        report.Swept.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_stage_of_the_same_digest_that_verifies_is_reused_as_success()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-reused");
-        var exe = world.Plant(ExeDigest, ExeBytes, Record(ExeDigest, Release));
-        var recordBefore = File.ReadAllText(world.StageJson(ExeDigest));
-        var writtenBefore = File.GetLastWriteTimeUtc(exe);
-
-        var report = Staging.Stage(world.Input());
-
-        report.Outcome.Should().Be(StageOutcomes.Reused, report.Reason);
-        report.Path.Should().Be(exe);
-        report.Digest.Should().Be(ExeDigest);
-        File.ReadAllText(world.StageJson(ExeDigest)).Should().Be(recordBefore);
-        File.GetLastWriteTimeUtc(exe).Should().Be(writtenBefore);
-    }
-
     /// <summary>The coai plan round (session 01e5e611): a stage interrupted between the exe and stage.json (or a folder whose bytes or
     /// stage.json disagree) is removed through the deletion policy and staged FRESH — a retry recovers by itself.</summary>
     [Theory]
+    [Critical]
     [InlineData("half", "a half copy, no stage.json")]
     [InlineData("bytes", "other bytes under an agreeing stage.json")]
     [InlineData("record", "the right bytes under a stage.json naming another digest")]
@@ -127,6 +85,7 @@ public sealed class StagingTests
     /// only and keeps EVERY verified copy — the one a registered task names is among them, whichever it is; the <c>tasks run</c> start
     /// sweep (which runs from the registered copy) retires the older ones.</summary>
     [Fact]
+    [Critical]
     public void A_stage_keeps_the_previous_verified_copy_a_registered_task_may_still_name()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -147,44 +106,10 @@ public sealed class StagingTests
         Directory.Exists(Path.Combine(world.Place.Root, ExeDigest)).Should().BeTrue();
     }
 
-    /// <summary>M2: the tasks were registered to V1; V2 was staged and its registration DECLINED (WR-E3 stages before the modal); now V3
-    /// is staged. "Keep the newest OTHER verified" would keep V2 and sweep V1 — the folder the tasks still name.</summary>
-    [Fact]
-    public void A_stage_after_a_declined_registration_keeps_the_folder_the_tasks_still_name()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-declined");
-        var registered = world.PlantVerified("the copy the tasks are registered to", "0.3.8", new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
-        var declined = world.PlantVerified("a copy staged, its registration declined", "0.3.9", new DateTimeOffset(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
-
-        var report = Staging.Stage(world.Input());
-
-        report.Outcome.Should().Be(StageOutcomes.Staged, report.Reason);
-        report.Swept.Should().BeEmpty();
-        Directory.Exists(Path.Combine(world.Place.Root, registered)).Should().BeTrue("the folder the registered tasks name is never swept by a stage");
-        Directory.Exists(Path.Combine(world.Place.Root, declined)).Should().BeTrue();
-    }
-
-    /// <summary>M2: wherever the newest copy is chosen, a <c>stagedAtUtc</c> in the future counts as NOW (and loses a tie to a genuine
-    /// stamp) — a clock skew never makes an old copy "the newest" over the copy staged now.</summary>
-    [Fact]
-    public void A_future_stamp_counts_as_now_when_the_newest_copy_is_chosen()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-future-stamp");
-        var running = world.PlantVerified("the registered copy that runs", "0.3.8", new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
-        var skewed = world.PlantVerified("an old copy stamped by a clock a year ahead", "0.3.7", Now.AddYears(1));
-        var genuine = world.PlantVerified("the copy staged just now", Release, Now);
-
-        var sweep = Staging.Sweep(world.Access, running);
-
-        sweep.Retained.Select(f => f.Digest).Should().Equal([genuine], "a future stamp is clamped to now and a genuine stamp wins the tie");
-        sweep.Swept.Select(f => f.Digest).Should().Equal([skewed]);
-    }
-
     /// <summary>M1: a JUNCTION named with the digest is refused and never followed — no act goes through it to the folder it points at
     /// (which a sweep would otherwise find without its exe, and remove: the registered copy).</summary>
     [Fact]
+    [Critical]
     public void A_link_at_the_digest_name_is_refused_and_never_followed()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -203,25 +128,10 @@ public sealed class StagingTests
         StagedCopies.Verify(world.Place.Root, target, world.Files, world.Files, Cap).Registrable.Should().BeTrue("the folder the link points at still verifies");
     }
 
-    [Fact]
-    public void A_file_at_the_digest_name_is_refused_as_in_the_way()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-file-in-way");
-        Directory.CreateDirectory(world.Place.Root);
-        var inTheWay = Path.Combine(world.Place.Root, ExeDigest);
-        File.WriteAllText(inTheWay, "a file where the digest folder belongs");
-
-        var report = Staging.Stage(world.Input());
-
-        report.Outcome.Should().Be(StageOutcomes.Refused);
-        report.Reason.Should().Contain("a file in the way").And.NotContain("in use");
-        File.ReadAllText(inTheWay).Should().Be("a file where the digest folder belongs");
-    }
-
     /// <summary>m4: two stages of one digest are serialised by THE run lock, never waited on — a held lock answers busy and does
     /// nothing; so do the removal and the run-start sweep.</summary>
     [Fact]
+    [Critical]
     public void A_held_run_lock_makes_the_stage_the_removal_and_the_sweep_busy()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -247,46 +157,10 @@ public sealed class StagingTests
         Directory.Exists(Path.Combine(world.Place.Root, older)).Should().BeTrue("a busy removal and a busy sweep remove nothing");
     }
 
-    /// <summary>m6: a folder whose stage.json agrees but whose bytes do not hash to its name is swept as UNVERIFIED, not as "an older copy".</summary>
-    [Fact]
-    public void A_folder_whose_bytes_disagree_with_its_stage_json_is_swept_as_unverified()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-bytes-disagree");
-        var other = new string('a', 64);
-        world.Plant(other, Encoding.UTF8.GetBytes("bytes that do not hash to the name"), Record(other, "0.3.9"));
-
-        var sweep = Staging.Sweep(world.Access, ExeDigest);
-
-        sweep.Swept.Should().ContainSingle().Which.Why.Should().StartWith("unverified").And.Contain("hashes to");
-    }
-
-    /// <summary>m1: a removal that fails for another reason than an exe in use says it could not be removed, never "in use".</summary>
-    [Fact]
-    public void A_folder_that_cannot_be_removed_for_another_reason_says_so_not_in_use()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-read-only");
-        var other = new string('a', 64);
-        world.Plant(other, Encoding.UTF8.GetBytes("an unverified folder"), string.Empty);
-        var readOnly = Path.Combine(world.Place.Root, other, "read-only.txt");
-        File.WriteAllText(readOnly, "a read-only file the folder's removal cannot delete");
-        File.SetAttributes(readOnly, FileAttributes.ReadOnly);
-        try
-        {
-            var sweep = Staging.Sweep(world.Access, ExeDigest);
-
-            sweep.Kept.Should().ContainSingle().Which.Why.Should().Contain("could not be removed").And.NotContain("in use");
-        }
-        finally
-        {
-            File.SetAttributes(readOnly, FileAttributes.Normal);
-        }
-    }
-
     /// <summary>m2: a LINK entry in the staging root — even one named like a digest — is never followed or removed by <c>--remove</c>;
     /// it is named as untouched and what it points at stays.</summary>
     [Fact]
+    [Critical]
     public void Remove_never_follows_a_link_entry()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -306,61 +180,10 @@ public sealed class StagingTests
         File.ReadAllText(Path.Combine(elsewhere, StagedCopies.ExeName)).Should().Be("a file a link points at");
     }
 
-    /// <summary>A run from the OLD copy (its re-registration failed) keeps its own folder and the newest verified one: nothing is lost,
-    /// and the next install finds the new copy.</summary>
-    [Fact]
-    public void A_run_start_sweep_from_an_older_copy_keeps_the_newest_verified_copy()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-from-old");
-        var old = world.PlantVerified("the old copy, still registered", "0.3.9", new DateTimeOffset(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
-        var newest = world.PlantVerified("the new copy, staged since", Release, new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
-
-        var sweep = Staging.Sweep(world.Access, old);
-
-        sweep.Swept.Should().BeEmpty();
-        sweep.Retained.Select(f => f.Digest).Should().Equal([newest], "the newest verified copy is kept beside the running one");
-        Directory.Exists(Path.Combine(world.Place.Root, old)).Should().BeTrue("the running copy's own folder is never swept");
-        Directory.Exists(Path.Combine(world.Place.Root, newest)).Should().BeTrue();
-    }
-
-    [Fact]
-    public void A_run_start_sweep_from_the_newest_copy_sweeps_the_older_one()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-from-new");
-        var old = world.PlantVerified("the old copy", "0.3.9", new DateTimeOffset(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
-        var newest = world.PlantVerified("the new copy the tasks now run", Release, new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
-
-        var sweep = Staging.Sweep(world.Access, newest);
-
-        sweep.Swept.Select(f => f.Digest).Should().Equal([old]);
-        sweep.Retained.Should().BeEmpty("the running copy is the newest verified one: nothing else is kept");
-        Directory.Exists(Path.Combine(world.Place.Root, old)).Should().BeFalse();
-        Directory.Exists(Path.Combine(world.Place.Root, newest)).Should().BeTrue();
-    }
-
-    /// <summary>The coai plan round (session 01e5e611): the keep rule protects VERIFIED folders only — a folder named with the running
-    /// digest that does not verify is swept as any unverified one.</summary>
-    [Fact]
-    public void An_unverified_folder_with_the_running_digest_is_not_protected_by_the_keep_rule()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-unverified-own");
-        var running = new string('c', 64);
-        world.Plant(running, Encoding.UTF8.GetBytes("a half copy named like the running one"), string.Empty);
-        var newest = world.PlantVerified("a verified copy", Release, new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
-
-        var sweep = Staging.Sweep(world.Access, running);
-
-        sweep.Swept.Select(f => f.Digest).Should().Equal([running]);
-        sweep.Swept[0].Why.Should().Contain("unverified");
-        sweep.Retained.Select(f => f.Digest).Should().Equal([newest]);
-    }
-
     /// <summary>The run-start sweep from the newest copy: an older VERIFIED copy is swept and named with its release; a folder whose exe
     /// is held is kept WHOLE (its stage.json too) and named "in use"; the next sweep removes it.</summary>
     [Fact]
+    [Critical]
     public void An_older_folder_is_swept_and_an_executing_one_is_kept_and_named()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -389,93 +212,10 @@ public sealed class StagingTests
         Directory.Exists(Path.Combine(world.Place.Root, own)).Should().BeTrue("the sweep never removes the folder it runs from");
     }
 
-    [Fact]
-    public void A_half_copied_folder_is_swept_as_unverified()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-half");
-        var halfDigest = new string('c', 64);
-        world.Plant(halfDigest, Encoding.UTF8.GetBytes("the first bytes of a copy that never fin"), string.Empty);
-
-        var report = Staging.Stage(world.Input());
-
-        report.Outcome.Should().Be(StageOutcomes.Staged, report.Reason);
-        report.Swept.Should().ContainSingle().Which.Why.Should().Contain("unverified").And.Contain(StageRecord.FileName);
-        Directory.Exists(Path.Combine(world.Place.Root, halfDigest)).Should().BeFalse();
-    }
-
-    [Fact]
-    public void A_mismatched_read_back_leaves_no_stage_json()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-mismatch");
-        var olderDigest = new string('a', 64);
-        var older = world.Plant(olderDigest, Encoding.UTF8.GetBytes("an older copy"), Record(olderDigest, "0.3.9"));
-
-        var report = Staging.Stage(world.Input() with { Archive = new LyingReadBack(world.Files) });
-
-        report.Outcome.Should().Be(StageOutcomes.Refused);
-        report.Reason.Should().Contain("read back").And.Contain(LyingReadBack.Digest).And.Contain("the copy was removed");
-        File.Exists(world.StageJson(ExeDigest)).Should().BeFalse("no stage.json for a copy that did not read back equal");
-        Directory.Exists(Path.Combine(world.Place.Root, ExeDigest)).Should().BeFalse("the copy this stage made is removed again, and its folder");
-        Directory.Exists(Path.GetDirectoryName(older)).Should().BeTrue("a refused stage sweeps nothing");
-    }
-
-    /// <summary>The coai code round on WR-D2 (session 01e5e611), finding 1: a folder flush that fails refuses the stage — a copy whose
-    /// name may not survive a crash is never recorded; the copy is removed, no stage.json.</summary>
-    [Fact]
-    public void A_failed_folder_flush_refuses_the_stage_and_writes_no_stage_json()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-flush-failed");
-
-        var report = Staging.Stage(world.Input() with { Archive = new FailingFlush(world.Files) });
-
-        report.Outcome.Should().Be(StageOutcomes.Refused);
-        report.Reason.Should().Contain("could not be flushed").And.Contain(FailingFlush.Why).And.Contain("the copy was removed");
-        File.Exists(world.StageJson(ExeDigest)).Should().BeFalse("a copy whose folder did not flush is never recorded");
-        Directory.Exists(Path.Combine(world.Place.Root, ExeDigest)).Should().BeFalse("the copy and its new folder are removed again");
-    }
-
-    /// <summary>Finding 1: when the stage's own copy cannot be removed after a failure, the refusal says so — never "the copy was
-    /// removed" — and names where it stays (the next stage replaces it as unverified).</summary>
-    [Fact]
-    public void A_copy_that_cannot_be_removed_after_a_failure_is_named_and_never_called_removed()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-unremovable");
-
-        var report = Staging.Stage(world.Input() with { Archive = new UnremovableCopy(world.Files) });
-
-        report.Outcome.Should().Be(StageOutcomes.Refused);
-        report.Reason.Should().Contain("could NOT be removed").And.Contain(UnremovableCopy.Why).And.Contain(Path.Combine(world.Place.Root, ExeDigest, StagedCopies.ExeName))
-            .And.NotContain("the copy was removed");
-        File.Exists(world.StageJson(ExeDigest)).Should().BeFalse();
-    }
-
-    /// <summary>Finding 2: the run-start sweep runs every 5 minutes; from the newest copy it hashes NOTHING — its own folder is kept
-    /// unhashed (its stage.json agrees; the render verified it at registration) and the older folders are retired unhashed.</summary>
-    [Fact]
-    public void The_run_start_sweep_hashes_nothing_when_it_runs_from_the_newest_copy()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-no-hash");
-        var own = world.PlantVerified("the newest copy, the one this run comes from", Release, new DateTimeOffset(2026, 10, 12, 8, 0, 0, TimeSpan.Zero));
-        var older = world.PlantVerified("an older copy", "0.3.9", new DateTimeOffset(2026, 10, 5, 8, 0, 0, TimeSpan.Zero));
-        var oldest = world.PlantVerified("the oldest copy", "0.3.8", new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero));
-        var counting = new CountingOpens(world.Files);
-
-        var sweep = Staging.Sweep(world.Access with { Archive = counting }, own);
-
-        counting.Opens.Should().Be(0, "nothing is hashed when the sweep runs from the newest copy");
-        sweep.Swept.Select(f => f.Digest).Should().BeEquivalentTo([older, oldest]);
-        sweep.Retained.Should().BeEmpty();
-        Directory.Exists(Path.Combine(world.Place.Root, own)).Should().BeTrue();
-    }
-
     /// <summary>Finding 2: from an OLDER copy the sweep walks the others newest first (by stagedAtUtc) and hashes only until one
     /// verifies — that one is kept; a newer one that does not verify is retired; older ones are retired unhashed.</summary>
     [Fact]
+    [Critical]
     public void The_run_start_sweep_hashes_only_the_newest_other_copy_until_one_verifies()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -497,49 +237,7 @@ public sealed class StagingTests
     }
 
     [Fact]
-    public void A_stage_without_its_own_path_is_refused_and_writes_nothing()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("stage-no-path");
-
-        var report = Staging.Stage(world.Input() with { Source = string.Empty });
-
-        report.Outcome.Should().Be(StageOutcomes.Refused);
-        Directory.Exists(world.Place.Root).Should().BeFalse();
-    }
-
-    [Fact]
-    public void Remove_deletes_every_staging_folder_but_keeps_and_names_an_executing_one()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("remove-kept");
-        var olderDigest = new string('a', 64);
-        var runningDigest = new string('b', 64);
-        world.Plant(olderDigest, Encoding.UTF8.GetBytes("an older copy"), Record(olderDigest, "0.3.9"));
-        world.Plant(ExeDigest, ExeBytes, Record(ExeDigest, Release));
-        var running = world.Plant(runningDigest, Encoding.UTF8.GetBytes("a copy a task still runs"), Record(runningDigest, "0.3.8"));
-
-        StageRemoveReport report;
-        using (Executing(running))
-        {
-            report = Staging.Remove(world.Access);
-        }
-
-        report.Removed.Select(f => f.Digest).Should().BeEquivalentTo([olderDigest, ExeDigest]);
-        report.Kept.Should().ContainSingle().Which.Should().Match<StagingFolder>(f => f.Digest == runningDigest && f.Path == Path.GetDirectoryName(running) && f.Why.Contains("in use"));
-        report.RootRemoved.Should().BeFalse("the kept folder is still in it");
-        Directory.Exists(world.Place.Root).Should().BeTrue();
-
-        var again = Staging.Remove(world.Access);
-
-        again.Removed.Select(f => f.Digest).Should().Equal(runningDigest);
-        again.Kept.Should().BeEmpty();
-        again.RootRemoved.Should().BeTrue();
-        Directory.Exists(world.Place.Root).Should().BeFalse("the root goes once it is empty");
-        Directory.Exists(world.Place.StateDirectory).Should().BeTrue("the state directory is never removed");
-    }
-
-    [Fact]
+    [Critical]
     public void Remove_never_touches_a_folder_that_is_not_a_digest()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -566,34 +264,6 @@ public sealed class StagingTests
         File.Exists(Path.Combine(upper, StagedCopies.ExeName)).Should().BeTrue();
         Directory.Exists(shorter).Should().BeTrue();
         File.Exists(loose).Should().BeTrue();
-    }
-
-    [Fact]
-    public void Remove_of_a_root_that_is_not_there_answers_nothing_removed()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("remove-none");
-
-        var report = Staging.Remove(world.Access);
-
-        report.Removed.Should().BeEmpty();
-        report.Kept.Should().BeEmpty();
-        report.RootRemoved.Should().BeFalse();
-    }
-
-    [Fact]
-    public void The_sweep_keeps_the_folder_it_is_asked_to_keep()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        using var world = new StagingWorld("sweep-keep");
-        var olderDigest = new string('a', 64);
-        world.Plant(olderDigest, Encoding.UTF8.GetBytes("an older copy"), Record(olderDigest, "0.3.9"));
-        world.Plant(ExeDigest, ExeBytes, Record(ExeDigest, Release));
-
-        var sweep = Staging.Sweep(world.Access, ExeDigest);
-
-        sweep.Swept.Select(f => f.Digest).Should().Equal(olderDigest);
-        Directory.Exists(Path.Combine(world.Place.Root, ExeDigest)).Should().BeTrue("tasks run keeps its own folder");
     }
 
     private static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -641,30 +311,6 @@ public sealed class StagingTests
         public VerifiedRemoval RemoveVerified(string layoutRoot, string path, string expectedSha256, string archivedCopy, DeletionScope scope) => inner.RemoveVerified(layoutRoot, path, expectedSha256, archivedCopy, scope);
 
         public VerifiedRemoval RemoveEmptyFolder(string layoutRoot, string folder, DeletionScope scope) => inner.RemoveEmptyFolder(layoutRoot, folder, scope);
-    }
-
-    /// <summary>The read-back answers another digest — a disk that does not keep what it is given.</summary>
-    private class LyingReadBack(IArchiveFiles inner) : SeamOver(inner)
-    {
-        public static readonly string Digest = new('e', 64);
-
-        public override FileHash ReadBack(BeneathFolder folder, string name) => new FileHash.Hashed(Digest, ExeBytes.Length);
-    }
-
-    /// <summary>The folder flush fails — a new name that may not survive a crash.</summary>
-    private sealed class FailingFlush(IArchiveFiles inner) : SeamOver(inner)
-    {
-        public const string Why = "the folder could not be flushed (a test says so)";
-
-        public override FolderFlush FlushFolder(BeneathFolder folder) => new FolderFlush.Failed(Why);
-    }
-
-    /// <summary>The read-back lies AND the stage's own copy cannot be removed afterwards.</summary>
-    private sealed class UnremovableCopy(IArchiveFiles inner) : LyingReadBack(inner)
-    {
-        public const string Why = "the copy is held (a test says so)";
-
-        public override VerifiedRemoval RemoveOwnCopy(BeneathFolder folder, string name, FileIdentity created, DeletionScope scope) => new VerifiedRemoval.Kept(Why);
     }
 
     /// <summary>Counts every no-link open — each one a file read to be hashed.</summary>

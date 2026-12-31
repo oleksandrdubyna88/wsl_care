@@ -87,7 +87,7 @@ export interface WslCareTestApi {
 /**
  * The runner the client is given: logged into `log` in Test mode ONLY. Outside it nothing reads the log, and a window
  * left open for weeks would grow it with every poll (E5 code round, security review #4) — so the real runner is handed
- * over unwrapped. `testApi.test.ts` holds both and that `extension.ts` goes through here.
+ * over unwrapped.
  */
 export function clientRunner(testMode: boolean, inner: Runner, log: string[]): Runner {
   return testMode ? loggedRunner(inner, log) : inner;

@@ -35,6 +35,7 @@ public sealed partial class ArchiveProtocolTests
     }
 
     [Theory]
+    [Critical]
     [MemberData(nameof(KillPoints))]
     public void A_crash_at_each_of_the_fourteen_points_leaves_the_session_whole_and_the_reconcile_finishes_it(string point, string agentDoes)
     {

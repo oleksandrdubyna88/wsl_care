@@ -5,7 +5,7 @@ import type { Period, PeriodWindow } from './period';
 /**
  * What the host posts to the Logs page (plan §7.4) — plain strings, booleans, numbers and arrays only, every daemon string
  * through `safeText`, every figure already spelt by `text/format.ts`. The page computes NOTHING: it lays these out with
- * `createElement` / `textContent` (`media/logs.js`, `logsPage.test.ts`), and each block's text is a field of the daemon's
+ * `createElement` / `textContent` (`media/logs.js`), and each block's text is a field of the daemon's
  * answer as it came — no sum, no difference, no count of a list (§7.4: "the page computes nothing itself").
  */
 

@@ -27,8 +27,8 @@ import { DEFAULT_TARGET, pickedTarget, type DistroList, type DistroName, type Di
  * Each `status` run opens one run-log file in the daemon (M1) — and, since E19.S2b, one in the WINDOWS binary's own log folder
  * too, so a Windows window-day costs about TWICE the files at the default (721 + 721). An interval tick reads the Windows status only when
  * the last Windows read STARTED about 120 s ago (`Timers.nowMs`, with half a tick of slack for timer jitter; at the default 120 s or slower every tick reads, no clock compare), so at the 30 s floor the Windows side stays at 721
- * a day (the distro's 2 881 follows the setting); a panel Refresh and a regained focus always read. The numbers per window-day are measured by
- * `poller.test.ts` over this very class and recorded in research/2026-10-04_extension_poll_churn.md.
+ * a day (the distro's 2 881 follows the setting); a panel Refresh and a regained focus always read. The numbers per window-day were measured
+ * over this very class: research/2026-10-04_extension_poll_churn.md.
  *
  * Every round is stamped with the TARGET it was started for (`target`, the `wslCare.distro` value). A round started for
  * another target than the previous one clears the store first and makes every older round obsolete: an obsolete round

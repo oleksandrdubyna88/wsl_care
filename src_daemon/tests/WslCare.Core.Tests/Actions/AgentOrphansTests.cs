@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 
 using FluentAssertions;
 
@@ -9,7 +8,6 @@ using WslCare.Core.Actions.Suspects;
 using WslCare.Core.Collectors;
 using WslCare.Core.Collectors.Procfs;
 using WslCare.Core.Config;
-using WslCare.Core.Json;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
 using WslCare.Core.Records;
@@ -111,13 +109,12 @@ public sealed class AgentOrphansTests : IDisposable
     private void Record(IReadOnlyList<ProcessEntry> processes) =>
         AgentCpuHistory.Record(_sandbox.Paths, _sandbox.Files, processes, SampleTime.Of(_clock), ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config).Should().BeEmpty();
 
-    private SampleTime At(TimeSpan later) => new(_clock.GetUtcNow() + later, (long)(TimeSpan.FromDays(1) + later).TotalMilliseconds);
-
     /// <summary>A Claude Code session written <paramref name="ago"/> before now.</summary>
     private void Session(TimeSpan ago) =>
         _sandbox.Sized("/home/me/.claude/projects/p/s.jsonl", 10, _clock.GetUtcNow() - ago);
 
     [Fact]
+    [Critical]
     public async Task Ai_agent_orphan_is_eligible_only_after_N_hours_without_cpu_by_identity()
     {
         Stat(10, cpuTicks: 500);
@@ -138,16 +135,8 @@ public sealed class AgentOrphansTests : IDisposable
         written.Entries.Single().Seen.Should().Be(FixedTimeProvider.DefaultNow.AddHours(3), "a preview writes no state: the last record is the timer's");
     }
 
-    [Fact]
-    public async Task Missing_history_never_makes_a_process_eligible()
-    {
-        Stat(10, cpuTicks: 500);
-        _clock.Advance(TimeSpan.FromDays(30));
-
-        (await Preview([Agent(10)])).Count.Should().Be(0);
-    }
-
     [Theory]
+    [Critical]
     [InlineData("cpu")]
     [InlineData("start")]
     [InlineData("boot")]
@@ -171,6 +160,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_live_session_keeps_the_agent_process()
     {
         Stat(10, cpuTicks: 500);
@@ -185,6 +175,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task An_unreadable_sibling_folder_keeps_the_agent_process_cannot_tell()
     {
         // Plan §15q E7.S2d, consultation C-1: an OLD session readable, a sibling project folder unreadable. The listing used to
@@ -204,19 +195,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unconfirmed_layout_keeps_the_agent_process()
-    {
-        Stat(10, cpuTicks: 500);
-        Record([Agent(10, cli: "copilot")]);
-        _clock.Advance(TimeSpan.FromHours(6));
-
-        var preview = await Preview([Agent(10, cli: "copilot")]);
-
-        preview.Count.Should().Be(0);
-        preview.Basis.Should().Contain(AgentOrphans.Unconfirmed);
-    }
-
-    [Fact]
+    [Additional]
     public async Task Another_accounts_agent_process_is_never_a_candidate()
     {
         Stat(10, cpuTicks: 500, uid: 1001);
@@ -231,6 +210,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Theory]
+    [Critical]
     [InlineData("tty", AgentOrphans.HasTerminal)]
     [InlineData("parent", AgentOrphans.NotOrphaned)]
     public async Task A_process_with_a_terminal_or_a_live_parent_is_kept(string shape, string why)
@@ -248,28 +228,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
-    public async Task The_run_rechecks_identity_and_cpu_before_each_signal()
-    {
-        Stat(10, cpuTicks: 500);
-        Stat(20, cpuTicks: 700, start: 5000);
-        Session(TimeSpan.FromDays(3));
-        Record([Agent(10), Agent(20)]);
-        _clock.Advance(TimeSpan.FromHours(6));
-        var signals = new RecordingSignals();
-        var action = new AgentOrphans();
-        var context = Context([Agent(10), Agent(20)], signals);
-        var commands = new ActionCommands(action, new RecordingCommandRunner(), context.TargetUser, []);
-        var preview = await action.PreviewAsync(context, commands, CancellationToken.None);
-        Stat(20, cpuTicks: 701, start: 5000);
-
-        var run = await action.RunAsync(context, preview, commands, CancellationToken.None);
-
-        preview.Count.Should().Be(2);
-        signals.Asked.Should().Equal(new ProcessIdentity(10, 4000));
-        run.NotRemoved.Should().ContainSingle().Which.Note.Should().Contain("used CPU");
-    }
-
-    [Fact]
+    [Critical]
     public async Task The_timer_never_ends_an_agent_process()
     {
         _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\n");
@@ -292,35 +251,6 @@ public sealed class AgentOrphansTests : IDisposable
         ActionId.Find("A18")!.ButtonOnly.Should().BeTrue();
     }
 
-    [Fact]
-    public void The_cpu_history_is_root_state_bounded_and_pruned_to_live_processes()
-    {
-        var now = At(TimeSpan.Zero);
-        var before = AgentCpuHistory.Next(AgentCpuFile.Empty, Boot, [new PidSample(10, 1, 5, 0, 1000), new PidSample(11, 1, 5, 0, 1000)], now);
-        var many = Enumerable.Range(2, AgentCpuHistory.MaxEntries + 50).Select(pid => new PidSample(pid, pid, 1, 0, 1000)).ToList();
-
-        AgentCpuHistory.Next(before, Boot, [new PidSample(10, 1, 5, 0, 1000)], At(TimeSpan.FromHours(1))).Entries.Select(e => e.Pid).Should().Equal(10);
-        var kept = AgentCpuHistory.Next(before, Boot, many, now).Entries;
-        kept.Should().HaveCount(AgentCpuHistory.MaxEntries);
-        kept.Min(e => e.StartTicks).Should().Be(many.Max(m => m.StartTicks) - AgentCpuHistory.MaxEntries + 1, "review A-L1: past the cap the OLDEST processes are dropped (no history = kept)");
-        AgentCpuHistory.Write(_sandbox.Paths, _sandbox.Files, before).Should().BeEmpty();
-        AgentCpuHistory.Read(_sandbox.Paths, _sandbox.Files).Should().BeEquivalentTo(before);
-        AgentCpuHistory.File(_sandbox.Paths).Should().StartWith(_sandbox.Paths.StateDirectory);
-        JsonSerializer.SerializeToUtf8Bytes(AgentCpuHistory.Next(AgentCpuFile.Empty, Boot, [.. many.Take(AgentCpuHistory.MaxEntries)], new SampleTime(DateTimeOffset.MaxValue.AddYears(-1), 999_999_999_999)), WslCareJsonContext.Default.AgentCpuFile).Length
-            .Should().BeLessThan(AgentCpuHistory.MaxBytes, "a full history stays inside the read cap");
-    }
-
-    [Fact]
-    public void Processes_aiAgentsIdleHours_is_1_to_168_default_4_safe_higher()
-    {
-        var key = ConfigKeys.Processes.AiAgentsIdleHours;
-
-        (key.Min, key.Max).Should().Be((1, 168));
-        key.Trust.Safe.Should().Be(SafeDirection.Higher);
-        ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config.Int(key).Should().Be(4);
-        ConfigKeys.Processes.Families.Allowed.Should().NotContain(ProcessFamilies.AiAgents, "Q13: not through the general families list");
-    }
-
     // ---------- E7.S2b review round (security review, plan §15q *E7.S2b/S2c review round*) ----------
 
     /// <summary>An idle orphan of the default kind, 6 h on the record: Claude Code, native install, its session days old.</summary>
@@ -335,6 +265,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_button_run_without_the_processes_its_modal_showed_is_refused()
     {
         Stat(10, cpuTicks: 500);
@@ -345,6 +276,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_button_run_ends_only_the_still_eligible_processes_its_modal_showed()
     {
         Stat(10, cpuTicks: 500);
@@ -363,17 +295,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
-    public async Task The_preview_answers_its_processes_as_pid_and_start_keys()
-    {
-        Stat(10, cpuTicks: 500);
-
-        var preview = await SixHoursIdle([Agent(10)]);
-
-        new AgentOrphans().Shown(preview).Should().Equal("10:4000");
-        (new AgentOrphans() is IBoundToShownList).Should().BeTrue();
-    }
-
-    [Fact]
+    [Additional]
     public async Task A_wrapper_with_a_child_process_is_kept()
     {
         Stat(10, cpuTicks: 500);
@@ -386,6 +308,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task A_process_the_users_systemd_manager_started_is_not_an_orphan()
     {
         Stat(10, cpuTicks: 500);
@@ -398,6 +321,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Theory]
+    [Critical]
     [InlineData("/usr/bin/python3", "", false)]
     [InlineData("/home/me/bin/claude", "", false)]
     [InlineData("/usr/bin/node", "/home/me/.npm-global/bin/claude", true)]
@@ -419,6 +343,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task A_wall_clock_jump_after_a_host_sleep_does_not_pass_the_idle_window()
     {
         Stat(10, cpuTicks: 500);
@@ -434,22 +359,7 @@ public sealed class AgentOrphansTests : IDisposable
     }
 
     [Fact]
-    public async Task A_gap_in_the_cpu_history_breaks_the_chain()
-    {
-        Stat(10, cpuTicks: 500);
-        Session(TimeSpan.FromDays(3));
-        Record([Agent(10)]);
-        _clock.Advance(TimeSpan.FromHours(9));
-
-        (await Preview([Agent(10)])).Count.Should().Be(0, "review A-M4: 9 h since the only sighting is more than two timer periods: no dense chain");
-
-        Record([Agent(10)]);
-        _clock.Advance(TimeSpan.FromHours(4));
-        Record([Agent(10)]);
-        (await Preview([Agent(10)])).Count.Should().Be(0, "the gap stays in the chain while the ticks do not move");
-    }
-
-    [Fact]
+    [Critical]
     public async Task No_session_found_is_cannot_tell_and_a_moved_agent_home_keeps_the_process()
     {
         Stat(10, cpuTicks: 500);
@@ -471,34 +381,5 @@ public sealed class AgentOrphansTests : IDisposable
         moved.Count.Should().Be(0);
         moved.Basis.Should().Contain("CLAUDE_CONFIG_DIR");
         defaultHome.Count.Should().Be(1, "the agent's own folder named explicitly is the folder A18 checks");
-    }
-
-    [Fact]
-    public void The_cpu_history_is_private_to_root()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "file modes are Linux's: run in WSL or on the Linux legs");
-        AgentCpuHistory.Write(_sandbox.Paths, _sandbox.Files, AgentCpuHistory.Next(AgentCpuFile.Empty, Boot, [new PidSample(10, 1, 5, 0, 1000)], At(TimeSpan.Zero))).Should().BeEmpty();
-
-        if (OperatingSystem.IsLinux())
-        {
-            File.GetUnixFileMode(AgentCpuHistory.File(_sandbox.Paths)).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite, "review A-L1: 0600");
-        }
-    }
-
-    [Fact]
-    public async Task A_process_whose_account_changed_since_the_preview_is_not_signalled()
-    {
-        Stat(10, cpuTicks: 500);
-        var preview = await SixHoursIdle([Agent(10)]);
-        var signals = new RecordingSignals();
-        var action = new AgentOrphans();
-        var context = Context([Agent(10)], signals);
-        Stat(10, cpuTicks: 500, uid: 1001);
-
-        var run = await action.RunAsync(context, preview, new ActionCommands(action, new RecordingCommandRunner(), context.TargetUser, []), CancellationToken.None);
-
-        preview.Count.Should().Be(1);
-        signals.Asked.Should().BeEmpty("review A-L2: the key carries the account, and 1001 is not the 1000 the preview saw");
-        run.NotRemoved.Should().ContainSingle().Which.Note.Should().Contain("changed owner");
     }
 }

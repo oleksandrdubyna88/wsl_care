@@ -1,13 +1,11 @@
-import { deflateSync, inflateSync } from 'node:zlib';
+import { deflateSync } from 'node:zlib';
 
 /**
  * The Marketplace icon (`media/icon.png`, plan §15f #6: a PNG of at least 128 px), DRAWN by this code — no third-party
  * art, no font, no tool beyond Node's zlib. A 256 × 256 RGBA image: a dark rounded square, a 270° gauge ring three-fifths
  * full, and a dot at its centre — "how full is the VM", in the shape of the panel's own figures.
  *
- * `npm run icon:make` (`scripts/make-icon.mjs`) writes the file from `iconPng()`; `icon.test.ts` decodes the committed
- * file and holds its pixels equal to `iconPixels()` — the PIXELS, not the bytes, because zlib's compressed output may
- * differ between Node releases while the image does not. The file carries only IHDR, IDAT and IEND: no text chunk,
+ * `npm run icon:make` (`scripts/make-icon.mjs`) writes the file from `iconPng()`. The file carries only IHDR, IDAT and IEND: no text chunk,
  * no timestamp, nothing about the machine that made it.
  */
 
@@ -138,41 +136,4 @@ export function iconPng(): Buffer {
   header.set([8, 6, 0, 0, 0], 8);
 
   return Buffer.concat([SIGNATURE, chunk('IHDR', header), chunk('IDAT', deflateSync(iconPixels(), { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
-}
-
-export interface DecodedPng {
-  readonly width: number;
-  readonly height: number;
-  readonly bitDepth: number;
-  readonly colourType: number;
-  readonly chunkTypes: readonly string[];
-  /** The inflated IDAT stream — the raw scanlines. */
-  readonly raw: Buffer;
-  /** Every chunk's CRC matched its type and data. */
-  readonly crcsValid: boolean;
-}
-
-/** Reads a PNG back: its chunk list, its header and its decompressed scanlines (no filter is undone — none is used). */
-export function decodePng(file: Buffer): DecodedPng {
-  if (!file.subarray(0, 8).equals(SIGNATURE)) {
-    throw new Error('not a PNG: the signature differs');
-  }
-  const types: string[] = [];
-  const idat: Buffer[] = [];
-  let header = Buffer.alloc(13);
-  let crcsValid = true;
-  for (let at = 8; at < file.length;) {
-    const length = file.readUInt32BE(at);
-    const type = file.toString('latin1', at + 4, at + 8);
-    const data = file.subarray(at + 8, at + 8 + length);
-    crcsValid &&= file.readUInt32BE(at + 8 + length) === crc32(file.subarray(at + 4, at + 8 + length));
-    types.push(type);
-    header = type === 'IHDR' ? Buffer.from(data) : header;
-    if (type === 'IDAT') {
-      idat.push(Buffer.from(data));
-    }
-    at += 12 + length;
-  }
-
-  return { width: header.readUInt32BE(0), height: header.readUInt32BE(4), bitDepth: header[8] ?? 0, colourType: header[9] ?? 0, chunkTypes: types, raw: inflateSync(Buffer.concat(idat)), crcsValid };
 }

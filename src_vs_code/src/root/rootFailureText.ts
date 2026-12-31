@@ -8,9 +8,8 @@ import type { RootFailure } from './rootOutcome';
  * tooltip or notice — one table typed by the kind, so a kind added to `rootOutcome.ts` without words here does not
  * compile; the read-only client's kinds keep `failureText.ts`'s words. E6.S3 renders them.
  *
- * <p>This module is where the prose about root lives: the bundle scan forbids the word "root" in every other region of
- * the bundle unless it is one of THESE exact literals (`bundleScan.test.ts`), as it allows `sudo` only in the install
- * command. No argv word is spelt here — those are `rootCall.ts`'s alone.</p>
+ * <p>This module is where the prose about root lives: `eslint.config.mjs` refuses `root` as a word
+ * of its own in every other module, and `sudo` outside the install command. No argv word is spelt here — those are `rootCall.ts`'s alone.</p>
  */
 
 type RootKind = Exclude<RootFailure['kind'], Failure['kind']>;

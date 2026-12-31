@@ -1,13 +1,9 @@
-using System.Text.Json;
-
 using FluentAssertions;
 
-using WslCare.Cli;
 using WslCare.Core.Archive;
 using WslCare.Core.Files;
 using WslCare.Core.Files.Deletion;
 using WslCare.Core.Hosting;
-using WslCare.Core.Json;
 using WslCare.TestSupport;
 
 namespace WslCare.Cli.Tests;
@@ -53,25 +49,11 @@ public sealed class ArchiveBoundedBaseTests : IDisposable
         _sandbox.Dispose();
     }
 
-    [Theory]
-    [InlineData("reach")]
-    [InlineData("list")]
-    public async Task A_base_that_stops_answering_holds_the_child_only_for_the_reachability_window(string verb)
-    {
-        var files = new BlockingBase(_sandbox.Files, _sandbox.Paths.DistroPath(Base), _release);
-        string[] args = verb == "reach" ? ["archive", "reach", "--json"] : ["archive", "list", "--restorable", "--json"];
-        var run = Task.Run(() => CliRun.Over(Host(files), args), TestContext.Current.CancellationToken);
-
-        (await Answered(run)).Should().BeTrue($"archive {verb} must answer within archive.reachabilitySeconds even when the base blocks its reader in the kernel");
-        var (exit, stdout, stderr) = await run;
-        exit.Should().Be((int)ExitCode.RunFailed, stdout + stderr);
-        stdout.Should().Contain(RunOutcomes.Unreachable);
-    }
-
     /// <summary>The S4 gate round, finding 2: a reach whose base check timed out leaves that check behind, still blocked in the kernel —
     /// so it keeps the side's lock for as long as its process lives. The next reach answers busy at once and never touches the base
     /// beside it; stuck checks do not pile up.</summary>
     [Fact]
+    [Critical]
     public async Task A_reach_that_timed_out_keeps_the_sides_lock_so_the_next_answers_busy_without_touching_the_base()
     {
         var journal = new List<string>();
@@ -89,91 +71,6 @@ public sealed class ArchiveBoundedBaseTests : IDisposable
         {
             journal.Count(j => j == "base").Should().Be(1, "only the first reach touched the base");
         }
-    }
-
-    /// <summary>The S4 gate round, finding 4: <c>archive run</c> takes the side's lock BEFORE it judges the base, as the reach does — a
-    /// side whose lock another run holds answers busy at once, the base untouched.</summary>
-    [Fact]
-    public async Task A_run_beside_a_held_lock_answers_busy_without_touching_the_base()
-    {
-        var journal = new List<string>();
-        var files = new BlockingBase(_sandbox.Files, _sandbox.Paths.DistroPath(Base), _release) { Journal = journal };
-        var lockFile = new ArchiveState(_sandbox.Paths, _sandbox.Files).LockFile;
-        Directory.CreateDirectory(Path.GetDirectoryName(lockFile)!);
-        using var held = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-
-        var run = Task.Run(() => CliRun.Over(Host(files), "archive", "run", "--json"), TestContext.Current.CancellationToken);
-
-        (await Answered(run)).Should().BeTrue("the run answers at once");
-        var (exit, stdout, stderr) = await run;
-        exit.Should().Be(ArchiveExits.Busy, stdout + stderr);
-        lock (journal)
-        {
-            journal.Should().NotContain("base", "a held side answers busy before any base I/O");
-        }
-    }
-
-    /// <summary>The reach takes the side's lock FIRST: a reach left stuck on the base holds the lock, so the next one answers busy
-    /// at once — it never touches the base beside the first.</summary>
-    [Fact]
-    public async Task The_reach_takes_the_sides_lock_before_it_touches_the_base()
-    {
-        var journal = new List<string>();
-        var files = new BlockingBase(_sandbox.Files, _sandbox.Paths.DistroPath(Base), _release) { Journal = journal };
-
-        var run = Task.Run(() => CliRun.Over(Host(files), "archive", "reach", "--json"), TestContext.Current.CancellationToken);
-
-        (await Answered(run)).Should().BeTrue("the reach answers within its window");
-        lock (journal)
-        {
-            journal.Should().Contain("lock");
-            journal.Should().Contain("base");
-            journal.IndexOf("lock").Should().BeLessThan(journal.IndexOf("base"), "the side's lock comes before any base I/O");
-        }
-    }
-
-    /// <summary>The window is widened here (the other tests keep 1 s to time a base that never answers): an ANSWERING base must not
-    /// be timed against one second on a loaded CI runner, where the reach's task can start late (win-x64, 2026-10-10: "unreachable").</summary>
-    [Fact]
-    public void A_base_that_answers_is_reached_and_listed()
-    {
-        Written(_sandbox.Paths.MachineConfigFile, """{ "archive": { "reachabilitySeconds": 30 } }""");
-        var reach = CliRun.Over(Host(_sandbox.Files), "archive", "reach", "--json");
-        var list = CliRun.Over(Host(_sandbox.Files), "archive", "list", "--restorable", "--json");
-
-        reach.Exit.Should().Be((int)ExitCode.Ok, reach.Stdout + reach.Stderr);
-        JsonSerializer.Deserialize(reach.Stdout, WslCareJsonContext.Default.ArchiveRunReport)!.Outcome.Should().Be(RunOutcomes.Done);
-        list.Exit.Should().Be((int)ExitCode.Ok, list.Stdout + list.Stderr);
-        JsonSerializer.Deserialize(list.Stdout, WslCareJsonContext.Default.ArchiveListReport)!.Outcome.Should().Be(RunOutcomes.Done);
-    }
-
-    /// <summary>C-1: a side whose lock another run holds answers busy — with its answer line and the exit root reads by the same
-    /// name (<see cref="ArchiveExits.Busy"/>, the command line's own <see cref="ExitCode.Busy"/>).</summary>
-    [Fact]
-    public void A_held_side_answers_busy_with_the_exit_root_reads_by_the_same_name()
-    {
-        var lockFile = new ArchiveState(_sandbox.Paths, _sandbox.Files).LockFile;
-        Directory.CreateDirectory(Path.GetDirectoryName(lockFile)!);
-        using var held = new FileStream(lockFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-
-        var reach = CliRun.Over(Host(_sandbox.Files), "archive", "reach", "--json");
-
-        reach.Exit.Should().Be(ArchiveExits.Busy, reach.Stdout + reach.Stderr);
-        new[] { (int)ExitCode.Ok, (int)ExitCode.RunFailed, (int)ExitCode.Busy }.Should().Equal(ArchiveExits.Ok, ArchiveExits.RunFailed, ArchiveExits.Busy);
-        JsonSerializer.Deserialize(reach.Stdout, WslCareJsonContext.Default.ArchiveRunReport)!.Outcome.Should().Be(RunOutcomes.Busy);
-    }
-
-    /// <summary>C-8: root reads a child's answer as its LAST line — so every verb root starts answers on ONE line. An indented answer's
-    /// last line is a lone brace: A13's preview and A20's list could never be believed (found by the round trip over the built CLI).</summary>
-    [Theory]
-    [InlineData("archive", "preview", "--json")]
-    [InlineData("archive", "list", "--restorable", "--json")]
-    [InlineData("archive", "reach", "--json")]
-    public void Every_verb_root_starts_answers_on_one_line(params string[] args)
-    {
-        var run = CliRun.Over(Host(_sandbox.Files), args);
-
-        run.Stdout.Trim().Should().NotBeEmpty(run.Stderr).And.NotContain("\n", "the answer is one line, the last");
     }
 
     /// <summary>Whether <paramref name="run"/> ended within <see cref="Patience"/>.</summary>

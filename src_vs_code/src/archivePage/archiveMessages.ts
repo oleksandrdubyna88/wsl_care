@@ -62,7 +62,7 @@ const SHAPES: { readonly [K in ArchiveMessage['type']]: Shape } = {
   rendered: { keys: ['blocks'], valid: (raw) => isIndex(raw.blocks) },
 };
 
-/** Every message type the Archive page may send — what the flow catalogue derives its `archive <type>` rows from. */
+/** Every message type the Archive page may send. */
 export const ARCHIVE_MESSAGE_TYPES = Object.keys(SHAPES) as readonly ArchiveMessage['type'][];
 
 function isRecord(raw: unknown): raw is Raw {

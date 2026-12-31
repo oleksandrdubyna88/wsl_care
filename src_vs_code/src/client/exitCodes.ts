@@ -1,11 +1,8 @@
 /**
  * The daemon's exit codes the read-only client distinguishes, by the name `src_daemon/src/WslCare.Cli/ExitCode.cs`
- * gives them — never a number at a call site. `exitCodes.test.ts` reads the C# enum and fails when a value here
- * disagrees with it (the contract has two implementations; the client's copy is held to the daemon's).
- *
- * Since E6.S2 every code of `contracts/exit-codes.json` is named here (that file is written from the same enum by the
- * daemon's `ContractFilesTests`; `exitCodes.test.ts` holds the two EQUAL, both ways): the read-only verbs return the
- * first five, the root paths (`root/`) the rest — a read-only verb answering an act code still reads as an unknown failure.
+ * gives them — never a number at a call site. Every code of `contracts/exit-codes.json` is named here (the daemon writes
+ * that file from the same enum; `exitCodes.test.ts` holds the two EQUAL): the read-only verbs return the first five, the
+ * root paths (`root/`) the rest — a read-only verb answering an act code still reads as an unknown failure.
  */
 export const DAEMON_EXIT = {
   ok: 0,

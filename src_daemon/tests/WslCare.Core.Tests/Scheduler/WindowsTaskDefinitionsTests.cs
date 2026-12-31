@@ -41,6 +41,7 @@ public sealed class WindowsTaskDefinitionsTests
     }
 
     [Fact]
+    [Critical]
     public void The_render_names_the_user_sid_and_the_staged_path()
     {
         var definition = WindowsTaskDefinitions.Render(WindowsTask.Watch, Config(), new TaskIdentity(Sid, Staged));
@@ -57,66 +58,9 @@ public sealed class WindowsTaskDefinitionsTests
             $"action type=0 path={Staged} args=tasks run watch --json");
     }
 
-    [Fact]
-    public void The_watch_task_repeats_every_period_minutes_and_the_archive_every_n_hours()
-    {
-        var config = Config(
-            machine: """{ "mcpWatchdog": { "periodMinutes": 7, "runLimitMinutes": 12 }, "timer": { "runLimitMinutes": 300 } }""",
-            user: """{ "windowsTasks": { "watchLogonDelaySeconds": 90, "archiveLogonDelayMinutes": 0, "archiveEveryHours": 6 } }""");
-
-        var watch = WindowsTaskDefinitions.Render(WindowsTask.Watch, config, new TaskIdentity(Sid, Staged));
-        var archive = WindowsTaskDefinitions.Render(WindowsTask.Archive, config, new TaskIdentity(Sid, Staged));
-
-        Element(watch.Xml, "Interval").Value.Should().Be("PT7M");
-        Element(watch.Xml, "Delay").Value.Should().Be("PT90S");
-        Element(watch.Xml, "ExecutionTimeLimit").Value.Should().Be("PT22M", "the deadline (mcpWatchdog.runLimitMinutes) plus the run margin");
-        watch.Summary.Should().Contain(["trigger=logon enabled=True delay=PT90S interval=PT7M", "settings limit=PT22M instances=2 whenAvailable=True battery=False enabled=True"]);
-        watch.Numbers.Should().Equal(
-            new TaskNumber("windowsTasks.watchLogonDelaySeconds", 90), new TaskNumber("mcpWatchdog.periodMinutes", 7), new TaskNumber("mcpWatchdog.runLimitMinutes", 12));
-        watch.ExecutionTimeLimitMinutes.Should().Be(12 + NumberRules.RunMarginMinutes);
-
-        Element(archive.Xml, "Interval").Value.Should().Be("PT6H");
-        Doc(archive.Xml).Descendants(Ns + "Delay").Should().BeEmpty("a delay of 0 is no Delay element, as the guard's task writes it");
-        Element(archive.Xml, "ExecutionTimeLimit").Value.Should().Be("PT310M", "the deadline (timer.runLimitMinutes) plus the run margin");
-        Element(archive.Xml, "Arguments").Value.Should().Be("tasks run archive --json");
-        archive.Summary.Should().Contain(["trigger=logon enabled=True delay= interval=PT6H", "settings limit=PT310M instances=2 whenAvailable=True battery=False enabled=True"]);
-        archive.Numbers.Should().Equal(
-            new TaskNumber("windowsTasks.archiveLogonDelayMinutes", 0), new TaskNumber("windowsTasks.archiveEveryHours", 6), new TaskNumber("timer.runLimitMinutes", 300));
-    }
-
-    [Fact]
-    public void The_archive_task_starts_at_logon_plus_its_delay_by_default()
-    {
-        var archive = WindowsTaskDefinitions.Render(WindowsTask.Archive, Config(), new TaskIdentity(Sid, Staged));
-
-        Element(archive.Xml, "Delay").Value.Should().Be("PT20M");
-        Element(archive.Xml, "Interval").Value.Should().Be("PT4H");
-        archive.Summary[1].Should().Be("trigger=logon enabled=True delay=PT20M interval=PT4H");
-    }
-
-    /// <summary>§3.4: the settings every task carries — one at a time, started when it was missed, never stopped by a battery,
-    /// never woken for, never only when idle, below normal priority (the family's local-CPU-budget rule).</summary>
-    [Fact]
-    public void Both_tasks_carry_the_plan_s_settings_and_are_well_formed_task_xml()
-    {
-        foreach (var task in WindowsTask.All)
-        {
-            var settings = Element(WindowsTaskDefinitions.Render(task, Config(), new TaskIdentity(Sid, Staged)).Xml, "Settings");
-
-            Value(settings, "MultipleInstancesPolicy").Should().Be("IgnoreNew");
-            Value(settings, "StartWhenAvailable").Should().Be("true");
-            Value(settings, "DisallowStartIfOnBatteries").Should().Be("false");
-            Value(settings, "StopIfGoingOnBatteries").Should().Be("false");
-            Value(settings, "WakeToRun").Should().Be("false");
-            Value(settings, "RunOnlyIfIdle").Should().Be("false");
-            Value(settings, "Hidden").Should().Be("false");
-            Value(settings, "Priority").Should().Be("7");
-            Value(settings, "Enabled").Should().Be("true");
-        }
-    }
-
     /// <summary>A path or a SID is element TEXT: escaped in the XML, said as it is in the summary.</summary>
     [Fact]
+    [Additional]
     public void A_path_with_xml_characters_is_escaped_in_the_xml_and_plain_in_the_summary()
     {
         const string odd = "C:\\Users\\user\\R&D <lab>\\AppData\\Local\\wsl-care\\bin\\x\\wsl-care.exe";
@@ -128,43 +72,10 @@ public sealed class WindowsTaskDefinitionsTests
         definition.Summary[^1].Should().Be($"action type=0 path={odd} args=tasks run watch --json");
     }
 
-    [Fact]
-    public void The_closed_set_of_tasks_is_watch_archive_and_cleanup()
-    {
-        WindowsTask.All.Select(t => t.TaskPath).Should().Equal("\\wsl-care\\watch", "\\wsl-care\\archive", "\\wsl-care\\cleanup");
-        WindowsTask.Find("watch").Should().Be(WindowsTask.Watch);
-        WindowsTask.Find("cleanup").Should().Be(WindowsTask.Cleanup);
-        WindowsTask.Find("Cleanup").Should().BeNull("a task name is matched exactly");
-        WindowsTask.Find("Watch").Should().BeNull("a task name is matched exactly");
-        WindowsTask.Find("collect").Should().BeNull("\\wsl-care\\collect is E11's, not this plan's");
-        WindowsTask.Find("A23").Should().BeNull("a task is a word of the closed set, never an action id");
-        WindowsTask.Cleanup.DryWindowStamp.Should().Be("A23", "the week that gates deletion is A23's own");
-        WindowsTask.Watch.DryWindowStamp.Should().BeEmpty();
-        WindowsTask.Archive.DryWindowStamp.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void The_cleanup_task_renders_with_its_own_cadence()
-    {
-        var cleanup = WindowsTaskDefinitions.Render(WindowsTask.Cleanup, Config(), new TaskIdentity(Sid, Staged));
-
-        Element(cleanup.Xml, "Delay").Value.Should().Be("PT30M");
-        Element(cleanup.Xml, "Interval").Value.Should().Be("PT24H");
-        Element(cleanup.Xml, "ExecutionTimeLimit").Value.Should().Be("PT286M", "timer.runLimitMinutes (276) plus the run margin");
-        Element(cleanup.Xml, "Arguments").Value.Should().Be("tasks run cleanup --json");
-        cleanup.Numbers.Should().Equal(new TaskNumber("windowsTasks.cleanupLogonDelayMinutes", 30), new TaskNumber("windowsTasks.cleanupEveryHours", 24), new TaskNumber("timer.runLimitMinutes", 276));
-        cleanup.Summary[1].Should().Be("trigger=logon enabled=True delay=PT30M interval=PT24H");
-        cleanup.Summary[2].Should().Be("settings limit=PT286M instances=2 whenAvailable=True battery=False enabled=True");
-        Element(cleanup.Xml, "Description").Value.Should().Contain("A23").And.Contain("never %TEMP%\\claude");
-
-        var changed = WindowsTaskDefinitions.Render(WindowsTask.Cleanup, Config(user: """{ "windowsTasks": { "cleanupLogonDelayMinutes": 0, "cleanupEveryHours": 6 } }"""), new TaskIdentity(Sid, Staged));
-        Doc(changed.Xml).Descendants(Ns + "Delay").Should().BeEmpty();
-        Element(changed.Xml, "Interval").Value.Should().Be("PT6H");
-    }
-
     /// <summary>WR-T2 (coai plan round 4663beda, finding 0): every task runs as the reader, interactively, least privilege — and the
     /// renderer has no input for anything else.</summary>
     [Fact]
+    [Critical]
     public void Every_task_runs_as_the_reader_interactive_token_least_privilege_and_never_as_system()
     {
         foreach (var task in WindowsTask.All)

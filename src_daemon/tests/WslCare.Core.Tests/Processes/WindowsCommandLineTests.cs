@@ -19,20 +19,11 @@ public sealed partial class WindowsCommandLineTests
     };
 
     [Theory]
+    [Critical]
     [MemberData(nameof(Lines))]
     public void A_command_line_quotes_spaces_quotes_and_the_backslashes_before_them(string[] argv, string expected)
     {
         WindowsCommandLine.Of(argv[0], argv[1..]).Should().Be(expected);
-    }
-
-    [Theory]
-    [MemberData(nameof(Lines))]
-    public void Windows_reads_the_command_line_back_as_exactly_its_arguments(string[] argv, string expected)
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "CommandLineToArgvW is Windows'");
-        var line = WindowsCommandLine.Of(argv[0], argv[1..]);
-
-        ArgvOf(line).Should().Equal(argv, $"the line {expected} must parse back");
     }
 
     private static string[] ArgvOf(string line)

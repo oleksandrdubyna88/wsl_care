@@ -11,12 +11,12 @@ import { MAX_PROCESS_ARGS, MAX_RESTORE_ENTRIES, shownCap, type ActionIds, type E
  * `root`, `act`, `collect`, `--preview`, `--confirm`, `--manual`, `--detach`, `--only`, `--entry` (E10.S2b), `-` and `--stop`. Every root call
  * the extension can make is one op of the closed `ROOT_OPS` union below, built from typed values only (`rootIds.ts`'s
  * validators are the one road in), and started only through the runner seam it is handed — this module imports no
- * process API (`structure.test.ts`). It is a confused-deputy boundary, not a malware one: any process of this Windows user
+ * process API (`eslint.config.mjs`). It is a confused-deputy boundary, not a malware one: any process of this Windows user
  * can already run `wsl -u root`; what must never happen is a webview, a workspace setting or a daemon answer steering WHICH
  * root call is made.
  *
  * <p>Never `--timer` (the timer's mark is the systemd timer's alone), never `--user`, never `config`: no op spells them,
- * and the bundle scan holds this module's region to an exact set of literals (`bundleScan.test.ts`). Prose belongs to
+ * and `eslint.config.mjs` refuses `--user`, `--timer` and `config` even here. Prose belongs to
  * `rootFailureText.ts`, not here.</p>
  *
  * <p><b>The host's ceilings (plan §15k #19, §15q N-2 / N-3)</b> come from `client/ceilings.ts` — the number settings, each
@@ -79,7 +79,7 @@ export const FULL_CHECK_ACTIONS: readonly string[] = ['collect'];
 
 /**
  * What a history line says the run WAS (plan §15o, the additive `kind`): a full check or an `act`. Spelt here because the
- * two values are the root verbs' own words, which only this module spells (`structure.test.ts`).
+ * two values are the root verbs' own words, which only this module spells.
  */
 export const RUN_KINDS = { fullCheck: 'collect', act: 'act' } as const;
 

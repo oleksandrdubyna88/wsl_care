@@ -1,8 +1,8 @@
 {
   // The PAGE half of the extension (W0 of todo/PLAN_disk_health_E18.md): what a webview runs, compiled WITH the DOM and never
-  // with Node or the VS Code API. tsconfig.json keeps the host DOM-less and excludes these folders; `npm run typecheck` runs
-  // both. Nothing is emitted: esbuild bundles src/webview/fullView.ts (scripts/bundle.mjs) and the kit page test bundles its
-  // own entry, so this configuration only CHECKS. The strict set is the host's, unchanged.
+  // with Node or the VS Code API. tsconfig.json keeps the host DOM-less and excludes this folder; `npm run typecheck` runs
+  // both. Nothing is emitted: esbuild bundles src/webview/fullView.ts (scripts/bundle.mjs), so this configuration only CHECKS.
+  // The strict set is the host's, unchanged.
   "compilerOptions": {
     "module": "ESNext",
     // The kit's package maps its entries through `exports`, which only a modern resolution reads.
@@ -21,5 +21,5 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src/webview", "src/test/webview"]
+  "include": ["src/webview"]
 }

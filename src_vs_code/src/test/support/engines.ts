@@ -17,11 +17,6 @@ export const STORE_ENGINE: Engine = { file: STORE_PWSH, label: `PowerShell 7 (${
 export const PS51_READ: EngineRead = { engine: PS51_ENGINE, failure: '' };
 export const STORE_READ: EngineRead = { engine: STORE_ENGINE, failure: '' };
 
-/** A read that did not answer: 5.1, labelled with why PowerShell 7 could not be checked. */
-export function failedRead(why: string): EngineRead {
-  return { engine: { ...PS51_ENGINE, label: `${PS51_ENGINE.label} — PowerShell 7 could not be checked: ${why}` }, failure: why };
-}
-
 /**
  * A fixed engine source: `before` answers the read before the modal, `after` the re-read right before the launch. Each ask
  * is pushed to `events` (when given) as `engine` / `reread`, so a test can pin the ORDER.

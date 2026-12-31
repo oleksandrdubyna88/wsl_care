@@ -45,6 +45,7 @@ public sealed class HistoryCapTests : IDisposable
     ]).Config;
 
     [Fact]
+    [Additional]
     public void A_history_past_its_cap_is_a_problem_and_the_reconcile_writes_no_interrupted_line()
     {
         var path = HistoryPastTheCap();
@@ -64,6 +65,7 @@ public sealed class HistoryCapTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task With_a_history_past_its_cap_the_request_sweep_keeps_every_request()
     {
         HistoryPastTheCap();
@@ -81,6 +83,7 @@ public sealed class HistoryCapTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void The_retention_rewrite_of_a_history_past_its_cap_is_refused_and_the_file_kept()
     {
         var path = HistoryPastTheCap();

@@ -5,8 +5,7 @@ import { INSTALL_DAEMON } from '../client/handshake';
  * shows it in a modal, and on confirmation opens a terminal in the distribution and TYPES it there
  * (`sendText(command, false)` — no newline), so the person reads it and presses Enter, and `sudo` asks for their
  * password in that terminal. Nothing in this module starts a process or reaches the runner seam
- * (`structure.test.ts` holds both: only this module spells the installer, the pipe to `sudo sh` or the raw URL, and it
- * imports nothing but the version constant).
+ * (only this module spells the installer, the raw URL and the pipe to `sudo sh`; `eslint.config.mjs` holds `sudo` to it).
  *
  * <p>What is fixed, and why:</p>
  * <ul>

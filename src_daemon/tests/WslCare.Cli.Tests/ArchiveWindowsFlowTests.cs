@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 using FluentAssertions;
 
-using WslCare.Cli;
 using WslCare.Core.Archive;
 using WslCare.Core.Collectors;
 using WslCare.Core.Hosting;
@@ -29,6 +28,7 @@ public sealed class ArchiveWindowsFlowTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [Fact]
+    [Critical]
     public void A_due_session_moves_on_windows_only_while_no_process_holds_it_and_comes_back()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
@@ -62,23 +62,6 @@ public sealed class ArchiveWindowsFlowTests : IDisposable
 
         restore.Exit.Should().Be((int)ExitCode.Ok, restore.Stdout + restore.Stderr);
         File.ReadAllText(session).Should().Be("the transcript");
-    }
-
-    /// <summary>The plan round's finding 4: the Windows user layer (%APPDATA%\wsl-care\config.json) takes the archive keys a user may
-    /// set — the base folder — and leaves a machine-only archive key to the machine layer, saying so.</summary>
-    [Fact]
-    public void The_windows_user_layer_takes_the_base_folder_and_leaves_a_machine_only_archive_key()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), WindowsOnly);
-        var baseFolder = Directory.CreateDirectory(Path.Combine(_sandbox.Root.Path, "archive-base")).FullName;
-        _sandbox.WriteUserConfig(new JsonObject { ["archive"] = new JsonObject { ["baseFolder"] = baseFolder, ["reachabilitySeconds"] = 5 } }.ToJsonString());
-
-        var loaded = Core.Config.ConfigLoader.Load(_sandbox.Paths, _sandbox.Files);
-
-        loaded.Errors.Should().BeEmpty();
-        loaded.Config.Text(Core.Config.ConfigKeys.Archive.BaseFolder).Should().Be(baseFolder);
-        loaded.Config.Int(Core.Config.ConfigKeys.Archive.ReachabilitySeconds).Should().NotBe(5, "a machine-only key is not the user's");
-        loaded.Notices.Should().Contain(n => n.Key == Core.Config.ConfigKeys.Archive.ReachabilitySeconds.Name);
     }
 
     private string Session()

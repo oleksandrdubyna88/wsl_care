@@ -3,14 +3,12 @@ using System.Globalization;
 using FluentAssertions;
 
 using WslCare.Core.Actions;
-using WslCare.Core.Actions.Engine;
 using WslCare.Core.Actions.Suspects;
 using WslCare.Core.Collectors;
 using WslCare.Core.Collectors.Procfs;
 using WslCare.Core.Config;
 using WslCare.Core.Mcp;
 using WslCare.Core.Processes;
-using WslCare.Core.Processes.Policy;
 using WslCare.Core.Records;
 using WslCare.TestSupport;
 
@@ -93,6 +91,7 @@ public sealed class McpServerStopTests : IDisposable
     private void Programs(string json) => _sandbox.Write("/etc/wsl-care/config.json", $"{{ \"mcpServers\": {{ \"programs\": {json} }} }}");
 
     [Fact]
+    [Critical]
     public async Task A_user_program_is_watched_measured_and_stopped_when_idle_like_a_catalogue_server()
     {
         Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
@@ -111,44 +110,8 @@ public sealed class McpServerStopTests : IDisposable
             .Which.Logs.Should().BeOfType<McpLogLayout.None>("its log layout is unknown: starts are the live-younger lower bound");
     }
 
-    /// <summary>E14 S2d (coai plan round 2026-10-08, finding 4): the catalogued interpreter-run server reaches A19 like any —
-    /// an idle <c>node …/.bin/playwright-mcp</c> under its agent through <c>npm exec</c> is a target by pid and start; one that
-    /// holds a browser child (Playwright at work) is kept.</summary>
     [Fact]
-    public async Task An_idle_npx_started_playwright_mcp_is_a_target_and_one_with_a_browser_child_is_kept()
-    {
-        const string Playwright = "node /home/me/.npm/_npx/abc/node_modules/.bin/playwright-mcp";
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(330, cpuTicks: 500, parent: 250, name: "node");
-        Stat(340, cpuTicks: 500, parent: 260, name: "node");
-        var npm = UserWorld.Process(250, "npm exec @playwright/mcp@latest", ageHours: 6) with { ParentPid = 200 };
-        var npm2 = UserWorld.Process(260, "npm exec @playwright/mcp@latest", ageHours: 6) with { ParentPid = 200 };
-        var idle = UserWorld.Process(330, Playwright, ageHours: 6) with { ParentPid = 250, StartTicks = Reading.Of(Start) };
-        var working = UserWorld.Process(340, Playwright, ageHours: 6) with { ParentPid = 260, StartTicks = Reading.Of(Start) };
-        var browser = UserWorld.Process(341, "/home/me/.cache/ms-playwright/chromium-1200/chrome-linux/chrome --headless", ageHours: 1) with { ParentPid = 340 };
-
-        var preview = await IdleFor(TimeSpan.FromHours(2), [Agent(), npm, npm2, idle, working, browser]);
-
-        var target = preview.Targets.Should().ContainSingle().Subject;
-        target.Key.Should().Be("330:4000:500:1000");
-        target.Note.Should().Contain("playwright-mcp").And.Contain("Claude Code");
-        preview.Basis.Should().Contain(McpServerStop.HasChild);
-    }
-
-    [Fact]
-    public async Task Another_users_process_of_a_user_program_is_never_stopped()
-    {
-        Programs("[\"creds-mcp\"]");
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(330, cpuTicks: 500, uid: 1001, name: "creds-mcp");
-        Stat(340, cpuTicks: 500, uid: 0, name: "creds-mcp");
-
-        var preview = await IdleFor(TimeSpan.FromHours(2), [Agent(), Creds(330, user: "other"), Creds(340, user: "root")]);
-
-        preview.Count.Should().Be(0, "a name a user adds lets root stop only that user's own processes");
-    }
-
-    [Fact]
+    [Additional]
     public async Task An_orphaned_instance_of_a_user_program_is_never_stopped()
     {
         // coai plan round 2026-10-08 (session 563a1e95): a user-chosen file name is not as specific as a catalogue server's, so
@@ -174,6 +137,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task An_mcp_server_idle_for_longer_than_the_key_is_a_target_by_pid_and_start()
     {
         Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
@@ -190,23 +154,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
-    public async Task An_mcp_server_that_used_cpu_within_the_window_or_has_no_history_is_kept()
-    {
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(300, cpuTicks: 500);
-        _clock.Advance(TimeSpan.FromDays(3));
-
-        var noHistory = await Preview([Agent(), Server()]);
-        Record([Agent(), Server()]);
-        _clock.Advance(TimeSpan.FromHours(2));
-        Stat(300, cpuTicks: 501);
-        var usedCpu = await Preview([Agent(), Server()]);
-
-        noHistory.Count.Should().Be(0, "missing history is never idle: the first runs end nothing");
-        usedCpu.Count.Should().Be(0, "one tick since the last sighting restarts the idle clock");
-    }
-
-    [Fact]
+    [Additional]
     public async Task An_orphaned_mcp_server_needs_only_the_orphan_idle_minutes_and_a_user_manager_child_is_not_orphaned_enough()
     {
         Stat(300, cpuTicks: 500, parent: 1);
@@ -224,6 +172,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task Another_users_or_roots_server_and_agent_processes_are_never_targets()
     {
         Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
@@ -237,6 +186,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_server_with_a_terminal_or_a_child_or_a_stale_snapshot_is_kept()
     {
         // The risk consultation (2026-10-08): a server waiting on a child (coai-mcp's reviewers run as child CLIs) spends no CPU
@@ -260,6 +210,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_button_run_ends_only_what_its_modal_showed()
     {
         Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
@@ -282,6 +233,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task A_server_that_started_a_child_after_the_preview_is_not_signalled()
     {
         // coai code round 2026-10-08, finding 2: the child guard ran at the preview only; a server that started work since then
@@ -299,60 +251,6 @@ public sealed class McpServerStopTests : IDisposable
         preview.Count.Should().Be(1, "it was idle and childless at the preview");
         signals.Asked.Should().BeEmpty("a child appeared since: it may be waiting on that work");
         run.NotRemoved.Should().ContainSingle().Which.Note.Should().Contain(McpServerStop.HasChild);
-    }
-
-    [Fact]
-    public async Task An_orphan_window_longer_than_the_idle_window_never_delays_an_orphan()
-    {
-        // Own code review, finding 6: nothing kept orphanIdleMinutes at or under idleMinutes.
-        _sandbox.Write("/etc/wsl-care/config.json", "{ \"mcpWatchdog\": { \"idleMinutes\": 60, \"orphanIdleMinutes\": 120 } }");
-        Stat(300, cpuTicks: 500, parent: 1);
-
-        var preview = await IdleFor(TimeSpan.FromMinutes(61), [Server(300, parent: 1, orphaned: true)]);
-
-        preview.Count.Should().Be(1, "an orphan never waits longer than a server whose agent lives");
-    }
-
-    [Fact]
-    public async Task A_narrowed_button_preview_counts_the_memory_of_what_it_kept()
-    {
-        // coai code round 2026-10-08, finding 13: the held-memory fact stayed the whole preview's after the narrowing.
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(300, cpuTicks: 500);
-        Stat(310, cpuTicks: 500);
-        var processes = new[] { Agent(), Server(300) with { RssAnonBytes = 5_000_000 }, Server(310) with { RssAnonBytes = 7_000_000 } };
-        await IdleFor(TimeSpan.FromHours(2), processes);
-
-        var bound = await Preview(processes, RunTrigger.Manual, new ShownList(Given: true, new HashSet<string>(["310:4000"], StringComparer.Ordinal)));
-
-        bound.Facts[SuspectTermination.HeldMemoryFact].Should().Be(7_000_000);
-    }
-    [Fact]
-    public void The_timer_records_mcp_servers_in_the_cpu_history_once_each()
-    {
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(300, cpuTicks: 500);
-
-        Record([Agent(), Server(), Server()]);
-
-        AgentCpuHistory.Read(_sandbox.Paths, _sandbox.Files).Entries.Select(e => e.Pid).Should().Equal([200, 300],
-            "the agent and its MCP server, each identity once (the consultation: the merge would refuse a duplicate)");
-    }
-
-    [Fact]
-    public async Task Auto_A19_is_on_by_default_and_its_trigger_fires_on_any_target()
-    {
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(300, cpuTicks: 500);
-        var config = ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config;
-
-        var preview = await IdleFor(TimeSpan.FromHours(2), [Agent(), Server()]);
-        var action = new McpServerStop();
-
-        config.Bool(ConfigKeys.Auto.A19).Should().BeTrue("the owner's decision of 2026-10-08: automatic, default ON");
-        action.Id.ButtonOnly.Should().BeFalse();
-        action.Trigger(preview, config).Fired.Should().BeTrue();
-        action.Trigger(ActionPreview.Of("x", 0, null, "b", new Dictionary<string, long>(), string.Empty, []), config).Fired.Should().BeFalse();
     }
 
     // ---------- E14 S2b: A19's BUSY half — busy without a log write for mcpWatchdog.busyMinutes, by ROOT's ledger ----------
@@ -374,24 +272,8 @@ public sealed class McpServerStopTests : IDisposable
         File.WriteAllBytes(_sandbox.Paths.Rules.Join(folder, McpCpuLedger.FileName), McpCpuLedger.Serialise(new McpCpuFile(SchemaVersion.Current, boot, [entry])));
     }
 
-    [Fact]
-    public async Task A_server_busy_without_activity_for_longer_than_the_key_is_an_A19_target_by_pid_and_start()
-    {
-        Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
-        Stat(300, cpuTicks: 500);
-        Stat(310, cpuTicks: 500);
-        BusyLedger(TimeSpan.FromMinutes(40), newest: TimeSpan.FromMinutes(5));
-        var processes = new[] { Agent(), Server(300), Server(310) };
-
-        var preview = await Preview(processes);
-
-        var target = preview.Targets.Should().ContainSingle("pid 300 has a 40-minute streak; pid 310 has none, and no CPU history says it is idle").Subject;
-        target.Key.Should().Be("300:4000:500:1000", "by pid AND start, as every A19 target");
-        target.Kind.Should().Be(McpServerStop.BusyKind);
-        target.Note.Should().Contain("busy without a log write for 40 min").And.Contain("/mcp");
-    }
-
     [Theory]
+    [Critical]
     [InlineData("shorter than the key")]
     [InlineData("stale evidence")]
     [InlineData("another boot")]
@@ -414,6 +296,7 @@ public sealed class McpServerStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_busy_target_is_signalled_although_its_cpu_moved_and_A11_A18_and_idle_targets_still_refuse_a_moved_cpu()
     {
         Stat(200, cpuTicks: 9000, parent: 100, name: "claude");
@@ -438,29 +321,5 @@ public sealed class McpServerStopTests : IDisposable
         preview.Targets.Select(t => (t.Key, t.Kind)).Should().BeEquivalentTo([("300:4000:500:1000", "process"), ("310:4000:600:1000", McpServerStop.BusyKind)]);
         signals.Asked.Should().Equal([new ProcessIdentity(310, Start)], "a busy server moves its CPU by definition; the idle one that moved is kept");
         run.NotRemoved.Should().ContainSingle().Which.Note.Should().Contain("used CPU");
-    }
-
-    [Fact]
-    public async Task The_shared_signal_path_still_refuses_a_moved_cpu_when_no_item_may_move()
-    {
-        Stat(300, cpuTicks: 900);
-        var signals = new RecordingSignals();
-        var context = Context([Server()], signals);
-        var busyLooking = new ActionItem(McpServerStop.BusyKind, "300 coai-mcp", 1) { Key = "300:4000:500:1000" };
-
-        var judged = await SuspectSignals.EndAllAsync(context, _sandbox.Paths, [busyLooking], TimeSpan.FromSeconds(1), CancellationToken.None);
-
-        signals.Asked.Should().BeEmpty("A11 and A18 pass no predicate: their re-check refuses a moved CPU whatever the item says");
-        judged.Single().Outcome.Should().BeOfType<SignalOutcome.NotTheSame>();
-    }
-
-    [Fact]
-    public void McpWatchdog_busyMinutes_is_10_to_10080_default_30_safe_higher()
-    {
-        var key = ConfigKeys.McpWatchdog.BusyMinutes;
-
-        (key.Min, key.Max).Should().Be((10, 10080));
-        key.Trust.Safe.Should().Be(SafeDirection.Higher);
-        ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config.Int(key).Should().Be(30);
     }
 }

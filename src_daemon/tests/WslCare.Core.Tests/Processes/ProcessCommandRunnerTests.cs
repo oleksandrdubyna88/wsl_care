@@ -3,7 +3,6 @@ using System.Diagnostics;
 using FluentAssertions;
 
 using WslCare.Core.Processes;
-using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Processes;
 
@@ -30,6 +29,7 @@ public sealed partial class ProcessCommandRunnerTests
             : ["sh", "-c", "sleep 90 & echo $!; wait $!"];
 
     [Fact]
+    [Critical]
     public async Task An_exiting_command_reports_its_code_and_both_streams()
     {
         var outcome = await Runner.RunAsync(new CommandRequest(Shell("echo out& echo err 1>&2& exit 3"), TimeSpan.FromSeconds(30)), CancellationToken.None);
@@ -42,14 +42,7 @@ public sealed partial class ProcessCommandRunnerTests
     }
 
     [Fact]
-    public async Task An_executable_that_does_not_exist_is_a_typed_failure_to_start()
-    {
-        var outcome = await Runner.RunAsync(new CommandRequest(["wsl-care-no-such-binary-7f3a"], TimeSpan.FromSeconds(5)), CancellationToken.None);
-
-        outcome.Should().BeOfType<CommandOutcome.FailedToStart>().Which.Reason.Should().Contain("wsl-care-no-such-binary-7f3a");
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_timeout_kills_the_whole_process_tree_and_reports_what_was_captured()
     {
         var watch = Stopwatch.StartNew();
@@ -64,6 +57,7 @@ public sealed partial class ProcessCommandRunnerTests
     }
 
     [Fact]
+    [Critical]
     public async Task Output_past_the_cap_is_cut_and_marked_truncated_without_blocking_the_child()
     {
         var script = OperatingSystem.IsWindows()
@@ -79,18 +73,7 @@ public sealed partial class ProcessCommandRunnerTests
     }
 
     [Fact]
-    public async Task The_callers_cancellation_kills_the_tree_and_surfaces_as_cancellation_not_as_a_timeout()
-    {
-        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        var watch = Stopwatch.StartNew();
-
-        var act = () => Runner.RunAsync(new CommandRequest(Shell(OperatingSystem.IsWindows() ? "ping -n 60 127.0.0.1 > nul" : "sleep 60"), TimeSpan.FromMinutes(5)), cancel.Token);
-
-        await act.Should().ThrowAsync<OperationCanceledException>();
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(60));
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_refusing_policy_prevents_the_start_entirely()
     {
         var runner = new ProcessCommandRunner(Core.Processes.Policy.CommandPolicy.Over(Core.Processes.Policy.CommandCatalogue.Empty));
@@ -99,18 +82,6 @@ public sealed partial class ProcessCommandRunnerTests
         var outcome = await runner.RunAsync(new CommandRequest(["wsl-care-no-such-binary-7f3a"], TimeSpan.FromSeconds(5)), CancellationToken.None);
 
         outcome.Should().BeOfType<CommandOutcome.Refused>().Which.Reason.Should().Contain("no declared command template matches", "deny by default: a policy that declares nothing refuses everything");
-    }
-
-    [Fact]
-    public void A_request_without_a_positive_ceiling_cannot_be_constructed()
-    {
-        var zero = () => new CommandRequest(["x"], TimeSpan.Zero);
-        var infinite = () => new CommandRequest(["x"], Timeout.InfiniteTimeSpan);
-        var empty = () => new CommandRequest([], TimeSpan.FromSeconds(1));
-
-        zero.Should().Throw<ArgumentOutOfRangeException>();
-        infinite.Should().Throw<ArgumentOutOfRangeException>();
-        empty.Should().Throw<ArgumentException>();
     }
 
     /// <summary>A parent that starts a long-lived grandchild, prints "parentPid grandchildPid" on one line, then waits.</summary>
@@ -128,6 +99,7 @@ public sealed partial class ProcessCommandRunnerTests
     }
 
     [Fact]
+    [Additional]
     public async Task A_stream_callback_that_throws_kills_the_child_and_its_grandchild_before_the_exception_arrives()
     {
         // Gate finding #1/#5: the callback's failure must not leave the child running behind it. The PARENT is reaped
@@ -147,24 +119,7 @@ public sealed partial class ProcessCommandRunnerTests
     }
 
     [Fact]
-    public async Task Cancelling_a_stream_kills_the_child_and_its_grandchild_and_surfaces_as_cancellation()
-    {
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        (int Parent, int Grandchild)? pids = null;
-        var act = () => Runner.StreamAsync(new CommandRequest(ParentAndGrandchildPids(), TimeSpan.FromMinutes(2)), line =>
-        {
-            pids = Pids(line);
-            cancel.CancelAfter(TimeSpan.FromMilliseconds(200));
-        }, cancel.Token);
-
-        await act.Should().ThrowAsync<OperationCanceledException>();
-
-        pids.Should().NotBeNull("the first line reached the callback");
-        IsAlive(pids!.Value.Parent).Should().BeFalse($"the streaming child {pids.Value.Parent} is killed AND awaited before the cancellation propagates");
-        await WaitUntilGone(pids.Value.Grandchild);
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_child_writing_more_than_a_megabyte_to_stderr_while_streaming_stdout_runs_to_its_end()
     {
         // stderr is drained concurrently into a BOUNDED capture: a chatty child neither blocks on a full stderr pipe

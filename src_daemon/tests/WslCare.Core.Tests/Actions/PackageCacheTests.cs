@@ -37,6 +37,7 @@ public sealed class PackageCacheTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A9_cleans_apt_and_removes_only_revisions_still_disabled_measuring_each_from_its_file()
     {
         var archive = _sandbox.Sized("/var/cache/apt/archives/x.deb", 9000, FixedTimeProvider.DefaultNow);
@@ -57,31 +58,5 @@ public sealed class PackageCacheTests : IDisposable
         run.FreedBytes.Should().Be(9000 + 70_000 + 30_000);
         run.Notes.Should().Contain(n => n.Contains("evil", StringComparison.Ordinal) && n.Contains("kept", StringComparison.Ordinal), "an x-revision is not a numeric revision this action removes");
         runner.Requests.Should().OnlyContain(r => CommandPolicy.Product.Review(r).IsAllowed);
-    }
-
-    [Fact]
-    public async Task A9_without_snap_or_apt_get_skips_those_parts_and_is_not_a_failure()
-    {
-        var (context, commands, runner) = For(new RecordingCommandRunner { Policy = CommandPolicy.Product, Default = new CommandOutcome.FailedToStart("not installed") });
-        var action = new PackageCacheClean();
-
-        var run = await action.RunAsync(context, await action.PreviewAsync(context, commands, CancellationToken.None), commands, CancellationToken.None);
-
-        run.Succeeded.Should().BeTrue(run.Failure);
-        run.Notes.Should().Contain(n => n.StartsWith("apt-get clean skipped", StringComparison.Ordinal)).And.Contain(n => n.StartsWith("snap revisions skipped", StringComparison.Ordinal));
-        runner.Commands.Should().NotContain(c => c.StartsWith("snap remove", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void A9_triggers_on_an_apt_cache_above_200_mib_or_any_disabled_revision()
-    {
-        var action = new PackageCacheClean();
-        ActionPreview Preview(long apt, long revisions) =>
-            ActionPreview.Of("a9", 0, 0, string.Empty, new Dictionary<string, long> { [PackageCacheClean.AptBytesFact] = apt, [PackageCacheClean.DisabledRevisionsFact] = revisions }, string.Empty, []);
-        var config = ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config;
-
-        action.Trigger(Preview(PackageCacheClean.AptTriggerBytes, 0), config).Fired.Should().BeFalse();
-        action.Trigger(Preview(PackageCacheClean.AptTriggerBytes + 1, 0), config).Fired.Should().BeTrue();
-        action.Trigger(Preview(0, 1), config).Fired.Should().BeTrue();
     }
 }

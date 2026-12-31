@@ -1,6 +1,4 @@
-using WslCare.Core.Actions;
 using WslCare.Core.Files;
-using WslCare.Core.Processes;
 using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Archive;
@@ -48,34 +46,5 @@ public sealed partial class ArchiveActionTests
         public override IReadOnlyList<string> ListFiles(string path) => Read(path, () => base.ListFiles(path));
 
         public override IReadOnlyList<FileEntry> ListEntries(string path) => Read(path, () => base.ListEntries(path));
-    }
-
-    /// <summary>Signals nothing; counts what it was asked.</summary>
-    private sealed class CountingSignals : IProcessSignals
-    {
-        public int Asked { get; private set; }
-
-        public Task<IReadOnlyList<SignalOutcome>> TerminateAllAsync(IReadOnlyList<ProcessIdentity> processes, TimeSpan grace, CancellationToken cancellationToken)
-        {
-            Asked += processes.Count;
-            return Task.FromResult<IReadOnlyList<SignalOutcome>>([]);
-        }
-    }
-
-    /// <summary>The recorder's streams, observed after each line, with the child "gone" right before the stream ends.</summary>
-    private sealed class ObservingStreams(RecordingCommandRunner inner, Action afterLine, Action beforeEnd) : ICommandRunner
-    {
-        public Task<CommandOutcome> RunAsync(CommandRequest request, CancellationToken cancellationToken) => inner.RunAsync(request, cancellationToken);
-
-        public async Task<CommandOutcome> StreamAsync(CommandRequest request, Action<string> onStdoutLine, CancellationToken cancellationToken)
-        {
-            var outcome = await inner.StreamAsync(request, line =>
-            {
-                onStdoutLine(line);
-                afterLine();
-            }, cancellationToken);
-            beforeEnd();
-            return outcome;
-        }
     }
 }

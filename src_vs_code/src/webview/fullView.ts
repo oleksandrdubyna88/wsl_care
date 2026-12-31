@@ -10,7 +10,7 @@ import '@oleksandrdubyna88/vscode-webview-kit/components.css';
  * opens this page yet, so the extension's behaviour does not change.
  *
  * It runs in a WEBVIEW, so it is compiled apart (`tsconfig.webview.json`, with the DOM) and may import nothing of the host:
- * no `vscode`, no Node module, no module outside this folder — and no host module imports it (`webviewBoundary.test.ts`).
+ * no `vscode`, no Node module, no module outside this folder — and no host module imports it (`eslint.config.mjs`).
  */
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
@@ -21,5 +21,5 @@ export const vscode = acquireVsCodeApi();
 /** The kit's components W1b builds the view from — held here so the bundle carries them (W0 proves the road, not a layout). */
 export const kit = { createDataTable, createRecommendationCard, createTabs };
 
-// The mount point is `view`, not `root`: no shipped source spells the word `root` but the root-call module (structure.test.ts).
+// The mount point is `view`, not `root`: no shipped source spells the word `root` but the root-call module (eslint.config.mjs).
 document.getElementById('view')?.replaceChildren();

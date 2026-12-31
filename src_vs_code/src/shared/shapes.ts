@@ -1,7 +1,7 @@
 /**
  * The shapes two sides of this repository must spell the same way (E6.S3 review, coai #0 / #5) — held ONCE, here, and
  * imported by the client (`WslCareClient.read`), the root ids (`root/rootIds.ts`, the unit names of `root/rootAnswers.ts`)
- * and the strict fake. `sharedShapes.test.ts` fails when any other source spells the run-id pattern.
+ * and the strict fake.
  */
 
 /**

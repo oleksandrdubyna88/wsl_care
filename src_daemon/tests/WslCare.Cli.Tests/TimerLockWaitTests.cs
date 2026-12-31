@@ -13,6 +13,7 @@ namespace WslCare.Cli.Tests;
 public sealed class TimerLockWaitTests
 {
     [Fact]
+    [Critical]
     public async Task The_timers_full_run_waits_for_a_lock_the_watch_holds_for_seconds_and_a_terminals_refuses_at_once()
     {
         using var h = new DetachedRunHarness("timer-lock-wait");

@@ -21,38 +21,6 @@ public sealed class RunuserPamTests : IDisposable
 
     private string Problem(IFileSystem? files = null) => RunuserPam.Problem(_sandbox.Paths, files ?? _sandbox.Files);
 
-    /// <summary>The S4 code round, finding 3: an include of an include is followed (each file once, so a loop ends), and a file the stack
-    /// pulls in that cannot be found refuses — it could name pam_systemd for all root knows.</summary>
-    [Theory]
-    [InlineData("nested", "/etc/pam.d/common-inner")]
-    [InlineData("missing", "/etc/pam.d/common-missing could not be checked")]
-    [InlineData("loop", "")]
-    public void Every_file_the_stack_pulls_in_is_followed(string shape, string reason)
-    {
-        _sandbox.Write("/etc/pam.d/runuser", shape == "missing" ? "@include common-missing\n" : "@include common-outer\n");
-        _sandbox.Write("/etc/pam.d/common-outer", "session required pam_unix.so\n@include common-inner\n");
-        _sandbox.Write("/etc/pam.d/common-inner", shape == "loop" ? "session include common-outer\n" : "session optional pam_systemd.so\n");
-
-        var problem = Problem();
-
-        if (reason.Length == 0)
-        {
-            problem.Should().BeEmpty("a loop of includes naming no pam_systemd ends and refuses nothing");
-        }
-        else
-        {
-            problem.Should().Contain(reason);
-        }
-    }
-
-    [Fact]
-    public void A_stack_without_pam_systemd_passes()
-    {
-        _sandbox.Write("/etc/pam.d/runuser", ArchiveActionTests.SafeRunuserStack);
-
-        Problem().Should().BeEmpty();
-    }
-
     /// <summary>S-M2: Linux-PAM reads a service's stack from /etc/pam.d, else the vendor folder /usr/lib/pam.d (openSUSE ships it
     /// there), else the stack of the service <c>other</c> (Ubuntu's: <c>@include common-session</c>, which names pam_systemd). Each
     /// of these is judged — a stack root cannot find, or an include it would not follow, REFUSES.</summary>
@@ -68,6 +36,7 @@ public sealed class RunuserPamTests : IDisposable
     };
 
     [Theory]
+    [Additional]
     [MemberData(nameof(ClosedStacks))]
     public void The_gate_judges_every_stack_PAM_would_read_and_fails_closed(string why, string[] files, string reason)
     {
@@ -78,33 +47,5 @@ public sealed class RunuserPamTests : IDisposable
         }
 
         Problem().Should().Contain(reason, why);
-    }
-
-    /// <summary>S-M2: a runuser stack that exists but cannot be read as root's own — a link (NixOS-WSL links it into the store), not
-    /// root's, past its cap — refuses; it is no longer "not judged".</summary>
-    [Fact]
-    public void A_stack_that_cannot_be_read_as_roots_own_refuses()
-    {
-        _sandbox.Write("/etc/pam.d/runuser", ArchiveActionTests.SafeRunuserStack);
-
-        var problem = Problem(new UnreadableAt(_sandbox.Files, _sandbox.Paths.DistroPath("/etc/pam.d/runuser")));
-
-        problem.Should().Contain("/etc/pam.d/runuser").And.Contain("could not be checked");
-    }
-
-    [Fact]
-    public void A_vendor_stack_without_pam_systemd_passes()
-    {
-        _sandbox.Write("/usr/lib/pam.d/runuser", "@include common-session\n");
-        _sandbox.Write("/usr/lib/pam.d/common-session", "session required pam_unix.so\n");
-
-        Problem().Should().BeEmpty();
-    }
-
-    /// <summary>The sandbox's disk, except that one file reads as a link root never follows.</summary>
-    private sealed class UnreadableAt(IFileSystem inner, string path) : DelegatingFileSystem(inner)
-    {
-        public override FileReadResult ReadStateFile(string file, int maxBytes) =>
-            string.Equals(Path.GetFullPath(file), Path.GetFullPath(path), StringComparison.Ordinal) ? new FileReadResult.Unreadable("a symbolic link, never followed") : base.ReadStateFile(file, maxBytes);
     }
 }

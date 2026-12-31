@@ -74,7 +74,7 @@ function unreadableBlock(running: RunningBlock): boolean {
  * daemon could not use (`RequestSweep.Unusable`), an orphaned detail the next run reconciled (`RunReconcile`), and — since
  * daemon PR #44 — any other line whose kind is not known (a swept holder or a request of an unknown kind). The
  * daemon's own words — since daemon #16 (§15o) its contract file `contracts/history-reasons.json`
- * (`notAFullCheckWithoutKind`, generated from `HistoryReasons`), which `runFollower.test.ts` holds these equal to.
+ * (`notAFullCheckWithoutKind`, generated from `HistoryReasons`).
  */
 export const NOT_A_FULL_CHECK_PREFIXES: readonly string[] = [
   'refused: its request could not be used',

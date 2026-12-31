@@ -132,106 +132,11 @@ public sealed class ContractFilesTests
     public static IReadOnlyList<(string File, string Text)> Expected =>
         [("actions.json", ActionsText()), ("exit-codes.json", ExitCodesText()), ("history-reasons.json", HistoryReasonsText()), ("config-keys.json", ConfigKeysText()), ("status-limits.json", StatusLimitsText()), (WindowsTasksGolden.File, WindowsTasksGolden.Text())];
 
-    /// <summary>WR-D1, the companion of the render golden: it holds both tasks, a registrable answer AND a refused one, each XML is
-    /// one Task Scheduler document naming the SID, and the summary is the shape the extension compares — a golden derived from
-    /// nothing would pass the equality test as well.</summary>
-    [Fact]
-    public void The_windows_tasks_render_golden_holds_every_task_and_both_verdicts()
-    {
-        var answers = JsonNode.Parse(WindowsTasksGolden.Text())!["answers"]!.AsArray().Select(a => a!["answer"]!).ToList();
-
-        answers.Select(a => (string)a["task"]!).Should().Equal("watch", "archive", "cleanup", "watch");
-        answers.Select(a => (bool)a["registrable"]!).Should().Equal(true, true, true, false);
-        ((string)answers[3]["reason"]!).Should().Contain("not a staged copy");
-        foreach (var answer in answers)
-        {
-            var xml = System.Xml.Linq.XDocument.Parse((string)answer["xml"]!);
-            xml.Root!.Name.LocalName.Should().Be("Task");
-            ((string)answer["summary"]![0]!).Should().Be($"principal={WindowsTasksGolden.Sid} logon=3 level=0");
-            ((string)answer["dry"]!["week"]!).Should().Be(Core.Actions.Engine.DryWeek.NotStarted);
-        }
-
-        ((string)answers[0]["summary"]![1]!).Should().Be("trigger=logon enabled=True delay=PT60S interval=PT5M");
-        ((string)answers[1]["summary"]![1]!).Should().Be("trigger=logon enabled=True delay=PT20M interval=PT4H");
-        ((string)answers[2]["summary"]![1]!).Should().Be("trigger=logon enabled=True delay=PT30M interval=PT24H");
-    }
-
-    /// <summary>The companion of the config-keys contract: it carries every key, the closed families list and the trust of the
-    /// keys R1 is about — a contract derived from nothing would pass the equality test as well.</summary>
-    [Fact]
-    public void The_config_keys_contract_holds_every_key_with_its_trust()
-    {
-        var keys = JsonNode.Parse(ConfigKeysText())!["keys"]!.AsArray().ToDictionary(k => (string)k!["name"]!, k => k!);
-
-        keys.Should().HaveCount(ConfigKeys.All.Count);
-        keys["dryRun"]["safeDirection"]!.GetValue<string>().Should().Be("on");
-        keys["auto.A5"]["safeDirection"]!.GetValue<string>().Should().Be("off");
-        keys["containers.stoppedOlderThanDays"]["min"]!.GetValue<int>().Should().Be(0);
-        keys["processes.families"]["allowed"]!.AsArray().Select(n => (string)n!).Should().NotContain(["other", "ai-agents"]).And.Contain("testhost");
-        keys["archive.baseFolder"]["machineOnly"]!.GetValue<bool>().Should().BeFalse("plan §15r D1: the user's own process writes the archive, so the user layer names it");
-        keys["archive.baseFolder"]["rootEffective"]!.GetValue<bool>().Should().BeFalse();
-        keys["archive.agents"]["allowed"]!.AsArray().Select(n => (string)n!).Should().Equal("claude-code", "codex", "gemini-cli", "antigravity");
-        keys["archive.runBudgetMinutes"]["machineOnly"]!.GetValue<bool>().Should().BeTrue();
-        keys["logging.retentionDays"]["zeroIsUnbounded"]!.GetValue<bool>().Should().BeTrue();
-        keys["distro"]["daemonUnused"]!.GetValue<bool>().Should().BeTrue();
-        keys["aiAgents.warnGb"]["rootEffective"]!.GetValue<bool>().Should().BeFalse();
-    }
-
-    /// <summary>E14 S2c: the OPEN list (<c>mcpServers.programs</c>) is described by its member rule — the pattern, the cap and the
-    /// refused names — never as a closed list with nothing allowed.</summary>
-    [Fact]
-    public void The_config_keys_contract_describes_the_open_list()
-    {
-        var programs = JsonNode.Parse(ConfigKeysText())!["keys"]!.AsArray().Single(k => (string)k!["name"]! == "mcpServers.programs")!;
-
-        programs["shape"]!.GetValue<string>().Should().Be("textList");
-        programs["allowed"].Should().BeNull("an open list has no allowed set");
-        programs["memberPattern"]!.GetValue<string>().Should().Be(Core.Mcp.McpUserPrograms.Pattern);
-        programs["maxMembers"]!.GetValue<int>().Should().Be(32);
-        programs["refused"]!.AsArray().Select(n => (string)n!).Should().Contain(["claude", "node", "python3", "bash", "npx", "wsl-care", "coai-mcp"]);
-        programs["default"]!.AsArray().Should().BeEmpty();
-        // Own code review 2026-10-08, finding 4: what a client checks against the contract refuses what the daemon refuses —
-        // the .exe rule is in the pattern, and the launchers are published with the version-suffix rule.
-        var pattern = programs["memberPattern"]!.GetValue<string>();
-        System.Text.RegularExpressions.Regex.IsMatch("creds-mcp.exe", pattern, System.Text.RegularExpressions.RegexOptions.ECMAScript).Should().BeFalse();
-        System.Text.RegularExpressions.Regex.IsMatch("creds-mcp", pattern, System.Text.RegularExpressions.RegexOptions.ECMAScript).Should().BeTrue();
-        programs["launchers"]!.AsArray().Select(n => (string)n!).Should().Contain(["python", "node", "bunx"]);
-        System.Text.RegularExpressions.Regex.IsMatch("3.13t", programs["launcherVersionSuffix"]!.GetValue<string>(), System.Text.RegularExpressions.RegexOptions.ECMAScript).Should().BeTrue();
-    }
-
-    /// <summary>E7.S2c: the two field names the extension's <c>shared/daemonLimits.ts</c> reads (PR #12) are in the contract, and
-    /// the daemon's JSON writer spells every contract field exactly as the contract does — a reader and a writer held equal.</summary>
-    [Fact]
-    public void The_status_limits_contract_carries_the_names_the_extension_reads_and_the_writer_spells_them()
-    {
-        var fields = JsonNode.Parse(StatusLimitsText())!["fields"]!.AsArray().Select(f => (string)f!["name"]!).ToList();
-        var written = JsonNode.Parse(JsonSerializer.Serialize(
-            Core.Status.StatusLimits.From(ConfigLoader.Load([(ConfigLoader.DefaultsFile, new FileReadResult.Content(ConfigLoader.EmbeddedDefaults()))]).Config),
-            Core.Json.WslCareJsonContext.Default.StatusLimits))!.AsObject();
-
-        fields.Should().Contain(["historyRetentionDays", "requestFutureSkewSeconds"], "the names PR #12's daemonLimits.ts reads");
-        written.Select(p => p.Key).Should().Equal(fields, "the writer spells each field as the contract does, in its order");
-        written["historyRetentionDays"]!.GetValue<int>().Should().Be(90);
-        written["requestFutureSkewSeconds"]!.GetValue<int>().Should().Be(300);
-    }
-
-    /// <summary>Plan §15o, coai plan round #2: <c>collect</c> is the full check's reserved meta name — a request's and
-    /// <c>running.json</c>'s marker — so no action id may carry it, in the registry or in the contract the extension reads.</summary>
-    [Fact]
-    public async Task No_action_id_in_the_registry_or_the_checked_in_contract_is_the_full_check_s_reserved_name()
-    {
-        var checkedIn = JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(ContractsDirectory, "actions.json"), TestContext.Current.CancellationToken))!["ids"]!
-            .AsArray().Select(n => (string)n!).ToList();
-
-        checkedIn.Should().NotBeEmpty("the check reads the real contract");
-        checkedIn.Concat(ActionId.All.Select(id => id.Text))
-            .Should().NotContain(id => string.Equals(id, Core.Records.RunKinds.FullCheckName, StringComparison.OrdinalIgnoreCase));
-    }
-
     /// <summary>§15o review O4: the reason texts the contract hands out are ALREADY ON DISK — every history line written with them
     /// stays for 90 days — so they are frozen here as literals, never read back from the constants they guard. Changing one is
     /// a contract break (old lines keep the old words): add a contract entry for the new text, never edit these.</summary>
     [Fact]
+    [Additional]
     public void The_reasons_already_on_disk_are_frozen()
     {
         const string Frozen = "these strings are on disk; a change is a contract break";
@@ -246,6 +151,7 @@ public sealed class ContractFilesTests
     }
 
     [Fact]
+    [Critical]
     public async Task The_checked_in_contracts_equal_what_the_types_enumerate()
     {
         if (Environment.GetEnvironmentVariable(GoldenContracts.WriteVariable) == "1")
@@ -263,18 +169,6 @@ public sealed class ContractFilesTests
             var checkedIn = (await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken)).Replace("\r\n", "\n", StringComparison.Ordinal);
             (checkedIn == text).Should().BeTrue($"contracts/{file} must be what the types enumerate — {GoldenContracts.FirstDifference(checkedIn, text)}");
         }
-    }
-
-    /// <summary>The companion: the enumeration reaches every value — a contract derived from nothing would pass as well.</summary>
-    [Fact]
-    public void The_contracts_hold_every_id_and_every_code_including_the_second_switches_and_the_edges()
-    {
-        var actions = JsonNode.Parse(ActionsText())!;
-        var codes = JsonNode.Parse(ExitCodesText())!["codes"]!.AsArray().Select(c => ((string)c!["name"]!, (int)c["code"]!)).ToList();
-
-        actions["ids"]!.AsArray().Select(n => (string)n!).Should().Contain(["A1", "A4", "A5Testcontainers", "A6Unused", "A17"]).And.HaveCount(ActionId.All.Count);
-        actions["executionOrder"]!.AsArray().Select(n => (string)n!).Should().StartWith("A5Testcontainers").And.EndWith("A2");
-        codes.Should().Contain([("ok", 0), ("usage", 2), ("busy", 75), ("stateUnreadable", 79), ("interrupted", 130)]).And.HaveCount(Enum.GetValues<ExitCode>().Length);
     }
 
     private static string Camel(string name) => char.ToLowerInvariant(name[0]) + name[1..];

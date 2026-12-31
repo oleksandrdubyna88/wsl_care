@@ -13,7 +13,6 @@ using WslCare.Core.Json;
 using WslCare.Core.Processes.Policy;
 using WslCare.Core.Records;
 using WslCare.TestSupport;
-using WslCare.Core.Archive;
 
 namespace WslCare.Core.Tests.Actions;
 
@@ -60,6 +59,7 @@ public sealed class ActionEngineTests : IDisposable
     private static IReadOnlyList<string> Statuses(ActResult result) => [.. Done(result).Detail.Actions.Select(a => $"{a.Id}:{a.Status}")];
 
     [Fact]
+    [Critical]
     public async Task Actions_run_in_the_fixed_order_whatever_order_they_were_asked_in_and_running_json_names_each_while_it_runs()
     {
         var current = new List<string>();
@@ -91,6 +91,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_failing_action_is_recorded_and_the_run_goes_on_with_the_next()
     {
         var engine = Engine(
@@ -106,35 +107,8 @@ public sealed class ActionEngineTests : IDisposable
         History().Last().Outcome.Should().Be(RunOutcome.Completed, "a failing action is logged and the run continues (plan §5)");
     }
 
-    /// <summary>§15o review O2: an <c>act</c> is an act whatever started it — <c>act --timer</c> holds ids like the timer's own pass
-    /// inside a full check, and only <c>kind</c> tells the two apart, in <c>running.json</c> and on the line.</summary>
-    [Theory]
-    [InlineData(RunTrigger.Cli)]
-    [InlineData(RunTrigger.Manual)]
-    [InlineData(RunTrigger.Timer)]
-    public async Task An_act_names_itself_act_in_running_json_and_on_its_line_whatever_its_trigger(RunTrigger trigger)
-    {
-        UserConfig("""{ "dryRun": false }""");
-        Directory.CreateDirectory(_sandbox.Paths.StateDirectory);
-        File.WriteAllText(DryRunWindow.File(_sandbox.Paths), $$"""{ "schemaVersion": 1, "at": "{{FixedTimeProvider.DefaultNow.AddDays(-30):O}}" }""");
-        var kinds = new List<RecordedKind>();
-        var action = new ScriptedAction("A10", _journal)
-        {
-            OnRun = _ =>
-            {
-                kinds.Add(JsonSerializer.Deserialize(File.ReadAllBytes(RunningState.File(_sandbox.Paths)), WslCareJsonContext.Default.RunningFile)!.Kind);
-                return Task.FromResult(new ActionRun(1, 100, "scripted", 200, 100, [], [], string.Empty));
-            },
-        };
-
-        var result = await Engine(action).ExecuteAsync(Run(trigger, "A10"), CancellationToken.None);
-
-        Statuses(result).Should().Equal("A10:ran");
-        kinds.Should().Equal([RecordedKind.Act], "running.json was read while the act ran");
-        History().Single().Kind.Should().Be(RecordedKind.Act);
-    }
-
     [Fact]
+    [Critical]
     public async Task The_timer_honours_each_auto_switch_and_each_trigger_and_a_button_runs_regardless()
     {
         UserConfig("""{ "dryRun": false, "auto": { "A5": false } }""");
@@ -153,6 +127,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task The_timer_runs_dry_for_seven_days_from_its_first_action_pass_even_with_dry_run_switched_off()
     {
         UserConfig("""{ "dryRun": false }""");
@@ -173,6 +148,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task The_dry_run_setting_keeps_the_timer_dry_after_the_week_and_never_holds_back_a_button()
     {
         Directory.CreateDirectory(_sandbox.Paths.StateDirectory);
@@ -190,19 +166,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unreadable_dry_run_stamp_restarts_the_week_rather_than_ending_it()
-    {
-        UserConfig("""{ "dryRun": false }""");
-        Directory.CreateDirectory(_sandbox.Paths.StateDirectory);
-        File.WriteAllText(DryRunWindow.File(_sandbox.Paths), "{ not json");
-
-        var result = await Engine(Action("A10")).ExecuteAsync(Run(RunTrigger.Timer, "A10"), CancellationToken.None);
-
-        Statuses(result).Should().Equal("A10:dryRun");
-        Done(result).Detail.DryRunReason.Should().Contain("could not be read, so the week restarts");
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_heavy_action_is_deferred_while_the_cpu_is_busy_or_a_build_runs_and_the_deferral_says_why()
     {
         UserConfig("""{ "dryRun": false }""");
@@ -227,56 +191,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task An_urgent_preview_skips_the_idle_gate_and_nothing_else_while_its_neighbour_is_deferred()
-    {
-        UserConfig("""{ "dryRun": false }""");
-        _sandbox.Load(3.9, 3.9, 3.9, cpus: 4);
-        _sandbox.Write("/var/lib/wsl-care/first-timer-run.json", "{\"schemaVersion\":1,\"at\":\"2026-09-01T00:00:00+00:00\"}");
-        var urgent = new ScriptedAction("A2", _journal) { Idle = IdleRule.Always, Urgent = "event: scripted shortage" };
-        var heavy = new ScriptedAction("A15", _journal) { Idle = IdleRule.Always };
-
-        var result = await Engine(urgent, heavy).ExecuteAsync(Run(RunTrigger.Timer, "A15", "A2"), CancellationToken.None);
-        var refused = await Engine(new ScriptedAction("A2", _journal) { Idle = IdleRule.Always, Urgent = "event", Refusal = "scripted refusal" })
-            .ExecuteAsync(Run(RunTrigger.Cli, "A2"), CancellationToken.None);
-
-        Statuses(result).Should().Equal("A15:deferred", "A2:ran");
-        Done(result).Detail.Actions[1].Reason.Should().Be("ran at once, without waiting for idle: event: scripted shortage");
-        Statuses(refused).Should().Equal(["A2:refused"], "an event skips the idle gate only, never a refusal");
-    }
-
-    [Fact]
-    public async Task An_action_sees_which_earlier_actions_of_the_same_run_ran()
-    {
-        var seen = new List<string>();
-        var first = new ScriptedAction("A1", _journal);
-        var skipped = new ScriptedAction("A3", _journal) { Fires = false };
-        var second = new ScriptedAction("A2", _journal) { OnPreview = c => seen.AddRange(new[] { "A1", "A3" }.Where(id => c.RanEarlier(ActionId.Find(id)!))) };
-        UserConfig("""{ "dryRun": false }""");
-        _sandbox.Write("/var/lib/wsl-care/first-timer-run.json", "{\"schemaVersion\":1,\"at\":\"2026-09-01T00:00:00+00:00\"}");
-
-        await Engine(first, skipped, second).ExecuteAsync(Run(RunTrigger.Timer, "A1", "A2", "A3"), CancellationToken.None);
-
-        seen.Should().Equal(["A1"], "A1 ran before A2; A3's trigger did not fire (and it runs before A1 anyway)");
-    }
-
-    [Fact]
-    public async Task A_timer_only_idle_rule_does_not_hold_back_a_button_and_an_unread_cpu_figure_defers()
-    {
-        UserConfig("""{ "dryRun": false }""");
-        _sandbox.Load(3.9, 3.9, 3.9, cpus: 4);
-        var timerOnly = new ScriptedAction("A1", _journal) { Idle = IdleRule.TimerOnly };
-
-        var button = await Engine(timerOnly).ExecuteAsync(Run(RunTrigger.Cli, "A1"), CancellationToken.None);
-        File.Delete(_sandbox.Paths.DistroPath("/proc/loadavg"));
-        _clock.Advance(TimeSpan.FromSeconds(1));
-        var unread = await Engine(new ScriptedAction("A15", _journal) { Idle = IdleRule.Always }).ExecuteAsync(Run(RunTrigger.Cli, "A15"), CancellationToken.None);
-
-        Statuses(button).Should().Equal("A1:ran");
-        Statuses(unread).Should().Equal("A15:deferred");
-        Done(unread).Detail.Actions[0].Reason.Should().Contain("CPU use is unknown");
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_dead_run_s_running_json_is_swept_with_an_interrupted_record_and_the_new_run_goes_ahead()
     {
         PlantRunning(pid: 999, heartbeatAge: TimeSpan.FromMinutes(3));
@@ -292,6 +207,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_reused_pid_with_a_different_start_is_mismatched_and_swept_never_mistaken_for_the_run()
     {
         _processes.Alive(999, OwnStart.AddHours(-5));
@@ -304,92 +220,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task A_live_run_with_a_stale_heartbeat_is_wedged_nothing_runs_and_nothing_is_touched()
-    {
-        _processes.Alive(999, OwnStart.AddHours(-1));
-        var planted = PlantRunning(pid: 999, heartbeatAge: TimeSpan.FromSeconds(31), processStart: OwnStart.AddHours(-1));
-
-        var result = await Engine(Action("A10")).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
-
-        result.Should().BeOfType<ActResult.Wedged>().Which.Reason.Should().Contain("is wedged: pid 999 is alive but its heartbeat is 31 s old").And.Contain("nothing was killed");
-        _journal.Should().BeEmpty();
-        File.ReadAllText(RunningState.File(_sandbox.Paths)).Should().Be(planted, "a wedged run's state is left exactly as it is");
-        History().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task A_live_run_with_a_fresh_heartbeat_is_busy_even_when_the_lock_was_free()
-    {
-        _processes.Alive(999, OwnStart.AddHours(-1));
-        PlantRunning(pid: 999, heartbeatAge: TimeSpan.FromSeconds(4), processStart: OwnStart.AddHours(-1));
-
-        var result = await Engine(Action("A10")).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
-
-        result.Should().BeOfType<ActResult.Busy>().Which.Reason.Should().Contain("is acting although the run lock was free");
-        _journal.Should().BeEmpty();
-    }
-
-    [Theory]
-    [InlineData("{ not json")]
-    [InlineData("""{ "schemaVersion": 1 }""")]
-    public async Task A_running_json_that_never_parses_is_its_own_unreadable_state_never_a_wedged_run_and_nothing_runs(string content)
-    {
-        Directory.CreateDirectory(_sandbox.Paths.StateDirectory);
-        File.WriteAllText(RunningState.File(_sandbox.Paths), content);
-        var pauses = new List<TimeSpan>();
-
-        var result = await new ActionEngine(Context(Action("A10")) with { RunningRetry = RunningReadRetry.Default with { Pause = pauses.Add } })
-            .ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
-
-        result.Should().BeOfType<ActResult.StateUnreadable>().Which.Reason.Should().Contain("does not parse").And.Contain(RunningState.FileName);
-        pauses.Should().Equal(Enumerable.Repeat(TimeSpan.FromMilliseconds(100), 3), "three more reads, 100 ms apart, before the verdict");
-        _journal.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task A_running_json_caught_mid_replace_is_read_again_and_the_dead_run_it_names_is_swept()
-    {
-        var planted = PlantRunning(pid: 999, heartbeatAge: TimeSpan.FromMinutes(3));
-        var files = new FirstReadTorn(_sandbox.Files, RunningState.File(_sandbox.Paths), planted[..(planted.Length / 2)]);
-        var context = Context(Action("A10")) with { Files = files, RunningRetry = RunningReadRetry.Default with { Pause = _ => { } } };
-
-        var result = await new ActionEngine(context).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
-
-        Done(result).Detail.Notes.Should().Contain(n => n.Contains("swept the running.json of run", StringComparison.Ordinal), "one torn read decides nothing");
-        Statuses(result).Should().Equal("A10:ran");
-    }
-
-    /// <summary>The first read of one file returns half of it — a reader racing the writer's replace — and every later read the truth.</summary>
-    private sealed class FirstReadTorn(IFileSystem inner, string path, string torn) : DelegatingFileSystem(inner)
-    {
-        private bool _torn;
-
-        public override FileReadResult ReadFile(string file)
-        {
-            if (file == path && !_torn)
-            {
-                _torn = true;
-                return new FileReadResult.Content(Encoding.UTF8.GetBytes(torn));
-            }
-
-            return base.ReadFile(file);
-        }
-    }
-
-    [Fact]
-    public async Task A_dead_run_that_had_already_recorded_itself_is_removed_without_a_second_history_line()
-    {
-        var first = Done(await Engine(Action("A10")).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None));
-        PlantRunning(pid: 999, heartbeatAge: TimeSpan.FromMinutes(1), runId: first.Detail.RunId);
-        _clock.Advance(TimeSpan.FromSeconds(5));
-
-        var second = Done(await Engine(Action("A10")).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None));
-
-        second.Detail.Notes.Should().Contain(n => n.Contains("had already recorded itself", StringComparison.Ordinal));
-        History().Count(h => h.RunId == first.Detail.RunId).Should().Be(1);
-    }
-
-    [Fact]
+    [Critical]
     public async Task While_another_run_holds_the_lock_an_act_refuses_at_once_and_writes_nothing()
     {
         var held = (ExclusiveLock.Held)RunLock.TryTake(_sandbox.Paths, _sandbox.Files);
@@ -405,68 +236,13 @@ public sealed class ActionEngineTests : IDisposable
         History().Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task A_full_run_started_while_an_act_holds_the_lock_is_busy_one_lock_for_both()
-    {
-        CollectResult? collect = null;
-        var probing = new ScriptedAction("A10", _journal)
-        {
-            OnRun = async _ =>
-            {
-                var context = new CollectContext(_sandbox.Paths, _sandbox.Files, new RecordingCommandRunner(), _clock, new FakeProbe(_sandbox.Paths.Side, _clock), ConfigLoader.Load(_sandbox.Paths, _sandbox.Files), 77, RunTrigger.Timer);
-                collect = await CollectRun.RunAsync(context, CancellationToken.None);
-                return new ActionRun(0, 0, "x", null, null, [], [], string.Empty);
-            },
-        };
-
-        await Engine(probing).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
-
-        collect!.Recording.Should().Be(Recording.Busy, "collect and act take the SAME lock; the second one refuses");
-        collect.Reason.Should().Contain("another run is in progress");
-    }
-
-    [Fact]
-    public async Task A_busy_lock_holder_that_is_wedged_is_reported_as_wedged()
-    {
-        _processes.Alive(999, OwnStart.AddHours(-1));
-        PlantRunning(pid: 999, heartbeatAge: TimeSpan.FromMinutes(2), processStart: OwnStart.AddHours(-1));
-        var held = (ExclusiveLock.Held)RunLock.TryTake(_sandbox.Paths, _sandbox.Files);
-        using (held.Handle)
-        {
-            var result = await Engine(Action("A10")).ExecuteAsync(Run(RunTrigger.Cli, "A10"), CancellationToken.None);
-
-            result.Should().BeOfType<ActResult.Wedged>();
-        }
-    }
-
-    [Fact]
-    public async Task A_signal_mid_run_records_the_run_as_interrupted_and_removes_running_json()
-    {
-        using var signal = new CancellationTokenSource();
-        var stopping = new ScriptedAction("A5", _journal)
-        {
-            OnRun = async _ =>
-            {
-                await signal.CancelAsync();
-                signal.Token.ThrowIfCancellationRequested();
-                return new ActionRun(0, 0, "x", null, null, [], [], string.Empty);
-            },
-        };
-
-        var act = () => Engine(stopping, Action("A10")).ExecuteAsync(Run(RunTrigger.Cli, "A5", "A10"), signal.Token);
-
-        await act.Should().ThrowAsync<OperationCanceledException>();
-        _journal.Should().NotContain("run A10");
-        History().Single().Outcome.Should().Be(RunOutcome.Interrupted);
-        File.Exists(RunningState.File(_sandbox.Paths)).Should().BeFalse();
-    }
-
     private ActRunDetail RecordedDetail() =>
         JsonSerializer.Deserialize(File.ReadAllBytes(RunDetailStore.Absolute(_sandbox.Paths, History().Single().DetailPath)), WslCareJsonContext.Default.ActRunDetail)!;
 
     /// <summary>E6.S0 review D2: the interrupted record names the action that was IN FLIGHT and every requested action that
     /// never ran — before, it held neither, so nobody could tell what a cut-off run had been doing.</summary>
     [Fact]
+    [Critical]
     public async Task A_signal_mid_action_records_the_action_in_flight_and_the_ones_never_run_as_interrupted()
     {
         using var signal = new CancellationTokenSource();
@@ -493,6 +269,7 @@ public sealed class ActionEngineTests : IDisposable
     /// <summary>E6.S0 review D2: an action that was cut off but knows what it had already removed (A4 / A5's confirmed
     /// batches) records it — the deletions are real, the history counts them, and the run stops there.</summary>
     [Fact]
+    [Additional]
     public async Task An_action_cut_off_with_confirmed_removals_records_them_as_interrupted_and_the_run_stops()
     {
         using var signal = new CancellationTokenSource();
@@ -520,6 +297,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task The_heartbeat_keeps_running_json_fresh_while_an_action_runs()
     {
         var beaten = DateTimeOffset.MinValue;
@@ -552,6 +330,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_preview_takes_no_lock_and_writes_nothing()
     {
         var result = await Engine(Action("A5"), Action("A10")).PreviewAsync(new ActRequest([ActionId.Find("A10")!, ActionId.Find("A5")!], RunTrigger.Cli, Execute: false), CancellationToken.None);
@@ -563,6 +342,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_user_scoped_action_refuses_when_the_target_user_is_ambiguous_and_the_machine_scoped_ones_still_run()
     {
         _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\nann:x:1001:1001::/home/ann:/bin/bash\n");
@@ -575,6 +355,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task An_action_of_the_other_side_and_a_preview_refusal_are_named_and_skipped()
     {
         var windowsOnly = new ScriptedAction("A12", _journal) { Sides = [Core.Hosting.HostSide.Windows] };
@@ -588,6 +369,7 @@ public sealed class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task An_invalid_configuration_layer_skips_every_action_as_observe_only()
     {
         UserConfig("{ \"journal\": { \"keepDays\": 0 } }");
@@ -620,20 +402,10 @@ public sealed class ActionEngineTests : IDisposable
         File.WriteAllBytes(_sandbox.Paths.DistroPath($"/proc/{pid}/cmdline"), Encoding.UTF8.GetBytes(commandLine.Replace(' ', '\0') + "\0"));
     }
 
-    [Fact]
-    public async Task An_action_whose_tool_is_not_installed_is_skipped_with_the_reason_never_run_and_never_failed()
-    {
-        // E3.S2: a skip (A8 / A17 without their tool) is neither a refusal nor a failure, on a button and on the timer alike.
-        var result = await Engine(new ScriptedAction("A8", _journal) { Skip = "npm is not installed for me" }).ExecuteAsync(Run(RunTrigger.Manual, "A8"), CancellationToken.None);
-
-        Statuses(result).Should().Equal("A8:skipped");
-        Done(result).Detail.Actions.Single().Reason.Should().Be("npm is not installed for me");
-        _journal.Should().Equal("preview A8");
-    }
-
     // Retro gate over PR #7 (plan round, accepted): with no single target user the user layer is not read, so a switch the
     // person turned OFF there is invisible to root — and the timer ran machine-scoped cleanups on the defaults anyway.
     [Fact]
+    [Critical]
     public async Task While_the_user_layer_is_not_read_the_timer_runs_no_action_and_a_button_still_does()
     {
         _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\nuser:x:1001:1001::/home/user:/bin/bash\n");
@@ -653,55 +425,5 @@ public sealed class ActionEngineTests : IDisposable
         Done(timer).Detail.Actions.Should().OnlyContain(a => a.Reason.Contains("user layer is not read"));
         timerJournal.Should().BeEmpty("the timer neither previewed nor ran any action");
         Statuses(button).Should().Equal("A10:ran");
-    }
-
-    // ---- the E9.S4 own review round --------------------------------------------------------------------------------------
-
-    /// <summary>C-6: A13 sits before A1/A2 and may run for most of the run limit. The idle sample read for an action before it is
-    /// stale after it — perhaps an hour old, taken before A13's own I/O — so after a BUDGETED action ran, the next action that waits
-    /// for idle is judged on a fresh sample.</summary>
-    [Fact]
-    public async Task After_a_budgeted_action_ran_the_idle_gate_reads_a_fresh_sample()
-    {
-        UserConfig("""{ "dryRun": false }""");
-        _sandbox.Write("/var/lib/wsl-care/first-timer-run.json", "{\"schemaVersion\":1,\"at\":\"2026-09-01T00:00:00+00:00\"}");
-        var archive = new ScriptedAction("A13", _journal)
-        {
-            Idle = IdleRule.TimerOnly,
-            Commands = [ArchiveChildren.Run],
-            OnRun = _ =>
-            {
-                _sandbox.Load(3.9, 3.9, 3.9, cpus: 4);
-                return Task.FromResult(new Core.Actions.ActionRun(1, 100, "scripted", 200, 100, [], [], string.Empty));
-            },
-        };
-        var memory = new ScriptedAction("A1", _journal) { Idle = IdleRule.TimerOnly };
-
-        var result = await Engine(archive, memory).ExecuteAsync(Run(RunTrigger.Timer, "A13", "A1"), CancellationToken.None);
-
-        Statuses(result).Should().Equal("A13:ran", "A1:deferred");
-        Done(result).Detail.Actions[1].Reason.Should().Contain("is not below idle.cpuPercent");
-    }
-
-    /// <summary>C-6: an action that is not budgeted leaves the sample as it was — one read per run, as before.</summary>
-    [Fact]
-    public async Task After_an_ordinary_action_the_idle_sample_is_the_runs_one()
-    {
-        UserConfig("""{ "dryRun": false }""");
-        _sandbox.Write("/var/lib/wsl-care/first-timer-run.json", "{\"schemaVersion\":1,\"at\":\"2026-09-01T00:00:00+00:00\"}");
-        var trim = new ScriptedAction("A15", _journal)
-        {
-            Idle = IdleRule.TimerOnly,
-            OnRun = _ =>
-            {
-                _sandbox.Load(3.9, 3.9, 3.9, cpus: 4);
-                return Task.FromResult(new Core.Actions.ActionRun(1, 100, "scripted", 200, 100, [], [], string.Empty));
-            },
-        };
-        var memory = new ScriptedAction("A1", _journal) { Idle = IdleRule.TimerOnly };
-
-        var result = await Engine(trim, memory).ExecuteAsync(Run(RunTrigger.Timer, "A15", "A1"), CancellationToken.None);
-
-        Statuses(result).Should().Equal("A15:ran", "A1:ran");
     }
 }

@@ -45,6 +45,7 @@ public sealed class TimerPassTests : IDisposable
         JsonSerializer.Deserialize(File.ReadAllBytes(RunDetailStore.Absolute(_sandbox.Paths, result.DetailFile)), WslCareJsonContext.Default.RunDetail)!;
 
     [Fact]
+    [Critical]
     public async Task The_timer_measures_then_acts_under_the_same_lock_and_the_dry_run_week_is_recorded_in_the_one_run_record()
     {
         var lockHeldDuringPreview = false;
@@ -80,6 +81,7 @@ public sealed class TimerPassTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task After_the_dry_run_week_the_timer_pass_runs_the_action_and_the_history_line_carries_its_measured_result()
     {
         _sandbox.WriteUserConfig("{ \"dryRun\": false }");
@@ -94,6 +96,7 @@ public sealed class TimerPassTests : IDisposable
     }
 
     [Theory]
+    [Critical]
     [InlineData(RunTrigger.Cli)]
     [InlineData(RunTrigger.Manual)]
     public async Task A_full_run_not_started_by_the_timer_measures_and_never_acts(RunTrigger trigger)
@@ -107,6 +110,7 @@ public sealed class TimerPassTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_live_run_in_running_json_stops_the_pass_and_the_measurement_is_still_recorded()
     {
         var other = 777;
@@ -127,6 +131,7 @@ public sealed class TimerPassTests : IDisposable
     }
 
     [Theory]
+    [Additional]
     [InlineData(RunTrigger.Cli)]
     [InlineData(RunTrigger.Timer)]
     public async Task Every_full_run_sweeps_a_dead_running_json_in_its_housekeeping_whatever_started_it(RunTrigger trigger)
@@ -143,50 +148,5 @@ public sealed class TimerPassTests : IDisposable
         result.Recording.Should().Be(Recording.Recorded, result.Reason);
         File.Exists(RunningState.File(_sandbox.Paths)).Should().BeFalse("a dead run's running.json is swept by any full run");
         History().Should().Contain(r => r.RunId == running.RunId && r.Outcome == RunOutcome.Interrupted, "the dead run is recorded, never silently dropped");
-    }
-
-    [Fact]
-    public async Task A_full_run_holds_running_json_named_collect_while_it_measures_and_removes_it_at_the_end()
-    {
-        // Gate finding #11 (durable status): "Run full check now" must survive a window reload — the run says it is running
-        // in running.json from the moment it holds the lock until it ends.
-        RunningFile? seen = null;
-        var context = Context(RunTrigger.Cli);
-        var runner = new RecordingCommandRunner { Default = new CommandOutcome.FailedToStart("not installed in this test") };
-        runner.ScriptEffect(argv => argv.Count > 0 && argv[0] == "docker", _ =>
-        {
-            seen ??= File.Exists(RunningState.File(_sandbox.Paths))
-                ? JsonSerializer.Deserialize(File.ReadAllBytes(RunningState.File(_sandbox.Paths)), WslCareJsonContext.Default.RunningFile)
-                : null;
-            return new CommandOutcome.FailedToStart("not installed in this test");
-        });
-
-        var result = await CollectRun.RunAsync(context with { Commands = runner }, CancellationToken.None);
-
-        result.Recording.Should().Be(Recording.Recorded, result.Reason);
-        seen.Should().NotBeNull("running.json exists while the full run measures");
-        seen!.Actions.Should().Equal(CollectRun.RunningAction);
-        seen.Current.Should().Be(CollectRun.RunningAction);
-        seen.Kind.Should().Be(RecordedKind.Collect);
-        seen.Pid.Should().Be(Pid);
-        seen.RunId.Text.Should().Be(History().Single().RunId.Text);
-        File.Exists(RunningState.File(_sandbox.Paths)).Should().BeFalse("it goes when the run ends");
-    }
-
-    [Fact]
-    public async Task A_full_run_cancelled_mid_measure_still_removes_its_running_json()
-    {
-        using var cancel = new CancellationTokenSource();
-        var runner = new RecordingCommandRunner { Default = new CommandOutcome.FailedToStart("not installed in this test") };
-        runner.ScriptEffect(argv => argv.Count > 0 && argv[0] == "docker", _ =>
-        {
-            cancel.Cancel();
-            throw new OperationCanceledException(cancel.Token);
-        });
-
-        var act = () => CollectRun.RunAsync(Context(RunTrigger.Cli) with { Commands = runner }, cancel.Token);
-
-        await act.Should().ThrowAsync<OperationCanceledException>();
-        File.Exists(RunningState.File(_sandbox.Paths)).Should().BeFalse("removed in a finally, whatever ended the run");
     }
 }

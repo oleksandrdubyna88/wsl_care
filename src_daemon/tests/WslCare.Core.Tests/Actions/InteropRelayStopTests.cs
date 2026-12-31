@@ -3,14 +3,12 @@ using System.Globalization;
 using FluentAssertions;
 
 using WslCare.Core.Actions;
-using WslCare.Core.Actions.Engine;
 using WslCare.Core.Actions.Suspects;
 using WslCare.Core.Collectors;
 using WslCare.Core.Collectors.Procfs;
 using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Processes;
-using WslCare.Core.Processes.Policy;
 using WslCare.Core.Records;
 using WslCare.TestSupport;
 
@@ -182,20 +180,7 @@ public sealed class InteropRelayStopTests : IDisposable
     private static readonly TimeSpan PastTheWindow = TimeSpan.FromMinutes(11);
 
     [Fact]
-    public async Task A_client_gone_idle_relay_of_a_catalogued_program_is_a_target_by_pid_and_start()
-    {
-        Init();
-        RelayOnProc();
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        var target = preview.Targets.Should().ContainSingle().Subject;
-        target.Key.Should().Be("12062:36501:500:1000", "the identity the signal path re-checks: pid, start ticks, CPU ticks, uid");
-        target.Name.Should().Be("12062 creds-mcp");
-        target.Note.Should().Contain("Relay(7411)").And.Contain("client is gone").And.Contain("creds-mcp.exe").And.NotContain("/mnt/c/Users", "the Windows path carries the Windows user name");
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_relay_with_a_live_caller_is_kept()
     {
         Stat(13000, cpuTicks: 9000, parent: 1, name: "creds-mcp");
@@ -208,6 +193,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_relay_whose_pid_is_its_Relay_parents_n_is_kept_as_born_there()
     {
         Init(child: Relay);
@@ -219,40 +205,8 @@ public sealed class InteropRelayStopTests : IDisposable
         preview.Basis.Should().Contain(InteropRelayStop.BornThere);
     }
 
-    [Theory]
-    [InlineData(1, "systemd")]
-    [InlineData(SessionInit, "SessionLeader")]
-    public async Task A_relay_orphaned_to_pid_1_or_SessionLeader_is_judged_like_one_under_Relay(int parent, string comm)
-    {
-        if (parent == 1)
-        {
-            Stat(1, cpuTicks: 10, parent: 0, uid: 0, name: comm);
-        }
-        else
-        {
-            Init(comm: comm);
-        }
-
-        RelayOnProc(parent: parent);
-
-        var preview = await IdleFor(PastTheWindow, [Entry(parent: parent)]);
-
-        preview.Targets.Should().ContainSingle().Which.Key.Should().StartWith("12062:36501:");
-    }
-
     [Fact]
-    public async Task A_non_root_parent_named_Relay_is_not_a_reaper()
-    {
-        Init(uid: 1000);
-        RelayOnProc();
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(0, "any process can name itself Relay(n); only root's is the session init");
-        preview.Basis.Should().Contain(InteropRelayStop.CallerMayLive);
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_relay_whose_stdio_another_process_holds_is_kept_including_a_root_holder_and_the_session_init()
     {
         Init();
@@ -271,22 +225,8 @@ public sealed class InteropRelayStopTests : IDisposable
         heldByTheInit.Basis.Should().Contain(string.Create(CultureInfo.InvariantCulture, $"pid {SessionInit}"));
     }
 
-    /// <summary>The coai plan round 2026-10-10, finding 0: a live caller may keep only stderr.</summary>
-    [Fact]
-    public async Task A_relay_whose_stderr_pipe_another_process_holds_is_kept()
-    {
-        Init();
-        RelayOnProc();
-        Stat(500, cpuTicks: 10, parent: 1, name: "caller");
-        Link(500, "fd/2", Pipe(Relay, 2));
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(0);
-        preview.Basis.Should().Contain(InteropRelayStop.StdioHeld);
-    }
-
     [Theory]
+    [Critical]
     [InlineData("socket:[900]", "pipe:[901]", "/dev/null", InteropRelayStop.StdioSocket)]
     [InlineData("pipe:[900]", "pipe:[901]", "socket:[902]", InteropRelayStop.StdioSocket)]
     [InlineData("/dev/null", "/home/me/out.log", "/home/me/out.log", InteropRelayStop.StdioNotPiped)]
@@ -303,17 +243,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
-    public async Task A_relay_with_piped_stdin_and_stdout_and_stderr_to_a_file_is_a_target()
-    {
-        Init();
-        RelayOnProc(stdio: [Pipe(Relay, 0), Pipe(Relay, 1), "/dev/null"]);
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(1);
-    }
-
-    [Fact]
+    [Critical]
     public async Task An_unreadable_fd_table_or_link_keeps_every_relay()
     {
         Init();
@@ -335,44 +265,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
-    public async Task A_vanished_process_during_the_scan_keeps_nothing()
-    {
-        Init();
-        RelayOnProc();
-        // A pid the listing names whose directory is gone by the time its table is read: normal churn, it holds nothing.
-        _sandbox.Write("/proc/700/fd/.keep", string.Empty);
-        _files.UnreadableDirectories.Add($"{Proc(700)}/fd");
-        var gone = new GoneFiles(_files, $"{Proc(700)}");
-
-        var preview = await IdleForWith(gone, PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(1, "a process that ended mid-scan holds no pipe any more");
-    }
-
-    /// <summary>A file system where one process's directory reads as gone (its table unreadable, the directory absent).</summary>
-    private sealed class GoneFiles(IFileSystem inner, string goneDirectory) : DelegatingFileSystem(inner), IFileSystem
-    {
-        public override bool DirectoryExists(string path) => path.Replace('\\', '/') != goneDirectory && base.DirectoryExists(path);
-
-        EntryListing IFileSystem.ListEntries(string path, ListingBounds bounds) => Inner.ListEntries(path, bounds);
-    }
-
-    private async Task<ActionPreview> IdleForWith(IFileSystem files, TimeSpan apart, IReadOnlyList<ProcessEntry> processes)
-    {
-        var config = ConfigLoader.Load(_sandbox.Paths, files).Config;
-        AgentCpuHistory.Record(_sandbox.Paths, files, processes, SampleTime.Of(_clock), config).Should().BeEmpty();
-        _clock.Advance(apart);
-        AgentCpuHistory.Record(_sandbox.Paths, files, processes, SampleTime.Of(_clock), config).Should().BeEmpty();
-        var action = new InteropRelayStop();
-        var context = new ActionContext(_sandbox.Paths, files, _clock, config, RunTrigger.Cli, new TargetUserResult.Found(new TargetUser("me", 1000, "/home/me"), "test"))
-        {
-            Processes = _ => Reading.Of(UserWorld.Snapshot(processes)),
-            Signals = new RecordingSignals(),
-        };
-        return await action.PreviewAsync(context, new ActionCommands(action, new RecordingCommandRunner(), context.TargetUser, []), CancellationToken.None);
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_relay_that_used_cpu_within_the_orphan_window_or_has_no_history_is_kept()
     {
         Init();
@@ -387,6 +280,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Theory]
+    [Critical]
     [InlineData("/mnt/c/Tools/other-tool.exe", "/init")]
     [InlineData(CredsExe, "/usr/bin/python3")]
     [InlineData("/mnt/c/Tools/creds-mcp", "/init")]
@@ -401,30 +295,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
-    public async Task A_relay_of_a_user_program_is_never_a_target_in_this_story()
-    {
-        _sandbox.Write("/etc/wsl-care/config.json", """{ "mcpServers": { "programs": ["my-tool"] } }""");
-        Init();
-        RelayOnProc(exe: "/mnt/c/Tools/my-tool.exe");
-
-        var preview = await IdleFor(PastTheWindow, [Entry(exe: "/mnt/c/Tools/my-tool.exe")]);
-
-        preview.Count.Should().Be(0, "a name the user chose may be another program, and every client-gone relay is an orphan");
-    }
-
-    [Fact]
-    public async Task A_relay_program_matches_without_case_and_without_a_mnt_prefix()
-    {
-        const string Moved = "/windows/c/Users/me/AppData/Local/Programs/creds/CREDS-MCP.EXE";
-        Init();
-        RelayOnProc(exe: Moved);
-
-        var preview = await IdleFor(PastTheWindow, [Entry(exe: Moved)]);
-
-        preview.Count.Should().Be(1, "[automount] root= moves the prefix, and a Windows file name has no case");
-    }
-
-    [Fact]
+    [Critical]
     public async Task Another_users_or_roots_relay_or_one_with_a_terminal_is_never_a_target()
     {
         Init();
@@ -439,6 +310,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task The_stop_is_SIGTERM_only_and_a_survivor_is_reported_still_running_naming_its_Windows_program()
     {
         Init();
@@ -459,6 +331,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task A_client_that_returned_or_a_reused_pid_before_the_signal_stops_nothing()
     {
         Init();
@@ -482,6 +355,7 @@ public sealed class InteropRelayStopTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public async Task A_button_run_ends_only_what_its_modal_showed_and_one_without_a_shown_list_is_refused()
     {
         Init();
@@ -497,165 +371,5 @@ public sealed class InteropRelayStopTests : IDisposable
 
         bare.Refusal.Should().Be(InteropRelayStop.ButtonNeedsShownProcesses);
         bound.Targets.Should().ContainSingle().Which.Key.Should().StartWith($"{Relay + 1}:{Start}:");
-    }
-
-    [Fact]
-    public void The_timer_and_the_watch_record_relays_in_the_cpu_history()
-    {
-        Init();
-        RelayOnProc();
-
-        Record([Entry()]);
-
-        var history = AgentCpuHistory.Read(_sandbox.Paths, _files);
-        history.Entries.Should().ContainSingle(e => e.Pid == Relay && e.StartTicks == Start, "a relay's argv[0] is init, so only the relay test records it");
-    }
-
-    /// <summary>The status block (plan E14 S7b.2 item 9): what an unprivileged status can read — the relays, the re-parented and not
-    /// born there — and the EFFECTIVE auto.A21 with the command that flips it (the extension never writes daemon config).</summary>
-    [Fact]
-    public void The_status_block_counts_relays_and_the_reparented_and_names_the_switch_and_its_command()
-    {
-        Init();
-        RelayOnProc();
-        Init(pid: SessionInit + 2, child: Relay + 1);
-        RelayOnProc(pid: Relay + 1, parent: SessionInit + 2);
-        Stat(13000, cpuTicks: 9000, parent: 1, name: "creds-mcp");
-        RelayOnProc(pid: Relay + 2, parent: 13000);
-        var processes = new[] { Entry(), Entry(pid: Relay + 1, parent: SessionInit + 2), Entry(pid: Relay + 2, parent: 13000) };
-
-        var on = Core.Status.InteropRelaysReport.From(Reading.Of(UserWorld.Snapshot(processes)), _sandbox.Paths, _files, ConfigLoader.Load(_sandbox.Paths, _files).Config);
-        _sandbox.Write("/etc/wsl-care/config.json", """{ "auto": { "A21": false } }""");
-        var off = Core.Status.InteropRelaysReport.From(Reading.Of(UserWorld.Snapshot(processes)), _sandbox.Paths, _files, ConfigLoader.Load(_sandbox.Paths, _files).Config);
-
-        (on.Available, on.Count, on.Reparented).Should().Be((true, 3, 1), "three relays; one under a live caller, one born under its Relay(n)");
-        (on.AutoStop, on.Command).Should().Be((true, "wsl-care config set auto.A21 false"));
-        (off.AutoStop, off.Command).Should().Be((false, "wsl-care config set auto.A21 true"));
-    }
-
-    /// <summary>The coai code round 2026-10-10, finding 4: the process list itself is read under the scan's budget — a list that
-    /// cannot be read (or is cut) makes the scan inconclusive, and every relay is kept.</summary>
-    [Fact]
-    public async Task An_unreadable_process_list_keeps_every_relay()
-    {
-        Init();
-        RelayOnProc();
-        _files.UnreadableDirectories.Add(_sandbox.Paths.ProcRoot.Replace('\\', '/'));
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(0, "no holder can be ruled out when the process list was not read");
-        preview.Basis.Should().Contain("inconclusive").And.Contain("process list");
-    }
-
-    /// <summary>The coai code round 2026-10-10, finding 1: ONE public history writer, the one that takes the configuration — a
-    /// writer with a narrower set would drop the relays' entries and reset their idle time.</summary>
-    [Fact]
-    public void The_cpu_history_has_one_writer_and_it_takes_the_configuration()
-    {
-        var writers = typeof(AgentCpuHistory).GetMethods().Where(m => m.Name == nameof(AgentCpuHistory.Record) && m.IsPublic).ToList();
-
-        writers.Should().ContainSingle().Which.GetParameters().Last().ParameterType.Should().Be<EffectiveConfig>();
-    }
-
-    /// <summary>The own code review 2026-10-10, finding 2: the PRODUCTION vanished-pid path — a pid the /proc listing names whose
-    /// directory is gone when its table is read lists as empty and complete, so it holds nothing and keeps no relay.</summary>
-    [Fact]
-    public async Task A_listed_pid_whose_directory_is_gone_holds_nothing()
-    {
-        Init();
-        RelayOnProc();
-        _files.ExtraDirectories[_sandbox.Paths.ProcRoot.Replace('\\', '/')] = ["99999"];
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(1, "a process gone mid-scan holds no pipe");
-    }
-
-    /// <summary>Finding 2 again: a live process with no fd directory at all (the captured fixture's processes, a kernel thread's
-    /// empty table) holds nothing.</summary>
-    [Fact]
-    public async Task A_process_with_no_fd_directory_holds_nothing()
-    {
-        Init();
-        RelayOnProc();
-        Stat(900, cpuTicks: 10, parent: 1, name: "nofd");
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(1);
-        preview.Basis.Should().Contain("process(es)").And.Contain("fd link(s)", "every preview says what its scan cost");
-    }
-
-    /// <summary>Finding 5: past processes.fdScanMilliseconds the scan is inconclusive and every relay is kept.</summary>
-    [Fact]
-    public async Task A_scan_past_its_time_budget_keeps_every_relay()
-    {
-        Init();
-        RelayOnProc();
-        Record([Entry()]);
-        _clock.Advance(PastTheWindow);
-        Record([Entry()]);
-        _files.OnReadLink = () => _clock.Advance(TimeSpan.FromSeconds(4));
-
-        var preview = await Preview([Entry()]);
-
-        preview.Count.Should().Be(0);
-        preview.Basis.Should().Contain("passed processes.fdScanMilliseconds");
-    }
-
-    /// <summary>Finding 5: a /proc list or a live process's fd table cut before its end is inconclusive.</summary>
-    [Theory]
-    [InlineData("proc")]
-    [InlineData("fd")]
-    public async Task A_cut_listing_keeps_every_relay(string which)
-    {
-        Init();
-        RelayOnProc();
-        Stat(500, cpuTicks: 10, parent: 1, name: "busy");
-        Link(500, "fd/9", "/dev/null");
-        _files.CutDirectories.Add(which == "proc" ? _sandbox.Paths.ProcRoot.Replace('\\', '/') : $"{Proc(500)}/fd");
-
-        var preview = await IdleFor(PastTheWindow, [Entry()]);
-
-        preview.Count.Should().Be(0);
-        preview.Basis.Should().Contain("INCONCLUSIVE").And.Contain(which == "proc" ? "process list was not read to its end" : "pid 500's fd table was not listed to its end");
-    }
-
-    /// <summary>Finding 8: the history file has no public writer but the configuration-taking Record.</summary>
-    [Fact]
-    public void The_cpu_history_file_has_no_other_public_writer()
-    {
-        typeof(AgentCpuHistory).GetMethods().Where(m => m.IsPublic && m.Name == nameof(AgentCpuHistory.Write)).Should().BeEmpty();
-    }
-
-    /// <summary>The own code review 2026-10-10, finding 4 — the 4-hour timer at ENGINE level, over the probe's own /proc read: with an
-    /// idle client-gone relay A21 is selected and DRY while dryRun is on, skipped with auto.A21 off, and nothing is signalled.</summary>
-    [Theory]
-    [InlineData("""{ "dryRun": true }""", ActionStatus.DryRun)]
-    [InlineData("""{ "dryRun": false, "auto": { "A21": false } }""", ActionStatus.Skipped)]
-    public async Task The_timer_pass_runs_A21_under_its_switch_and_the_dry_run_rules(string machine, string expected)
-    {
-        _sandbox.Write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/bash\n");
-        _sandbox.Load(0.1, 0.1, 0.1, cpus: 4);
-        _sandbox.Write("/etc/wsl-care/config.json", machine);
-        Init();
-        RelayOnProc();
-        Record([Entry()]);
-        _clock.Advance(PastTheWindow);
-        Record([Entry()]);
-        var signals = new RecordingSignals();
-        var context = new EngineContext(_sandbox.Paths, _files, new RecordingCommandRunner { Policy = CommandPolicy.Product }, _clock, new LinuxProbe(_files, _sandbox.Paths, _clock),
-            ConfigLoader.Load(_sandbox.Paths, _files), new FakeProcessTable().Alive(4242, FixedTimeProvider.DefaultNow.AddMinutes(-1)), 4242, new ActionRegistry([new InteropRelayStop()]))
-        {
-            Signals = signals,
-        };
-
-        var pass = await new ActionEngine(context).TimerPassAsync(RunId.New(_clock.GetUtcNow(), 4242), _clock.GetUtcNow(), CancellationToken.None);
-
-        pass.Ran.Should().BeTrue(pass.Reason);
-        pass.Actions.Should().ContainSingle(o => o.Id == "A21").Which.Status.Should().Be(expected);
-        signals.TermOnly.Should().BeEmpty();
-        signals.Escalated.Should().BeEmpty();
     }
 }

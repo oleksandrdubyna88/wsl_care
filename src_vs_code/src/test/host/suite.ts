@@ -130,7 +130,7 @@ const WINDOWS_FAKE: readonly Scenario[] = [
     },
   },
   {
-    // E19.S2b: the poller's Windows read, wired in extension.ts (extensionWiring.test.ts holds the line itself; this runs it).
+    // E19.S2b: the poller's Windows read, wired in extension.ts.
     name: 'E19.S2b: the focused window also asks the bundled exe status --json — by the exe absolute path, with no -d',
     run: async (api) => {
       const extension = vscode.extensions.getExtension(EXTENSION_ID);

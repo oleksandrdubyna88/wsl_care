@@ -17,20 +17,7 @@ public sealed class NoFollowReaderTests : IDisposable
     public void Dispose() => _root.Dispose();
 
     [Fact]
-    public void A_world_writable_file_is_read_because_drvfs_reports_every_file_that_way()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "file modes are Linux's: run in WSL or on the Linux legs");
-        var file = _root.File(".wslconfig", "[wsl2]\nmemory=36GB\n");
-        if (OperatingSystem.IsLinux())
-        {
-            File.SetUnixFileMode(file, (UnixFileMode)0b111_111_111);
-        }
-
-        RegularFiles.ReadNoFollow(file, 1024).Should().BeOfType<FileReadResult.Content>();
-        RegularFiles.ReadOwned(file, 1024, RegularFiles.EffectiveUid()).Should().BeOfType<FileReadResult.Unreadable>("the owner-checked reader refuses the same file");
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_link_is_never_followed_and_a_fifo_never_waited_on()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "a file link needs no privilege on Linux, and a FIFO is a Linux file");

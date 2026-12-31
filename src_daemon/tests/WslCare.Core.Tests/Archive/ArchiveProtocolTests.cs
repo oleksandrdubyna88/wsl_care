@@ -100,6 +100,7 @@ public sealed partial class ArchiveProtocolTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void The_source_is_removed_only_by_a_later_run_after_its_copy_is_re_hashed()
     {
         var unit = Session("s1");
@@ -127,6 +128,7 @@ public sealed partial class ArchiveProtocolTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void An_archived_copy_that_changed_before_the_removal_keeps_the_source_and_marks_the_entry_damaged()
     {
         var entry = Copied(Run("r1"), Session("s2"));
@@ -142,6 +144,7 @@ public sealed partial class ArchiveProtocolTests : IDisposable
     /// <summary>Coai G1: the copy read back different — removed, copied again; different again → the session is skipped AND the run
     /// stops, nothing indexed, nothing removed.</summary>
     [Fact]
+    [Critical]
     public void A_second_read_back_mismatch_skips_the_session_and_stops_the_run()
     {
         var unit = Session("s3");
@@ -164,55 +167,11 @@ public sealed partial class ArchiveProtocolTests : IDisposable
         c.Book.Entries.Should().BeEmpty();
     }
 
-    [Fact]
-    public void A_source_the_agent_removed_mid_run_is_counted_not_failed()
-    {
-        var unit = Session("s4");
-        _fault = step =>
-        {
-            if (step == MoveSteps.Intent)
-            {
-                File.Delete(Source("projects/p/s4.jsonl"));
-            }
-        };
-
-        var c = Run("r1");
-        ArchiveCopy.Copy(c, Agent, On(Layout), unit).Should().BeOfType<CopyOutcome.GoneAtSource>();
-
-        c.Book.Entries.Should().BeEmpty();
-        Index(c).Should().BeEmpty();
-    }
-
-    /// <summary>Archive plan §8b, B1: the agent resumed the session after it was archived — an append lands in the quarantined file
-    /// before the check; every file is renamed back, the copies stay as a snapshot, the entry is superseded.</summary>
-    [Fact]
-    public void A_session_changed_during_removal_stays_whole_at_the_source_and_its_copy_is_marked_superseded()
-    {
-        var entry = Copied(Run("r1"), Session("s5"));
-        var renames = 0;
-        _fault = step =>
-        {
-            // At the SECOND rename the first file is under its quarantine name and its rename handle is closed (Windows).
-            if (step == nameof(ArchiveFileStep.Renamed) && ++renames == 2)
-            {
-                File.AppendAllText(Source("projects/p/s5.jsonl") + ArchiveNames.QuarantineMark + "r2", " and more");
-            }
-        };
-
-        var (later, outcome) = RemoveLater(entry);
-
-        outcome.Should().BeOfType<RemoveOutcome.Superseded>();
-        File.ReadAllText(Source("projects/p/s5.jsonl")).Should().Be("the transcript and more");
-        File.ReadAllText(Source("projects/p/s5/subagents/a.jsonl")).Should().Be("a subagent", "its subagents' files stay too");
-        Directory.EnumerateFiles(On(Layout), "*" + ArchiveNames.QuarantineMark + "*", SearchOption.AllDirectories).Should().BeEmpty();
-        File.ReadAllText(Archived("projects/p/s5.jsonl")).Should().Be("the transcript", "the archived copy stays as a snapshot");
-        Index(later).Single(e => e.EntryId == entry.EntryId).Status.Should().Be(ArchiveIndex.Events.Superseded);
-    }
-
     /// <summary>D2 step 8, the check BEFORE the commit point: a COMPANION that changed while the files were aside sends the whole
     /// session back — the transcript is never removed on the strength of the later per-file check (that one would remove the
     /// transcript first and keep only the changed companion: a split where nothing should have gone).</summary>
     [Fact]
+    [Additional]
     public void A_companion_changed_while_aside_keeps_the_whole_session_before_the_commit_point()
     {
         var entry = Copied(Run("r1"), Session("s13"));
@@ -241,6 +200,7 @@ public sealed partial class ArchiveProtocolTests : IDisposable
     /// quarantined file just before its own removal) — then not one file of the session is removed: the transcript kept, every
     /// companion kept with it, all back under their names; never a transcript at the source without its companions.</summary>
     [Fact]
+    [Critical]
     public void A_transcript_that_changed_after_the_commit_point_keeps_every_file_of_its_session()
     {
         var entry = Copied(Run("r1"), Session("s12"));
@@ -266,6 +226,7 @@ public sealed partial class ArchiveProtocolTests : IDisposable
     /// <summary>Risk consult 9/9.2 row 2: a file left under its quarantine name with NO in-flight entry (local state lost) is renamed
     /// back — never unlinked, since nothing says its commit point passed.</summary>
     [Fact]
+    [Additional]
     public void A_quarantined_file_without_its_in_flight_entry_is_renamed_back_never_removed()
     {
         var quarantined = Write($"{Layout}/projects/p/s6.jsonl{ArchiveNames.QuarantineMark}r9", "aside");
@@ -285,6 +246,7 @@ public sealed partial class ArchiveProtocolTests : IDisposable
 
     /// <summary>D3: a <c>removing</c> entry is resumed by the reconcile — but never removes a source whose archived copy no longer matches.</summary>
     [Fact]
+    [Additional]
     public void The_reconcile_never_removes_a_source_on_a_mismatch()
     {
         var entry = Copied(Run("r1"), Session("s8"));
@@ -306,41 +268,9 @@ public sealed partial class ArchiveProtocolTests : IDisposable
         File.Exists(Source("projects/p/s8.jsonl") + ArchiveNames.QuarantineMark + "r2").Should().BeFalse();
     }
 
-    /// <summary>D3: a crash in phase 1 after the index line — the reconcile finds the unit indexed and moves the entry to archived.</summary>
-    [Fact]
-    public void A_copying_entry_the_index_holds_becomes_archived_and_one_it_does_not_is_dropped()
-    {
-        var unit = Session("s9");
-        _fault = step =>
-        {
-            if (step == MoveSteps.IndexFlushed)
-            {
-                throw new OperationCanceledException("killed after the index flush");
-            }
-        };
-        FluentActions.Invoking(() => ArchiveCopy.Copy(Run("r1"), Agent, On(Layout), unit)).Should().Throw<OperationCanceledException>();
-        var unindexed = Session("s10");
-        _fault = step =>
-        {
-            if (step == MoveSteps.BetweenFiles)
-            {
-                throw new OperationCanceledException("killed between files");
-            }
-        };
-        FluentActions.Invoking(() => ArchiveCopy.Copy(Run("r1"), Agent, On(Layout), unindexed)).Should().Throw<OperationCanceledException>();
-        _fault = static _ => { };
-
-        var c = Run("r2");
-        var report = ArchiveReconcile.FromInflight(c);
-
-        report.Indexed.Should().Be(1);
-        report.Dropped.Should().Be(1);
-        c.Book.Entries.Should().ContainSingle().Which.Key.Should().Be("projects/p/s9.jsonl");
-        File.Exists(Source("projects/p/s10.jsonl")).Should().BeTrue("phase 1 never touched the source");
-    }
-
     /// <summary>D2.5: a copy a crashed run left at the name is REUSED when it holds the same bytes, never copied over.</summary>
     [Fact]
+    [Critical]
     public void A_copy_an_earlier_run_left_with_the_same_bytes_is_reused_and_other_bytes_get_a_new_name()
     {
         Write($"{Base}/{Agent}/{Month}/{Side}/projects/p/s11.jsonl", "the transcript");

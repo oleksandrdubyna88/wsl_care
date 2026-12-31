@@ -5,9 +5,8 @@ import { ceilingMs } from './ceilings';
  * The CLOSED set of daemon verbs this extension may run — the one module that holds it (plan §15f #5, §15g m1).
  *
  * <p>E5 is read-only and root-free: it calls `status --json`, `preview --all --json`, `doctor --json` and `--version`,
- * and nothing else. Every argv the client sends ends in exactly one of these tails; `structure.test.ts` fails when an
- * argv-shaped daemon word appears anywhere else in the shipped source, and `bundleScan.test.ts` fails when the bundle
- * carries a root, timer, confirm, manual or config word at all.</p>
+ * and nothing else. Every argv the client sends ends in exactly one of these tails, and `eslint.config.mjs`
+ * refuses a root, timer, confirm, manual or config word outside the one module that owns it.</p>
  */
 
 /** The verbs, by the name the client and its callers use. */

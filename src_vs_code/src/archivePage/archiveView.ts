@@ -3,7 +3,7 @@ import type { ViewLevel } from '../panel/view';
 /**
  * What the host posts to the Archive page (plan §15s D6, E10.S2a) — plain strings, booleans, numbers and arrays only, every daemon
  * string through `safeText`, every figure already spelt by `text/format.ts`. The page computes NOTHING: it lays these out with
- * `createElement` / `textContent` (`media/archive.js`, `archivePage.test.ts`). Built so the page can move into the shared webview
+ * `createElement` / `textContent` (`media/archive.js`). Built so the page can move into the shared webview
  * kit later (`todo/PLAN_disk_health.md` E18): every decision is the host's, and a row is named by an index into what it holds.
  */
 

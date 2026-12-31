@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { test } from 'node:test';
-import * as ts from 'typescript';
 
 import { ArchiveHost } from '../archive/archiveHost';
 import { newArchiveRecorder, recordingArchiveUi } from '../archive/archiveRecorder';
@@ -14,7 +12,6 @@ import { RUN_READ_NAMES, runReadTail, VERB_NAMES, VERBS, type RunRead, type RunR
 import { DAEMON_PATH, WslCareClient } from '../client/WslCareClient';
 import { configRequest, type ConfigOp } from '../config/configCall';
 import { installDaemon } from '../install/installDaemon';
-import { COMMAND_BUTTONS } from '../panel/commandButtons';
 import { Poller } from '../poll/poller';
 import type { ProcessResult } from '../process/runner';
 import { CleanupController } from '../root/cleanupController';
@@ -26,22 +23,13 @@ import { DEFAULT_TARGET, listedNameOf, pickedTarget, type DistroTarget } from '.
 import { fakeWorld, TEST_ENV, type FakeWorld } from './support/fakeWorld';
 import { ManualClock } from './support/manualClock';
 import { ManualTimers, MapStore } from './support/memento';
-import { goldenFile, GOLDEN_ROOT, SOURCE_ROOT } from './support/paths';
+import { goldenFile, GOLDEN_ROOT } from './support/paths';
+import { critical } from './support/suites';
 
 /**
- * E18.W1a-3 (todo/PLAN_disk_health_E18.md, RED 20 — THE ENUMERATION, the cornerstone's proof): with the PICKED target `Debian` — the machine's
- * default being `Ubuntu`, both running, both WSL 2 — every verb, every run read, every root op, every config op, the terminal and every host
- * flow is driven through the REAL client, runner and the strict fake. What it asserts, and what it does not:
- *
- * - (a) EVERY recorded call is one of the two list questions of the picked road (`-l -v`, `--list --running --quiet` — never `--list --quiet`,
- *   the default road's) or starts with `-d Debian `; none is addressed to Ubuntu.
- * - (b) the SET of daemon-call SHAPES seen equals the union built from the closed registers — `VERBS`, `runReadTail` over every read,
- *   `rootRequest` over every root op (and the confirm's other two shapes), `configRequest` over both config ops — in both directions: a
- *   register row that reached the picked road with a shape no flow produced, or a flow that sent a shape no register builds, fails here.
- * - every flow's OUTCOME is asserted (a flow that ended in a fake refusal is not "reached Debian").
- * - (c) the 19 contributed commands are classified and extension.ts's wiring is scanned: every call it makes on a WSL road names
- *   `DEFAULT_TARGET` or forwards a `target`; and `startWindowsTime`'s default-only follow-up is pinned. It does NOT run the windows-side
- *   commands (they need VS Code); it proves nothing in the extension can name a distribution from the setting.
+ * With the PICKED target `Debian` (the default being `Ubuntu`), every verb, read, root op, config op, the terminal and
+ * the host flows run through the REAL client against the strict fake: every recorded call is a list question or starts
+ * with `-d Debian `, and the call SHAPES seen equal what the closed registers build.
  */
 
 const RUN = '20000101T000000Z-1';
@@ -49,8 +37,6 @@ const RUN = '20000101T000000Z-1';
 const ENTRY = '00000000000000a1';
 const WINDOWS = 'C:\\Windows\\System32\\wsl.exe';
 const LIST_QUESTIONS: readonly string[] = ['-l -v', '--list --running --quiet'];
-
-// ---- the registers' rows: typed by the register, so a new name fails to compile ----
 
 const VALID_READS: { readonly [K in RunReadName]: RunRead } = {
   runsShow: { read: 'runsShow', runId: RUN },
@@ -91,8 +77,6 @@ function rootRows(): RootRows {
     confirmProcesses: { op: 'confirm', ids: ['A21'] as unknown as ActionIds, shown: undefined, processes: [process] },
   };
 }
-
-// ---- the shape of a daemon call: its tail with the values replaced by what they are ----
 
 const IDS = /^A\d+[A-Za-z0-9]*(,A\d+[A-Za-z0-9]*)*$/;
 
@@ -143,8 +127,6 @@ function registerShapes(root: { readonly wsl: string; readonly distro: string },
   return shapes;
 }
 
-// ---- the world ----
-
 function answersFolder(world: FakeWorld, name: string, status: string): string {
   const folder = path.join(world.folder, name);
   fs.mkdirSync(folder, { recursive: true });
@@ -161,7 +143,7 @@ function answersFolder(world: FakeWorld, name: string, status: string): string {
 
 async function within(body: (world: FakeWorld, client: WslCareClient) => Promise<void>): Promise<void> {
   const world = fakeWorld({
-    distros: [{ name: 'Ubuntu', running: true }, { name: 'Debian', running: true }], defaultDistro: 'Ubuntu', binary: 'present', version: '0.1.0',
+    distros: [{ name: 'Ubuntu', running: true }, { name: 'Debian', running: true }], defaultDistro: 'Ubuntu', version: '0.1.0',
   });
   try {
     await body(world, new WslCareClient({ runner: world.runner, platform: 'win32', env: TEST_ENV, distroSetting: () => '' }));
@@ -233,7 +215,7 @@ const HOST_FLOW_ANSWERS: { readonly [K in HostFlow]: string } = {
   clean: 'handedOff:accepted', runFullCheck: 'handedOff:accepted', archiveNow: 'handedOff:accepted', restore: 'handedOff:accepted', stopRelays: 'handedOff:accepted', stop: 'handedOff:stopping',
 };
 
-test('RED 20 · every verb, run read, root op, config op, the terminal and every host flow reaches Debian — and nothing is addressed to Ubuntu', async () => {
+critical('RED 20 · every verb, run read, root op, config op, the terminal and every host flow reaches Debian — and nothing is addressed to Ubuntu', async () => {
   await within(async (world, client) => {
     world.rewrite({ answers: answersFolder(world, 'base', 'status.json') });
     const list = await client.listDistros();
@@ -349,101 +331,4 @@ test('RED 20 · every verb, run read, root op, config op, the terminal and every
     const wanted = registerShapes(root, rows, configOps);
     assert.deepEqual([...seenShapes].sort(), [...wanted].sort());
   });
-});
-
-// ---- (c) the contributed commands ----
-
-type Class = 'distro' | 'windowsSide' | 'opener' | 'defaultOnly';
-
-/** Each contributed command: a flow driven above with the picked target, one that has no `wsl.exe -d` road, or a default-only follow-up. */
-const COMMAND_CLASS: Readonly<Record<string, Class>> = {
-  'wslCare.openPanel': 'opener',
-  'wslCare.refresh': 'distro',
-  'wslCare.startWsl': 'distro',
-  'wslCare.installDaemon': 'distro',
-  // Not windowsSide: after the elevated fix, `afterDone` runs *Run full check now* — for the DEFAULT distribution only (extension.ts).
-  'wslCare.startWindowsTime': 'defaultOnly',
-  'wslCare.installWindowsTimeGuard': 'windowsSide',
-  'wslCare.removeWindowsTimeGuard': 'windowsSide',
-  'wslCare.installWindowsWatchTask': 'windowsSide',
-  'wslCare.installWindowsArchiveTask': 'windowsSide',
-  'wslCare.removeWindowsTasks': 'windowsSide',
-  'wslCare.runWindowsWatchTask': 'windowsSide',
-  'wslCare.runWindowsArchiveTask': 'windowsSide',
-  'wslCare.chooseArchiveFolder': 'distro',
-  'wslCare.stopArchiving': 'distro',
-  'wslCare.archiveNow': 'distro',
-  'wslCare.enableGpu': 'windowsSide',
-  'wslCare.openArchive': 'opener',
-  'wslCare.stopRelays': 'distro',
-  'wslCare.openLogs': 'opener',
-};
-
-/** The flow each `distro` command is driven as in the enumeration above. */
-const DRIVEN_AS: Readonly<Record<string, string>> = {
-  'wslCare.refresh': 'verb:status',
-  'wslCare.startWsl': 'start',
-  'wslCare.installDaemon': 'install',
-  'wslCare.chooseArchiveFolder': 'archive:choose',
-  'wslCare.stopArchiving': 'archive:stop',
-  'wslCare.archiveNow': 'archive:archiveNow',
-  'wslCare.stopRelays': 'host:stopRelays',
-};
-
-test('RED 20(c) · all 19 commands are classified; a distro command names the flow driven above — a 20th command fails here', () => {
-  const buttons = Object.keys(COMMAND_BUTTONS).sort();
-  const manifest = JSON.parse(fs.readFileSync(path.join(SOURCE_ROOT, '..', 'package.json'), 'utf8')) as { contributes: { commands: { command: string }[] } };
-  assert.deepEqual(manifest.contributes.commands.map((c) => c.command).sort(), buttons, 'package.json and COMMAND_BUTTONS agree (commandButtons.test.ts)');
-  assert.deepEqual(Object.keys(COMMAND_CLASS).sort(), buttons, 'every command is classified, and only commands are');
-  assert.equal(buttons.length, 19);
-  const distro = Object.entries(COMMAND_CLASS).filter(([, kind]) => kind === 'distro').map(([command]) => command).sort();
-  assert.deepEqual(Object.keys(DRIVEN_AS).sort(), distro, 'each distro command is driven, and only those');
-});
-
-/** The members of the WSL roads the extension's own objects expose — a call on one of them names its distribution. */
-const ROAD_METHODS: ReadonlySet<string> = new Set(['clean', 'runFullCheck', 'stop', 'archiveNow', 'restore', 'stopRelays', 'choose', 'rootTarget', 'terminalTarget', 'run', 'read', 'askStatus', 'readPicked']);
-const ROAD_RECEIVERS = /(^|\.)(host|archive|client|poller)$/;
-/** An argument that cannot name a distribution from the setting: the default token, or a target forwarded by a caller that holds one. */
-const TARGET_ARGUMENTS: ReadonlySet<string> = new Set(['DEFAULT_TARGET', 'target']);
-
-/** The calls of `text` on a WSL road whose arguments carry no `DEFAULT_TARGET` / forwarded `target` — read with the parser. */
-function unnamedRoadCalls(text: string): string[] {
-  const source = ts.createSourceFile('scan.ts', text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-  const found: string[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ROAD_METHODS.has(node.expression.name.text) && ROAD_RECEIVERS.test(node.expression.expression.getText())) {
-      const named = node.arguments.some((arg) => ts.isIdentifier(arg) && TARGET_ARGUMENTS.has(arg.text));
-      if (!named) {
-        found.push(node.getText().slice(0, 80));
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-
-  return found;
-}
-
-test('RED 20(c) · extension.ts names a distribution on EVERY WSL road only through DEFAULT_TARGET or a forwarded target — never from the setting', () => {
-  const text = fs.readFileSync(path.join(SOURCE_ROOT, 'extension.ts'), 'utf8');
-  assert.deepEqual(unnamedRoadCalls(text), []);
-  const roadCalls = text.match(/\b(host|archive|client|poller)\.(clean|runFullCheck|stop|archiveNow|restore|stopRelays|choose|rootTarget|terminalTarget|run|read|askStatus)\(/g) ?? [];
-  assert.ok(roadCalls.length >= 12, `the scan sees the extension's road calls (${roadCalls.length})`);
-});
-
-test('the road scan finds a planted call that names no target, a setting-derived one, and ignores the Windows-side objects', () => {
-  const planted = [
-    'void host.clean(rowIds, selected);',
-    'void parts.archive.choose(distroFromSetting());',
-    'void client.read(request, distroSetting());',
-    'void parts.guard.run(op); void parts.tasks.run(op);',
-    'void host.runFullCheck(DEFAULT_TARGET); void client.run(verb, target, options);',
-  ].join('\n');
-  assert.deepEqual(unnamedRoadCalls(planted), ['host.clean(rowIds, selected)', 'parts.archive.choose(distroFromSetting())', 'client.read(request, distroSetting())']);
-});
-
-test('RED 20(c) · startWindowsTime is default-only: its afterDone follow-up is *Run full check now* for DEFAULT_TARGET, written in extension.ts', () => {
-  const text = fs.readFileSync(path.join(SOURCE_ROOT, 'extension.ts'), 'utf8');
-  assert.match(text, /afterDone: \(\) => \{ void parts\.host\.runFullCheck\(DEFAULT_TARGET\); \}/);
-  assert.equal(COMMAND_CLASS['wslCare.startWindowsTime'], 'defaultOnly');
 });

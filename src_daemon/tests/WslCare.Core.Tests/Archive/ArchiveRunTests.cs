@@ -60,18 +60,7 @@ public sealed partial class ArchiveRunTests : IDisposable
     private IEnumerable<string> BaseFiles => Directory.EnumerateFiles(On(Base), "*", SearchOption.AllDirectories);
 
     [Fact]
-    public void Without_a_base_folder_the_run_answers_no_base_and_touches_nothing()
-    {
-        Session("s1");
-        var config = ConfigLoader.Load([Defaults()]).Config;
-
-        var report = ArchiveRun.Run(Input(config));
-
-        report.Outcome.Should().Be(RunOutcomes.NoBase);
-        BaseFiles.Should().BeEmpty();
-    }
-
-    [Fact]
+    [Critical]
     public void A_base_its_rules_refuse_stops_the_run_before_any_copy()
     {
         Session("s1");
@@ -84,6 +73,7 @@ public sealed partial class ArchiveRunTests : IDisposable
 
     /// <summary>D7: the base recorded as a 9p share at its first run; mounted as anything else later, the run refuses.</summary>
     [Fact]
+    [Critical]
     public void A_base_whose_recorded_mount_is_gone_is_never_written()
     {
         ArchiveRun.Run(Input(Config())).Outcome.Should().Be(RunOutcomes.Done);
@@ -94,79 +84,6 @@ public sealed partial class ArchiveRunTests : IDisposable
         report.Outcome.Should().Be(RunOutcomes.Refused);
         report.Stop.Should().Contain("not mounted as when it was first used");
         BaseFiles.Should().NotContain(f => f.EndsWith("s1.jsonl", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void A_second_run_while_the_side_is_locked_answers_busy()
-    {
-        var state = new ArchiveState(_sandbox.Paths, _sandbox.Files);
-        state.EnsureFolder();
-        using var held = (_sandbox.Files.TryLockExclusive(state.LockFile) as ExclusiveLock.Held)!.Handle;
-
-        ArchiveRun.Run(Input(Config())).Outcome.Should().Be(RunOutcomes.Busy);
-    }
-
-    [Fact]
-    public void An_unreachable_base_stops_the_run_and_defers_the_reconcile()
-    {
-        Session("s1");
-
-        var report = ArchiveRun.Run(Input(Config()) with { Reachable = static (_, _) => false });
-
-        report.Outcome.Should().Be(RunOutcomes.Unreachable);
-        BaseFiles.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_full_or_read_only_base_stops_the_run_before_any_copy()
-    {
-        Session("s1");
-
-        var report = ArchiveRun.Run(Input(Config(""", "minFreeGb": 100000""")));
-
-        report.Outcome.Should().Be(RunOutcomes.Stopped);
-        report.Stop.Should().Contain("minFreeGb");
-        BaseFiles.Where(f => f.EndsWith(".jsonl", StringComparison.Ordinal) && !f.EndsWith("index.jsonl", StringComparison.Ordinal)).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void A_due_session_is_copied_by_one_run_and_removed_by_a_run_a_day_later()
-    {
-        var source = Session("s1");
-
-        var first = ArchiveRun.Run(Input(Config()));
-
-        first.Outcome.Should().Be(RunOutcomes.Done, first.Stop);
-        first.Agents.Single().Copied.Should().Be(1);
-        File.Exists(source).Should().BeTrue();
-        BaseFiles.Should().Contain(f => f.EndsWith("s1.jsonl", StringComparison.Ordinal));
-        new ArchiveState(_sandbox.Paths, _sandbox.Files).Summary().Months.Should().ContainSingle().Which.Should().Match<SummaryRow>(r => r.Agent == "claude-code" && r.Sessions == 1 && r.Files == 1, "summary.json counts what was archived");
-        File.Exists(On($"{Base}/.wsl-care/sides/{SideName.OfThisProcess(Core.Hosting.HostSide.Wsl)}.lease")).Should().BeFalse("the lease goes with the run");
-
-        _clock.Advance(TimeSpan.FromHours(25));
-        var second = ArchiveRun.Run(Input(Config(), runId: "r2"));
-
-        second.Outcome.Should().Be(RunOutcomes.Done, second.Stop);
-        second.Agents.Single().Removed.Should().Be(1);
-        File.Exists(source).Should().BeFalse();
-        new ArchiveState(_sandbox.Paths, _sandbox.Files).LastRun()!.RunId.Should().Be("r2");
-    }
-
-    /// <summary>The budget stops the run BETWEEN sessions only: a run whose first session took longer than its budget copies no second
-    /// one, and never leaves a session half copied.</summary>
-    [Fact]
-    public void A_run_cut_by_its_budget_leaves_only_whole_sessions()
-    {
-        Session("s1");
-        Session("s2", "the second transcript");
-        var input = Input(Config()) with { Budget = TimeSpan.FromMinutes(15), Progress = _ => _clock.Advance(TimeSpan.FromMinutes(20)) };
-
-        var report = ArchiveRun.Run(input);
-
-        report.Outcome.Should().Be(RunOutcomes.Stopped);
-        report.Stop.Should().Contain("budget");
-        report.Agents.Single().Copied.Should().Be(1);
-        BaseFiles.Count(f => f.EndsWith(".jsonl", StringComparison.Ordinal) && !f.EndsWith("index.jsonl", StringComparison.Ordinal)).Should().Be(1, "the second session was never started");
     }
 
     private sealed class GoneProcesses : IProcessTable

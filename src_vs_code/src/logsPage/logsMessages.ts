@@ -58,7 +58,7 @@ const SHAPES: { readonly [K in LogsMessage['type']]: Shape } = {
   rendered: { keys: ['blocks'], valid: (raw) => isIndex(raw.blocks, Number.MAX_SAFE_INTEGER) },
 };
 
-/** Every message type the Logs page may send — what the flow catalogue derives its `logs <type>` rows from. */
+/** Every message type the Logs page may send. */
 export const LOGS_MESSAGE_TYPES = Object.keys(SHAPES) as readonly LogsMessage['type'][];
 
 function isRecord(raw: unknown): raw is Raw {

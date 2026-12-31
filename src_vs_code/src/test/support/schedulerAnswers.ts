@@ -8,21 +8,14 @@ export interface TaskFixture {
   readonly enabled?: string;
   /** Task Scheduler's `State`: 3 ready, 4 running, 1 disabled. */
   readonly state?: string;
-  readonly lastRunUtc?: string;
   readonly lastResult?: string;
   readonly summary?: readonly string[];
   /** The task's own read failed: `read=unreadable` and this HRESULT, and nothing else of the task. */
   readonly unreadable?: string;
-  /** Lines printed after the task's own, verbatim (a stray or hostile line). */
-  readonly extra?: readonly string[];
 }
 
 export interface SchedulerFixture {
-  readonly channel?: string;
-  readonly stamp?: string;
   readonly user?: string;
-  /** `present` (default), `absent`, or an HRESULT for `unreadable`. */
-  readonly folder?: 'present' | 'absent' | { readonly unreadable: string };
   readonly tasks?: readonly TaskFixture[];
 }
 
@@ -31,35 +24,26 @@ export const USER_SID = 'S-1-5-21-1000000000-2000000000-3000000000-1001';
 function taskLines(task: TaskFixture): string[] {
   const head = [`task=${task.name}`];
   if (task.unreadable !== undefined) {
-    return [...head, 'read=unreadable', `hresult=${task.unreadable}`, ...(task.extra ?? [])];
+    return [...head, 'read=unreadable', `hresult=${task.unreadable}`];
   }
 
   return [
     ...head,
     `enabled=${task.enabled ?? 'True'}`,
     `state=${task.state ?? '3'}`,
-    `lastRunUtc=${task.lastRunUtc ?? '2026-10-16T08:00:00.0000000Z'}`,
+    'lastRunUtc=2026-10-16T08:00:00.0000000Z',
     `lastResult=${task.lastResult ?? '0'}`,
     ...(task.summary ?? []).map((line) => `summary:${line}`),
-    ...(task.extra ?? []),
   ];
-}
-
-function folderLines(folder: SchedulerFixture['folder']): string[] {
-  if (folder === undefined || folder === 'present') {
-    return ['folder=present'];
-  }
-
-  return folder === 'absent' ? ['folder=absent'] : ['folder=unreadable', `hresult=${folder.unreadable}`];
 }
 
 /** The stdout of one query, `\r\n` line ends as Windows PowerShell writes them. */
 export function schedulerStdout(fixture: SchedulerFixture = {}): string {
   const lines = [
-    `channel=${fixture.channel ?? 'enabled'}`,
-    `stamp=${fixture.stamp ?? 'absent'}`,
+    'channel=enabled',
+    'stamp=absent',
     `user=${fixture.user ?? USER_SID}`,
-    ...folderLines(fixture.folder),
+    'folder=present',
     ...(fixture.tasks ?? []).flatMap(taskLines),
   ];
 

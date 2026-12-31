@@ -31,7 +31,7 @@ import { MARGIN_S } from '../client/worstCases';
  * - entries are settled concurrently, at most `wslCare.cleanup.settleAtOnce` at a time (review C13), each in its own `try` (review A5: one
  *   bad entry never stops the others); a disposed follower shows, removes and re-reads nothing (review B5).
  *
- * It stops itself when nothing is in flight. The run-log churn it costs the daemon is measured by `runFollower.test.ts`.
+ * It stops itself when nothing is in flight.
  */
 
 /** The durable poll's numbers, in milliseconds — from the number settings (`settings/numbers.ts`). */

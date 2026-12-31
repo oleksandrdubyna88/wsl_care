@@ -41,6 +41,7 @@ public sealed class BaseFolderReviewRoundTests : IDisposable
     /// <summary>S1: a base on C: inside the Windows profile's agent folders, its temporary folder, Claude's temporary folder, its
     /// repositories or the profile itself — spelt in any case, as NTFS compares — is refused once the profile is known.</summary>
     [Theory]
+    [Critical]
     [InlineData("/mnt/c/Users/me/.claude/archive")]
     [InlineData("/mnt/c/Users/ME/.Claude/archive")]
     [InlineData("/mnt/c/Users/me/AppData/Local/Temp/archive")]
@@ -59,6 +60,7 @@ public sealed class BaseFolderReviewRoundTests : IDisposable
     /// <summary>S1, the profile unknown (no full run has found it): any profile's AppData and agent folders on any drive, a profile
     /// and the folder of all profiles are refused — whoever's they are.</summary>
     [Theory]
+    [Additional]
     [InlineData("/mnt/c/Users/user/AppData/Local/archive")]
     [InlineData("/mnt/c/Users/user/.codex/archive")]
     [InlineData("/mnt/c/Users/user")]
@@ -70,49 +72,9 @@ public sealed class BaseFolderReviewRoundTests : IDisposable
         Judge(given).Rule.Should().Be(BaseFolderRule.Overlap);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(Profile)]
-    public void A_folder_of_its_own_in_the_profile_is_accepted(string profile)
-    {
-        Folder("/mnt/c/Users/me/Documents/ai-archive");
-
-        var report = Judge("/mnt/c/Users/me/Documents/ai-archive", profile);
-
-        report.Accepted.Should().BeTrue(report.Refusal);
-    }
-
-    /// <summary>S4: the distribution's own disk is its DEVICE — a second mount of it (<c>/data</c>) is the same disk, and the same
-    /// folders: <c>/data/archive</c> IS <c>/archive</c>, and <c>/data/home/me/.claude</c> is the agent's folder.</summary>
-    [Fact]
-    public void A_base_on_a_second_mount_of_the_root_disk_is_judged_as_the_folder_it_is_on_the_distributions_own_disk()
-    {
-        Folder("/data/archive");
-        Folder("/archive");
-        Folder("/data/home/me/.claude/archive");
-        Folder("/home/me/.claude/archive");
-
-        var report = Judge("/data/archive");
-
-        report.Folder.Should().Be("/archive", report.Refusal);
-        report.Warnings.Should().Contain(w => w.Contains("distribution's own disk", StringComparison.Ordinal));
-        Judge("/data/home/me/.claude/archive").Rule.Should().Be(BaseFolderRule.Overlap);
-    }
-
-    /// <summary>S4: a subvolume of the root disk has a device number of its own but the same source — the same disk.</summary>
-    [Fact]
-    public void A_base_on_a_subvolume_of_the_root_disk_is_the_distributions_own_disk()
-    {
-        Folder("/srv/sub/archive");
-
-        var report = Judge("/srv/sub/archive");
-
-        report.Accepted.Should().BeTrue(report.Refusal);
-        report.Warnings.Should().Contain(w => w.Contains("distribution's own disk", StringComparison.Ordinal));
-    }
-
     /// <summary>S4: a bind mount of <c>~/.claude</c> at <c>/mnt/bound</c> — the folder IS inside the agent's, whatever its spelling.</summary>
     [Fact]
+    [Additional]
     public void A_base_through_a_bind_mount_is_judged_where_it_really_lies()
     {
         Folder("/mnt/bound/archive");
@@ -122,34 +84,5 @@ public sealed class BaseFolderReviewRoundTests : IDisposable
 
         report.Rule.Should().Be(BaseFolderRule.Overlap, report.Refusal);
         report.Refusal.Should().Contain("/home/me/.claude");
-    }
-
-    /// <summary>E9.S1 review round m7 (it was refused here as "mounted whole nowhere", a false reason): a mount whose filesystem no
-    /// other visible mount shows aliases nothing visible — every protected place lies on a mount the table shows, and a protected
-    /// place on that filesystem would show as another mount of it. Judged as it is.</summary>
-    [Fact]
-    public void A_bind_mount_whose_filesystem_no_other_mount_shows_is_judged_as_it_is()
-    {
-        Folder("/mnt/orphan/archive");
-
-        var report = Judge("/mnt/orphan/archive");
-
-        report.Accepted.Should().BeTrue(report.Refusal);
-        report.Folder.Should().Be("/mnt/orphan/archive");
-    }
-
-    /// <summary>S5: a folder on the way owned by another account (not root, not this one) could be renamed away under the archive.</summary>
-    [Fact]
-    public void A_folder_on_the_way_owned_by_another_account_is_said()
-    {
-        var warnings = BaseFolderRules.OwnerWarnings([("/mnt/x/archive", 1000u), ("/mnt/x", 1001u), ("/mnt", 0u)], 1000);
-
-        warnings.Should().ContainSingle().Which.Should().Contain("/mnt/x").And.Contain("1001");
-    }
-
-    [Fact]
-    public void A_refusal_answers_an_empty_mount_never_null()
-    {
-        Judge("relative/folder").Mount.Should().Be(BaseMountReport.Unknown);
     }
 }

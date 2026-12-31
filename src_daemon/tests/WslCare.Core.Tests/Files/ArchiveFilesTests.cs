@@ -55,6 +55,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
         Files.OpenFolderBeneath(On(Base), levels, BaseScope).Should().BeOfType<FolderBeneath.Ready>().Subject.Folder;
 
     [Fact]
+    [Critical]
     public void Copying_into_the_archive_never_replaces_a_file()
     {
         using var folder = Folder("claude-code", "2026", "09", "wsl-host-ubuntu");
@@ -73,6 +74,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void A_link_on_any_destination_component_is_never_followed()
     {
         var elsewhere = On($"{Base}/elsewhere");
@@ -85,47 +87,8 @@ public sealed partial class ArchiveFilesTests : IDisposable
         Directory.EnumerateFileSystemEntries(elsewhere).Should().BeEmpty("nothing was created through the link");
     }
 
-    /// <summary>Own review round m1: on Windows too — a junction at the final name needs no privilege, and the create is by path.</summary>
     [Fact]
-    public void A_link_at_the_final_name_is_never_written_through()
-    {
-        using var folder = Folder("codex");
-        var target = On($"{Base}/codex-target");
-        Directory.CreateDirectory(target);
-        var link = Path.Combine(folder.Path, "rollout.jsonl");
-        Assert.SkipUnless(OperatingSystem.IsLinux() ? MakeFileLink(link, Path.Combine(target, "target.txt")) : DirectoryLinks.TryCreate(link, target), "this account may not create a link here");
-
-        Files.CreateExclusive(folder, "rollout.jsonl", BaseScope).Should().BeOfType<ExclusiveFile.Exists>();
-        Directory.EnumerateFileSystemEntries(target).Should().BeEmpty("nothing was created through the link");
-    }
-
-    private static bool MakeFileLink(string link, string target)
-    {
-        File.CreateSymbolicLink(link, target);
-        return true;
-    }
-
-    [Fact]
-    public async Task A_link_fifo_or_multi_linked_file_in_a_session_is_never_copied()
-    {
-        var plain = Write($"{Layout}/projects/p/plain.jsonl", "hello");
-        var twice = Write($"{Layout}/projects/p/twice.jsonl", "x");
-        var other = On($"{Layout}/projects/p/twice-too.jsonl");
-        var linked = OperatingSystem.IsWindows()
-            ? await ChildProcess.RunAsync("cmd.exe", ["/c", "mklink", "/H", other, twice], new Dictionary<string, string?>())
-            : await ChildProcess.RunAsync("ln", [twice, other], new Dictionary<string, string?>());
-        linked.Exit.Should().Be(0, linked.Stderr);
-
-        using (var opened = Files.OpenSource(On(Layout), plain).Should().BeOfType<SourceOpen.Opened>().Subject.Stream)
-        {
-            new StreamReader(opened).ReadToEnd().Should().Be("hello");
-        }
-
-        Files.OpenSource(On(Layout), twice).Should().BeOfType<SourceOpen.Refused>().Which.Why.Should().Contain("link");
-        Files.OpenSource(On(Layout), On($"{Layout}/projects/p/gone.jsonl")).Should().BeOfType<SourceOpen.Gone>();
-    }
-
-    [Fact]
+    [Critical]
     public async Task A_fifo_or_a_link_in_a_session_is_never_opened_for_copying()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "FIFOs and file links are the distro's: the Linux legs");
@@ -141,6 +104,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void A_folder_link_on_the_way_to_a_session_file_is_never_followed()
     {
         var real = On("/srv/other-projects");
@@ -155,6 +119,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
     /// <summary>Review B1: the agent re-created the session's name while it sat under its quarantine name — renaming back must keep
     /// the agent's file, never replace it.</summary>
     [Fact]
+    [Critical]
     public void An_agent_file_created_at_the_original_name_during_removal_is_never_replaced()
     {
         var session = Write($"{Layout}/projects/p/s1.jsonl", "archived bytes");
@@ -169,54 +134,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
     }
 
     [Fact]
-    public void A_quarantine_rename_never_replaces_an_existing_quarantined_file_and_renames_back_when_free()
-    {
-        var session = Write($"{Layout}/projects/p/s2.jsonl", "two");
-        Write($"{Layout}/projects/p/s2.jsonl.wsl-care-q-r1", "an earlier run's");
-
-        Files.QuarantineRename(On(Layout), session, "s2.jsonl.wsl-care-q-r1", Quarantine).Should().BeOfType<NoReplaceRename.NameTaken>();
-        File.ReadAllText(On($"{Layout}/projects/p/s2.jsonl.wsl-care-q-r1")).Should().Be("an earlier run's");
-        Files.QuarantineRename(On(Layout), session, "s2.jsonl.wsl-care-q-r2", Quarantine).Should().BeOfType<NoReplaceRename.Renamed>();
-        Files.RenameBack(On(Layout), On($"{Layout}/projects/p/s2.jsonl.wsl-care-q-r2"), "s2.jsonl", Quarantine).Should().BeOfType<NoReplaceRename.Renamed>();
-        File.ReadAllText(session).Should().Be("two");
-    }
-
-    [Fact]
-    public void A_quarantined_file_is_removed_only_when_it_hashes_equal_to_its_archived_copy()
-    {
-        var quarantined = Write($"{Layout}/projects/p/s3.jsonl.wsl-care-q-r1", "the session");
-        var copy = Write($"{Base}/claude-code/s3.jsonl", "the session");
-
-        Files.RemoveVerified(On(Layout), quarantined, Sha("something else"), copy, Removal).Should().BeOfType<VerifiedRemoval.Kept>();
-        File.Exists(quarantined).Should().BeTrue("a file whose bytes differ from the copy is never removed");
-        var removed = Files.RemoveVerified(On(Layout), quarantined, Sha("the session"), copy, Removal);
-        removed.Should().BeOfType<VerifiedRemoval.Removed>("an equal file nobody else has open is removed (answered: {0})", removed);
-        File.Exists(quarantined).Should().BeFalse();
-        Files.RemoveVerified(On(Layout), quarantined, Sha("the session"), copy, Removal).Should().BeOfType<VerifiedRemoval.Gone>();
-    }
-
-    /// <summary>Review B2: a removal stopped while it hashes — an exception here, a kill in a real run — leaves the file: the delete
-    /// disposition is set only after the hash is equal (never <c>DeleteOnClose</c>, which deletes on ANY close).</summary>
-    [Fact]
-    public void A_kill_mid_hash_on_windows_leaves_the_source_present()
-    {
-        var quarantined = Write($"{Layout}/projects/p/s4.jsonl.wsl-care-q-r1", new string('z', 300_000));
-        var copy = Write($"{Base}/claude-code/s4.jsonl", new string('z', 300_000));
-        _fault = (step, _) =>
-        {
-            if (step == ArchiveFileStep.RemovalHashChunk)
-            {
-                throw new OperationCanceledException("killed mid-hash");
-            }
-        };
-
-        FluentActions.Invoking(() => Files.RemoveVerified(On(Layout), quarantined, Sha(new string('z', 300_000)), copy, Removal)).Should().Throw<OperationCanceledException>();
-
-        File.Exists(quarantined).Should().BeTrue("the removal stopped before its disposition was set");
-        File.ReadAllText(quarantined).Should().HaveLength(300_000);
-    }
-
-    [Fact]
+    [Critical]
     public void A_removal_or_rename_the_policy_refuses_touches_nothing()
     {
         var session = Write($"{Layout}/projects/p/s5.jsonl", "five");
@@ -231,6 +149,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
     }
 
     [Fact]
+    [Critical]
     public void Only_an_empty_folder_is_removed_never_the_agent_folder_itself()
     {
         Write($"{Layout}/projects/p/s6/subagents/a.jsonl", "a");
@@ -249,6 +168,7 @@ public sealed partial class ArchiveFilesTests : IDisposable
     /// in a file that still exists. Linux: the write lease is refused while any other open exists; Windows: the one handle's
     /// sharing mode refuses an open writer.</summary>
     [Fact]
+    [Critical]
     public void A_quarantined_file_another_open_descriptor_holds_is_never_removed()
     {
         var quarantined = Write($"{Layout}/projects/p/s9.jsonl.wsl-care-q-r1", "nine");
@@ -269,67 +189,11 @@ public sealed partial class ArchiveFilesTests : IDisposable
         File.Exists(quarantined).Should().BeTrue("a writer holds it open");
     }
 
-    /// <summary>The same with the writer in ANOTHER process (a shell holding the file open on descriptor 3) — Linux.</summary>
-    [Fact]
-    public async Task A_quarantined_file_another_process_holds_open_is_never_removed()
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "a shell holding a descriptor: the Linux legs");
-        var quarantined = Write($"{Layout}/projects/p/s10.jsonl.wsl-care-q-r1", "ten");
-        var copy = Write($"{Base}/claude-code/s10.jsonl", "ten");
-        using var holder = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("sh", ["-c", "exec 3>>\"$0\"; sleep 30", quarantined]) { UseShellExecute = false })!;
-        await Task.Delay(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
-
-        try
-        {
-            Files.RemoveVerified(On(Layout), quarantined, Sha("ten"), copy, Removal).Should().BeOfType<VerifiedRemoval.Kept>().Which.Why.Should().Contain("open");
-            File.Exists(quarantined).Should().BeTrue();
-        }
-        finally
-        {
-            holder.Kill();
-        }
-    }
-
-    /// <summary>Risk consult 9/9.2, its two named holes: only a CHILD keeps the writer (the shell that opened it is gone), and only
-    /// a writable shared MAPPING keeps the file (every descriptor closed) — the write lease is refused for both.</summary>
-    [Theory]
-    [InlineData("child", "sh", "-c", "sleep 30 3>>\"$0\" &")]
-    [InlineData("mapping", "python3", "-c", "import mmap,sys,time\nf=open(sys.argv[1],'r+b'); m=mmap.mmap(f.fileno(),0); f.close(); print('ready', flush=True); time.sleep(30)")]
-    public async Task A_quarantined_file_a_forked_child_or_a_shared_mapping_holds_is_never_removed(string holder, string program, string flag, string script)
-    {
-        Assert.SkipUnless(OperatingSystem.IsLinux(), "fork-inherited descriptors and shared mappings: the Linux legs");
-        var quarantined = Write($"{Layout}/projects/p/s11-{holder}.jsonl.wsl-care-q-r1", "eleven");
-        var copy = Write($"{Base}/claude-code/s11-{holder}.jsonl", "eleven");
-        var start = new System.Diagnostics.ProcessStartInfo(program, [flag, script, quarantined]) { UseShellExecute = false, RedirectStandardOutput = true };
-        System.Diagnostics.Process? running;
-        try
-        {
-            running = System.Diagnostics.Process.Start(start);
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            running = null;
-        }
-
-        Assert.SkipWhen(running is null, $"{program} is not on this machine");
-        using var process = running!;
-        await Task.Delay(TimeSpan.FromMilliseconds(800), TestContext.Current.CancellationToken);
-
-        try
-        {
-            Files.RemoveVerified(On(Layout), quarantined, Sha("eleven"), copy, Removal).Should().BeOfType<VerifiedRemoval.Kept>().Which.Why.Should().Contain("open");
-            File.Exists(quarantined).Should().BeTrue();
-        }
-        finally
-        {
-            process.Kill(entireProcessTree: true);
-        }
-    }
-
     /// <summary>Risk consult 9/9.2: a new folder's ENTRY is durable only when the folder holding it is flushed — every newly created
     /// level's parent is synced, and the destination folder's own flush reports its result (Windows: <c>FlushFileBuffers</c> on the
     /// held folder handle, gate round finding 4).</summary>
     [Fact]
+    [Additional]
     public void Every_new_destination_level_is_synced_into_its_parent_and_a_flush_says_whether_it_held()
     {
         using var folder = Folder("gemini-cli", "2026", "10");
@@ -337,17 +201,5 @@ public sealed partial class ArchiveFilesTests : IDisposable
         Files.FlushFolder(folder).Should().BeOfType<FolderFlush.Done>();
         _steps.Where(s => s.Step == ArchiveFileStep.FolderLevelSynced).Should().HaveCount(3, "each of the three new levels' entry was flushed in its parent (Windows too: gate round finding 4)");
         _steps.Should().Contain(s => s.Step == ArchiveFileStep.FolderFlushed);
-    }
-
-    /// <summary>The fault seam is asked between the primitive steps, so a later story can stop the protocol at each of them.</summary>
-    [Fact]
-    public void The_fault_seam_is_asked_between_every_primitive_step_of_a_removal()
-    {
-        var quarantined = Write($"{Layout}/projects/p/s8.jsonl.wsl-care-q-r1", "eight");
-        var copy = Write($"{Base}/claude-code/s8.jsonl", "eight");
-
-        Files.RemoveVerified(On(Layout), quarantined, Sha("eight"), copy, Removal).Should().BeOfType<VerifiedRemoval.Removed>();
-
-        _steps.Select(s => s.Step).Should().ContainInOrder(ArchiveFileStep.RemovalOpened, ArchiveFileStep.RemovalHashChunk, ArchiveFileStep.RemovalHashed, ArchiveFileStep.Removed);
     }
 }

@@ -9,7 +9,7 @@ import { fixedEngine, PS51_READ } from './engines';
 import { MapStore } from './memento';
 import { schedulerStdout, type SchedulerFixture } from './schedulerAnswers';
 import { exited as textExited } from './recordingRunner';
-import { EXTENSION, exited, renderAnswer, stageFixture, windowsClient, type ClientOptions } from './windowsTasks';
+import { EXTENSION, exited, renderAnswer, stageFixture, windowsClient } from './windowsTasks';
 import type { EngineRead } from '../../powershell/engineHost';
 
 /**
@@ -25,24 +25,12 @@ export interface Call {
 }
 
 export interface WorldOptions {
-  /** The golden render answer of each task ('watch from the staged copy', …). */
-  readonly renders?: Partial<Record<'watch' | 'archive', string>>;
-  /** The stage's fixture and exit code (default: `stage-staged.json`, 0). */
-  readonly stage?: readonly [string, number][];
-  readonly stageRemove?: readonly [string, number][];
   readonly read?: SchedulerFixture | SchedulerRead;
-  readonly client?: ClientOptions;
   readonly engine?: readonly [EngineRead, EngineRead];
   readonly answer?: boolean;
   readonly run?: (request: ProcessRequest) => Promise<ProcessResult>;
   readonly now?: number;
   readonly store?: MapStore;
-  /** Edit the render's JSON body before the daemon "prints" it (for the doctored-XML cases). */
-  readonly editRender?: (body: Record<string, unknown>) => Record<string, unknown>;
-  readonly extensionFolder?: string;
-  readonly busyRetryMs?: number;
-  /** A daemon call that ENDS in a scripted way (a timeout, say) instead of answering: by its argv joined with spaces. */
-  readonly ending?: (argv: string) => ProcessResult | undefined;
 }
 
 export interface World {
@@ -51,9 +39,6 @@ export interface World {
   readonly calls: Call[];
   readonly recorder: TasksRecorder;
   readonly store: MapStore;
-  readonly sleeps: number[];
-  /** The lines the flow wrote to the extension's log. */
-  readonly logs: string[];
   readonly client: WindowsCareClient;
   /** The requests of the ONE unelevated PowerShell, as the recorder saw them. */
   ps(): ProcessRequest[];
@@ -72,13 +57,6 @@ function readOf(read: SchedulerFixture | SchedulerRead | undefined): SchedulerRe
   return schedulerReadOf(textExited(0, schedulerStdout(read ?? {})));
 }
 
-/** The answers of a script in order, the last one repeating. */
-function sequence<T>(items: readonly T[]): () => T {
-  let at = 0;
-
-  return () => items[Math.min(at++, items.length - 1)] as T;
-}
-
 export function tasksWorld(options: WorldOptions = {}): World {
   const events: string[] = [];
   const calls: Call[] = [];
@@ -86,38 +64,25 @@ export function tasksWorld(options: WorldOptions = {}): World {
   recorder.answer = options.answer ?? true;
   const store = options.store ?? new MapStore();
   const now = options.now ?? 1_000_000;
-  const sleeps: number[] = [];
-  const logs: string[] = [];
-  const nextStage = sequence<readonly [string, number]>(options.stage ?? [['stage-staged.json', 0]]);
-  const nextRemove = sequence<readonly [string, number]>(options.stageRemove ?? [['stage-remove-removed.json', 0]]);
-  const renderOf = (task: 'watch' | 'archive'): string => options.renders?.[task] ?? `${task} from the staged copy`;
   const daemon = (request: ProcessRequest): ProcessResult => {
     const argv = request.args.join(' ');
     calls.push({ who: 'daemon', request });
-    const scripted = options.ending?.(argv);
-    if (scripted !== undefined) {
-      events.push(argv === TASKS_REMOVE_TAIL.join(' ') ? 'stageRemove' : 'daemon');
-      return scripted;
-    }
     if (argv === TASKS_STAGE_TAIL.join(' ')) {
       events.push('stage');
-      const [name, code] = nextStage();
 
-      return exited(code, stageFixture(name));
+      return exited(0, stageFixture('stage-staged.json'));
     }
     if (argv === TASKS_REMOVE_TAIL.join(' ')) {
       events.push('stageRemove');
-      const [name, code] = nextRemove();
 
-      return exited(code, stageFixture(name));
+      return exited(0, stageFixture('stage-remove-removed.json'));
     }
     const task = request.args[2] === 'archive' ? 'archive' : 'watch';
     events.push('render');
-    const body = renderAnswer(renderOf(task));
 
-    return exited(0, options.editRender === undefined ? body : options.editRender({ ...body }));
+    return exited(0, renderAnswer(`${task} from the staged copy`));
   };
-  const client = windowsClient((request) => Promise.resolve(daemon(request)), options.client);
+  const client = windowsClient((request) => Promise.resolve(daemon(request)));
   const [before, after] = options.engine ?? [PS51_READ, PS51_READ];
   const pendingNow = (): string => {
     const pending = readPending(store, now);
@@ -146,17 +111,17 @@ export function tasksWorld(options: WorldOptions = {}): World {
     },
     durable: store,
     nowUtcMs: () => now,
-    sleep: (ms) => { sleeps.push(ms); events.push('sleep'); return Promise.resolve(); },
+    sleep: () => { events.push('sleep'); return Promise.resolve(); },
     timeoutMs: () => 60_000,
     stageTimeoutMs: () => 60_000,
-    busyRetryMs: () => options.busyRetryMs ?? 3_000,
+    busyRetryMs: () => 3_000,
     afterRun: () => { events.push('query'); },
-    extensionFolder: options.extensionFolder ?? EXTENSION.fsPath,
-    log: (line) => { logs.push(line); },
+    extensionFolder: EXTENSION.fsPath,
+    log: () => undefined,
   };
 
   return {
-    deps, events, calls, recorder, store, sleeps, logs, client,
+    deps, events, calls, recorder, store, client,
     ps: () => calls.filter((c) => c.who === 'powershell').map((c) => c.request),
     daemon: () => calls.filter((c) => c.who === 'daemon').map((c) => c.request.args.join(' ')),
   };

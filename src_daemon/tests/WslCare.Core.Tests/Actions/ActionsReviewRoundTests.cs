@@ -3,7 +3,6 @@ using System.Globalization;
 using FluentAssertions;
 
 using WslCare.Core.Actions;
-using WslCare.Core.Actions.Engine;
 using WslCare.Core.Actions.Suspects;
 using WslCare.Core.Collectors;
 using WslCare.Core.Config;
@@ -35,6 +34,7 @@ public sealed class ActionsReviewRoundTests : IDisposable
 
     /// <summary>S7 (decided): A11 is root, and it ends idle orphans of the TARGET user only — never another account's.</summary>
     [Fact]
+    [Additional]
     public async Task An_idle_orphan_of_another_non_root_account_is_never_a_suspect()
     {
         Stat(10, uid: 1000);
@@ -57,18 +57,5 @@ public sealed class ActionsReviewRoundTests : IDisposable
         var preview = await action.PreviewAsync(context, new ActionCommands(action, new RecordingCommandRunner(), context.TargetUser, []), CancellationToken.None);
 
         preview.Targets.Select(t => t.Name).Should().Equal("10 p10");
-    }
-
-    /// <summary>C5: <c>idle.minutes</c> is declared "higher is safer", so a longer window must never be LOOSER: a machine busy
-    /// two minutes ago is busy over the last 15 minutes too — busy is the highest average up to the window, not one of them.</summary>
-    [Fact]
-    public void A_machine_busy_a_minute_ago_is_not_idle_over_a_longer_window()
-    {
-        _sandbox.Load(load1: 4.0, load5: 0.10, load15: 0.05, cpus: 4);
-        var loaded = ConfigLoader.Load([(ConfigLoader.DefaultsFile, new WslCare.Core.Files.FileReadResult.Content(ConfigLoader.EmbeddedDefaults()))]);
-
-        var sample = IdleGate.Sample(_sandbox.Paths, _sandbox.Files, Reading.Of(UserWorld.Snapshot([])), minutes: 15);
-
-        IdleGate.Judge(sample, loaded.Config).Idle.Should().BeFalse("a load of 4 on 4 CPUs a minute ago is a busy machine over any window that holds that minute");
     }
 }

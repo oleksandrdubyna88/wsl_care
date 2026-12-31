@@ -3,8 +3,8 @@ import * as childProcess from 'node:child_process';
 import { endTree, type TreeKillDeps } from './treeKill';
 
 /**
- * The runner seam — the ONE module of the extension that starts a process (`structure.test.ts` fails when any other
- * shipped module imports `child_process`). It takes `{file, args}` and starts exactly that file with exactly those
+ * The runner seam — the ONE module of the extension that starts a process (`eslint.config.mjs` refuses `child_process`
+ * in every other shipped module). It takes `{file, args}` and starts exactly that file with exactly those
  * arguments, never through a shell (`shell: false`): what the client built is what the program receives, so nothing in
  * a distribution name or a daemon word can be expanded, split or redirected on the way (`common.security`: exe + argv).
  *

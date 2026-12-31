@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="WslCare.TestSupport.Suites" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,6 +32,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WslCare.Core\WslCare.Core.csproj" />
+    <ProjectReference Include="..\WslCare.TestSupport\WslCare.TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>
