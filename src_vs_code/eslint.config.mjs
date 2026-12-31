@@ -59,7 +59,7 @@ function syntaxFor(file) {
 /** The module boundaries, by name: what an import may not match. */
 const IMPORTS = {
   childProcess: { regex: '^(node:)?child_process$', message: 'Only src/process/runner.ts starts a process.' },
-  rootCall: { regex: '(^|/)rootCall(\\.js)?$', message: 'Only src/root/cleanupController.ts makes a root call.' },
+  rootCall: { regex: '(^|/)rootCall(\\.js)?$', message: 'Only src/root/cleanupController.ts and src/settingsPage/settingsFlow.ts make a root call.' },
   configCall: { regex: 'config/configCall(\\.js)?$', message: 'Only src/archive/archiveFlow.ts and src/settingsPage/settingsFlow.ts write the user layer.' },
   elevated: { regex: '/elevated(Launcher|Engine)(\\.js)?$', message: 'Only the GPU and Windows Time flows elevate.' },
   elevatedFlows: { regex: '(^|/)(gpu|windowsTime)/|powershell/engineHost', message: 'The Windows tasks run as the person, never through an elevated flow.' },
@@ -80,7 +80,9 @@ const IMPORT_GROUPS = [
   { files: ['src/windowsTime/**/*.ts', 'src/powershell/**/*.ts'], names: hostBut(['elevated'], 'bundledExe') },
   { files: ['src/root/**/*.ts'], names: hostBut([], 'bundledExe') },
   { files: ['src/root/cleanupController.ts'], names: hostBut(['rootCall'], 'bundledExe') },
-  { files: ['src/archive/archiveFlow.ts', 'src/settingsPage/settingsFlow.ts'], names: hostBut(['configCall']) },
+  { files: ['src/archive/archiveFlow.ts'], names: hostBut(['configCall']) },
+  // Automatic updates are root's own setting: the one root call outside the cleanups.
+  { files: ['src/settingsPage/settingsFlow.ts'], names: hostBut(['configCall', 'rootCall'], 'bundledExe') },
   { files: ['src/process/runner.ts'], names: hostBut(['childProcess']) },
 ];
 const TESTS = 'src/test/**/*.ts';

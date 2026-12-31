@@ -14,7 +14,7 @@
  *
  * <p><b>Since E6.S2, the root shapes</b> — its own copy of `rootCall.ts`'s closed union: `-d <distro> -u root --cd /
  * --exec <daemon>` followed by EXACTLY `act <ids> --preview --json`, `act <ids> --confirm --manual --detach [--only -]
- * --json`, `act --stop <runId> --json`, `collect --detach --json` or `--version`. It REFUSES a synchronous confirm (no
+ * --json`, `act --stop <runId> --json`, `collect --detach --json`, `update auto on|off` or `--version`. It REFUSES a synchronous confirm (no
  * `--detach`, plan §15j m11), stdin anywhere but a confirm's `--only -` (and a piped line that is not a 64-hex name), ids
  * outside `contracts/actions.json` ∩ the scenario daemon's `status.actions`, an op whose capability that daemon does not
  * advertise, and `--timer` / `--user` / `config` anywhere. A call's stdin is recorded in the log.</p>
@@ -411,7 +411,7 @@ const RUN_ID = RUN_ID_SHAPE;
 const CONTRACT_ACTIONS = path.resolve(__dirname, '..', '..', '..', '..', 'contracts', 'actions.json');
 
 interface RootShape {
-  readonly op: 'preview' | 'confirm' | 'stop' | 'collect' | 'check';
+  readonly op: 'preview' | 'confirm' | 'stop' | 'collect' | 'check' | 'autoUpdate';
   readonly ids: readonly string[];
   readonly piped: boolean;
   readonly capabilities: readonly string[];
@@ -492,10 +492,13 @@ function withRelays(shape: RootShape | string): RootShape | string {
   return shape.op === 'preview' ? { ...shape, capabilities: [...shape.capabilities, 'act.processList'] } : shape;
 }
 
-/** The tail after the root prefix, read against the five shapes — or why it is none of them. */
+/** The tail after the root prefix, read against the closed shapes — or why it is none of them. */
 function rootShape(tail: readonly string[]): RootShape | string {
   if (sameTail(tail, ['--version'])) {
     return { op: 'check', ids: [], piped: false, capabilities: [] };
+  }
+  if (['on', 'off'].some((word) => sameTail(tail, ['update', 'auto', word]))) {
+    return { op: 'autoUpdate', ids: [], piped: false, capabilities: [] };
   }
   if (sameTail(tail, ['collect', '--detach', '--json'])) {
     return { op: 'collect', ids: [], piped: false, capabilities: ['act.detach'] };
@@ -614,6 +617,7 @@ function restorePreviewAnswer(scenario: FakeScenario, stdin: Buffer): Buffer {
 function rootAnswer(scenario: FakeScenario, shape: RootShape, stdin: Buffer): Reply {
   const answers: Record<RootShape['op'], () => Buffer> = {
     check: () => Buffer.from(`${scenario.version ?? '0.1.0'}\n`, 'utf8'),
+    autoUpdate: () => Buffer.from('automatic updates are switched\n', 'utf8'),
     preview: () => (shape.entries === true ? restorePreviewAnswer(scenario, stdin) : previewAnswer(scenario, shape.ids)),
     confirm: () => handOff(scenario, 'act'),
     collect: () => handOff(scenario, 'collect'),

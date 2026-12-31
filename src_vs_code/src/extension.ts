@@ -25,7 +25,7 @@ import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gp
 import { cleanUiFor } from './cleanup/cleanUi';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { LogsPanel } from './logsPage/logsPanel';
-import { MachinesHost } from './machinesPage/machinesHost';
+import { MachinesHost, statusOf } from './machinesPage/machinesHost';
 import { MachinesPanel } from './machinesPage/machinesPanel';
 import type { PanelActions } from './panel/panelPart';
 import { SettingsFlow } from './settingsPage/settingsFlow';
@@ -497,6 +497,14 @@ function logsPanel(context: vscode.ExtensionContext, parts: Parts, pages: () => 
   }, (line) => log.error(line));
 }
 
+/** What the timer of the shown machine leaves out, from its last `status`. */
+function timerSkips(choice: MachineChoice, store: OutcomeStore): unknown {
+  const server = choice.server();
+  const answer = server === undefined ? statusOf(store.snapshot().status) : server.good?.read.answer;
+
+  return answer?.body.timerSkips;
+}
+
 /** The Settings page: the settings of the chosen machine, and the changes of this WSL's. */
 function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: MachineChoice): SettingsPanel {
   const { client, ssh, store, log } = parts;
@@ -507,6 +515,7 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
     server: () => choice.server()?.alias,
     machine: () => `${choice.key()}|${distroSettingText(distroSetting())}`,
     read: () => { const server = choice.server(); return server === undefined ? read({ read: 'configGet' }) : ssh.read(server.alias, { read: 'configGet' }); },
+    skips: () => timerSkips(choice, store),
     flow: (bound) => new SettingsFlow({ read, bound, target: () => client.rootTarget(DEFAULT_TARGET), confirm: (modal) => ui.confirm(modal), runner: parts.runner, numbers, limits: () => limitsOf(store), wallNow: () => Date.now() }),
     extensionSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
     chooseArchiveFolder: (distro) => parts.archive.choose(DEFAULT_TARGET, distro),

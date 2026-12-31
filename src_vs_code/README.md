@@ -26,8 +26,9 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   client-gone relays". Shown exactly
   as the daemon answers; the chosen period survives a reload.
 - **The Settings page** (the gear in the panel's title) — the settings of the chosen machine's `wsl-care` daemon, on one page:
-  whether the timer only counts or cleans, then every cleanup, when to clean, when to warn, and all other settings with a search.
-  Each shows where its value comes from, and your own can be reset. A change that lets more be removed is asked first. The settings
+  whether the timer only counts or cleans, whether the daemon installs its own new versions, then every cleanup, when to clean, when to warn, and all other settings with a search.
+  Each shows where its value comes from, and your own can be reset. A change that lets more be removed is asked first. A cleanup that is
+  on and that the timer of a server leaves out says why. The settings
   of a server are shown and not changed, and so are the few that only the Windows program uses. **Settings of the extension** opens the table under *Settings* below in VS Code.
 - **The Archive page** (**Open archive…** in *AI agents*, or *AI OS Care: Open the AI-session archive*) — what this
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
@@ -62,7 +63,8 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   `archive status --json`, `archive preview --json` and `archive check-base <folder> --json`, and for the Archive page
   `archive list --json`, and for the Settings page `config get --json`. They run as your own user and change nothing.
 - **A setting, and only when you change it.** The Settings page writes one setting at a time, as `config set <key> <value>` or
-  `config reset <key>` — as your own user, never as root. A setting that only an administrator may change has no control there.
+  `config reset <key>` — as your own user, never as root. *Automatic updates* is the one exception: it is root's own setting, and its switch
+  runs `update auto on` or `update auto off` as root. Any other setting that only an administrator may change has no control there.
 - **The archive folder.** **Choose archive folder…** opens a folder dialog; the daemon checks the
   folder (as your user, the one that will write the archive) and says why when it cannot hold the archive — then nothing is
   written. An accepted folder is shown with the daemon's warnings, and only **Use this folder** writes it, as

@@ -1,14 +1,15 @@
 import type { Modal } from '../cleanup/modalText';
 import type { Failure, ReadOutcome } from '../client/outcome';
 import type { RunRead } from '../client/verbs';
-import { callConfig, type ConfigOutcome, type ConfigTarget, type SettingOp } from '../config/configCall';
+import { callConfig, configOutcomeOf, type ConfigOutcome, type ConfigTarget, type SettingOp } from '../config/configCall';
 import { failureText } from '../failureText';
 import type { Runner } from '../process/runner';
+import { callRoot, type RootOp } from '../root/rootCall';
 import type { Numbers } from '../settings/numbers';
 import type { DaemonLimits } from '../shared/daemonLimits';
 import { DAY_MS, utcInstantOf } from '../shared/instants';
 import { canWrite, configOutcome, type EffectiveConfig, type Entry } from './effectiveConfig';
-import { DRY_RUN, editOf, isLooser, resetAsks, ruleOf, sameValue, settingKeyOf, shapeOf, type KeyRule, type SettingKey, type SettingValue } from './keyRules';
+import { AUTO_UPDATE, DRY_RUN, editOf, isLooser, resetAsks, ruleOf, sameValue, settingKeyOf, shapeOf, type KeyRule, type SettingKey, type SettingValue } from './keyRules';
 import { labelOf } from './keyTexts';
 import { lastCount, looserQuestion, shown, timerQuestion, type Next } from './questions';
 
@@ -52,11 +53,13 @@ const WEEK_DAYS = 7;
 const MOST_QUESTIONS = 3;
 const NOT_SAVED = 'Nothing was saved.';
 
+type AutoUpdate = Extract<RootOp, { op: 'autoUpdate' }>;
+
 interface Plan {
-  readonly key: SettingKey;
+  readonly key: string;
   readonly rule: KeyRule;
   readonly next: Next;
-  readonly op: SettingOp;
+  readonly op: SettingOp | AutoUpdate;
 }
 
 function planFor(key: SettingKey, rule: KeyRule, raw: string | undefined): Plan | string {
@@ -68,10 +71,23 @@ function planFor(key: SettingKey, rule: KeyRule, raw: string | undefined): Plan 
   return 'problem' in edit ? edit.problem : { key, rule, next: { value: edit.value }, op: { op: 'setKey', key, value: edit.text } };
 }
 
-function planOf({ key, raw }: Change): Plan | string {
+/** Root's own setting has no reset: the daemon's verb knows on and off. */
+function autoUpdatePlan(rule: KeyRule, raw = ''): Plan | string {
+  const edit = editOf(rule, raw);
+
+  return 'problem' in edit ? edit.problem : { key: AUTO_UPDATE, rule, next: { value: edit.value }, op: { op: 'autoUpdate', on: edit.value === true } };
+}
+
+function settingPlan({ key, raw }: Change): Plan | string {
   const [known, rule] = [settingKeyOf(key), ruleOf(key)];
 
   return known === undefined || rule === undefined ? 'This extension does not know the setting.' : planFor(known, rule, raw);
+}
+
+function planOf(change: Change): Plan | string {
+  const rule = change.key === AUTO_UPDATE ? ruleOf(AUTO_UPDATE) : undefined;
+
+  return rule === undefined ? settingPlan(change) : autoUpdatePlan(rule, change.raw);
 }
 
 function valueIn(config: EffectiveConfig, key: string): SettingValue {
@@ -171,7 +187,17 @@ export class SettingsFlow {
       return { kind: 'refused', sentence: `The page shows another machine now. ${NOT_SAVED}` };
     }
 
-    return this.ended(plan, await callConfig(this.deps.runner, target, plan.op, this.deps.numbers(), this.deps.limits()), distro);
+    return this.ended(plan, await this.call(plan.op, target), distro);
+  }
+
+  private async call(op: Plan['op'], target: ConfigTarget): Promise<ConfigOutcome> {
+    const { runner, numbers, limits } = this.deps;
+    if (op.op !== 'autoUpdate') {
+      return callConfig(runner, target, op, numbers(), limits());
+    }
+    const result = await callRoot(runner, target, op, numbers(), limits());
+
+    return result === undefined ? { kind: 'refused', messages: ['The call could not be built.'] } : configOutcomeOf(result, target.distro);
   }
 
   private async ended(plan: Plan, outcome: ConfigOutcome, distro: string): Promise<ChangeOutcome> {

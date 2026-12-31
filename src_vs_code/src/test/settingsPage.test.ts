@@ -34,21 +34,30 @@ class World {
   extra: Record<string, unknown> = {};
   runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T18:00:00Z', wouldFreeBytes: null }, { trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
   distro = 'Ubuntu';
+  skips: unknown;
   server: string | undefined;
   /** What the person answers; it may change the world while the question is open. */
   answer: () => boolean | Promise<boolean> = () => true;
   ending: (args: readonly string[]) => ProcessResult | Promise<ProcessResult> = (args) => this.written(args);
   readBack: () => ReadOutcome = () => this.config();
   readonly controller = new SettingsController({
-    server: () => this.server, machine: () => `${this.server ?? 'wsl'}|${this.distro}`, read: () => Promise.resolve(this.config()),
+    server: () => this.server, machine: () => `${this.server ?? 'wsl'}|${this.distro}`, read: () => Promise.resolve(this.config()), skips: () => this.skips,
     flow: (bound) => new SettingsFlow({
       bound, read: (request) => Promise.resolve(request.read === 'runs' ? this.runs : this.writes.length > 0 ? this.readBack() : this.config()),
       target: () => Promise.resolve({ wsl: 'C:\\Windows\\System32\\wsl.exe', distro: this.distro }), confirm: (modal) => { this.modals.push(modal); return Promise.resolve(this.answer()); },
-      runner: (request) => { assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
+      runner: (request) => { if (request.args.includes('update')) { return Promise.resolve(this.auto(request.args)); } assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
       numbers: () => DEFAULT_NUMBERS, limits: () => FALLBACK_LIMITS, wallNow: () => Date.parse('2026-12-31T12:00:00Z'),
     }),
     post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
   });
+
+  /** `update auto on|off`, as root. */
+  auto(args: readonly string[]): ProcessResult {
+    this.writes.push([...args]);
+    this.values.set('update.auto', args.at(-1) === 'on');
+
+    return exited(0, 'automatic updates are x\n');
+  }
 
   written([verb, key = '', value = '']: readonly string[]): ProcessResult {
     const known = CONTRACT.find((k) => k.name === key) ?? assert.fail(key);
@@ -97,6 +106,28 @@ critical('a safe change is written at once, with exactly one key and one value, 
   assert.deepEqual(w.writes, [['set', 'auto.A6', 'false'], ['set', 'volumes.anonymousOlderThanDays', '5'], ['set', 'processes.families', 'testhost']]);
   assert.deepEqual(w.modals, []);
   assert.deepEqual([w.row('auto.A6').control, w.view().notice], [{ kind: 'switch', on: false }, 'Saved: processes.families is testhost.']);
+});
+
+critical('automatic updates are switched off and on with the daemon\'s own verb as root, are only shown for a server, and have no line on an older daemon', async () => {
+  const w = await World.open();
+  await w.set('update.auto', 'false');
+  assert.deepEqual([w.writes, w.row('update.auto').control, w.view().notice], [[['-d', 'Ubuntu', '-u', 'root', '--cd', '/', '--exec', '/opt/wsl-care/bin/wsl-care', 'update', 'auto', 'off']], { kind: 'switch', on: false }, 'Saved: Automatic updates is off.']);
+  await w.set('update.auto', 'true');
+  assert.equal(w.writes[1]?.at(-1), 'on');
+  await w.reset('update.auto');
+  await w.set('update.auto', 'on; reboot');
+  await w.set('update.check', 'false');
+  const server = await World.open((world) => { world.server = 'web-1'; });
+  await server.set('update.auto', 'false');
+  assert.deepEqual([w.writes.length, server.writes, server.row('update.auto').control.kind], [2, [], 'switch']);
+  assert.ok(server.view().stops.some((line) => /as root: wsl-care update auto on, or off/.test(line)));
+  const older = await World.open((world) => { for (const key of CONTRACT.filter(({ name }) => name.startsWith('update.'))) { world.values.delete(key.name); } });
+  assert.deepEqual(older.view().parts.map(({ id }) => id), ['cleaning', 'limits', 'warnings', 'all']);
+});
+
+critical('a cleanup that is on and that the timer of this machine leaves out says so, with the reason', async () => {
+  const w = await World.open((world) => { world.skips = { actions: ['A11', 'A5'], reason: 'two accounts log in here' }; });
+  assert.deepEqual(['auto.A11', 'auto.A5', 'auto.A6'].map((key) => /two accounts log in here/.test(w.row(key).warning)), [true, false, false], 'A11 is on, A5 is off, and the timer runs A6');
 });
 
 critical('each change that lets more be removed is asked first, and a no writes nothing', async () => {

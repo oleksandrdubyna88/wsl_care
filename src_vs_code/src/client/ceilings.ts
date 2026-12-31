@@ -63,7 +63,7 @@ function fixedS(numbers: Numbers, call: FixedCall, limits: DaemonLimits): number
 }
 
 /** Which host call a root op is — `root/rootCall.ts` asks here, so its region keeps only its argv literals. */
-const ROOT_OP_CALLS: Readonly<Record<string, FixedCall>> = { confirm: 'detach', fullCheck: 'detach', stop: 'stop', rootCheck: 'rootCheck', restoreConfirm: 'detach' };
+const ROOT_OP_CALLS: Readonly<Record<string, FixedCall>> = { confirm: 'detach', fullCheck: 'detach', stop: 'stop', rootCheck: 'rootCheck', restoreConfirm: 'detach', autoUpdate: 'runRead' };
 
 /** The ids a preview op names when it carries none of its own (E10.S2b: the restore preview is A20's). */
 const ROOT_OP_PREVIEW_IDS: Readonly<Record<string, readonly string[]>> = { restorePreview: ['A20'] };

@@ -21,6 +21,8 @@ export interface SettingsControllerOptions {
   readonly machine: () => string;
   /** `config get` of the chosen machine. */
   readonly read: () => Promise<ReadOutcome>;
+  /** `status.timerSkips` of the chosen machine, from its last answer. */
+  readonly skips: () => unknown;
   /** `bound` says whether the page still shows what the change was made on. */
   readonly flow: (bound: () => boolean) => Pick<SettingsFlow, 'change'>;
   readonly post: (view: SettingsView) => void;
@@ -29,7 +31,7 @@ export interface SettingsControllerOptions {
   readonly chooseArchiveFolder: (distro: string) => Promise<unknown>;
 }
 
-const EMPTY: SettingsState = { generation: 0, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none' };
+const EMPTY: SettingsState = { generation: 0, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
 
 const LEVELS: Readonly<Record<ChangeOutcome['kind'], ViewLevel>> = { saved: 'ok', noted: 'warn', nothing: 'none', refused: 'warn', readOnly: 'warn', unknown: 'critical' };
 
@@ -99,7 +101,7 @@ export class SettingsController {
     const config = machine === this.machine ? this.state.config : undefined;
     const generation = this.state.generation + 1;
     this.machine = machine;
-    this.show({ ...EMPTY, generation, config, server: this.options.server(), reading: true, busy: this.working, notice: 'Reading the settings…' });
+    this.show({ ...EMPTY, generation, config, server: this.options.server(), skips: this.options.skips(), reading: true, busy: this.working, notice: 'Reading the settings…' });
     const read = await this.options.read().then(configOutcome, () => 'The settings could not be read: the extension failed.');
     if (this.state.generation === generation) {
       this.show({ ...this.state, reading: false, ...(typeof read === 'string' ? { config: undefined, notice: read, noticeLevel: 'warn' } : { config: read, notice, noticeLevel }) });

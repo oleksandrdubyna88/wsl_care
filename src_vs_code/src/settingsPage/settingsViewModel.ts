@@ -1,8 +1,9 @@
+import { isJson, text } from '../panel/read';
 import type { ViewLevel } from '../panel/view';
 import { safeText } from '../text/safeText';
 import { canWrite, type EffectiveConfig, type Entry, type Layer } from './effectiveConfig';
-import { BASE_FOLDER, DRY_RUN, elsewhere, isMachineKey, isUnusedKey, ruleOf, shapeOf, type KeyRule } from './keyRules';
-import { CLEANING, LIMITS, WARNINGS, type KeyText } from './keyTexts';
+import { AUTO_UPDATE, BASE_FOLDER, DRY_RUN, elsewhere, isMachineKey, isUnusedKey, ruleOf, shapeOf, type KeyRule } from './keyRules';
+import { CLEANING, LIMITS, UPDATES, WARNINGS, type KeyText } from './keyTexts';
 import { firstDays, shown } from './questions';
 import type { SettingControl, SettingRow, SettingsPart, SettingsView } from './settingsView';
 
@@ -22,6 +23,8 @@ export interface SettingsState {
   readonly unknown: boolean;
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
+  /** `status.timerSkips` of the machine: the cleanups that its timer leaves out, and why. */
+  readonly skips: unknown;
 }
 
 const TEXT_MAX = 1024;
@@ -87,19 +90,31 @@ function rowsOf(texts: readonly KeyText[], config: EffectiveConfig): readonly Se
   });
 }
 
-const NAMED: ReadonlySet<string> = new Set([DRY_RUN, ...[...CLEANING, ...LIMITS, ...WARNINGS].map(({ key }) => key)]);
+const NAMED: ReadonlySet<string> = new Set([DRY_RUN, ...[...UPDATES, ...CLEANING, ...LIMITS, ...WARNINGS].map(({ key }) => key)]);
 
 function others(config: EffectiveConfig): readonly SettingRow[] {
   return rowsOf([...config.entries.keys()].filter((key) => !NAMED.has(key) && !isUnusedKey(key)).map((key) => ({ key, label: key, note: '' })), config);
 }
 
-function partsOf(config: EffectiveConfig): readonly SettingsPart[] {
+/** A cleanup that is on and that the timer leaves out all the same: a server with several login accounts. */
+function cleaningRows(config: EffectiveConfig, skips: unknown): readonly SettingRow[] {
+  const ids = isJson(skips) && Array.isArray(skips.actions) ? skips.actions : [];
+  const left: ReadonlySet<string> = new Set(ids.map((id) => `auto.${String(id)}`));
+  const why = safeText(`the timer leaves it out here, because ${text(skips, 'reason')}`, TEXT_MAX);
+
+  const isLeft = ({ key, warning }: SettingRow): boolean => left.has(key) && warning === '' && config.entries.get(key)?.value === true;
+
+  return rowsOf(CLEANING, config).map((row) => (isLeft(row) ? { ...row, warning: why } : row));
+}
+
+function partsOf(config: EffectiveConfig, skips: unknown): readonly SettingsPart[] {
   return [
-    { id: 'cleaning', title: 'Cleaning', search: false, rows: rowsOf(CLEANING, config) },
+    { id: 'updates', title: 'Updates', search: false, rows: rowsOf(UPDATES, config) },
+    { id: 'cleaning', title: 'Cleaning', search: false, rows: cleaningRows(config, skips) },
     { id: 'limits', title: 'When to clean', search: false, rows: rowsOf(LIMITS, config) },
     { id: 'warnings', title: 'When to warn', search: false, rows: rowsOf(WARNINGS, config) },
     { id: 'all', title: 'All other settings', search: true, rows: others(config) },
-  ];
+  ].filter(({ id, rows }) => id !== 'updates' || rows.length > 0);
 }
 
 function errorLines(config: EffectiveConfig): readonly string[] {
@@ -114,6 +129,7 @@ function stopsOf({ config, server, forbidden, unknown }: SettingsState): readonl
   return [
     ...(config === undefined ? [] : errorLines(config)),
     ...when(server !== undefined, `These are the settings of ${server}. They can not be changed from here: log in there as the user of the timer and type wsl-care config set <key> <value>.`),
+    ...when(server !== undefined && config?.entries.has(AUTO_UPDATE) === true, 'Automatic updates are switched there as root: wsl-care update auto on, or off.'),
     ...when(forbidden, 'The default user of this distribution may not change the settings.'),
     ...when(unknown, 'It is not known if the last change was saved. Read the settings again before the next change.'),
   ];
@@ -155,6 +171,6 @@ export function buildSettingsView(state: SettingsState): SettingsView {
 
   return {
     generation, notice, noticeLevel, scope: scopeOf(state), stops: stopsOf(state), editable: isEditable(state), refresh: !state.reading && !state.busy,
-    ...timerOf(config), parts: config === undefined ? [] : partsOf(config),
+    ...timerOf(config), parts: config === undefined ? [] : partsOf(config, state.skips),
   };
 }
