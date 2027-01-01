@@ -42,6 +42,11 @@ function givesShell({ names, address }: Block): boolean {
   return ![...names, address ?? ''].some((name) => GIT_SERVICE.test(name));
 }
 
+/** `ssh` runs the command of a `Match … exec` even when it only reads the configuration, and the command may contact a server. */
+export function runsCommands(config: string): boolean {
+  return /^\s*Match\b.*\bexec\b/im.test(config);
+}
+
 export function configuredHosts(config: string): readonly SshAlias[] {
   const names = config.split(/\r?\n/).reduce(after, [] as readonly Block[]).filter(givesShell).flatMap((block) => block.names);
 
