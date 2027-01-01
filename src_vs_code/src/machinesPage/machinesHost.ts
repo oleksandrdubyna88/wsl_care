@@ -9,7 +9,7 @@ import { serverKey, THIS_WSL, type MachineKey } from '../servers/machines';
 import type { SshCareClient } from '../servers/SshCareClient';
 import type { SshRoute } from '../servers/sshRoute';
 import type { ServersHost, ServerState } from '../servers/serversHost';
-import { configuredHosts } from '../servers/sshConfig';
+import { configuredHosts, runsCommands } from '../servers/sshConfig';
 import { MAX_HOSTS, sshHostsOf, type SshAlias } from '../servers/sshHosts';
 import { DEFAULT_TARGET } from '../wsl/distroTarget';
 import type { MachinesControllerOptions, Target } from './machinesController';
@@ -99,9 +99,10 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   };
 
   readonly look = async (): Promise<void> => {
-    const found = configuredHosts(await this.options.sshConfig());
-    const names = [...new Set([...this.options.servers.view().map(({ alias }) => alias), ...found])];
-    const routes = await Promise.all(names.map(async (alias) => [serverKey(alias), await this.options.ssh.route(alias)] as const));
+    const config = await this.options.sshConfig();
+    const found = configuredHosts(config);
+    const names = new Set([...this.options.servers.view().map(({ alias }) => alias), ...(runsCommands(config) ? [] : found)]);
+    const routes = await Promise.all([...names].map(async (alias) => [serverKey(alias), await this.options.ssh.route(alias)] as const));
     this.routes = new Map(routes.flatMap(([key, route]) => (route === undefined ? [] : [[key, route] as const])));
     this.found = found;
   };
@@ -118,6 +119,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
 
   readonly version = async ({ key, name }: Target): Promise<{ readonly version: string } | { readonly reason: string }> => {
     const read = key === THIS_WSL ? await this.wslAgain(name) : await this.serverAgain(aliasOf(key));
+    await this.otherNames(key);
 
     return read.version === undefined ? { reason: read.failure ?? 'it names no version' } : { version: read.version };
   };
@@ -163,6 +165,13 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
     const reason = outcome.kind === 'answered' ? changed(name, outcome.distro) : undefined;
 
     return reason === undefined ? wslFacts(outcome) : { version: undefined, failure: reason };
+  }
+
+  /** The daemon is new for the other names of the machine too: what they showed until now is old. */
+  private async otherNames(key: MachineKey): Promise<void> {
+    const machines = this.machines();
+    const machine = machines.find((one) => one.key === key)?.machine;
+    await Promise.all(machines.filter((one) => one.known && one.key !== key && one.machine === machine).map((one) => this.serverAgain(aliasOf(one.key))));
   }
 
   private async serverAgain(alias: SshAlias): Promise<Pick<MachineFacts, 'version' | 'failure'>> {

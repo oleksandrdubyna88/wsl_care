@@ -37,6 +37,8 @@ const SICK = JSON.stringify({ schemaVersion: 1, healthy: false, checks: [{ id: '
 class World {
   readonly versions = new Map([['wsl', INSTALL_VERSION], ['web-1', INSTALL_VERSION]]);
   readonly asked: string[] = [];
+  /** The names whose way was asked of `ssh -G`. */
+  readonly resolved: string[] = [];
   readonly prompts: InstallPrompt[] = [];
   readonly terminals: TerminalSpec[] = [];
   readonly views: MachinesView[] = [];
@@ -72,7 +74,9 @@ class World {
 
   private answer(args: readonly string[]): ReturnType<typeof exited> {
     if (args[0] === '-G') {
-      return exited(0, this.routes[args[2] ?? ''] ?? `hostname ${args[2] ?? ''}\r\nport 22\r\n`);
+      this.resolved.push(args[4] ?? '');
+
+      return exited(0, this.routes[args[4] ?? ''] ?? `hostname ${args[4] ?? ''}\r\nport 22\r\n`);
     }
     if (args[0] !== '-T') {
       return args[0]?.startsWith('-l') === true || args[0] === '--list' ? exitedUtf16(0, args.includes('--quiet') ? `${this.distro}\r\n` : `  NAME      STATE           VERSION\r\n* ${this.distro}    Running         2\r\n`) : this.daemon('wsl', args);
@@ -318,6 +322,17 @@ critical('without root\'s name one account stands for the machine, and what it l
   assert.deepEqual(['box-root', 'box-a', 'box-b'].map((name) => known.row(`ssh:${name}`)).map((row) => [row.note, row.version, row.install]), [
     ['from your SSH configuration', INSTALL_VERSION, ''], ['from your SSH configuration', INSTALL_VERSION, ''], ['managed by box-root', INSTALL_VERSION, ''],
   ]);
+
+  const old = await World.open((world) => { world.config = 'Host box-root\n'; world.routes = { ...routes, 'box-root': route('root') }; world.hosts = ['box-b']; world.versions.set('box-b', '0.7.0'); });
+  assert.equal(old.row('ssh:box-root').install, 'Update', 'root has the old daemon of its machine in its care');
+  old.asked.length = 0;
+  await old.press('install', 'ssh:box-root');
+  assert.ok(old.asked.includes('box-b'), 'the account is read again after the update');
+});
+
+critical('a configuration whose reading starts a command is resolved only for the servers of the setting', async () => {
+  const w = await World.open((world) => { world.config = 'Host box\nMatch host x exec "probe %h"\n  User root\n'; });
+  assert.deepEqual([w.resolved, w.row('ssh:box').install], [['web-1'], 'Install']);
 });
 
 additional('a server is added by its name, and never beyond what the setting holds', async () => {
