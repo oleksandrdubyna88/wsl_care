@@ -246,12 +246,13 @@ public sealed class HistoryStore : IDisposable
     {
         if (Pragma("application_id") == 0)
         {
-            // The write-ahead log lets the Logs page read while a collection writes. It is set outside a transaction, and stays in the file.
-            _db.Run("PRAGMA journal_mode = WAL");
             _db.InTransaction(Create);
         }
 
         Recognise();
+
+        // Only now, because it changes the file. The write-ahead log lets the Logs page read while a collection writes.
+        _db.Run("PRAGMA journal_mode = WAL");
     }
 
     private bool Create()

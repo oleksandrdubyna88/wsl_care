@@ -12,11 +12,15 @@ namespace WslCare.Cli.Commands;
 /// The <c>store</c> verbs (#285): the database of the runs of every machine, on the PC where VS Code runs. The extension carries the pages
 /// from the machines to here; only this program opens the database.
 /// </summary>
-/// <remarks>Exit codes: 0 done; 2 the input is not a page; 4 the database refused or could not be used.</remarks>
+/// <remarks>Exit codes: 0 done; 2 the input is not a page; 4 the database refused or could not be used, and trying again does not help; 75
+/// another window wrote for longer than the wait, so try again later.</remarks>
 internal static class StoreCommand
 {
     /// <summary>A page and what a newer machine may add to it.</summary>
     private const int MaxInput = RunExport.MaxPageBytes + 1024 * 1024;
+
+    /// <summary>How long a page may take to arrive: it can come straight from a machine over a slow line.</summary>
+    private static readonly TimeSpan PageCeiling = TimeSpan.FromMinutes(2);
 
     public static int Ask(Request.StoreRequest request, CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () =>
@@ -29,7 +33,7 @@ internal static class StoreCommand
 
     public static int Add(Request.StoreAdd request, CliHost host, TextWriter stdout, TextWriter stderr)
     {
-        if (Page(StdinList.Read(host.StandardInput(), MaxInput, host.StdinCeiling)) is not { } page)
+        if (Page(StdinList.Read(host.StandardInput(), MaxInput, PageCeiling)) is not { } page)
         {
             Output.Note(stderr, "the input of \"store add\" is not a page of \"runs export\"");
             return (int)ExitCode.Usage;
@@ -88,6 +92,11 @@ internal static class StoreCommand
         {
             work();
             return (int)ExitCode.Ok;
+        }
+        catch (SqliteException e) when (e.IsBusy)
+        {
+            Output.Note(stderr, "the database of collected runs is in use by another window; nothing was stored, try again");
+            return (int)ExitCode.Busy;
         }
         catch (Exception e) when (e is StoreException or SqliteException or IOException or UnauthorizedAccessException or DllNotFoundException)
         {

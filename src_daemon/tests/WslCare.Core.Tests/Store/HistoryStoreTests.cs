@@ -140,28 +140,95 @@ public sealed class HistoryStoreTests : IDisposable
 
     [Fact]
     [Critical]
-    public void A_database_of_another_program_or_of_a_newer_version_is_refused_and_not_changed()
+    public void A_database_of_another_program_or_of_a_newer_version_is_refused_and_keeps_every_byte()
     {
-        var foreign = Path.Combine(_folder, "foreign.db");
-        using (var db = Sqlite.Open(foreign, readOnly: false, TimeSpan.Zero))
+        string Made(string name, params string[] statements)
         {
-            db.Run("CREATE TABLE theirs (x)");
+            var file = Path.Combine(_folder, name);
+            using var db = Sqlite.Open(file, readOnly: false, TimeSpan.Zero);
+            foreach (var statement in statements)
+            {
+                db.Run(statement);
+            }
+
+            return file;
         }
 
-        var open = () => HistoryStore.Open(foreign);
-        open.Should().Throw<StoreException>().WithMessage("*another program*");
-        using (var db = Sqlite.Open(foreign, readOnly: true, TimeSpan.Zero))
+        void Refused(string file, string why)
         {
-            db.Query("SELECT name FROM sqlite_master", static row => row.Text(0)).Should().Equal("theirs");
+            var before = File.ReadAllBytes(file);
+            var open = () => HistoryStore.Open(file);
+            open.Should().Throw<StoreException>().WithMessage(why);
+            File.ReadAllBytes(file).Should().Equal(before);
         }
 
+        Refused(Made("foreign.db", "CREATE TABLE theirs (x)"), "*another program*");
         HistoryStore.Open(DatabaseFile).Dispose();
-        using (var db = Sqlite.Open(DatabaseFile, readOnly: false, TimeSpan.Zero))
+        Refused(Made(HistoryStore.FileName, "PRAGMA journal_mode = DELETE", "PRAGMA user_version = 99"), "*newer version*");
+    }
+
+    [Fact]
+    [Critical]
+    public void A_newer_redaction_rule_replaces_what_is_held_and_an_older_one_is_ignored()
+    {
+        Record(_one, Day, "text");
+        var page = Export(_one, new RunExportRequest(1, null, null, null));
+        RunExportPage Under(int rule, string marker)
         {
-            db.Run("PRAGMA user_version = 99");
+            File.WriteAllText(PathOf(_one, page.Runs[0].Line.RunId), Detail(marker));
+            return Export(_one, new RunExportRequest(1, null, null, null)) with { Redaction = rule };
         }
 
-        var newer = () => HistoryStore.Open(DatabaseFile);
-        newer.Should().Throw<StoreException>().WithMessage("*newer version*");
+        using var store = HistoryStore.Open(DatabaseFile);
+        store.Add(page, "machine", Now);
+        store.Add(Under(RecordRedaction.Version + 1, "newer rule"), "machine", Now).Updated.Should().Be(1);
+        store.Add(Under(RecordRedaction.Version, "older rule"), "machine", Now).Same.Should().Be(1);
+
+        Stored(store, _one, page.Runs[0].Line.RunId).Should().Be(Detail("newer rule"));
+        store.Sources().Single().Conflicts.Should().Be(0);
+    }
+
+    [Fact]
+    [Critical]
+    public void A_collection_that_stopped_half_way_does_not_hide_the_gap_before_it()
+    {
+        Record(_one, Day, "a");
+        using var store = HistoryStore.Open(DatabaseFile);
+        Collect(store, _one, now: Day.AddHours(1));
+        File.Delete(RunHistory.File(_one.Paths));
+        Record(_one, Day.AddDays(100), "b");
+        var page = Export(_one, store.Request(SourceOf(_one)));
+
+        store.Add(page with { Next = new RunCursor(page.Runs[0].Line.StartedAt, page.Runs[0].Line.RunId) }, "machine", Day.AddDays(101)).Next.Should().NotBeNull();
+        store.Sources().Single().Collected.Should().Be(Day.AddHours(1));
+        Collect(store, _one, now: Day.AddDays(102));
+        Collect(store, _one, now: Day.AddDays(103));
+
+        store.Sources().Single().Gaps.Should().Equal(new StoreGap(Day.AddHours(1), Day.AddDays(100)));
+    }
+
+    [Fact]
+    [Critical]
+    public void Two_windows_that_collect_at_once_lose_nothing_and_a_reader_does_not_wait()
+    {
+        foreach (var (host, hours) in new[] { (_one, 3), (_two, 4) })
+        {
+            for (var i = 0; i < hours; i++)
+            {
+                Record(host, Day.AddHours(i), "x");
+            }
+        }
+
+        Parallel.ForEach([_one, _two, _one, _two], host =>
+        {
+            using var store = HistoryStore.Open(DatabaseFile);
+            Collect(store, host, "machine");
+        });
+
+        using var writer = Sqlite.Open(DatabaseFile, readOnly: false, TimeSpan.Zero);
+        writer.Run("BEGIN IMMEDIATE");
+        writer.Run("DELETE FROM run");
+        using var reader = HistoryStore.OpenToRead(DatabaseFile);
+        reader.Sources().Select(s => s.Runs).Should().BeEquivalentTo([3, 4]);
     }
 }
