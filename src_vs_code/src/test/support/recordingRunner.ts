@@ -33,6 +33,11 @@ export function exited(code: number, stdout = '', stderr = ''): ProcessResult {
   return { kind: 'exited', code, stdout: Buffer.from(stdout, 'utf8'), stderr: Buffer.from(stderr, 'utf8') };
 }
 
+/** A refusal as the daemon writes it: a coloured log line first, then its message. */
+export function refused(code: number, reason: string): ProcessResult {
+  return exited(code, '', `\u001b[38;5;245m[12:00:00Z\u001b[0m \u001b[38;5;42mINF\u001b[0m StoreMove: wsl-care store move --to C:\\x\nwsl-care: ${reason}\n`);
+}
+
 /** An exit whose stdout is UTF-16LE, as `wsl.exe`'s own output is (measured 2026-10-03). */
 export function exitedUtf16(code: number, stdout: string): ProcessResult {
   return { kind: 'exited', code, stdout: Buffer.from(stdout, 'utf16le'), stderr: Buffer.alloc(0) };

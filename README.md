@@ -1038,6 +1038,13 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   `POST_DEPLOY.md` records as verified), compares it with the SHA-256 that the extension carries, and runs it, never with
   `--skip-attestation`. All of that runs as root in one shell, and a daemon that is newer than the pinned release stays. The page says "installed" only when the terminal ended well and the daemon answers with the version. A server
   that was new is then added to `wslCare.sshHosts`.
+- **The Log database page** (the button with the database; `src_vs_code/src/logPage/`, `src_vs_code/src/logDatabase/`) shows the one
+  database on this PC with the runs of every machine: this WSL, Windows and the servers of the setting. The window in use collects each
+  machine every 30 minutes (`wslCare.logs.collectMinutes`) and copies the database to the shared folder once a day
+  (`wslCare.logs.copyHours`); a folder that hangs holds no collection up. The page moves the database, takes a backup in, removes the
+  files that a move left, and chooses or leaves the shared folder; each of these asks first. A path comes from VS Code's own dialogs,
+  never from the page. For each machine it says why it is not collected. A copied server, which still has the id of the original, gets
+  *Give it a new id…*: a terminal that runs `wsl-care source renew` there as root.
 - **Reminders.** When the installed daemon is older than `INSTALL_DAEMON`, the panel says so and shows *Update daemon* (it
   opens the Machines page), the status bar adds "update daemon", and one notification comes for each pair of versions.
   When the timer's newest run of the last week was a dry run, the panel says that nothing is cleaned and how much would be freed.

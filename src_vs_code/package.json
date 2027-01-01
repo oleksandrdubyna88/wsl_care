@@ -171,6 +171,12 @@
         "icon": "$(gear)"
       },
       {
+        "command": "wslCare.openLogDatabase",
+        "title": "Log database",
+        "category": "AI OS Care",
+        "icon": "$(database)"
+      },
+      {
         "command": "wslCare.openLogs",
         "title": "Logs",
         "category": "AI OS Care",
@@ -198,6 +204,11 @@
           "command": "wslCare.openLogs",
           "when": "view == wslCare.panel",
           "group": "navigation@4"
+        },
+        {
+          "command": "wslCare.openLogDatabase",
+          "when": "view == wslCare.panel",
+          "group": "navigation@5"
         }
       ]
     },
@@ -304,6 +315,14 @@
           "maximum": 1800,
           "scope": "application",
           "markdownDescription": "How long one call for the log database may take, in seconds: a page of runs from a machine (at most 3 MB, over SSH for a server), or storing it."
+        },
+        "wslCare.timeouts.logDatabaseSeconds": {
+          "type": "integer",
+          "default": 1200,
+          "minimum": 1020,
+          "maximum": 7200,
+          "scope": "application",
+          "markdownDescription": "How long moving, restoring or sharing the log database may take, in seconds. It is above the time after which the daemon itself gives up a copy to the shared folder."
         },
         "wslCare.timeouts.runReadSeconds": {
           "type": "integer",
@@ -526,6 +545,14 @@
           "maximum": 1440,
           "scope": "application",
           "markdownDescription": "How often the focused window collects the run logs of each machine into the log database, in minutes."
+        },
+        "wslCare.logs.copyHours": {
+          "type": "integer",
+          "default": 24,
+          "minimum": 0,
+          "maximum": 168,
+          "scope": "application",
+          "markdownDescription": "How often the focused window copies the log database to the shared folder, in hours (0 = only by the button on the page *Log database*). It does nothing while no folder is chosen there."
         },
         "wslCare.logs.maxRunIndex": {
           "type": "integer",

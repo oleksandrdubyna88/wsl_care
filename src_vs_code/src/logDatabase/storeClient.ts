@@ -1,9 +1,12 @@
 import { DAEMON_EXIT } from '../client/exitCodes';
+import { daemonMessages } from '../client/failures';
 import { checkedBody } from '../client/handshake';
 import type { JsonObject } from '../client/outcome';
 import { COLLECT_SETTING, directReason } from '../client/runExport';
-import { STORE_STATUS_TAIL, storeAddTail, storeRequestTail, type SourceId } from '../client/storeVerbs';
-import { endingReason, firstLine } from '../client/windowsTasks';
+import {
+  STORE_COPY_TAIL, STORE_DISCARD_TAIL, STORE_STATUS_TAIL, storeAddTail, storeMergeTail, storeMoveTail, storeRequestTail, storeShareTail, type SourceId,
+} from '../client/storeVerbs';
+import { endingReason } from '../client/windowsTasks';
 import { failureText } from '../failureText';
 import { signed32, type ProcessResult, type Runner } from '../process/runner';
 import { safeText } from '../text/safeText';
@@ -23,13 +26,21 @@ export interface StoreClientOptions {
   /** The bundled exe, or why none is started here. */
   readonly exe: () => string | { readonly reason: string };
   readonly timeoutMs: () => number;
+  /** For the verbs that copy whole databases. */
+  readonly wholeMs: () => number;
 }
 
+interface Ceiling {
+  readonly ms: () => number;
+  readonly setting: string;
+}
+
+const WHOLE_SETTING = 'wslCare.timeouts.logDatabaseSeconds';
 const REASON_CHARS = 300;
 
-/** The store verbs write the reason of a refusal to stderr, and nothing else. */
+/** The reason of a refusal is the daemon's own message on stderr; log lines stand before it. */
 function refusal(code: number, stderr: Buffer): string {
-  const told = firstLine(stderr);
+  const told = daemonMessages(stderr.toString('utf8')).map((line) => line.replace(/^wsl-care: /, '')).join(' ');
 
   return told === '' ? directReason(code, stderr) : safeText(told, REASON_CHARS);
 }
@@ -46,16 +57,22 @@ function bodyOf(stdout: Buffer): StoreAnswer {
   return 'kind' in checked ? unusable(failureText(checked).sentence) : { body: checked.body };
 }
 
-function answerOf(result: ProcessResult): StoreAnswer {
+function answerOf(result: ProcessResult, setting: string): StoreAnswer {
   if (result.kind !== 'exited') {
-    return unusable(endingReason(result, COLLECT_SETTING));
+    return unusable(endingReason(result, setting));
   }
 
   return result.code === DAEMON_EXIT.ok ? bodyOf(result.stdout) : { kind: KINDS[result.code] ?? 'unusable', reason: refusal(signed32(result.code), result.stderr) };
 }
 
 export class StoreClient {
-  constructor(private readonly options: StoreClientOptions) {}
+  private readonly single: Ceiling;
+  private readonly whole: Ceiling;
+
+  constructor(private readonly options: StoreClientOptions) {
+    this.single = { ms: options.timeoutMs, setting: COLLECT_SETTING };
+    this.whole = { ms: options.wholeMs, setting: WHOLE_SETTING };
+  }
 
   /** Why this PC can not keep the database at all. */
   problem(): string | undefined {
@@ -77,12 +94,33 @@ export class StoreClient {
     return this.ask(storeAddTail(name), page);
   }
 
-  private async ask(args: readonly string[], stdin?: Buffer): Promise<StoreAnswer> {
+  move(folder: string): Promise<StoreAnswer> {
+    return this.ask(storeMoveTail(folder), undefined, this.whole);
+  }
+
+  /** Removes the files that a move or a restore left. */
+  discard(): Promise<StoreAnswer> {
+    return this.ask(STORE_DISCARD_TAIL, undefined, this.whole);
+  }
+
+  merge(file: string): Promise<StoreAnswer> {
+    return this.ask(storeMergeTail(file), undefined, this.whole);
+  }
+
+  share(folder: string | undefined): Promise<StoreAnswer> {
+    return this.ask(storeShareTail(folder), undefined, this.whole);
+  }
+
+  copy(): Promise<StoreAnswer> {
+    return this.ask(STORE_COPY_TAIL, undefined, this.whole);
+  }
+
+  private async ask(args: readonly string[], stdin?: Buffer, { ms, setting }: Ceiling = this.single): Promise<StoreAnswer> {
     const file = this.options.exe();
     if (typeof file !== 'string') {
       return unusable(file.reason);
     }
 
-    return answerOf(await this.options.runner({ file, args, timeoutMs: this.options.timeoutMs(), ...(stdin === undefined ? {} : { stdin }) }));
+    return answerOf(await this.options.runner({ file, args, timeoutMs: ms(), ...(stdin === undefined ? {} : { stdin }) }), setting);
   }
 }
