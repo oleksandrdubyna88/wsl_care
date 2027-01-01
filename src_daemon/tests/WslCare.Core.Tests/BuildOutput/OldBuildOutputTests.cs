@@ -25,6 +25,8 @@ public sealed class OldBuildOutputTests : IDisposable
         ["a built library replaced before a later restore"] = (w => { w.WrittenLater(Bin + "Lib.dll", TimeSpan.FromHours(1)); w.Write(Project + "/obj/project.assets.json", "{}"); w.WrittenLater(Project + "/obj/project.assets.json", TimeSpan.FromHours(2)); }, KeepReasons.Unproven),
         ["a source written by hand in obj"] = (w => w.Write(Obj + "Recovery.cs", "the only copy"), KeepReasons.Unproven),
         ["a cache of a person in obj"] = (w => w.Write(Project + "/obj/backup/customer.cache.json", "the only copy"), KeepReasons.Unproven),
+        ["notes named like a record"] = (w => w.Write(Project + "/obj/backup/customer.FileListAbsolute.txt", "the only copy"), KeepReasons.Unproven),
+        ["a manifest of no library"] = (w => { w.Write(Bin + "customer.runtimeconfig.json", "edited"); w.Record(Bin + "customer.runtimeconfig.json"); }, KeepReasons.Unproven),
         ["a database"] = (w => w.Write(Bin + "app.db", "rows"), KeepReasons.NeverFile),
         ["a key"] = (w => w.Write(Obj + "signing.pfx", "key"), KeepReasons.NeverFile),
         ["an environment file"] = (w => w.Write(Bin + ".env.local", "X=1"), KeepReasons.NeverFile),

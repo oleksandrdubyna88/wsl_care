@@ -48,19 +48,29 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     private int _judged;
     private string _stoppedBy = string.Empty;
 
-    private SpareCopies Copies(CancellationToken cancellationToken) => _copies ??= new SpareCopies(
+    private SpareCopies Copies => _copies ??= new SpareCopies(
         [.. PackageFolders.Select(f => paths.Rules.Join(paths.Home, f.Split('/'))), .. SdkFolders.Select(paths.DistroPath)],
         files,
         () => new TreeLimits(settings.ScanMaxEntries, settings.ScanTime > _watch.Elapsed ? settings.ScanTime - _watch.Elapsed : TimeSpan.Zero),
-        () => _stoppedBy = _watch.Elapsed >= settings.ScanTime ? ConfigKeys.BuildOutput.ScanMaxSeconds.Name : ConfigKeys.BuildOutput.ScanMaxEntries.Name,
-        cancellationToken);
+        () => _stoppedBy = _watch.Elapsed >= settings.ScanTime ? ConfigKeys.BuildOutput.ScanMaxSeconds.Name : ConfigKeys.BuildOutput.ScanMaxEntries.Name);
 
-    /// <summary>Looks for the projects, for at most half of the time, and then judges those it found: a search that a limit ends still has an answer.</summary>
+    /// <summary>Looks for the projects, for at most half of the time, and then judges those it found: what a limit ends still has an answer.</summary>
     public BuildOutputFindings Run(CancellationToken cancellationToken)
     {
-        var projects = paths.GitRoots.Where(files.DirectoryExists).SelectMany(root => Projects(root, string.Empty, cancellationToken)).ToList();
-        var around = LookAround(cancellationToken);
-        var units = projects.GroupBy(p => p.Tree, StringComparer.Ordinal).SelectMany(tree => Judged(tree.Key, [.. tree], around, cancellationToken)).ToList();
+        using var time = new CancellationTokenSource(settings.ScanTime);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(time.Token, cancellationToken);
+        var (units, around) = (new List<JudgedUnit>(), LookAround(cancellationToken));
+        try
+        {
+            var projects = paths.GitRoots.Where(files.DirectoryExists).SelectMany(root => Projects(root, string.Empty, stop.Token)).ToList();
+            around = LookAround(stop.Token);
+            units.AddRange(projects.GroupBy(p => p.Tree, StringComparer.Ordinal).SelectMany(tree => Judged(tree.Key, [.. tree], around, stop.Token)));
+        }
+        catch (OperationCanceledException) when (time.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            _stoppedBy = ConfigKeys.BuildOutput.ScanMaxSeconds.Name;
+        }
+
         return new BuildOutputFindings(units, around, _stoppedBy);
     }
 
@@ -179,14 +189,14 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     {
         var name = Path.GetFileName(path);
         var sources = withSources ? tracked.ByName[name].Select(t => tree + "/" + t) : [];
-        return sources.Concat(Copies(cancellationToken).Of(name, entry.Length)).Any(copy => folders.SameBytes(path, copy, cancellationToken));
+        return sources.Concat(Copies.Of(name, entry.Length, cancellationToken)).Any(copy => folders.SameBytes(path, copy, cancellationToken));
     }
 
     /// <summary>The paths that the SDK's records in <c>obj</c> name, as this process sees them, with the last write of the configuration that the record is of.</summary>
     private Dictionary<string, BuildTime> Recorded(BuildUnit unit)
     {
         var (obj, recorded) = ((unit.Obj?.Entries ?? []).Where(e => !e.IsFolder).ToList(), new Dictionary<string, BuildTime>(StringComparer.Ordinal));
-        foreach (var record in obj.Where(e => e.Path.EndsWith(BuildProof.RecordSuffix, StringComparison.Ordinal)))
+        foreach (var record in unit.Records)
         {
             var built = obj.Where(e => e.Path.StartsWith(BuildProof.FolderOf(record.Path), StringComparison.Ordinal)).Select(e => new BuildTime(e.LastWriteUtc, e.NewestUtc)).Aggregate((a, b) => a.Later(b));
             foreach (var path in Lines(unit.Project + "/obj/" + record.Path))

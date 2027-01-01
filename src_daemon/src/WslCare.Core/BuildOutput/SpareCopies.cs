@@ -6,12 +6,9 @@ namespace WslCare.Core.BuildOutput;
 /// only when a file needs it.</summary>
 /// <param name="allowance">What the run has left for the next walk.</param>
 /// <param name="cut">Called when a walk ended at that limit: a copy may then be missing here.</param>
-public sealed class SpareCopies(IReadOnlyList<string> folders, IFileSystem files, Func<TreeLimits> allowance, Action cut, CancellationToken cancellationToken)
+public sealed class SpareCopies(IReadOnlyList<string> folders, IFileSystem files, Func<TreeLimits> allowance, Action cut)
 {
-    private readonly Lazy<ILookup<string, TreeFile>> _byName = new(() => folders
-        .Select(folder => Walk(folder, files, allowance(), cut, cancellationToken))
-        .SelectMany(listed => listed)
-        .ToLookup(f => Path.GetFileName(f.Path), StringComparer.Ordinal));
+    private ILookup<string, TreeFile>? _byName;
 
     private static IReadOnlyList<TreeFile> Walk(string folder, IFileSystem files, TreeLimits limits, Action cut, CancellationToken cancellationToken)
     {
@@ -28,5 +25,9 @@ public sealed class SpareCopies(IReadOnlyList<string> folders, IFileSystem files
         return measured.Listed;
     }
 
-    public IEnumerable<string> Of(string name, long length) => _byName.Value[name].Where(f => f.Length == length).Select(f => f.Path);
+    public IEnumerable<string> Of(string name, long length, CancellationToken cancellationToken)
+    {
+        _byName ??= folders.SelectMany(folder => Walk(folder, files, allowance(), cut, cancellationToken)).ToLookup(f => Path.GetFileName(f.Path), StringComparer.Ordinal);
+        return _byName[name].Where(f => f.Length == length).Select(f => f.Path);
+    }
 }

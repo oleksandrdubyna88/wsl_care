@@ -54,6 +54,9 @@ internal sealed class BuildOutputWorld : IDisposable
         File.CreateSymbolicLink(OnDisk(path), target);
     }
 
+    /// <summary>One more line in the SDK's record.</summary>
+    public void Record(string path) => File.AppendAllText(OnDisk(Obj + "App.csproj.FileListAbsolute.txt"), path + "\n");
+
     /// <summary>Nothing in a locked folder can be removed.</summary>
     public void Lock(string folder, bool locked)
     {

@@ -62,10 +62,19 @@ public sealed class BuildOutputClean(BuildOutputScan scan, IBuildFolderFiles fol
     private readonly record struct Look(Surroundings Around, long Began);
 
     /// <summary>A folder that leads to a record of a build, or the record itself, goes after everything else beside it: what is left after a cut still has its proof.</summary>
-    private static BuildInventory RecordsLast(BuildInventory inventory)
+    private static BuildInventory RecordsLast(BuildUnit unit, BuildInventory inventory)
     {
-        var marks = inventory.Entries.Where(e => !e.IsFolder && BuildProof.IsSdkMark(e.Path)).Select(e => e.Path).ToList();
-        return inventory with { Entries = [.. inventory.Entries.OrderBy(e => !e.IsFolder && marks.Contains(e.Path) ? 2 : e.IsFolder && marks.Any(m => m.StartsWith(e.Path + "/", StringComparison.Ordinal)) ? 1 : 0)] };
+        var marks = unit.SdkMarks.Select(e => e.Path).ToHashSet(StringComparer.Ordinal);
+        var above = marks.SelectMany(FoldersAbove).ToHashSet(StringComparer.Ordinal);
+        return inventory with { Entries = [.. inventory.Entries.OrderBy(e => marks.Contains(e.Path) ? 2 : above.Contains(e.Path) ? 1 : 0)] };
+    }
+
+    private static IEnumerable<string> FoldersAbove(string path)
+    {
+        for (var cut = path.LastIndexOf('/'); cut > 0; cut = path.LastIndexOf('/', cut - 1))
+        {
+            yield return path[..cut];
+        }
     }
 
     private (Outcome Outcome, long Bytes, int Files) Remove(BuildUnit unit, CancellationToken stop)
@@ -73,7 +82,7 @@ public sealed class BuildOutputClean(BuildOutputScan scan, IBuildFolderFiles fol
         var (bytes, count) = (0L, 0);
         foreach (var (name, inventory) in unit.Folders)
         {
-            var removal = folders.RemoveInventory(unit.Project + "/" + name, RecordsLast(inventory), new DeletionScope(unit.Project, "A24", DeletionPermit.OldBuildOutput), stop);
+            var removal = folders.RemoveInventory(unit.Project + "/" + name, name == "obj" ? RecordsLast(unit, inventory) : inventory, new DeletionScope(unit.Project, "A24", DeletionPermit.OldBuildOutput), stop);
             (bytes, count) = (bytes + removal.Bytes, count + removal.Files);
             if (removal.Stopped.Length > 0)
             {
