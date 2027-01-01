@@ -14,6 +14,8 @@ import { buildMachinesView, isWsl, newestOf, NOTHING, targetOf, type Checked, ty
 
 export interface Target extends InstallMachine {
   readonly key: MachineKey;
+  /** Kept while the installation runs, whatever becomes of the name in the setting. */
+  readonly machine: string;
 }
 
 export interface MachinesControllerOptions extends InstallDeps<Target> {
@@ -37,12 +39,9 @@ function without<T>(set: ReadonlySet<T>, items: readonly T[]): ReadonlySet<T> {
   return new Set([...set].filter((item) => !items.includes(item)));
 }
 
-/** Two installations at a time on one machine would get in each other's way. */
-function onePerMachine(machines: readonly MachineFacts[], may: ReadonlySet<MachineKey>, installing: ReadonlySet<MachineKey>): readonly MachineFacts[] {
-  const taken = machines.filter(({ key }) => installing.has(key));
-  const free = machines.filter(({ key, machine }) => may.has(key) && !taken.some((one) => one.machine === machine));
-
-  return free.filter((one, i) => free.findIndex(({ machine }) => machine === one.machine) === i);
+/** The first name of each machine: two installations at a time would get in each other's way. */
+function onePerMachine(machines: readonly MachineFacts[]): readonly MachineFacts[] {
+  return machines.filter((one, i) => machines.findIndex(({ machine }) => machine === one.machine) === i);
 }
 
 function checkedOf(outcome: VerbOutcome): Checked {
@@ -109,8 +108,8 @@ export class MachinesController {
     const may = new Set(this.view().rows.filter((row) => row.install !== '' && keys.includes(row.key)).map((row) => row.key));
     const newest = newestOf(machines);
 
-    return onePerMachine(machines, may, this.state.installing).map((machine) => ({
-      key: machine.key, name: machine.name, wsl: isWsl(machine.key), version: machine.version, target: targetOf(machine, newest), added: !machine.known,
+    return onePerMachine(machines.filter(({ key }) => may.has(key))).map((machine) => ({
+      key: machine.key, machine: machine.machine, name: machine.name, wsl: isWsl(machine.key), version: machine.version, target: targetOf(machine, newest), added: !machine.known,
     }));
   }
 
@@ -119,7 +118,7 @@ export class MachinesController {
     if (targets.length === 0) {
       return;
     }
-    const taken = targets.map(({ key }) => key);
+    const taken = targets.map(({ machine }) => machine);
     // Taken before the question: a second click while it is open asks nothing.
     this.put({ installing: including(this.state.installing, taken), notice: [], noticeLevel: 'none' });
     const ends = await installOn(this.options, targets).catch((error: unknown) => { this.release(taken); throw error; });
@@ -127,16 +126,16 @@ export class MachinesController {
       this.release(taken);
       return;
     }
-    this.put({ chosen: without(this.state.chosen, taken) });
-    await Promise.all([...ends].map(async ([{ key }, end]) => {
+    this.put({ chosen: without(this.state.chosen, targets.map(({ key }) => key)) });
+    await Promise.all([...ends].map(async ([{ key, machine }, end]) => {
       this.told(await end);
-      this.release([key]);
+      this.release([machine]);
       await this.check([key]);
     }));
   }
 
-  private release(keys: readonly MachineKey[]): void {
-    this.put({ installing: without(this.state.installing, keys) });
+  private release(machines: readonly string[]): void {
+    this.put({ installing: without(this.state.installing, machines) });
   }
 
   private told({ good, line }: InstallEnd): void {

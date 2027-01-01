@@ -119,10 +119,10 @@ On a server, `ssh` and `sudo` may ask for one in the terminal; the extension nev
 fixed release, compares it with the hash that the extension carries, and runs it. The installer checks who built the release. The
 settings of the machine and its dry run stay as they are. A server that was new is added to `wslCare.sshHosts`.
 
-**Install or update all** asks the same question for every machine that lacks the daemon or has an old one.
+**Install or update all** asks once, and then opens a terminal for each machine that lacks the daemon or has an old one.
 
-A machine has one daemon, whatever the number of accounts. When several `Host` names lead to one address, the name that logs in as
-root has the daemon in its care. The others say "managed by" and that name, and offer no installation.
+A machine has one daemon, whatever the number of accounts. When several `Host` names have the same address, port and jump host, the
+name that logs in as root has the daemon in its care. The others say "managed by" and that name, and offer no installation.
 
 A machine that is only in your SSH configuration is not contacted before you press **Install** there. A daemon from 0.9.0 on looks for new
 releases itself and installs them one day after they came out, unless you turned that off.

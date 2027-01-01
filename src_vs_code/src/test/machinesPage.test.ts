@@ -307,11 +307,10 @@ critical('without root\'s name one account stands for the machine, and what it l
   const routes = { 'box-a': route('a'), 'box-b': route('b') };
   const fresh = await World.open((world) => { world.config = 'Host box-a box-b\n'; world.routes = routes; world.hosts = []; });
   let end: (code: number) => void = () => undefined;
-  fresh.terminal = () => new Promise((resolve) => { end = resolve; });
+  const opened = new Promise<void>((started) => { fresh.terminal = () => new Promise((resolve) => { end = resolve; started(); }); });
   const all = fresh.press('installAll');
-  while (fresh.terminals.length === 0) {
-    await new Promise((resolve) => { setImmediate(resolve); });
-  }
+  await Promise.race([opened, all]);
+  assert.deepEqual([fresh.row('ssh:box-b').install, fresh.controller.view().installAll], ['', false], 'the machine is busy under its other name too');
   await fresh.press('install', 'ssh:box-b');
   assert.deepEqual(fresh.terminals.map(({ name }) => name), ['AI OS Care: box-a'], 'one installation at a time on one machine');
   end(1);
@@ -333,6 +332,10 @@ critical('without root\'s name one account stands for the machine, and what it l
 critical('a configuration whose reading starts a command is resolved only for the servers of the setting', async () => {
   const w = await World.open((world) => { world.config = 'Host box\nMatch host x exec "probe %h"\n  User root\n'; });
   assert.deepEqual([w.resolved, w.row('ssh:box').install], [['web-1'], 'Install']);
+  w.routes = { box: route('root'), 'web-1': route('me') };
+  await w.controller.checkAll();
+  await w.press('install', 'ssh:box');
+  assert.equal(w.row('ssh:web-1').note, 'managed by box', 'after its installation the way to it is known');
 });
 
 additional('a server is added by its name, and never beyond what the setting holds', async () => {

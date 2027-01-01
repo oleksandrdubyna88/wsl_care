@@ -2,7 +2,8 @@ import type { ProcessResult } from '../process/runner';
 
 /**
  * Where a name of the SSH configuration leads, from `ssh -G`: OpenSSH prints the values that it would use and connects to nobody. So an
- * `Include`, a `Host *` and a second block for the same name count exactly as they do in a connection. Pure.
+ * `Include`, a `Host *` and a second block for the same name count as they do in a connection. Only `CanonicalizeHostname` is off,
+ * because it asks DNS. Pure.
  */
 
 export interface SshRoute {

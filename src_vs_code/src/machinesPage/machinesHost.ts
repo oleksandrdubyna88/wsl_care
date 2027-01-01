@@ -45,6 +45,7 @@ export function statusOf(outcome: VerbOutcome | undefined): StatusAnswer | undef
 }
 
 const THIS = 'This WSL';
+const RESOLVED_AT_ONCE = 8;
 
 function wslName(distro: string): string {
   return `${THIS} (${distro})`;
@@ -101,9 +102,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly look = async (): Promise<void> => {
     const config = await this.options.sshConfig();
     const found = configuredHosts(config);
-    const names = new Set([...this.options.servers.view().map(({ alias }) => alias), ...(runsCommands(config) ? [] : found)]);
-    const routes = await Promise.all([...names].map(async (alias) => [serverKey(alias), await this.options.ssh.route(alias)] as const));
-    this.routes = new Map(routes.flatMap(([key, route]) => (route === undefined ? [] : [[key, route] as const])));
+    await this.resolve([...new Set([...this.options.servers.view().map(({ alias }) => alias), ...(runsCommands(config) ? [] : found)])]);
     this.found = found;
   };
 
@@ -118,8 +117,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly remember = ({ key }: Target): Promise<string | undefined> => this.save(aliasOf(key));
 
   readonly version = async ({ key, name }: Target): Promise<{ readonly version: string } | { readonly reason: string }> => {
-    const read = key === THIS_WSL ? await this.wslAgain(name) : await this.serverAgain(aliasOf(key));
-    await this.otherNames(key);
+    const read = key === THIS_WSL ? await this.wslAgain(name) : await this.installedOn(aliasOf(key));
 
     return read.version === undefined ? { reason: read.failure ?? 'it names no version' } : { version: read.version };
   };
@@ -165,6 +163,23 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
     const reason = outcome.kind === 'answered' ? changed(name, outcome.distro) : undefined;
 
     return reason === undefined ? wslFacts(outcome) : { version: undefined, failure: reason };
+  }
+
+  /** Some at a time: each is a program that starts, and a configuration may hold hundreds of names. */
+  private async resolve(aliases: readonly SshAlias[]): Promise<void> {
+    const routes = await Promise.all(aliases.slice(0, RESOLVED_AT_ONCE).map(async (alias) => [serverKey(alias), await this.options.ssh.route(alias)] as const));
+    this.routes = new Map([...this.routes, ...routes.flatMap(([key, route]) => (route === undefined ? [] : [[key, route] as const]))]);
+    if (aliases.length > RESOLVED_AT_ONCE) {
+      await this.resolve(aliases.slice(RESOLVED_AT_ONCE));
+    }
+  }
+
+  private async installedOn(alias: SshAlias): Promise<Pick<MachineFacts, 'version' | 'failure'>> {
+    // It was contacted now, so its way may be known too.
+    await this.resolve([alias]);
+    const [read] = await Promise.all([this.serverAgain(alias), this.otherNames(serverKey(alias))]);
+
+    return read;
   }
 
   /** The daemon is new for the other names of the machine too: what they showed until now is old. */
