@@ -43,6 +43,8 @@ class World {
   hosts: readonly unknown[] = ['web-1'];
   distro = 'Ubuntu';
   config = CONFIG;
+  /** What `ssh -G` prints for a name; without an entry the name is its own address. */
+  routes: Readonly<Record<string, string>> = {};
   extra: object = {};
   doctor = HEALTHY;
   yes = true;
@@ -69,6 +71,9 @@ class World {
   readonly controller = new MachinesController({ ...this.host, post: (view) => { this.views.push(view); } });
 
   private answer(args: readonly string[]): ReturnType<typeof exited> {
+    if (args[0] === '-G') {
+      return exited(0, this.routes[args[2] ?? ''] ?? `hostname ${args[2] ?? ''}\r\nport 22\r\n`);
+    }
     if (args[0] !== '-T') {
       return args[0]?.startsWith('-l') === true || args[0] === '--list' ? exitedUtf16(0, args.includes('--quiet') ? `${this.distro}\r\n` : `  NAME      STATE           VERSION\r\n* ${this.distro}    Running         2\r\n`) : this.daemon('wsl', args);
     }
@@ -270,22 +275,49 @@ critical('the command holds nothing that would end it early in the shell of a se
   assert.equal(/skip-attestation|\/main\//.test(text), false);
 });
 
+/** What `ssh -G` prints, in part. */
+function route(user: string, more = 'port 22'): string {
+  return `user ${user}\r\nhostname 192.0.2.7\r\n${more}\r\n`;
+}
+
 critical('a machine has one daemon: the other accounts on it are managed by root\'s name, and "all" installs once for each machine', async () => {
-  const names = (root: string): string => ['dev2', root, 'dev3'].map((user) => `Host box-${user}\n  HostName 192.0.2.7\n  User ${user}\n`).join('');
-  const w = await World.open((world) => { world.config = `${names('root')}Host other\n  HostName 192.0.2.7\n  Port 2222\n`; world.hosts = []; world.versions.set('wsl', '0.7.0'); });
+  const w = await World.open((world) => {
+    world.config = 'Host box-dev2 box-root box-dev3 other behind unresolved\n';
+    world.routes = { 'box-dev2': route('dev2'), 'box-root': route('root'), 'box-dev3': route('dev3'), other: route('me', 'port 2222'), behind: route('me', 'port 22\r\nproxyjump gate'), unresolved: '' };
+    world.hosts = [];
+    world.versions.set('wsl', '0.7.0');
+  });
   assert.deepEqual(w.controller.view().rows.slice(1).map((row) => [row.name, row.works, row.install]), [
-    ['box-dev2', 'managed by box-root', ''], ['box-root', 'not contacted', 'Install'], ['box-dev3', 'managed by box-root', ''], ['other', 'not contacted', 'Install'],
+    ['box-dev2', 'managed by box-root', ''], ['box-root', 'not contacted', 'Install'], ['box-dev3', 'managed by box-root', ''],
+    ['other', 'not contacted', 'Install'], ['behind', 'not contacted', 'Install'], ['unresolved', 'not contacted', 'Install'],
   ]);
   await w.press('installAll');
   assert.equal(w.prompts.length, 1);
-  assert.deepEqual(w.terminals.map(({ name }) => name).sort(), ['AI OS Care: This WSL (Ubuntu)', 'AI OS Care: box-root', 'AI OS Care: other']);
+  assert.deepEqual(w.terminals.map(({ name }) => name).sort(), ['AI OS Care: This WSL (Ubuntu)', 'AI OS Care: behind', 'AI OS Care: box-root', 'AI OS Care: other', 'AI OS Care: unresolved']);
   assert.deepEqual([w.controller.view().installAll, w.row('ssh:box-dev2').version], [false, INSTALL_VERSION], 'the account shows the daemon of its machine');
   await w.press('installAll');
   assert.equal(w.prompts.length, 1, 'with nothing to install nobody is asked');
+});
 
-  // Without root's name in the configuration, the account whose daemon answers stands for the machine.
-  const plain = await World.open((world) => { world.config = names('admin'); world.hosts = ['box-dev2', 'box-dev3']; world.versions.set('box-dev3', INSTALL_VERSION); });
-  assert.deepEqual(['box-dev2', 'box-admin', 'box-dev3'].map((name) => plain.row(`ssh:${name}`)).map((row) => [row.note, row.install]), [['managed by box-dev3', ''], ['from your SSH configuration', ''], ['', '']]);
+critical('without root\'s name one account stands for the machine, and what it learned of the daemon holds for the other names', async () => {
+  const routes = { 'box-a': route('a'), 'box-b': route('b') };
+  const fresh = await World.open((world) => { world.config = 'Host box-a box-b\n'; world.routes = routes; world.hosts = []; });
+  let end: (code: number) => void = () => undefined;
+  fresh.terminal = () => new Promise((resolve) => { end = resolve; });
+  const all = fresh.press('installAll');
+  while (fresh.terminals.length === 0) {
+    await new Promise((resolve) => { setImmediate(resolve); });
+  }
+  await fresh.press('install', 'ssh:box-b');
+  assert.deepEqual(fresh.terminals.map(({ name }) => name), ['AI OS Care: box-a'], 'one installation at a time on one machine');
+  end(1);
+  await all;
+  assert.deepEqual([fresh.row('ssh:box-a').install, fresh.row('ssh:box-b').install], ['Install', 'Install'], 'after a failure both may be tried');
+
+  const known = await World.open((world) => { world.config = 'Host box-root box-a box-b\n'; world.routes = { ...routes, 'box-root': route('root') }; world.hosts = ['box-b']; world.versions.set('box-b', INSTALL_VERSION); });
+  assert.deepEqual(['box-root', 'box-a', 'box-b'].map((name) => known.row(`ssh:${name}`)).map((row) => [row.note, row.version, row.install]), [
+    ['from your SSH configuration', INSTALL_VERSION, ''], ['from your SSH configuration', INSTALL_VERSION, ''], ['managed by box-root', INSTALL_VERSION, ''],
+  ]);
 });
 
 additional('a server is added by its name, and never beyond what the setting holds', async () => {

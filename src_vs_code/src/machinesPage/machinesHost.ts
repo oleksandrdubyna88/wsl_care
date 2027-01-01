@@ -7,8 +7,9 @@ import type { TerminalSpec } from '../install/installFlow';
 import type { InstallUi } from '../install/installUi';
 import { serverKey, THIS_WSL, type MachineKey } from '../servers/machines';
 import type { SshCareClient } from '../servers/SshCareClient';
+import type { SshRoute } from '../servers/sshRoute';
 import type { ServersHost, ServerState } from '../servers/serversHost';
-import { configuredHosts, type ConfiguredHost } from '../servers/sshConfig';
+import { configuredHosts } from '../servers/sshConfig';
 import { MAX_HOSTS, sshHostsOf, type SshAlias } from '../servers/sshHosts';
 import { DEFAULT_TARGET } from '../wsl/distroTarget';
 import type { MachinesControllerOptions, Target } from './machinesController';
@@ -18,7 +19,7 @@ import { withFound, type MachineFacts } from './machinesViewModel';
 
 export interface MachinesHostOptions {
   readonly client: Pick<WslCareClient, 'run' | 'terminalTarget'>;
-  readonly ssh: Pick<SshCareClient, 'status' | 'body' | 'terminal'>;
+  readonly ssh: Pick<SshCareClient, 'status' | 'body' | 'route' | 'terminal'>;
   readonly servers: Pick<ServersHost, 'view' | 'seen'>;
   readonly wslStatus: () => VerbOutcome | undefined;
   /** `status` of this WSL, read now and shown by every page. */
@@ -54,7 +55,7 @@ function changed(asked: string, distro: string): string | undefined {
   return asked === THIS || asked === wslName(distro) ? undefined : `the default distribution is now ${distro}, and you were asked about ${asked}`;
 }
 
-const UNREAD: MachineFacts = { key: THIS_WSL, name: THIS, known: true, status: undefined, version: undefined, failure: undefined };
+const UNREAD: MachineFacts = { key: THIS_WSL, name: THIS, machine: THIS_WSL, known: true, status: undefined, version: undefined, failure: undefined };
 
 function wslFacts(outcome: VerbOutcome | undefined): MachineFacts {
   if (outcome === undefined) {
@@ -66,7 +67,7 @@ function wslFacts(outcome: VerbOutcome | undefined): MachineFacts {
 }
 
 function serverFacts({ alias, good, failure }: ServerState): MachineFacts {
-  return { key: serverKey(alias), name: alias, known: true, version: versionText(good?.read.version), status: good?.read.answer, failure };
+  return { key: serverKey(alias), name: alias, machine: serverKey(alias), known: true, version: versionText(good?.read.version), status: good?.read.answer, failure };
 }
 
 function aliasOf(key: MachineKey): SshAlias {
@@ -82,7 +83,8 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly confirm: MachinesControllerOptions['confirm'];
   readonly run: MachinesControllerOptions['run'];
 
-  private found: readonly ConfiguredHost[] = [];
+  private found: readonly SshAlias[] = [];
+  private routes: ReadonlyMap<MachineKey, SshRoute> = new Map();
   private saving: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: MachinesHostOptions) {
@@ -93,11 +95,15 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly machines = (): readonly MachineFacts[] => {
     const known = [wslFacts(this.options.wslStatus()), ...this.options.servers.view().map(serverFacts)];
 
-    return withFound(known, this.found.map(({ alias, machine, root }) => ({ key: serverKey(alias), name: alias, machine, root })));
+    return withFound(known, this.found.map((alias) => ({ key: serverKey(alias), name: alias })), this.routes);
   };
 
   readonly look = async (): Promise<void> => {
-    this.found = configuredHosts(await this.options.sshConfig());
+    const found = configuredHosts(await this.options.sshConfig());
+    const names = [...new Set([...this.options.servers.view().map(({ alias }) => alias), ...found])];
+    const routes = await Promise.all(names.map(async (alias) => [serverKey(alias), await this.options.ssh.route(alias)] as const));
+    this.routes = new Map(routes.flatMap(([key, route]) => (route === undefined ? [] : [[key, route] as const])));
+    this.found = found;
   };
 
   readonly doctor = (key: MachineKey): Promise<VerbOutcome> => (key === THIS_WSL ? this.options.client.run('doctor', DEFAULT_TARGET) : this.options.ssh.body(aliasOf(key), 'doctor'));

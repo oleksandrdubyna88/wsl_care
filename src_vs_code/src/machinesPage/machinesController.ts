@@ -37,6 +37,14 @@ function without<T>(set: ReadonlySet<T>, items: readonly T[]): ReadonlySet<T> {
   return new Set([...set].filter((item) => !items.includes(item)));
 }
 
+/** Two installations at a time on one machine would get in each other's way. */
+function onePerMachine(machines: readonly MachineFacts[], may: ReadonlySet<MachineKey>, installing: ReadonlySet<MachineKey>): readonly MachineFacts[] {
+  const taken = machines.filter(({ key }) => installing.has(key));
+  const free = machines.filter(({ key, machine }) => may.has(key) && !taken.some((one) => one.machine === machine));
+
+  return free.filter((one, i) => free.findIndex(({ machine }) => machine === one.machine) === i);
+}
+
 function checkedOf(outcome: VerbOutcome): Checked {
   return outcome.kind === 'answered' ? { body: 'body' in outcome.answer ? outcome.answer.body : undefined } : { reason: failureText(outcome).sentence };
 }
@@ -101,7 +109,7 @@ export class MachinesController {
     const may = new Set(this.view().rows.filter((row) => row.install !== '' && keys.includes(row.key)).map((row) => row.key));
     const newest = newestOf(machines);
 
-    return machines.filter(({ key }) => may.has(key)).map((machine) => ({
+    return onePerMachine(machines, may, this.state.installing).map((machine) => ({
       key: machine.key, name: machine.name, wsl: isWsl(machine.key), version: machine.version, target: targetOf(machine, newest), added: !machine.known,
     }));
   }
