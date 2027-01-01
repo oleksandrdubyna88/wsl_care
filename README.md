@@ -860,7 +860,7 @@ wsl-care store status
   all, and answers the `next` request while the machine has more.
 - A run that is held complete is never replaced by a lost or a different copy. A different copy is kept beside it and counted in `conflicts`.
 - `gaps` are times in which a machine may have deleted runs before they were collected.
-- Exit codes: 0 done · 2 the input is not a page · 4 the database refused or could not be used · 75 another window is writing, try again.
+- Exit codes: 0 done · 2 the input is not a page, or a damaged one · 4 the database refused or could not be used · 75 another window is writing, try again.
 
 ## AI agents — which are here, and how much they hold
 

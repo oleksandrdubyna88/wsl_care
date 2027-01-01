@@ -12,6 +12,9 @@ namespace WslCare.Core.Store;
 /// <summary>The database refuses what it was given or is no database of this program; the message is for a person.</summary>
 public sealed class StoreException(string message) : Exception(message);
 
+/// <summary>The page is damaged or says that there are no runs: the database is well, and the machine must be asked again.</summary>
+public sealed class PageException(string message) : Exception(message);
+
 /// <summary>
 /// The runs of every machine that this PC collects, in one SQLite file (#285). A machine is its <see cref="SourceReport.Id"/>, never its name.
 /// </summary>
@@ -98,7 +101,7 @@ public sealed class HistoryStore : IDisposable
     {
         if (page.Problem is { } problem || page.Source.Id is not { } source)
         {
-            throw new StoreException($"the machine gave no runs: {page.Problem ?? RunExport.NoSourceYet}");
+            throw new PageException($"the machine gave no runs: {page.Problem ?? RunExport.NoSourceYet}");
         }
 
         foreach (var run in page.Runs)
@@ -214,7 +217,7 @@ public sealed class HistoryStore : IDisposable
             // Said below, the same as a wrong digest.
         }
 
-        throw new StoreException($"the detail of run {run.Line.RunId} was damaged on the way; nothing of this page was stored");
+        throw new PageException($"the detail of run {run.Line.RunId} was damaged on the way; nothing of this page was stored");
     }
 
     /// <summary>Unpacks at most what an export may hold, so that a small page cannot fill the memory.</summary>

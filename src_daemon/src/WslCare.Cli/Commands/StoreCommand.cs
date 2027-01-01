@@ -12,7 +12,7 @@ namespace WslCare.Cli.Commands;
 /// The <c>store</c> verbs (#285): the database of the runs of every machine, on the PC where VS Code runs. The extension carries the pages
 /// from the machines to here; only this program opens the database.
 /// </summary>
-/// <remarks>Exit codes: 0 done; 2 the input is not a page; 4 the database refused or could not be used, and trying again does not help; 75
+/// <remarks>Exit codes: 0 done; 2 the input is not a page, or a damaged one; 4 the database refused or could not be used, and trying again does not help; 75
 /// another window wrote for longer than the wait, so try again later.</remarks>
 internal static class StoreCommand
 {
@@ -97,6 +97,11 @@ internal static class StoreCommand
         {
             Output.Note(stderr, "the database of collected runs is in use by another window; nothing was stored, try again");
             return (int)ExitCode.Busy;
+        }
+        catch (PageException e)
+        {
+            Output.Note(stderr, $"the page on stdin: {e.Message}");
+            return (int)ExitCode.Usage;
         }
         catch (Exception e) when (e is StoreException or SqliteException or IOException or UnauthorizedAccessException or DllNotFoundException)
         {

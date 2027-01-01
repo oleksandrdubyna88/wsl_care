@@ -98,6 +98,7 @@ public sealed class HistoryStoreTests : IDisposable
         Collect(store, _one).Conflicts.Should().Be(1);
         Stored(store, _one, kept).Should().Be(Detail("kept"));
         Export(_one, store.Request(SourceOf(_one))).Runs.Should().BeEmpty("the other copy is kept too and is not sent for ever");
+        store.Add(Export(_one, new RunExportRequest(1, null, null, null)), "machine", Now).Conflicts.Should().Be(1, "the same page again");
         store.Sources().Single().Conflicts.Should().Be(1);
     }
 
@@ -111,7 +112,7 @@ public sealed class HistoryStoreTests : IDisposable
         var damaged = page with { Runs = [page.Runs[0], page.Runs[1] with { Detail = page.Runs[1].Detail with { Gzip = page.Runs[0].Detail.Gzip } }] };
         using var store = HistoryStore.Open(DatabaseFile);
 
-        store.Invoking(s => s.Add(damaged, "machine", Now)).Should().Throw<StoreException>().WithMessage($"*{page.Runs[1].Line.RunId}*");
+        store.Invoking(s => s.Add(damaged, "machine", Now)).Should().Throw<PageException>().WithMessage($"*{page.Runs[1].Line.RunId}*");
         store.Sources().Should().BeEmpty();
 
         store.Add(page, "machine", Now).Added.Should().Be(2);
