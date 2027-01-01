@@ -44,8 +44,8 @@ function server(alias: string, body = headBody('status')): ServerState {
 
 class World {
   readonly store = new OutcomeStore();
-  /** What the session of a server read. */
-  readonly serverStore = new OutcomeStore();
+  /** What the session of each server read. */
+  private readonly serverStores = new Map<string, OutcomeStore>();
   readonly durable = new MapStore();
   readonly done: string[] = [];
   readonly asked: string[] = [];
@@ -71,11 +71,18 @@ class World {
     (['status', 'preview'] as const).forEach((verb) => { const outcome = outcomes[verb]; if (outcome !== undefined) { this.store.set(verb, outcome); } });
   }
 
+  serverStore(alias: string): OutcomeStore {
+    const store = this.serverStores.get(alias) ?? new OutcomeStore();
+    this.serverStores.set(alias, store);
+
+    return store;
+  }
+
   /** A server's session that records what it is asked. */
   private session(alias: string): ServerSession {
     const did = (what: string) => (...given: unknown[]) => { this.done.push([alias, what, ...given].join(' ')); return Promise.resolve(undefined); };
 
-    return { controls: () => ({ ...ROWS, rows: ROWS.rows.slice(1) }), snapshot: () => this.serverStore.snapshot(), refreshPreview: did('preview'), runFullCheck: did('check'), clean: did('clean'), stop: did('stop') } as unknown as ServerSession;
+    return { controls: () => ({ ...ROWS, rows: ROWS.rows.slice(1) }), snapshot: () => this.serverStore(alias).snapshot(), refreshPreview: did('preview'), runFullCheck: did('check'), clean: did('clean'), stop: did('stop') } as unknown as ServerSession;
   }
 
   private read(machine: string, request: HistoryRead): Promise<ReadOutcome> {
@@ -155,7 +162,7 @@ critical('a server whose first read failed says "not read", and one that has the
 
 critical('a chosen server: its history over its own road, none of the figures of this WSL, and its buttons act on that server alone', async () => {
   const w = new World();
-  w.serverStore.set('preview', goldenOutcomes().preview);
+  w.serverStore('web-1').set('preview', goldenOutcomes().preview);
   w.pages.refresh();
   await settle();
   w.asked.length = 0;
@@ -182,15 +189,26 @@ critical('a chosen server: its history over its own road, none of the figures of
 
 critical('the Now page of a server shows what a cleanup of THAT server would free, and why when it is not known', () => {
   const w = new World();
+  w.servers = [server('web-1'), server('web-2'), { ...server('web-3'), good: undefined, failure: 'the server can not be reached' }];
+  const rows = (bytes: number) => answered('preview', { ...headBody('preview'), rows: [{ id: 'A6', label: 'Images', reclaimableBytes: bytes, auto: true }] });
+  const cleanup = () => w.pages.nowView().sections.flatMap((s) => s.rows).find((row) => row.id === 'cleanup.rows');
   w.choice.choose('ssh:web-1');
-  const now = () => new Map(w.pages.nowView().sections.flatMap((s) => s.rows).map((row) => [row.id, row]));
-  assert.equal(now().get('cleanup.rows')?.value, 'checking…', 'not the rows of this WSL');
-  w.serverStore.set('preview', answered('preview', { ...headBody('preview'), rows: [{ id: 'A6', label: 'Images', reclaimableBytes: 7e9, auto: true }] }));
-  assert.match(now().get('cleanup.rows')?.value ?? '', /^1 row, 7\.0 GB reclaimable/);
-  assert.ok(w.pages.nowView().sections.every((s) => s.id.startsWith('server-')), 'the page hangs its buttons on the sections of this WSL only');
-  w.serverStore.set('preview', { kind: 'serverFailed', verb: 'preview', server: 'web-1', reason: 'it took too long' });
-  assert.equal(now().get('cleanup.rows')?.state, 'blocked', 'the rows of the last good read are not shown as the state now');
-  assert.equal(now().get('swap.used')?.state, 'value', 'the figures of its status stay');
+  assert.equal(cleanup()?.value, 'checking…', 'not the rows of this WSL');
+  w.serverStore('web-1').set('preview', rows(7e9));
+  assert.match(cleanup()?.value ?? '', /^1 row, 7\.0 GB reclaimable/);
+  const { sections, cleanup: controls } = w.pages.nowView();
+  assert.deepEqual([sections.every((s) => s.id.startsWith('server-')), controls.rows], [true, []], 'the page has no button that acts');
+
+  w.choice.choose('ssh:web-2');
+  assert.equal(cleanup()?.value, 'checking…', 'not the rows of the other server');
+  w.serverStore('web-2').set('preview', rows(2e9));
+  assert.match(cleanup()?.value ?? '', /^1 row, 2\.0 GB reclaimable/);
+  w.serverStore('web-2').set('preview', { kind: 'serverFailed', verb: 'preview', server: 'web-2', reason: 'it took too long' });
+  assert.equal(cleanup()?.state, 'blocked', 'the rows of the last good read are not shown as the state now');
+
+  w.serverStore('web-3').set('preview', rows(1e9));
+  w.choice.choose('ssh:web-3');
+  assert.deepEqual([w.pages.nowView().notice, w.pages.nowView().sections], ['the server can not be reached', []]);
 });
 
 critical('an answer of the former machine that comes late is dropped, in the totals and in the history', async () => {
