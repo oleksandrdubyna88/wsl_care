@@ -32,9 +32,12 @@ public sealed class StorePlace(IHostPaths paths, IFileSystem files)
         : OperatingSystem.IsMacOS() ? paths.Rules.Join(paths.Home, "Library", "Application Support", "wsl-care")
         : paths.Rules.Join(paths.Home, ".local", "share", "wsl-care");
 
-    private string File => paths.Rules.Join(Root, "store.json");
+    private string File => Own("store.json");
 
-    /// <summary>The database in use and the ones that a move left; the default until the first move.</summary>
+    /// <summary>A file in the program's own folder, where nobody else keeps anything.</summary>
+    internal string Own(string name) => paths.Rules.Join(Root, name);
+
+    /// <summary>The database in use and the ones that it replaced; the default until the first move.</summary>
     /// <exception cref="StoreException">The file is there and does not read: another database than the person's own is never guessed.</exception>
     public StorePlaceFile Read() => files.ReadRegularFile(File, RootFileCaps.State) switch
     {
@@ -51,7 +54,7 @@ public sealed class StorePlace(IHostPaths paths, IFileSystem files)
         var waited = Stopwatch.StartNew();
         while (true)
         {
-            if (files.TryLockExclusive(paths.Rules.Join(Root, "store.lock")) is ExclusiveLock.Held held)
+            if (files.TryLockExclusive(Own("store.lock")) is ExclusiveLock.Held held)
             {
                 return held.Handle;
             }

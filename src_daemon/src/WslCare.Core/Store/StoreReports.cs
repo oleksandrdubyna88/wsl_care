@@ -43,6 +43,6 @@ public sealed record StoreSource(
 }
 
 /// <summary>The database (<c>store status</c>).</summary>
-/// <param name="Old">The databases that were in use before a move and are still there (<c>store discard</c>).</param>
+/// <param name="Old">The databases that were replaced by a move or a merge and are still there (<c>store discard</c>).</param>
 /// <param name="Exists">False before the first collection, also when its file is still empty: reading never creates it.</param>
 public sealed record StoreStatusReport(int SchemaVersion, string File, bool Exists, long Bytes, IReadOnlyList<string> Old, IReadOnlyList<StoreSource> Sources);

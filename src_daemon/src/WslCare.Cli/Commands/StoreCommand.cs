@@ -31,8 +31,7 @@ internal static class StoreCommand
     public static int Ask(Request.StoreRequest request, CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () =>
         {
-            var file = Existing(host);
-            using var store = file.Length > 0 ? HistoryStore.OpenToRead(file) : null;
+            using var store = Open(host).Store;
             var asked = store?.Request(request.Source) ?? new RunExportRequest(Core.SchemaVersion.Current, null, null, []);
             Output.Answer(stdout, JsonSerializer.Serialize(asked, WslCareJsonContext.Compact.RunExportRequest));
         });
@@ -53,10 +52,9 @@ internal static class StoreCommand
     public static int Status(CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () =>
         {
-            var file = Existing(host);
-            var place = Place(host).Read();
-            using var store = file.Length > 0 ? HistoryStore.OpenToRead(file) : null;
-            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, file.Length > 0, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? []);
+            var (place, opened) = Open(host);
+            using var store = opened;
+            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, store is not null, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? []);
             Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreStatusReport));
         });
 
@@ -89,12 +87,30 @@ internal static class StoreCommand
         }
     }
 
-    /// <summary>The database to read, or nothing when there is none yet. Asked twice, because a reader takes no lock: the file may have moved
-    /// away since the first answer.</summary>
-    private static string Existing(CliHost host)
+    /// <summary>The database to read with the place it was found by, or no database when there is none yet. Asked twice, because a reader takes
+    /// no lock: the file may have moved away since the first answer.</summary>
+    private static (StorePlaceFile Place, HistoryStore? Store) Open(CliHost host)
     {
-        var place = Place(host);
-        return new[] { 1, 2 }.Select(_ => place.Read().Database).FirstOrDefault(file => HistoryStore.Length(file) > 0, string.Empty);
+        var place = Place(host).Read();
+        if (Open(place.Database) is { } store)
+        {
+            return (place, store);
+        }
+
+        place = Place(host).Read();
+        return (place, Open(place.Database));
+    }
+
+    private static HistoryStore? Open(string file)
+    {
+        try
+        {
+            return HistoryStore.Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
+        }
+        catch (SqliteException) when (HistoryStore.Length(file) == 0)
+        {
+            return null;
+        }
     }
 
     private static StorePage Page(FileReadResult read)

@@ -204,7 +204,7 @@ internal abstract record Request
     /// <summary><c>store move --to &lt;folder&gt;</c> (#285).</summary>
     internal sealed record StoreMove(string To) : Request;
 
-    /// <summary><c>store discard</c> (#285): removes the databases that a move left.</summary>
+    /// <summary><c>store discard</c> (#285): removes the databases that a move or a merge replaced.</summary>
     internal sealed record StoreDiscard : Request;
 
     /// <summary><c>store merge --from &lt;file&gt;</c> (#285): takes the runs of a backup in.</summary>
@@ -365,9 +365,9 @@ internal static class CommandLine
         new([["runs", "export"]], "runs export -", "for a program that collects the runs of many machines: one page of JSON with the runs and their packed details; what it has and where to go on stands in a JSON object on STDIN (read-only)", ["runs", "export", "-"], ParseRunsExport),
         new([["store", "request"]], "store request --source <id>", "for the collector on a PC: the request to send to the machine with that source id (the input of its runs export -), which names the runs the PC's database already has (read-only)", ["store", "request", "--source", "00000000-0000-4000-8000-000000000001"], StoreArguments.Ask),
         new([["store", "add"]], "store add - --name <name>", "put one page of runs export, read from STDIN, into the PC's database (made at the first page), whole or not at all; the answer holds the next request when the machine has more", ["store", "add", "-", "--name", "server"], StoreArguments.Add),
-        new([["store", "status"]], "store status", "the PC's database of collected runs: its file, its size, the old ones that a move left, and each machine in it (read-only)", ["store", "status"], StoreArguments.Status),
+        new([["store", "status"]], "store status", "the PC's database of collected runs: its file, its size, the old ones that a move or a merge replaced, and each machine in it (read-only)", ["store", "status"], StoreArguments.Status),
         new([["store", "move"]], "store move --to <folder>", "copy the PC's database into another folder, check the copy and use it from then on; the old one stays until store discard. Refused: a network drive, a folder inside OneDrive, a drive without room", ["store", "move", "--to", "/srv/history"], StoreArguments.Move),
-        new([["store", "discard"]], "store discard", "delete the databases that were in use before a move, and their folders when nothing else is in them; the one in use is never touched", ["store", "discard"], StoreArguments.Discard),
+        new([["store", "discard"]], "store discard", "delete the old databases that store status lists: what a move left, and a damaged one that store merge replaced. Refused while one of them holds something that the one in use does not have", ["store", "discard"], StoreArguments.Discard),
         new([["store", "merge"]], "store merge --from <file>", "take the runs of a backup of the database in; nothing that is there already is lost to it. A damaged database stays as it is, and a new one starts from the backup", ["store", "merge", "--from", "/srv/backup/history.db"], StoreArguments.Merge),
     ];
 

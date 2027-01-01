@@ -66,7 +66,7 @@ public sealed class StorePage
     }
 
     private static StoreRun Run(ExportedRun run, byte[]? packed) =>
-        new(run.Line.RunId.Text, run.Line.StartedAt.ToUnixTimeMilliseconds(), JsonSerializer.Serialize(run.Line, WslCareJsonContext.Default.RunRecord), run.Detail.State, run.Detail.Source, packed is null ? null : run.Detail.Digest, packed is null ? null : run.Detail.Bytes, packed);
+        new(run.Line.RunId.Text, run.Line.StartedAt.ToUnixTimeMilliseconds(), JsonSerializer.Serialize(run.Line, WslCareJsonContext.Default.RunRecord), run.Detail.State, run.Detail.Source, packed is null ? null : run.Detail.Digest, packed is null ? null : run.Detail.Bytes, () => packed);
 
     /// <summary>Unpacks at most what an export may hold, so that a small page cannot fill the memory; the number of bytes.</summary>
     internal static long Unpack(byte[] packed, Action<ReadOnlySpan<byte>> take)
@@ -93,4 +93,4 @@ public sealed class StorePage
 /// <summary>One checked run. <paramref name="Digest"/>, <paramref name="Bytes"/> and <paramref name="Packed"/> are there exactly when it is complete.</summary>
 /// <param name="Line">Its line of the history, as JSON.</param>
 /// <param name="File">The digest of the file on the machine.</param>
-internal sealed record StoreRun(string Run, long Started, string Line, string State, string? File, string? Digest, long? Bytes, byte[]? Packed);
+internal sealed record StoreRun(string Run, long Started, string Line, string State, string? File, string? Digest, long? Bytes, Func<byte[]?> Packed);

@@ -106,7 +106,7 @@ public sealed class HistoryStore : IDisposable
     /// <summary>The detail of a run, unpacked; <c>null</c> when it is not here.</summary>
     public byte[]? Detail(string source, RunId run)
     {
-        if (_db.Query("SELECT packed FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Blob(0), source, run.Text) is not [var packed])
+        if (Packed(source, run.Text) is not { } packed)
         {
             return null;
         }
@@ -115,6 +115,9 @@ public sealed class HistoryStore : IDisposable
         StorePage.Unpack(packed, bytes.Write);
         return bytes.ToArray();
     }
+
+    private byte[]? Packed(string source, string run) =>
+        _db.Query("SELECT packed FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Blob(0), source, run) is [var packed] ? packed : null;
 
     public IReadOnlyList<StoreSource> Sources()
     {
@@ -143,10 +146,30 @@ public sealed class HistoryStore : IDisposable
         }
     }
 
-    /// <summary>Whether every run of <paramref name="other"/> is here too.</summary>
-    internal bool HoldsAllOf(HistoryStore other) => other.RunIds().Except(RunIds()).Any() is false;
-
-    private IReadOnlyList<(string Source, string Run)> RunIds() => _db.Query("SELECT source, run FROM run", static row => (row.Text(0), row.Text(1)));
+    /// <summary>Whether everything that the database <paramref name="file"/> holds is here too: each run, and each text of its detail. A text
+    /// that came again under a newer redaction rule counts as held.</summary>
+    internal bool HoldsAllOf(string file)
+    {
+        _db.Run("ATTACH DATABASE ?1 AS old", file);
+        try
+        {
+            return _db.Query(
+                """
+                SELECT 1 FROM old.run o WHERE NOT EXISTS (
+                  SELECT 1 FROM main.run m WHERE m.source = o.source AND m.run = o.run AND (o.digest IS NULL OR m.digest = o.digest OR (m.digest IS NOT NULL AND m.redaction > o.redaction)
+                    OR EXISTS (SELECT 1 FROM main.conflict c WHERE c.source = o.source AND c.run = o.run AND c.digest = o.digest)))
+                UNION ALL
+                SELECT 1 FROM old.conflict o WHERE NOT EXISTS (SELECT 1 FROM main.conflict c WHERE c.source = o.source AND c.run = o.run AND c.digest = o.digest)
+                  AND NOT EXISTS (SELECT 1 FROM main.run m WHERE m.source = o.source AND m.run = o.run AND m.digest = o.digest)
+                LIMIT 1
+                """,
+                static _ => true) is [];
+        }
+        finally
+        {
+            _db.Run("DETACH DATABASE old");
+        }
+    }
 
     /// <summary>What a copy must have the same: the runs and the other copies of each machine.</summary>
     internal IReadOnlyList<(string Source, int Runs, int WithoutDetail, int Conflicts)> Counts() => [.. Sources().Select(s => (s.Id, s.Runs, s.WithoutDetail, s.Conflicts))];
@@ -154,27 +177,29 @@ public sealed class HistoryStore : IDisposable
     /// <summary>Takes everything of another database in, whole or not at all.</summary>
     internal StoreMergeReport Merge(HistoryStore other, DateTimeOffset now)
     {
+        var beside = 0;
         var done = _db.InTransaction(() =>
         {
             var placed = new List<Placed>();
+            beside = 0;
+            var ours = Sources().ToDictionary(s => s.Id);
             foreach (var theirs in other.Sources())
             {
-                MergeSource(theirs, other);
+                MergeSource(theirs, ours.GetValueOrDefault(theirs.Id), other);
                 placed.AddRange(other.Runs(theirs.Id).Select(run => Put(theirs.Id, run.Run, run.Redaction, now)));
-                other.ForEachConflict(theirs.Id, (run, digest, line, stored, packed) => _db.Run(
+                other.ForEachConflict(theirs.Id, (run, digest, line, stored, packed) => beside += _db.Run(
                     "INSERT OR IGNORE INTO conflict (source, run, digest, line, stored, packed) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM run WHERE source = ?1 AND run = ?2 AND digest = ?3)",
                     theirs.Id, run, digest, line, stored, packed));
             }
 
             return placed.CountBy(p => p).ToDictionary();
         });
-        return new StoreMergeReport(Core.SchemaVersion.Current, done.GetValueOrDefault(Placed.Added), done.GetValueOrDefault(Placed.Updated), done.GetValueOrDefault(Placed.Same), done.GetValueOrDefault(Placed.Conflict), null);
+        return new StoreMergeReport(Core.SchemaVersion.Current, done.GetValueOrDefault(Placed.Added), done.GetValueOrDefault(Placed.Updated), done.GetValueOrDefault(Placed.Same), done.GetValueOrDefault(Placed.Conflict) + beside, null);
     }
 
     /// <summary>The machine as the one of the two knows it that collected it last, and the time that both cover together.</summary>
-    private void MergeSource(StoreSource theirs, HistoryStore other)
+    private void MergeSource(StoreSource theirs, StoreSource? ours, HistoryStore other)
     {
-        var ours = Sources().FirstOrDefault(s => s.Id == theirs.Id);
         var newest = ours is null || (theirs.Collected ?? DateTimeOffset.MinValue) > (ours.Collected ?? DateTimeOffset.MinValue) ? theirs : ours;
         var oldest = new[] { Oldest(theirs.Id), other.Oldest(theirs.Id) }.Max();
         var covered = new[] { ours?.Covered, theirs.Covered }.OfType<Coverage>().ToList();
@@ -189,11 +214,11 @@ public sealed class HistoryStore : IDisposable
 
     private long? Oldest(string source) => _db.Query("SELECT oldest FROM source WHERE id = ?1", static row => row.IntegerOrNull(0), source) is [var oldest] ? oldest : null;
 
-    /// <summary>One run at a time, because all details together may not fit into the memory.</summary>
+    /// <summary>One run at a time, and its detail only when it is asked for: most of a backup is here already.</summary>
     private IEnumerable<(StoreRun Run, int Redaction)> Runs(string source) =>
         _db.Query("SELECT run FROM run WHERE source = ?1 ORDER BY started, run", static row => row.Text(0), source).Select(id => _db.Query(
-            "SELECT run, started, line, state, file, digest, bytes, packed, redaction FROM run WHERE source = ?1 AND run = ?2",
-            static row => (new StoreRun(row.Text(0), row.Integer(1), row.Text(2), row.Text(3), row.TextOrNull(4), row.TextOrNull(5), row.IntegerOrNull(6), row.IsNull(7) ? null : row.Blob(7)), (int)row.Integer(8)),
+            "SELECT run, started, line, state, file, digest, bytes, redaction FROM run WHERE source = ?1 AND run = ?2",
+            row => (new StoreRun(row.Text(0), row.Integer(1), row.Text(2), row.Text(3), row.TextOrNull(4), row.TextOrNull(5), row.IntegerOrNull(6), () => Packed(source, id)), (int)row.Integer(7)),
             source,
             id)[0]);
 
@@ -256,20 +281,20 @@ public sealed class HistoryStore : IDisposable
         }
 
         // The digest of the file that was looked at now, so that the machine does not send the same again.
-        _db.Run("UPDATE run SET file = ?3 WHERE source = ?1 AND run = ?2", source, run.Run, run.File);
+        _db.Run("UPDATE run SET file = ?3 WHERE source = ?1 AND run = ?2 AND file IS NOT ?3", source, run.Run, run.File);
         return digest == run.Digest ? Placed.Same : KeepBeside(source, run, now);
     }
 
     private Placed KeepBeside(string source, StoreRun run, DateTimeOffset now)
     {
-        _db.Run("INSERT OR IGNORE INTO conflict (source, run, digest, line, stored, packed) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", source, run.Run, run.Digest, run.Line, now.ToUnixTimeMilliseconds(), run.Packed);
+        _db.Run("INSERT OR IGNORE INTO conflict (source, run, digest, line, stored, packed) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", source, run.Run, run.Digest, run.Line, now.ToUnixTimeMilliseconds(), run.Packed());
         return Placed.Conflict;
     }
 
     private void Write(string source, StoreRun run, int redaction, DateTimeOffset now) =>
         _db.Run(
             "INSERT OR REPLACE INTO run (source, run, started, line, state, file, digest, redaction, bytes, stored, packed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            source, run.Run, run.Started, run.Line, run.State, run.File, run.Digest, redaction, run.Bytes, now.ToUnixTimeMilliseconds(), run.Packed);
+            source, run.Run, run.Started, run.Line, run.State, run.File, run.Digest, redaction, run.Bytes, now.ToUnixTimeMilliseconds(), run.Packed());
 
     private static DateTimeOffset At(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
 

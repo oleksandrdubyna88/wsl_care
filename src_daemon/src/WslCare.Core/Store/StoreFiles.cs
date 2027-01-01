@@ -46,18 +46,19 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     {
         using var held = place.Lock(wait);
         var old = place.Read();
-        if (Refusal(old.Database, to, driveOf, synced) is { } refusal)
+        if (Refusal(old.Database, Rules.Normalize(Real(to)), to, driveOf, synced) is { } refusal)
         {
             throw new StoreInputException(refusal);
         }
 
         var size = HistoryStore.Length(old.Database) + HistoryStore.Length(old.Database + Log);
-        if (Existing(to) is { } above && files.MeasureVolume(above) is VolumeReadResult.Measured volume && volume.AvailableBytes < size + (size / 10))
+        var needed = size + (size / 10);
+        if (files.MeasureVolume(Existing(to)) is VolumeReadResult.Measured volume && volume.AvailableBytes < needed)
         {
-            throw new StoreInputException($"the drive of {to} has {volume.AvailableBytes} bytes free, and the database has {size}");
+            throw new StoreInputException($"the move needs {needed} bytes on the drive of {to}, and {volume.AvailableBytes} are free");
         }
 
-        files.CreateDirectory(to);
+        MakeFolder(to);
         var database = FreeName(to, now);
         if (size > 0)
         {
@@ -68,26 +69,27 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         return new StoreMoveReport(Core.SchemaVersion.Current, old.Database, database, HistoryStore.Length(database));
     }
 
-    /// <summary>Removes the databases that were in use before, and their folders when nothing else is in them.</summary>
+    /// <summary>Removes the databases that a move or a merge replaced, and their folders when nothing else is in them.</summary>
     public StoreDiscardReport Discard()
     {
         using var held = place.Lock(wait);
         var known = place.Read();
-        var (removed, bytes) = (new List<string>(), 0L);
 
         // A discard that stopped before its last write leaves a name in the list, and a later move may have given that name to the one in use.
-        known = known with { Old = [.. known.Old.Where(database => !Rules.PathEquals(Real(database), Real(known.Database)))] };
-        foreach (var database in known.Old)
+        List<string> old = [.. known.Old.Where(database => !Rules.PathEquals(Real(database), Real(known.Database)))];
+        RefuseToLose(old.Where(database => HistoryStore.Length(database) > 0), known.Database);
+        var (removed, bytes) = (new List<string>(), 0L);
+        foreach (var database in old)
         {
-            if (HasMore(database, known.Database))
-            {
-                throw new StoreInputException($"{database} holds runs that the database in use does not have; merge it first");
-            }
-
             bytes += DeleteAll(database);
             removed.Add(database);
-            place.Write(known with { Old = [.. known.Old.Except(removed)] });
+            place.Write(known with { Old = [.. old.Except(removed)] });
             RemoveEmpty(Rules.Parent(database));
+        }
+
+        if (removed.Count == 0 && known.Old.Count > 0)
+        {
+            place.Write(known with { Old = [] });
         }
 
         return new StoreDiscardReport(Core.SchemaVersion.Current, removed, bytes);
@@ -98,14 +100,13 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     {
         using var held = place.Lock(wait);
         var known = place.Read();
-        if (!Rules.IsAbsolute(from) || HistoryStore.Length(from) == 0 || Rules.PathEquals(Real(from), Real(known.Database)))
+        var copy = place.Own("merge.tmp");
+        if (Unusable(from, known.Database, copy) is { } reason)
         {
-            throw new StoreInputException("the backup must be the full path of another database file");
+            throw new StoreInputException(reason);
         }
 
-        var folder = Rules.Parent(known.Database);
-        files.CreateDirectory(folder);
-        var copy = Rules.Join(folder, "merge.tmp");
+        files.CreateDirectory(Rules.Parent(known.Database));
         try
         {
             CopyBackup(from, copy);
@@ -114,16 +115,23 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         }
         finally
         {
-            DeleteAll(copy);
+            DeleteLater(copy);
         }
     }
 
-    /// <summary>A copy on this PC, with its log: the backup may be on a network drive or read-only, and nothing is ever written beside it.</summary>
+    private string? Unusable(string from, string database, string copy) =>
+        !Rules.IsAbsolute(from) ? "the backup must be a full path"
+        : HistoryStore.Length(from) == 0 ? $"there is no backup at {from}, or the file is empty"
+        : new[] { database, copy }.Any(own => Rules.PathEquals(Real(from), Real(own))) ? "this file is in use by the program itself; a backup is another file"
+        : null;
+
+    /// <summary>A copy in the program's own folder, with its log: the backup may be on a network drive or read-only, and nothing is ever written
+    /// beside it.</summary>
     private void CopyBackup(string from, string copy)
     {
         (long, DateTime)[] State() => [.. new[] { from, from + Log }.Select(file => new FileInfo(file)).Select(info => info.Exists ? (info.Length, info.LastWriteTimeUtc) : default)];
 
-        // One name for every merge, under the lock: what a stopped one left goes with the next.
+        // What a stopped merge left.
         DeleteAll(copy);
         var before = State();
         foreach (var part in new[] { string.Empty, Log }.Where(part => files.FileExists(from + part)))
@@ -137,30 +145,45 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         }
     }
 
-    /// <summary>Somebody may have put another database at the path since the move.</summary>
-    /// <exception cref="StoreException">The file at the path is not this program's.</exception>
-    private static bool HasMore(string old, string inUse)
+    /// <summary>Nothing is deleted while the database in use is damaged, or lacks something that an old one holds: somebody may have written
+    /// the old one, or put another one at its path.</summary>
+    private static void RefuseToLose(IEnumerable<string> old, string inUse)
     {
-        if (HistoryStore.Length(old) == 0)
-        {
-            return false;
-        }
-
+        HistoryStore? ours = null;
         try
         {
-            using var theirs = HistoryStore.OpenToRead(old);
-            if (HistoryStore.Length(inUse) == 0)
+            foreach (var database in old)
             {
-                return true;
-            }
+                if (HistoryStore.Length(inUse) > 0 && ours is null)
+                {
+                    ours = HistoryStore.OpenToRead(inUse);
+                    ours.Check();
+                }
 
-            using var ours = HistoryStore.OpenToRead(inUse);
-            return !ours.HoldsAllOf(theirs);
+                if (!IsDamaged(database) && ours?.HoldsAllOf(database) is not true)
+                {
+                    throw new StoreInputException($"{database} holds runs or details that the database in use does not have; merge it first");
+                }
+            }
+        }
+        finally
+        {
+            ours?.Dispose();
+        }
+    }
+
+    /// <exception cref="StoreException">The file is not this program's.</exception>
+    private static bool IsDamaged(string database)
+    {
+        try
+        {
+            using var store = HistoryStore.OpenToRead(database);
+            store.Check();
+            return false;
         }
         catch (SqliteException e) when (e.IsDamaged)
         {
-            // A damaged one was replaced by store merge; the person decided to remove it.
-            return false;
+            return true;
         }
     }
 
@@ -203,11 +226,12 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         }
     }
 
-    private string? Refusal(string database, string to, Func<string, DriveType> driveOf, IEnumerable<string> synced) =>
+    /// <param name="real">The folder with every link followed and the separators of this system.</param>
+    private string? Refusal(string database, string real, string to, Func<string, DriveType> driveOf, IEnumerable<string> synced) =>
         !Rules.IsAbsolute(to) ? "the folder must be a full path"
-        : to.StartsWith(@"\\", StringComparison.Ordinal) || driveOf(to) == DriveType.Network ? "a database that is in use does not work on a network drive; the shared folder is for that"
-        : synced.Any(folder => Rules.IsSameOrUnder(Real(to), Real(folder))) ? "a cloud program copies this folder while the database is written, and that damages it"
-        : Rules.PathEquals(Real(to), Real(Rules.Parent(database))) ? "the database is in this folder already"
+        : real.StartsWith(@"\\", StringComparison.Ordinal) || driveOf(Existing(real)) == DriveType.Network ? "a database that is in use does not work on a network drive; the shared folder is for that"
+        : synced.Any(folder => Rules.IsSameOrUnder(real, Real(folder))) ? "a cloud program copies this folder while the database is written, and that damages it"
+        : Rules.PathEquals(real, Real(Rules.Parent(database))) ? "the database is in this folder already"
         : null;
 
     private static void Copy(string from, string to)
@@ -224,11 +248,28 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
 
     private static string[] WithParts(string database) => [database, database + Log, database + LogIndex];
 
+    private void MakeFolder(string folder)
+    {
+        try
+        {
+            files.CreateDirectory(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new StoreInputException($"the folder cannot be made: {e.Message}");
+        }
+    }
+
     /// <summary>A name that no file has: none that a stopped move left, and no log of a removed database, which SQLite would read into the new one.</summary>
     private string FreeName(string folder, DateTimeOffset now)
     {
-        var plain = Rules.Join(folder, HistoryStore.FileName);
-        return WithParts(plain).Any(files.FileExists) ? Rules.Join(folder, string.Create(CultureInfo.InvariantCulture, $"history-{now.UtcDateTime:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db")) : plain;
+        var name = Rules.Join(folder, HistoryStore.FileName);
+        while (WithParts(name).Any(files.FileExists))
+        {
+            name = Rules.Join(folder, string.Create(CultureInfo.InvariantCulture, $"history-{now.UtcDateTime:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db"));
+        }
+
+        return name;
     }
 
     /// <summary>Deletes a database with what SQLite put beside it; how large it was.</summary>
@@ -252,6 +293,19 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         }
     }
 
+    /// <summary>For a copy that is not needed any more. It is no reason to report finished work as failed; the next one deletes it.</summary>
+    private void DeleteLater(string database)
+    {
+        try
+        {
+            DeleteAll(database);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A virus scanner has it open.
+        }
+    }
+
     private void RemoveEmpty(string folder)
     {
         try
@@ -265,14 +319,14 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     }
 
     /// <summary>The nearest folder that is there: <paramref name="folder"/> or one above it.</summary>
-    private string? Existing(string folder)
+    private string Existing(string folder)
     {
         while (!files.DirectoryExists(folder) && !Rules.IsRoot(folder))
         {
             folder = Rules.Parent(folder);
         }
 
-        return files.DirectoryExists(folder) ? folder : null;
+        return folder;
     }
 
     private string Real(string path) => files.ResolvePath(path) is RealPathResult.Resolved real ? real.Path : path;
