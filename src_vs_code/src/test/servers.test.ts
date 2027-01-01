@@ -69,7 +69,7 @@ critical('a server that hangs or fails does not delay the others, and a critical
   const machines = machinesOf(undefined, host.view(), 0).slice(1);
   assert.deepEqual(machines.map((m) => [m.name, m.level]), [['hangs', 'none'], ['off', 'unknown'], ['bad', 'critical'], ['good', 'ok']]);
   assert.match(machines[2]?.line ?? '', /^critical · RAM \d+% · swap [\d.]+G · disk .* · just now$/);
-  const findings = serverPage(host.view()[2] ?? assert.fail(), 0).sections[0]?.rows[0];
+  const findings = serverPage(host.view()[2] ?? assert.fail(), 0, undefined).sections[0]?.rows[0];
   assert.deepEqual([findings?.items.length, findings?.items[0]?.[0]], [1, 'memory.swap']);
   assert.deepEqual(serversMark(host.view()), { text: ' · bad: critical', level: 'critical', lines: ['bad: critical'] });
 });
@@ -84,7 +84,7 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   await settle();
   const machine = machinesOf(undefined, host.view(), clock.now)[1];
   assert.equal(machine?.level, 'unknown');
-  assert.match(serverPage(host.view()[0] ?? assert.fail(), clock.now).notice, /^Not read now: .* These figures are from 6 min ago\.$/);
+  assert.match(serverPage(host.view()[0] ?? assert.fail(), clock.now, undefined).notice, /^Not read now: .* These figures are from 6 min ago\.$/);
   assert.match(machine?.line ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
 });
 

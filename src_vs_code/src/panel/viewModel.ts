@@ -163,18 +163,17 @@ function relaysOr(relays: RelaysControls | undefined): RelaysControls {
 /** Rows about Windows' side of WSL: a server has none of them. */
 const WSL_ROWS: ReadonlySet<string> = new Set(['disk.volumes', 'disk.vhdx', 'holders.mnt']);
 
-/** The rows that a server's `status` answers. Their section ids are their own, so the page hangs no button of this WSL on them. */
-function serverSections(status: VerbOutcome): ViewSection[] {
-  const snapshot: Snapshot = { status, preview: undefined, doctor: undefined, checking: false };
-  const rows = FIELD_MAP.filter((f) => !isArriving(f) && f.verb === 'status' && !WSL_ROWS.has(f.id));
+/** The rows that a server's `status` and `preview` answer; its `doctor` is asked on the Machines page. Their section ids are their own, so the page hangs no button of this WSL on them. */
+function serverSections(snapshot: Snapshot): ViewSection[] {
+  const rows = FIELD_MAP.filter((f) => !isArriving(f) && f.verb !== 'doctor' && !WSL_ROWS.has(f.id));
 
   return SECTIONS.map(({ id, title }) => ({ id: `server-${id}`, title, rows: rows.filter((f) => f.section === id).map((f) => rowFor(f, snapshot)) })).filter((s) => s.rows.length > 0);
 }
 
 /** The *Now* page of a server: `first`, then its rows. */
-export function buildServerPage(name: string, notice: Notice, status: VerbOutcome | undefined, first: readonly ViewSection[]): PanelView {
+export function buildServerPage(name: string, notice: Notice, snapshot: Snapshot, first: readonly ViewSection[]): PanelView {
   return {
-    heading: `AI OS Care — ${name}`, ...notice, reminders: [], actions: [REFRESH], sections: status?.kind === 'answered' ? [...first, ...serverSections(status)] : [],
+    heading: `AI OS Care — ${name}`, ...notice, reminders: [], actions: [REFRESH], sections: snapshot.status?.kind === 'answered' ? [...first, ...serverSections(snapshot)] : [],
     ...hostParts(NO_CLEANUP, { ...NO_GUARD, line: '' }), ...sideParts(), relays: NO_RELAYS, windowsDaemon: NO_WINDOWS_DAEMON, windowsTasks: NO_WINDOWS_TASKS,
   };
 }
