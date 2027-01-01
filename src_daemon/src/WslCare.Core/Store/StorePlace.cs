@@ -26,13 +26,21 @@ public sealed record StorePlaceFile(
 /// <param name="Pending">The name of a part that is being published, or was when the program stopped.</param>
 /// <param name="Database">The local copy of the shared database.</param>
 /// <param name="Copied">When the last whole copy was done.</param>
+/// <param name="Before">The folders that were in use before. Without them this PC would not know its own parts there.</param>
 public sealed record StoreShareState(
     string Pc,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Folder = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Part = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pending = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Database = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Copied = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Copied = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StoreShareFolder>? Before = null);
+
+/// <summary>What this PC published in a folder that it does not use now.</summary>
+public sealed record StoreShareFolder(
+    string Folder,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Part,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pending);
 
 /// <summary>Another window works on the database longer than the wait.</summary>
 public sealed class StoreBusyException(string message) : Exception(message);

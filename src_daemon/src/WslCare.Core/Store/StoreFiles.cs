@@ -42,7 +42,7 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     {
         using var held = place.Lock(wait);
         var old = place.Read();
-        if (Refusal(old.Database, Rules.Normalize(Real(to)), to, driveOf, synced) is { } refusal)
+        if (Refusal(old, Rules.Normalize(Real(to)), to, driveOf, synced) is { } refusal)
         {
             throw new StoreInputException(refusal);
         }
@@ -187,11 +187,12 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     }
 
     /// <param name="real">The folder with every link followed and the separators of this system.</param>
-    private string? Refusal(string database, string real, string to, Func<string, DriveType> driveOf, IEnumerable<string> synced) =>
+    private string? Refusal(StorePlaceFile known, string real, string to, Func<string, DriveType> driveOf, IEnumerable<string> synced) =>
         !Rules.IsAbsolute(to) ? "the folder must be a full path"
         : real.StartsWith(@"\\", StringComparison.Ordinal) || driveOf(Existing(real)) == DriveType.Network ? "a database that is in use does not work on a network drive; the shared folder is for that"
         : synced.Any(folder => Rules.IsSameOrUnder(real, Real(folder))) ? "a cloud program copies this folder while the database is written, and that damages it"
-        : Rules.PathEquals(real, Real(Rules.Parent(database))) ? "the database is in this folder already"
+        : known.Share?.Folder is { } shared && Rules.IsSameOrUnder(real, StoreShare.RootIn(Rules, shared)) ? "the shared database is in this folder; the one in use is another file"
+        : Rules.PathEquals(real, Real(Rules.Parent(known.Database))) ? "the database is in this folder already"
         : null;
 
     private static void Copy(string from, string to)

@@ -29,6 +29,12 @@ internal sealed class DatabaseFiles(PathRules rules, IFileSystem files)
             Done(files.CopyFile(from + part, copy + part, new DeletionScope(rules.Parent(copy), Action)));
         }
 
+        if (HistoryStore.Length(copy) == 0)
+        {
+            // SQLite would make a new database of it.
+            throw new StoreInputException($"{from} is empty");
+        }
+
         if (!State().SequenceEqual(before))
         {
             throw new StoreInputException($"{from} changed while it was copied; another program writes it, try again");
