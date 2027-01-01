@@ -1,3 +1,5 @@
+import { runReadTail, type HistoryRead } from './verbs';
+
 /**
  * The daemon's words for the log database (#285): `runs export` on each machine, and the `store` verbs of the bundled Windows exe.
  * A machine's id comes from its own answer, so only the one shape that the daemon writes may go into a command line.
@@ -42,3 +44,8 @@ export function storeShareTail(folder: string | undefined): readonly string[] {
 }
 
 export const STORE_COPY_TAIL: readonly string[] = ['store', 'copy'];
+
+/** The same question that the machine itself would get, asked of its collected runs; `shared`: of the database of all PCs. */
+export function storeReadTail(id: SourceId, shared: boolean, request: HistoryRead): readonly string[] {
+  return ['store', 'read', '--source', id, ...(shared ? ['--shared'] : []), ...runReadTail(request)];
+}

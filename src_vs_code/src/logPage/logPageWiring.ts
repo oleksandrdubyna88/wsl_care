@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 
+import type { SourceId } from '../client/storeVerbs';
 import { installUiFor, type InstallRecorder } from '../install/installUi';
 import type { LogDatabase } from '../logDatabase/logWiring';
 import type { MachinesHost } from '../machinesPage/machinesHost';
@@ -19,14 +20,15 @@ export interface LogPageParts {
   readonly testMode: boolean;
   readonly log: { readonly error: (line: string) => void };
   readonly openMachines: () => void;
+  readonly showRuns: (id: SourceId) => void;
   readonly numbers: () => Numbers;
   readonly settings: () => vscode.WorkspaceConfiguration;
 }
 
-export function logDatabasePage(context: vscode.ExtensionContext, { logDatabase, machinesHost, servers, store, install, testMode, log, openMachines, numbers, settings }: LogPageParts): void {
+export function logDatabasePage(context: vscode.ExtensionContext, { logDatabase, machinesHost, servers, store, install, testMode, log, openMachines, showRuns, numbers, settings }: LogPageParts): void {
   const { collector, copier } = logDatabase;
   const page = new LogPagePanel(context.extensionUri, {
-    collector, copier, store: logDatabase.store, ui: logPageUi(installUiFor(testMode, install), testMode), openMachines,
+    collector, copier, store: logDatabase.store, ui: logPageUi(installUiFor(testMode, install), testMode), openMachines, showRuns,
     copyHours: () => numbers().copyHours, saveCopyHours: async (hours) => { await settings().update(NUMBER_SETTINGS.copyHours.key, hours, vscode.ConfigurationTarget.Global); },
     newIdTerminal: machinesHost.newIdTerminal, readAgain: machinesHost.readAgain, wallNow: () => Date.now(),
   }, (line) => { log.error(line); });

@@ -1,4 +1,5 @@
 import type { Answer, StatusAnswer, VerbOutcome } from '../client/outcome';
+import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import { failureText } from '../failureText';
 import type { ViewLevel } from '../panel/view';
 import { age } from '../panel/format';
@@ -27,6 +28,20 @@ const KEY = /^(?:wsl|ssh:[A-Za-z0-9][A-Za-z0-9._-]{0,63})$/;
 /** A key as a page may send it. Whether a machine has that key is the host's question. */
 export function machineKeyOf(value: unknown): MachineKey | undefined {
   return typeof value === 'string' && KEY.test(value) ? (value as MachineKey) : undefined;
+}
+
+/** A machine that only the log database has: of this PC's own, or of the shared one of several PCs. */
+export type RecordKey = `log:${string}` | `shared:${string}`;
+
+/** As `machineKeyOf`, for those. */
+export function recordKeyOf(value: unknown): RecordKey | undefined {
+  const id = typeof value === 'string' ? /^(?:log|shared):(.*)$/.exec(value)?.[1] : undefined;
+
+  return sourceIdOf(id) === undefined ? undefined : (value as RecordKey);
+}
+
+export function recordKey({ id, shared }: { readonly id: SourceId; readonly shared: boolean }): RecordKey {
+  return shared ? `shared:${id}` : `log:${id}`;
 }
 
 export function serverKey(alias: string): MachineKey {

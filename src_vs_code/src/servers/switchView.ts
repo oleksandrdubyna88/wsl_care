@@ -1,5 +1,5 @@
 import type { ViewLevel } from '../panel/view';
-import { machineKeyOf, type Machine, type MachineKey } from './machines';
+import { machineKeyOf, recordKeyOf, type Machine, type MachineKey, type RecordKey } from './machines';
 import { WORDS } from './serversView';
 
 /** The machine switch (`media/machines.js`): what the host posts to it, and the closed set of messages that it sends. Pure. */
@@ -7,7 +7,7 @@ import { WORDS } from './serversView';
 export type LogsTab = 'now' | 'history';
 
 export interface SwitchView {
-  readonly machines: readonly { readonly key: MachineKey; readonly label: string; readonly level: ViewLevel; readonly selected: boolean }[];
+  readonly machines: readonly { readonly key: MachineKey | RecordKey; readonly label: string; readonly level: ViewLevel; readonly selected: boolean }[];
   readonly name: string;
   readonly line: string;
   readonly level: ViewLevel;
@@ -16,7 +16,7 @@ export interface SwitchView {
   readonly tabs: readonly { readonly id: LogsTab; readonly label: string; readonly selected: boolean }[];
 }
 
-export type SwitchMessage = { readonly type: 'machine'; readonly key: MachineKey } | { readonly type: 'tab'; readonly tab: LogsTab } | { readonly type: 'openLogs' };
+export type SwitchMessage = { readonly type: 'machine'; readonly key: MachineKey } | { readonly type: 'recorded'; readonly key: RecordKey } | { readonly type: 'tab'; readonly tab: LogsTab } | { readonly type: 'openLogs' };
 
 const TABS: readonly { readonly id: LogsTab; readonly label: string }[] = [{ id: 'now', label: 'Now' }, { id: 'history', label: 'History' }];
 
@@ -36,10 +36,29 @@ export function switchView(machines: readonly Machine[], key: MachineKey, tab?: 
   };
 }
 
+/** With the machines that only the log database has: the chosen one has its history and no *Now*. */
+export function withRecorded(view: SwitchView, records: readonly { readonly key: RecordKey; readonly name: string }[], chosen?: { readonly key: RecordKey; readonly name: string; readonly line: string }): SwitchView {
+  const machines = [
+    ...view.machines.map((machine) => ({ ...machine, selected: machine.selected && chosen === undefined })),
+    ...records.map(({ key, name }) => ({ key, label: name, level: 'none' as const, selected: key === chosen?.key })),
+  ];
+
+  return chosen === undefined ? { ...view, machines } : { machines, name: chosen.name, line: chosen.line, level: 'none', tab: 'history', tabs: TABS.filter(({ id }) => id === 'history').map((tab) => ({ ...tab, selected: true })) };
+}
+
+function machineMessage(value: unknown): SwitchMessage | undefined {
+  const [listed, recorded] = [machineKeyOf(value), recordKeyOf(value)];
+  if (listed !== undefined) {
+    return { type: 'machine', key: listed };
+  }
+
+  return recorded === undefined ? undefined : { type: 'recorded', key: recorded };
+}
+
 type Raw = Readonly<Record<string, unknown>>;
 
 const READERS: Readonly<Record<string, { readonly keys: number; readonly read: (raw: Raw) => SwitchMessage | undefined }>> = {
-  machine: { keys: 2, read: (raw) => { const key = machineKeyOf(raw.key); return key === undefined ? undefined : { type: 'machine', key }; } },
+  machine: { keys: 2, read: (raw) => machineMessage(raw.key) },
   tab: { keys: 2, read: (raw) => { const tab = TABS.find((t) => t.id === raw.tab); return tab === undefined ? undefined : { type: 'tab', tab: tab.id }; } },
   openLogs: { keys: 1, read: () => ({ type: 'openLogs' }) },
 };

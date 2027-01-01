@@ -1,3 +1,4 @@
+import type { SourceId } from '../client/storeVerbs';
 import type { LogKey } from '../logDatabase/logMachines';
 import type { ViewLevel } from '../panel/view';
 
@@ -42,12 +43,17 @@ export interface LogRow {
   readonly state: string;
   readonly level: ViewLevel;
   readonly action: '' | 'update' | 'renew';
+  /** Whose runs *Show runs* opens; `''` when there are none. */
+  readonly source: SourceId | '';
 }
 
 export interface OtherPc {
   readonly name: string;
   readonly line: string;
   readonly level: ViewLevel;
+  /** One of its machines, mostly one that only that PC collects, and its name. */
+  readonly source: SourceId | '';
+  readonly sourceName: string;
 }
 
 export interface LogPageView {

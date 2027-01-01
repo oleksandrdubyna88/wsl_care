@@ -85,6 +85,11 @@ function localToday(now: number): string {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
+/** How many local days there are from `first` to `now`, both counted. */
+export function daysSince(first: number, now: number): number {
+  return (stampOf(localToday(now)) - stampOf(localToday(first))) / DAY_MS + 1;
+}
+
 /** The first instant of a local calendar day: its midnight in the machine's zone (or the first instant after it). */
 function localMidnight(day: string): number {
   const { year, month, day: date } = dayOf(day) as Day;

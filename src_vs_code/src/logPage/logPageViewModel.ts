@@ -135,8 +135,12 @@ function wordsOf(machine: MachineLog, stored: StoredMachine | undefined): Words 
   return (ROLES[machine.role.kind] as (role: LogRole, machine: MachineLog, stored: StoredMachine | undefined) => Words)(machine.role, machine, stored);
 }
 
-function numbersOf(stored: StoredMachine | undefined, now: number): Pick<LogRow, 'collected' | 'runs'> {
-  return { collected: ago(stored?.collected, now), runs: String(stored?.runs ?? 0) };
+function idOf(machine: Pick<StoredMachine, 'id'> | undefined): LogRow['source'] {
+  return machine?.id ?? '';
+}
+
+function numbersOf(stored: StoredMachine | undefined, now: number): Pick<LogRow, 'collected' | 'runs' | 'source'> {
+  return { collected: ago(stored?.collected, now), runs: String(stored?.runs ?? 0), source: idOf(stored) };
 }
 
 const AT_WORK: Words = { state: 'its terminal is open', level: 'none' };
@@ -151,10 +155,17 @@ function goneRow(machine: StoredMachine, now: number): LogRow {
   return { key: '', name: safeText(machine.name), ...numbersOf(machine, now), state: 'no longer in the list; its runs are kept', level: 'unknown', action: '' };
 }
 
-function otherPc({ name, problem, machines, collected }: SharingPc, now: number): OtherPc {
-  const line = `${many(machines.length, 'machine', 'machines')}${machines.length === 0 ? '' : `: ${machines.join(', ')}`}. Collected ${ago(collected, now)}.`;
+/** A machine of another PC that this one does not collect itself, if there is one. */
+function foreign({ machines }: SharingPc, own: readonly StoredMachine[]): Pick<OtherPc, 'source' | 'sourceName'> {
+  const machine = machines.find(({ id }) => !own.some((here) => here.id === id)) ?? machines[0];
 
-  return problem === undefined ? { name: safeText(name), line: safeText(line), level: 'none' } : { name: safeText(name), line: safeText(problem), level: 'warn' };
+  return machine === undefined ? { source: '', sourceName: '' } : { source: machine.id, sourceName: safeText(machine.name) };
+}
+
+function otherPc({ name, problem, machines, collected }: SharingPc, source: Pick<OtherPc, 'source' | 'sourceName'>, now: number): OtherPc {
+  const line = `${many(machines.length, 'machine', 'machines')}${machines.length === 0 ? '' : `: ${machines.map((machine) => machine.name).join(', ')}`}. Collected ${ago(collected, now)}.`;
+
+  return problem === undefined ? { name: safeText(name), line: safeText(line), level: 'none', ...source } : { name: safeText(name), line: safeText(problem), level: 'warn', ...source };
 }
 
 function rowsOf({ collector: { machines }, now }: PageFacts, stored: readonly StoredMachine[], renewing: ReadonlySet<string>): readonly LogRow[] {
@@ -168,7 +179,7 @@ export function buildLogPageView(facts: PageFacts, { busy, notice, noticeLevel, 
   const status = storeStatusOf(facts.collector.database);
 
   return {
-    pc: pcCard(status, facts.collector), share: shareCard(status, facts), rows: rowsOf(facts, status.machines, renewing), others: status.others.map((pc) => otherPc(pc, facts.now)),
+    pc: pcCard(status, facts.collector), share: shareCard(status, facts), rows: rowsOf(facts, status.machines, renewing), others: status.others.map((pc) => otherPc(pc, foreign(pc, status.machines), facts.now)),
     busy: busy ?? '', free: busy === undefined, reading, notice, noticeLevel,
   };
 }

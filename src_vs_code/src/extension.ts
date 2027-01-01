@@ -26,6 +26,7 @@ import { cleanUiFor } from './cleanup/cleanUi';
 import { logDatabaseOf, type LogDatabase } from './logDatabase/logWiring';
 import { logDatabasePage } from './logPage/logPageWiring';
 import { lastCleanupPeriod } from './logsPage/logsController';
+import { RecordedHistory } from './logsPage/recordedHistory';
 import { LogsPanel } from './logsPage/logsPanel';
 import { MachinesHost, statusOf } from './machinesPage/machinesHost';
 import { MachinesPanel } from './machinesPage/machinesPanel';
@@ -492,14 +493,22 @@ function windowsTimeFixer(parts: Parts): () => void {
 
 /** The Logs page: its history and its *Now* half are the chosen machine's (`side/pages.ts`). */
 function logsPanel(context: vscode.ExtensionContext, parts: Parts, pages: () => Pages, choice: MachineChoice): LogsPanel {
-  const { log } = parts;
+  const { log, logDatabase: { collector, store } } = parts;
+  const wallNow = (): number => Date.now();
+  const history = new RecordedHistory({
+    collected: () => collector.view(), store, choice, readMachine: (request) => pages().read(request), status: () => pages().status(), wallNow,
+  });
 
-  return new LogsPanel(context.extensionUri, {
-    durable: context.globalState, read: (request) => pages().read(request), machine: () => choice.key(), status: () => pages().status(), wallNow: () => Date.now(), numbers,
+  const logs = new LogsPanel(context.extensionUri, {
+    durable: context.globalState, read: (request) => history.read(request), round: (requests) => history.round(requests), recorded: () => history.state(),
+    openLogDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); }, machine: () => history.key(), status: () => history.status(), wallNow, numbers,
   }, {
-    view: () => pages().nowView(), machines: (tab) => pages().machines(tab), refresh: () => pages().refresh(), page: (message) => pages().page(message),
-    machine: (message) => { if (message.type === 'machine') { choice.choose(message.key); } },
+    view: () => pages().nowView(), machines: (tab) => history.machines(pages().machines(tab)), refresh: () => pages().refresh(), page: (message) => pages().page(message),
+    machine: (message) => { history.choose(message); }, source: (id) => history.chooseSource(id),
   }, (line) => log.error(line));
+  context.subscriptions.push({ dispose: collector.onChange(() => { logs.changed(); }) });
+
+  return logs;
 }
 
 /** What the timer of the shown machine leaves out, from its last `status`. */
@@ -683,7 +692,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const refreshAll = panelRefresh(parts, reminders);
   const settingsPage = settingsPanel(context, parts, choice);
   const { page: machines, machinesHost } = machinesPanel(context, parts, refreshAll);
-  logDatabasePage(context, { ...parts, machinesHost, openMachines: install, numbers, settings });
+  logDatabasePage(context, { ...parts, machinesHost, openMachines: install, showRuns: (id) => { void logs.showRunsOf(id); }, numbers, settings });
   const actions = panelActions(parts, { refresh: refreshAll, install, openSettings: () => settingsPage.show(), openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
     store, actions, choice, servers: parts.servers, sessions: parts.sessions, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),

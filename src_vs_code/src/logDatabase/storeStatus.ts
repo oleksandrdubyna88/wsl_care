@@ -7,6 +7,8 @@ import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 export interface StoredMachine {
   readonly id: SourceId;
   readonly name: string;
+  /** Windows itself, and not a distribution or a server. */
+  readonly windows: boolean;
   readonly runs: number;
   readonly withoutDetail: number;
   readonly conflicts: number;
@@ -16,10 +18,13 @@ export interface StoredMachine {
   readonly collected: number | undefined;
 }
 
+/** A machine as the shared folder lists it. Its counts are not told there. */
+export type SharedMachine = Pick<StoredMachine, 'id' | 'name' | 'windows' | 'collected'>;
+
 export interface SharingPc {
   readonly name: string;
   readonly problem: string | undefined;
-  readonly machines: readonly string[];
+  readonly machines: readonly SharedMachine[];
   readonly collected: number | undefined;
 }
 
@@ -61,7 +66,7 @@ function machineOf(source: JsonObject): readonly StoredMachine[] {
   const id = sourceIdOf(source.id);
 
   return id === undefined ? [] : [{
-    id, name: textOf(source.name) ?? id, runs: countOf(source.runs), withoutDetail: countOf(source.withoutDetail), conflicts: countOf(source.conflicts),
+    id, name: textOf(source.name) ?? id, windows: source.side === 'windows', runs: countOf(source.runs), withoutDetail: countOf(source.withoutDetail), conflicts: countOf(source.conflicts),
     gaps: list(source.gaps).length, first: instantOf(source.first), collected: instantOf(source.collected),
   }];
 }
@@ -73,10 +78,10 @@ function newest(times: readonly (number | undefined)[]): number | undefined {
 }
 
 function pcOf(pc: JsonObject): SharingPc {
-  const sources = list(pc.sources).filter(isJson);
+  const machines = list(pc.sources).filter(isJson).flatMap(machineOf);
 
   return {
-    name: textOf(pc.name) ?? 'a PC without a name', problem: textOf(pc.problem), machines: sources.map((source) => textOf(source.name) ?? '?'), collected: newest(sources.map((source) => instantOf(source.collected))),
+    name: textOf(pc.name) ?? 'a PC without a name', problem: textOf(pc.problem), machines, collected: newest(machines.map(({ collected }) => collected)),
   };
 }
 

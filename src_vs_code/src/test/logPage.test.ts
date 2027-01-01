@@ -65,7 +65,7 @@ class World {
     copyMs: () => this.hours * HOUR, every: (ms, run) => this.clock.every(ms, run), log: (line) => { this.told.push(line); },
   });
   readonly page = new LogPageController({
-    collector: this.collector, copier: this.copier, store: this.store, post: () => undefined, wallNow: () => START + this.clock.now, openMachines: () => { this.started.push('machines page'); },
+    collector: this.collector, copier: this.copier, store: this.store, post: () => undefined, wallNow: () => START + this.clock.now, openMachines: () => { this.started.push('machines page'); }, showRuns: (id) => { this.started.push(`runs of ${id.slice(-1)}`); },
     copyHours: () => this.hours, saveCopyHours: (hours) => { this.hours = hours; return Promise.resolve(); },
     newIdTerminal: (key, name) => Promise.resolve({ name, shellPath: 'ssh.exe', shellArgs: [key, ...NEW_ID_COMMAND], env: {} }), readAgain: (key) => { this.again.push(key); return Promise.resolve(); },
     ui: {
@@ -226,11 +226,23 @@ critical('the page says why each machine is not collected, and a damaged databas
   assert.deepEqual(w.started, [`merge --from ${NAS}`]);
 });
 
+critical('*Show runs* is offered for a machine that the database has and for another PC, and opens nothing that the page does not show', async () => {
+  const w = new World();
+  w.machines = [...w.machines, log('ssh:new', { kind: 'empty' })];
+  w.put({ share: { folder: NAS, pc: ONE, pcs: [{ id: TWO, name: 'office-pc', sources: [{ id: ONE, name: 'web' }, { id: TWO, name: 'server-c' }] }] } });
+  const { rows, others } = w.page.view();
+  assert.deepEqual([rows.map(({ source }) => source), others.map(({ source }) => source)], [[ONE, ''], [TWO]], 'of the other PC the machine that is not collected here');
+  for (const id of [ONE, TWO, '00000000-0000-4000-8000-000000000003']) {
+    await w.press('showRuns', { id });
+  }
+  assert.deepEqual(w.started, ['runs of 1', 'runs of 2']);
+});
+
 critical('a message outside the closed set starts nothing', () => {
-  for (const good of [{ type: 'move' }, { type: 'hours', hours: 6 }, { type: 'renew', key: 'ssh:web' }]) {
+  for (const good of [{ type: 'move' }, { type: 'hours', hours: 6 }, { type: 'renew', key: 'ssh:web' }, { type: 'showRuns', id: ONE }]) {
     assert.deepEqual(parseLogPageMessage(good), good);
   }
-  for (const bad of [null, 'move', { type: 'move', to: 'C:\\x' }, { type: 'hours', hours: 1 }, { type: 'hours' }, { type: 'renew', key: 'windows' }, { type: 'renew', key: 'ssh:-oProxyCommand=x' }, { type: 'constructor' }]) {
+  for (const bad of [null, 'move', { type: 'move', to: 'C:\\x' }, { type: 'hours', hours: 1 }, { type: 'hours' }, { type: 'renew', key: 'windows' }, { type: 'showRuns', id: '--shared' }, { type: 'renew', key: 'ssh:-oProxyCommand=x' }, { type: 'constructor' }]) {
     assert.equal(parseLogPageMessage(bad), undefined);
   }
 });
@@ -244,11 +256,11 @@ additional('the page draws the view and sends which button was pressed', () => {
   const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'logPage.js'), 'utf8'), { 'log-database': root });
   page.message({ type: 'logDatabase', view });
   const text = root.textContent;
-  for (const part of ['14.0 MB', HERE, 'Nothing was copied yet. 2 PCs in it.', 'office-pc', '1 machine: server-c. Collected 2.0 h ago.', 'it is a copy of it']) {
+  for (const part of ['14.0 MB', HERE, 'Nothing was copied yet. 2 PCs in it.', 'office-pc', '1 machine: server-c. Collected 2.0 h ago.', 'it is a copy of it', 'Show runs of server-c']) {
     assert.ok(text.includes(part), part);
   }
-  for (const selector of ['[data-act="hours 6"]', '[data-act="renew ssh:clone"]', '[data-act="stopSharing"]']) {
+  for (const selector of ['[data-act="hours 6"]', '[data-act="renew ssh:clone"]', '[data-act="stopSharing"]', `[data-act="runs ${TWO}"]`]) {
     page.click(root.one(selector));
   }
-  assert.deepEqual(page.posted.slice(1), [{ type: 'hours', hours: 6 }, { type: 'renew', key: 'ssh:clone' }, { type: 'stopSharing' }]);
+  assert.deepEqual(page.posted.slice(1), [{ type: 'hours', hours: 6 }, { type: 'renew', key: 'ssh:clone' }, { type: 'stopSharing' }, { type: 'showRuns', id: TWO }]);
 });

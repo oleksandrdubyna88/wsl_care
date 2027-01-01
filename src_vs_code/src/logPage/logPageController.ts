@@ -1,4 +1,5 @@
 import type { Failure } from '../client/outcome';
+import type { SourceId } from '../client/storeVerbs';
 import { failureText } from '../failureText';
 import type { TerminalSpec } from '../install/installFlow';
 import type { Collector } from '../logDatabase/collector';
@@ -30,6 +31,8 @@ export interface LogPageOptions extends Omit<StoreActionsOptions, 'working'> {
   /** Reads the machine's status again. */
   readonly readAgain: (key: MachineKey) => Promise<void>;
   readonly openMachines: () => void;
+  /** Opens the Logs page on the history of the machine with this id. */
+  readonly showRuns: (id: SourceId) => void;
   readonly wallNow: () => number;
   readonly post: (view: LogPageView) => void;
 }
@@ -59,6 +62,7 @@ export class LogPageController {
     openMachines: () => { this.options.openMachines(); },
     hours: ({ hours }) => this.act(async () => { await this.options.saveCopyHours(hours); return undefined; }),
     renew: ({ key }) => this.renew(key),
+    showRuns: ({ id }) => { this.showRuns(id); },
   };
 
   constructor(private readonly options: LogPageOptions) {
@@ -116,6 +120,13 @@ export class LogPageController {
     const { exists, file } = this.actions.status();
     if (exists) {
       this.options.ui.reveal(file);
+    }
+  }
+
+  private showRuns(id: SourceId): void {
+    const { rows, others } = this.view();
+    if ([...rows, ...others].some(({ source }) => source === id)) {
+      this.options.showRuns(id);
     }
   }
 

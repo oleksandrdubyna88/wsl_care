@@ -10,6 +10,7 @@ import { RUN_ID_SHAPE } from '../shared/shapes';
 import { parseLogsMessage, type LogsMessage } from './logsMessages';
 import type { LogsState, LogsView, ReadState } from './logsView';
 import { buildLogsView } from './logsViewModel';
+import { NO_ORIGIN, type RecordedState, type Round } from './recordedHistory';
 import { periodOf, readsFor, retainedDays, windowOf, type Period, type PeriodWindow } from './period';
 
 /**
@@ -42,6 +43,11 @@ export interface LogsControllerOptions {
   readonly durable: DurableStore;
   /** Reads the chosen machine's history. */
   readonly read: (request: HistoryRead) => Promise<ReadOutcome>;
+  /** The reads of one period together; each by itself when the option is left out. */
+  readonly round?: (requests: readonly HistoryRead[]) => Promise<Round>;
+  /** What the log database has of the chosen machine. */
+  readonly recorded?: () => RecordedState;
+  readonly openLogDatabase?: () => void;
   /** Which machine is chosen; this WSL when the option is left out. */
   readonly machine?: () => string;
   /** The newest `status` outcome of that machine: *This run*'s id and the daemon's capabilities. */
@@ -52,6 +58,7 @@ export interface LogsControllerOptions {
   readonly numbers?: () => Numbers;
 }
 
+const NOT_RECORDED: RecordedState = { known: false, only: false, days: 0 };
 const TODAY: Period = { kind: 'today' };
 const IDLE: ReadState = { kind: 'idle' };
 const READING: ReadState = { kind: 'reading' };
@@ -109,6 +116,7 @@ function thisRunReason(period: Period, status: VerbOutcome | undefined): string 
   return lastCleanupRun(status) === undefined ? noRunReason(status) : missingCapability(status, 'run');
 }
 
+const ONLY_RECORDED = 'the log database does not say which cleanup of this machine was the last';
 const NO_RUN_ID = 'That line carries no run id the daemon writes, so its objects cannot be read.';
 
 /** *This run* of the last cleanup `status` names — what *Logs* beside *Last cleanup* opens — or none when none is recorded. */
@@ -135,6 +143,8 @@ export class LogsController {
   private logs: ReadState = IDLE;
   private runs: ReadState = IDLE;
   private show: ReadState = IDLE;
+  /** Where the answers in the slots come from. */
+  private origin = NO_ORIGIN;
   private readonly details = new Map<number, ReadState>();
   /** The run ids of the run list the host read, by index — what `expand` names. */
   private runIds: readonly (string | undefined)[] = [];
@@ -191,6 +201,7 @@ export class LogsController {
     const handlers: { readonly [K in LogsMessage['type']]: (m: Extract<LogsMessage, { type: K }>) => Promise<void> } = {
       historyReady: () => (this.isSameMachine() && this.hasAnswer() ? this.post() : this.refresh()),
       historyRefresh: () => this.refresh(),
+      openLogDatabase: () => { this.options.openLogDatabase?.(); return Promise.resolve(); },
       today: () => this.select({ kind: 'today' }),
       yesterday: () => this.select({ kind: 'yesterday' }),
       thisRun: () => this.thisRun(),
@@ -208,7 +219,7 @@ export class LogsController {
     const status = this.options.status();
     const runId = lastCleanupRun(status);
 
-    return runId === undefined ? this.tell(`There is no run to show: ${noRunReason(status)}.`) : this.select({ kind: 'thisRun', runId });
+    return runId === undefined ? this.tell(`There is no run to show: ${this.recorded().only ? ONLY_RECORDED : noRunReason(status)}.`) : this.select({ kind: 'thisRun', runId });
   }
 
   /** Whether the slots hold an answer (or a read in flight) for the current selection — review C5: a returning tab is shown it. */
@@ -227,6 +238,7 @@ export class LogsController {
     this.logs = IDLE;
     this.runs = IDLE;
     this.show = IDLE;
+    this.origin = NO_ORIGIN;
     this.details.clear();
     this.runIds = [];
     this.window = period.kind === 'thisRun' ? undefined : windowOf(period, this.options.wallNow(), this.retentionDays());
@@ -242,7 +254,16 @@ export class LogsController {
 
   /** Why the current daemon may not be asked for `period`, or ''. */
   private refusalFor(period: Period): string {
-    return missingCapability(this.options.status(), period.kind === 'thisRun' ? 'run' : 'days');
+    return this.missing(period.kind === 'thisRun' ? 'run' : 'days');
+  }
+
+  /** The database answers also for a machine whose own daemon cannot. */
+  private missing(need: keyof typeof NEEDS): string {
+    return this.recorded().known ? '' : missingCapability(this.options.status(), need);
+  }
+
+  private recorded(): RecordedState {
+    return this.options.recorded?.() ?? NOT_RECORDED;
   }
 
   /**
@@ -285,12 +306,18 @@ export class LogsController {
     this.window = period.kind === 'thisRun' ? undefined : windowOf(period, this.options.wallNow(), this.retentionDays());
     const reads = readsFor(period, this.window);
     this.mark(reads, READING);
+    this.origin = NO_ORIGIN;
     await this.post();
-    const outcomes = await Promise.all(reads.map((request) => this.options.read(request)));
+    const { outcomes, origin } = await this.readAll(reads);
     if (generation === this.generation) {
+      this.origin = origin;
       reads.forEach((request, i) => this.mark([request], stateOf(outcomes[i] as ReadOutcome)));
       await this.post();
     }
+  }
+
+  private async readAll(reads: readonly HistoryRead[]): Promise<Round> {
+    return this.options.round?.(reads) ?? { outcomes: await Promise.all(reads.map((request) => this.options.read(request))), origin: NO_ORIGIN };
   }
 
   /** Sets the state of each read's slot; a runs answer also gives the run ids the list's indexes name. */
@@ -310,7 +337,7 @@ export class LogsController {
     if (this.current.kind === 'thisRun') {
       return { reason: '' };
     }
-    const capability = missingCapability(this.options.status(), 'run');
+    const capability = this.missing('run');
     if (capability !== '') {
       return { reason: capability };
     }
@@ -352,9 +379,9 @@ export class LogsController {
     return Promise.resolve();
   }
 
-  /** The days of history the DAEMON keeps, from its newest status (`shared/daemonLimits.ts`; 90 until it says). */
+  /** The days of history the DAEMON keeps, from its newest status (`shared/daemonLimits.ts`; 90 until it says), or more that the log database has. */
   private retentionDays(): number {
-    return daemonLimitsOf(statusBody(this.options.status())).historyRetentionDays;
+    return Math.max(daemonLimitsOf(statusBody(this.options.status())).historyRetentionDays, this.recorded().days);
   }
 
   /** The window the answers were read for — computed only before the first read of a persisted selection. */
@@ -374,7 +401,8 @@ export class LogsController {
       runs: this.runs,
       show: this.show,
       details: new Map(this.details),
-      thisRunReason: thisRunReason(this.current, this.options.status()),
+      thisRunReason: this.recorded().only ? ONLY_RECORDED : thisRunReason(this.current, this.options.status()),
+      origin: this.origin(),
       notice: this.notice,
       noticeLevel: this.notice === '' ? 'none' : this.noticeLevel,
     };

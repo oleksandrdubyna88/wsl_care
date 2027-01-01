@@ -3,9 +3,11 @@ import { daemonMessages } from '../client/failures';
 import { checkedBody } from '../client/handshake';
 import type { JsonObject } from '../client/outcome';
 import { COLLECT_SETTING, directReason } from '../client/runExport';
+import { readRefusal } from '../client/runReadChecks';
 import {
-  STORE_COPY_TAIL, STORE_DISCARD_TAIL, STORE_STATUS_TAIL, storeAddTail, storeMergeTail, storeMoveTail, storeRequestTail, storeShareTail, type SourceId,
+  STORE_COPY_TAIL, STORE_DISCARD_TAIL, STORE_STATUS_TAIL, storeAddTail, storeMergeTail, storeMoveTail, storeReadTail, storeRequestTail, storeShareTail, type SourceId,
 } from '../client/storeVerbs';
+import type { HistoryRead } from '../client/verbs';
 import { endingReason } from '../client/windowsTasks';
 import { failureText } from '../failureText';
 import { signed32, type ProcessResult, type Runner } from '../process/runner';
@@ -92,6 +94,13 @@ export class StoreClient {
 
   add(page: Buffer, name: string): Promise<StoreAnswer> {
     return this.ask(storeAddTail(name), page);
+  }
+
+  /** Runs of a collected machine, as that machine would answer. */
+  async read(id: SourceId, shared: boolean, request: HistoryRead): Promise<StoreAnswer> {
+    const refused = readRefusal(request);
+
+    return refused === undefined ? this.ask(storeReadTail(id, shared, request)) : { kind: 'refused', reason: refused };
   }
 
   move(folder: string): Promise<StoreAnswer> {

@@ -47,8 +47,9 @@ function freedText(run: Json): string {
 
 function outcomeText(run: Json): string {
   const reason = text(run, 'reason', '');
+  const lost = text(run, 'detailState', '') === 'lost' ? ' (its details are lost)' : '';
 
-  return reason === '' ? text(run, 'outcome') : `${text(run, 'outcome')} — ${reason}`;
+  return `${text(run, 'outcome')}${reason === '' ? '' : ` — ${reason}`}${lost}`;
 }
 
 /** One history line as the run list shows it. */
