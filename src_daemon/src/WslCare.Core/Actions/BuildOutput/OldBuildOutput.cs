@@ -71,7 +71,12 @@ public sealed class OldBuildOutput : ICleanupAction
         }.Where(s => s.Length > 0));
         var items = report.Largest.Select(f => new ActionItem("build output", "~/git/" + f.Project, f.Bytes, $"last written {f.NewestUtc.UtcDateTime:yyyy-MM-dd}")).ToList();
         var preview = ActionPreview.Of(what, report.Projects, report.Bytes, basis, new Dictionary<string, long>(StringComparer.Ordinal), string.Empty, items);
-        return report.Projects == 0 ? preview with { Skip = "nothing to remove: no build output is both old and proven" } : preview;
+        return report.Projects == 0 ? preview with
+        {
+            Skip = report.UnreadStartFile.Length > 0 ? $"nothing is removed, because the start-up file {report.UnreadStartFile} could not be read"
+                : report.Kept.Any(k => k.Reason == KeepReasons.ProcessesUnknown) ? "nothing is removed, because the processes could not be looked through"
+                : "nothing to remove: no build output is both old and proven",
+        } : preview;
     }
 
     private static string Kept(IReadOnlyList<BuildOutputKept> kept) =>

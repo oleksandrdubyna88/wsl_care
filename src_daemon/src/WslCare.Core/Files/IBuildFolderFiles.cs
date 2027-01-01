@@ -33,11 +33,12 @@ public interface IBuildFolderFiles
     /// <summary>The inventory of the folder at the real path <paramref name="folder"/>, at most <paramref name="maxEntries"/> entries.</summary>
     BuildInventory Inventory(string folder, int maxEntries, CancellationToken cancellationToken);
 
-    /// <summary>Removes what <paramref name="inventory"/> holds and then the folder itself, if the deletion policy allows it for <paramref name="scope"/>.</summary>
+    /// <summary>Removes what <paramref name="inventory"/> holds and then the folder itself, if the deletion policy allows it for <paramref name="scope"/>. What is
+    /// in one folder goes in the order of the inventory, a folder in it as a whole.</summary>
     BuildFolderRemoval RemoveInventory(string folder, BuildInventory inventory, DeletionScope scope, CancellationToken cancellationToken);
 
     /// <summary>Whether two files hold the same bytes; <c>false</c> when one cannot be read.</summary>
-    bool SameBytes(string first, string second);
+    bool SameBytes(string first, string second, CancellationToken cancellationToken);
 
     /// <summary>Whether a file begins with the mark of a Linux program or library.</summary>
     bool IsElf(string path);

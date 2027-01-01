@@ -54,6 +54,15 @@ internal sealed class BuildOutputWorld : IDisposable
         File.CreateSymbolicLink(OnDisk(path), target);
     }
 
+    /// <summary>Nothing in a locked folder can be removed.</summary>
+    public void Lock(string folder, bool locked)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(OnDisk(folder), UnixFileMode.UserRead | UnixFileMode.UserExecute | (locked ? UnixFileMode.None : UnixFileMode.UserWrite));
+        }
+    }
+
     public void WrittenLater(string path, TimeSpan later) => File.SetLastWriteTimeUtc(OnDisk(path), DateTime.UtcNow + later);
 
     public void Git(params string[] arguments)
@@ -69,7 +78,7 @@ internal sealed class BuildOutputWorld : IDisposable
     public BuildOutputScan Scan(Func<BuildOutputSettings, BuildOutputSettings>? change = null, Core.Files.IBuildFolderFiles? folders = null)
     {
         var settings = BuildOutputSettings.From(ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config);
-        return new BuildOutputScan(_sandbox.Paths, _sandbox.Files, folders ?? _sandbox.Files, new ProcessCommandRunner(CommandPolicy.Product), change?.Invoke(settings) ?? settings, Now, CancellationToken.None);
+        return new BuildOutputScan(_sandbox.Paths, _sandbox.Files, folders ?? _sandbox.Files, new ProcessCommandRunner(CommandPolicy.Product), change?.Invoke(settings) ?? settings, Now);
     }
 
     /// <summary>Every file below the home but git's own, as the distribution spells it.</summary>

@@ -24,6 +24,7 @@ public sealed class OldBuildOutputTests : IDisposable
         ["a built manifest edited later"] = (w => w.WrittenLater(Bin + "App.runtimeconfig.json", TimeSpan.FromHours(1)), KeepReasons.Unproven),
         ["a built library replaced before a later restore"] = (w => { w.WrittenLater(Bin + "Lib.dll", TimeSpan.FromHours(1)); w.Write(Project + "/obj/project.assets.json", "{}"); w.WrittenLater(Project + "/obj/project.assets.json", TimeSpan.FromHours(2)); }, KeepReasons.Unproven),
         ["a source written by hand in obj"] = (w => w.Write(Obj + "Recovery.cs", "the only copy"), KeepReasons.Unproven),
+        ["a cache of a person in obj"] = (w => w.Write(Project + "/obj/backup/customer.cache.json", "the only copy"), KeepReasons.Unproven),
         ["a database"] = (w => w.Write(Bin + "app.db", "rows"), KeepReasons.NeverFile),
         ["a key"] = (w => w.Write(Obj + "signing.pfx", "key"), KeepReasons.NeverFile),
         ["an environment file"] = (w => w.Write(Bin + ".env.local", "X=1"), KeepReasons.NeverFile),
@@ -60,7 +61,7 @@ public sealed class OldBuildOutputTests : IDisposable
     {
         Kept[what].Change(_world);
 
-        var found = _world.Scan(s => s with { ReferenceFileMaxBytes = 65_536 }).Run();
+        var found = _world.Scan(s => s with { ReferenceFileMaxBytes = 65_536 }).Run(CancellationToken.None);
 
         found.Old.Should().BeEmpty(what);
         found.Units.Should().ContainSingle().Which.Kept.Should().Be(Kept[what].Reason);
@@ -99,7 +100,7 @@ public sealed class OldBuildOutputTests : IDisposable
         _world.Everything().Should().Equal(before);
     }
 
-    /// <summary>A build that starts while the files go, and a run that was cut after <c>bin</c>.</summary>
+    /// <summary>A build that starts while the files go, and a run that ended inside <c>obj</c>.</summary>
     [Fact]
     [Critical]
     public void A_file_written_during_the_removal_stays_and_a_cut_run_is_finished_by_the_next()
@@ -109,6 +110,12 @@ public sealed class OldBuildOutputTests : IDisposable
         File.Exists(_world.OnDisk(Bin + "New.dll")).Should().BeTrue();
 
         Directory.Delete(_world.OnDisk(Project + "/bin"), recursive: true);
+        _world.Write(Project + "/obj/Release/App.AssemblyInfo.cs", "// a build without a record");
+        _world.Lock(Project + "/obj/Release", true);
+        Clean(_world.Scan(), _world.Files).Should().BeEquivalentTo(new { Projects = 0, Failed = 1 });
+        File.Exists(_world.OnDisk(Obj + "App.csproj.FileListAbsolute.txt")).Should().BeTrue("the record of a build goes last");
+
+        _world.Lock(Project + "/obj/Release", false);
         Clean(_world.Scan(), _world.Files).Should().BeEquivalentTo(new { Projects = 1, Failed = 0 });
         Directory.Exists(_world.OnDisk(Project + "/obj")).Should().BeFalse();
     }
@@ -168,7 +175,7 @@ public sealed class OldBuildOutputTests : IDisposable
             return inner.RemoveInventory(folder, inventory, scope, cancellationToken);
         }
 
-        public bool SameBytes(string first, string second) => inner.SameBytes(first, second);
+        public bool SameBytes(string first, string second, CancellationToken cancellationToken) => inner.SameBytes(first, second, cancellationToken);
 
         public bool IsElf(string path) => inner.IsElf(path);
     }

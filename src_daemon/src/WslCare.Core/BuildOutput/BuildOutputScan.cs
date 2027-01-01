@@ -17,7 +17,7 @@ public sealed record BuildProject(string Folder, string Tree);
 public sealed record JudgedUnit(BuildProject Project, long Bytes, int Files, DateTimeOffset Newest, string Fingerprint, string Kept)
 {
     public static JudgedUnit Of(BuildUnit unit, string kept) =>
-        new(new BuildProject(unit.Project, unit.Tree), unit.Bytes, unit.Files.Count(), unit.Newest, kept.Length == 0 ? unit.Fingerprint() : string.Empty, kept);
+        new(unit.Place, unit.Bytes, unit.Files.Count(), unit.Newest, kept.Length == 0 ? unit.Fingerprint() : string.Empty, kept);
 }
 
 /// <summary>What may use a build folder now, or start something from it later.</summary>
@@ -36,8 +36,7 @@ public sealed record BuildOutputFindings(IReadOnlyList<JudgedUnit> Units, Surrou
 /// Looks for old build output below the repositories of this account and judges it (A24, #241). Read-only. It runs as the account
 /// itself, never as root, so it reads nothing that the person could not read.
 /// </summary>
-/// <remarks>The cheap questions come first: the age, then the process, start-up and git checks, and the contents of files last.</remarks>
-public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBuildFolderFiles folders, ICommandRunner git, BuildOutputSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBuildFolderFiles folders, ICommandRunner git, BuildOutputSettings settings, DateTimeOffset now)
 {
     private static readonly string[] Output = ["bin", "obj"];
     private static readonly string[] PackageFolders = [".nuget/packages", ".dotnet"];
@@ -49,48 +48,62 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     private int _judged;
     private string _stoppedBy = string.Empty;
 
-    private SpareCopies Copies => _copies ??= new SpareCopies(
+    private SpareCopies Copies(CancellationToken cancellationToken) => _copies ??= new SpareCopies(
         [.. PackageFolders.Select(f => paths.Rules.Join(paths.Home, f.Split('/'))), .. SdkFolders.Select(paths.DistroPath)],
         files,
         () => new TreeLimits(settings.ScanMaxEntries, settings.ScanTime > _watch.Elapsed ? settings.ScanTime - _watch.Elapsed : TimeSpan.Zero),
-        () => _stoppedBy = ConfigKeys.BuildOutput.ScanMaxSeconds.Name,
+        () => _stoppedBy = _watch.Elapsed >= settings.ScanTime ? ConfigKeys.BuildOutput.ScanMaxSeconds.Name : ConfigKeys.BuildOutput.ScanMaxEntries.Name,
         cancellationToken);
 
     /// <summary>Looks for the projects, for at most half of the time, and then judges those it found: a search that a limit ends still has an answer.</summary>
-    public BuildOutputFindings Run()
+    public BuildOutputFindings Run(CancellationToken cancellationToken)
     {
-        var projects = paths.GitRoots.Where(files.DirectoryExists).SelectMany(root => Projects(root, string.Empty)).ToList();
-        var around = LookAround();
-        var units = projects.GroupBy(p => p.Tree, StringComparer.Ordinal).SelectMany(tree => Judge(tree.Key, [.. tree.TakeWhile(_ => !IsJudgingOver()).Select(Read)], around, IsJudgingOver)).ToList();
+        var projects = paths.GitRoots.Where(files.DirectoryExists).SelectMany(root => Projects(root, string.Empty, cancellationToken)).ToList();
+        var around = LookAround(cancellationToken);
+        var units = projects.GroupBy(p => p.Tree, StringComparer.Ordinal).SelectMany(tree => Judged(tree.Key, [.. tree], around, cancellationToken)).ToList();
         return new BuildOutputFindings(units, around, _stoppedBy);
     }
 
     /// <summary>The project as it is now, when the same judgement, with git asked again, still lets it go and nothing in it changed; otherwise null.</summary>
-    public BuildUnit? Again(JudgedUnit judged, Surroundings around)
+    public BuildUnit? Again(JudgedUnit judged, Surroundings around, CancellationToken cancellationToken)
     {
-        var unit = Read(judged.Project);
-        return Judge(unit.Tree, [unit], around, () => false).Single() is { Kept.Length: 0 } now && now.Fingerprint == judged.Fingerprint ? unit : null;
+        var (place, unit) = (judged.Project, Read(judged.Project, cancellationToken));
+        return Kept(unit, around, () => new TrackedFiles(Ask(place.Tree, [place], cancellationToken)), cancellationToken).Length == 0 && unit.Fingerprint() == judged.Fingerprint ? unit : null;
     }
 
-    public Surroundings LookAround() => new(StartReferences.Read(paths, files, settings.ReferenceFileMaxBytes), FolderUse.Scan(paths, files, settings.ProcessScan, cancellationToken));
+    public Surroundings LookAround(CancellationToken cancellationToken) =>
+        new(StartReferences.Read(paths, files, settings.ReferenceFileMaxBytes), FolderUse.Scan(paths, files, settings.ProcessScan, cancellationToken));
 
-    private BuildUnit Read(BuildProject project)
+    /// <summary>The projects of one working tree, one after the other, so that the files of only one are held. git is asked once, when the first of them needs it.</summary>
+    private IEnumerable<JudgedUnit> Judged(string tree, IReadOnlyList<BuildProject> projects, Surroundings around, CancellationToken cancellationToken)
     {
-        var unit = new BuildUnit(project.Folder, project.Tree, Inventory(project.Folder, "bin"), Inventory(project.Folder, "obj"));
+        var answer = new Lazy<TrackedFiles>(() => new TrackedFiles(Ask(tree, projects, cancellationToken)));
+        foreach (var project in projects.TakeWhile(_ => !IsOver(_judged, settings.ScanTime, cancellationToken)))
+        {
+            var unit = Read(project, cancellationToken);
+            yield return JudgedUnit.Of(unit, Kept(unit, around, () => answer.Value, cancellationToken));
+        }
+    }
+
+    private TreeAnswer Ask(string tree, IReadOnlyList<BuildProject> projects, CancellationToken cancellationToken) =>
+        LinuxGit.Ask(git, settings.Git, tree, [.. projects.SelectMany(p => Output.Select(name => NameIn(p, name)))], cancellationToken);
+
+    /// <summary>A project's <c>bin/</c> or <c>obj/</c> as git names it.</summary>
+    private static string NameIn(BuildProject project, string folder) => (project.Folder + "/" + folder + "/")[(project.Tree.Length + 1)..];
+
+    private BuildUnit Read(BuildProject project, CancellationToken cancellationToken)
+    {
+        var entries = files.ListEntries(project.Folder);
+        BuildInventory? Inventory(string name) => entries.Any(e => e.Name == name) ? folders.Inventory(project.Folder + "/" + name, settings.ScanMaxEntries, cancellationToken) : null;
+        var unit = new BuildUnit(project, [.. entries.Where(IsProjectFile).Select(e => e.Name)], Inventory("bin"), Inventory("obj"));
         _judged += unit.Folders.Sum(f => f.Inventory.Entries.Count);
         return unit;
     }
 
-    private BuildInventory? Inventory(string project, string name)
-    {
-        var folder = project + "/" + name;
-        return files.ListEntries(project).Any(e => e.Name == name) ? folders.Inventory(folder, settings.ScanMaxEntries, cancellationToken) : null;
-    }
-
     /// <summary>The projects below <paramref name="folder"/>. Folders whose name begins with a dot, packages and build output are not entered.</summary>
-    private IEnumerable<BuildProject> Projects(string folder, string tree)
+    private IEnumerable<BuildProject> Projects(string folder, string tree, CancellationToken cancellationToken)
     {
-        if (IsOver(_searched, settings.ScanTime / 2))
+        if (IsOver(_searched, settings.ScanTime / 2, cancellationToken))
         {
             return [];
         }
@@ -99,17 +112,15 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
         _searched += entries.Count;
         var here = entries.Any(e => e.Name == ".git" && e.Kind != EntryKind.Link) ? folder : tree;
         var own = here.Length > 0 && entries.Any(IsProjectFile) && entries.Any(e => e.Kind == EntryKind.Directory && Output.Contains(e.Name)) ? new[] { new BuildProject(folder, here) } : [];
-        return own.Concat(entries.Where(IsEntered).SelectMany(e => Projects(folder + "/" + e.Name, here)).ToList());
+        return own.Concat(entries.Where(IsEntered).SelectMany(e => Projects(folder + "/" + e.Name, here, cancellationToken)).ToList());
     }
 
     private bool IsProjectFile(FileEntry entry) => entry.Kind == EntryKind.File && settings.ProjectExtensions.Contains(Path.GetExtension(entry.Name), StringComparer.OrdinalIgnoreCase);
 
     private static bool IsEntered(FileEntry entry) => entry.Kind == EntryKind.Directory && !entry.Name.StartsWith('.') && entry.Name != "node_modules" && !Output.Contains(entry.Name);
 
-    private bool IsJudgingOver() => IsOver(_judged, settings.ScanTime);
-
     /// <summary>Whether a pass has used up its entries or its time; the limit is then named in the answer.</summary>
-    private bool IsOver(int entries, TimeSpan time)
+    private bool IsOver(int entries, TimeSpan time, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var limit = _watch.Elapsed > time ? ConfigKeys.BuildOutput.ScanMaxSeconds.Name : entries > settings.ScanMaxEntries ? ConfigKeys.BuildOutput.ScanMaxEntries.Name : string.Empty;
@@ -117,57 +128,58 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
         return limit.Length > 0;
     }
 
-    private IEnumerable<JudgedUnit> Judge(string tree, IReadOnlyList<BuildUnit> units, Surroundings around, Func<bool> isOver)
-    {
-        var early = units.Select(u => (Unit: u, Kept: EarlyReason(u, around))).ToList();
-        var open = early.Where(u => u.Kept.Length == 0).Select(u => u.Unit).ToList();
-        return early.Where(u => u.Kept.Length > 0).Select(u => JudgedUnit.Of(u.Unit, u.Kept)).Concat(open.Count == 0 ? [] : Prove(tree, open, isOver));
-    }
-
-    private string EarlyReason(BuildUnit unit, Surroundings around) =>
+    /// <summary>Why a project stays, the cheap questions first; empty when it may go.</summary>
+    private string Kept(BuildUnit unit, Surroundings around, Func<TrackedFiles> tracked, CancellationToken cancellationToken) =>
         unit.Folders.Any(f => f.Inventory.Problem.Length > 0) ? KeepReasons.Unreadable
         : now - unit.Newest < settings.OlderThan ? KeepReasons.Young
-        : around.References.Unread.Length > 0 ? KeepReasons.ReferencesUnknown
+        : ReasonAround(unit, around) is { Length: > 0 } reason ? reason
+        : Proven(unit, tracked(), cancellationToken);
+
+    /// <summary>Why what runs now, or starts later, keeps a project; empty when it does not.</summary>
+    public string ReasonAround(BuildUnit unit, Surroundings around) =>
+        around.References.Unread.Length > 0 ? KeepReasons.ReferencesUnknown
         : around.References.Name(paths.ToDistro(unit.Project)) ? KeepReasons.Named
         : !around.Use.Complete ? KeepReasons.ProcessesUnknown
         : Output.Any(name => around.Use.Holds(paths.ToDistro(unit.Project) + "/" + name)) ? KeepReasons.InUse
         : string.Empty;
 
-    private IEnumerable<JudgedUnit> Prove(string tree, IReadOnlyList<BuildUnit> units, Func<bool> isOver)
+    private string Proven(BuildUnit unit, TrackedFiles tracked, CancellationToken cancellationToken)
     {
-        string NameOf(BuildUnit unit, string folder) => (unit.Project + "/" + folder + "/")[(tree.Length + 1)..];
-        var answer = LinuxGit.Ask(git, settings.Git, tree, [.. units.SelectMany(u => u.Folders.Select(f => NameOf(u, f.Name)))], cancellationToken);
-        var tracked = answer.Tracked.ToLookup(p => p[(p.LastIndexOf('/') + 1)..], StringComparer.Ordinal);
-        var withTracked = answer.Tracked.SelectMany(OutputFoldersAbove).ToHashSet(StringComparer.Ordinal);
-        foreach (var unit in units.TakeWhile(_ => !isOver()))
-        {
-            var names = unit.Folders.Select(f => NameOf(unit, f.Name)).ToList();
-            var kept = answer.Problem.Length > 0 ? answer.Problem
-                : names.Any(withTracked.Contains) ? KeepReasons.Tracked
-                : !names.All(answer.Ignored.Contains) ? KeepReasons.NotIgnored
-                : BuildProof.Problem(unit, Recorded(unit), settings.Skew, new ProofQuestions(folders.IsElf, (path, entry, withSources) => HasCopy(tree, tracked, path, entry, withSources)));
-            yield return JudgedUnit.Of(unit, kept);
-        }
+        var names = unit.Folders.Select(f => NameIn(unit.Place, f.Name)).ToList();
+        return tracked.Answer.Problem.Length > 0 ? tracked.Answer.Problem
+            : names.Any(tracked.Above.Contains) ? KeepReasons.Tracked
+            : !names.All(tracked.Answer.Ignored.Contains) ? KeepReasons.NotIgnored
+            : BuildProof.Problem(unit, Recorded(unit), settings.Skew, new ProofQuestions(folders.IsElf, (path, entry, withSources) => HasCopy(unit.Place.Tree, tracked, path, entry, withSources, cancellationToken)));
     }
 
-    /// <summary>Each <c>bin/</c> or <c>obj/</c> on the way to a tracked path, itself included: git may track a whole repository under that name.</summary>
-    private static IEnumerable<string> OutputFoldersAbove(string tracked)
+    /// <summary>git's answer about a working tree, ordered for the two questions about it.</summary>
+    private sealed class TrackedFiles(TreeAnswer answer)
     {
-        var path = tracked + "/";
-        for (var (start, end) = (0, path.IndexOf('/', StringComparison.Ordinal)); end >= 0; (start, end) = (end + 1, path.IndexOf('/', end + 1)))
+        public TreeAnswer Answer => answer;
+
+        public ILookup<string, string> ByName { get; } = answer.Tracked.ToLookup(p => p[(p.LastIndexOf('/') + 1)..], StringComparer.Ordinal);
+
+        /// <summary>Each <c>bin/</c> or <c>obj/</c> on the way to a tracked path, itself included: git may track a whole repository under that name.</summary>
+        public HashSet<string> Above { get; } = answer.Tracked.SelectMany(OutputFoldersAbove).ToHashSet(StringComparer.Ordinal);
+
+        private static IEnumerable<string> OutputFoldersAbove(string tracked)
         {
-            if (Output.Contains(path[start..end]))
+            var path = tracked + "/";
+            for (var (start, end) = (0, path.IndexOf('/', StringComparison.Ordinal)); end >= 0; (start, end) = (end + 1, path.IndexOf('/', end + 1)))
             {
-                yield return path[..(end + 1)];
+                if (Output.Contains(path[start..end]))
+                {
+                    yield return path[..(end + 1)];
+                }
             }
         }
     }
 
-    private bool HasCopy(string tree, ILookup<string, string> tracked, string path, BuildEntry entry, bool withSources)
+    private bool HasCopy(string tree, TrackedFiles tracked, string path, BuildEntry entry, bool withSources, CancellationToken cancellationToken)
     {
         var name = Path.GetFileName(path);
-        var sources = withSources ? tracked[name].Select(t => tree + "/" + t) : [];
-        return sources.Concat(Copies.Of(name, entry.Length)).Any(copy => folders.SameBytes(path, copy));
+        var sources = withSources ? tracked.ByName[name].Select(t => tree + "/" + t) : [];
+        return sources.Concat(Copies(cancellationToken).Of(name, entry.Length)).Any(copy => folders.SameBytes(path, copy, cancellationToken));
     }
 
     /// <summary>The paths that the SDK's records in <c>obj</c> name, as this process sees them, with the last write of the configuration that the record is of.</summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using WslCare.Core.Files;
 
@@ -10,9 +11,12 @@ namespace WslCare.Core.BuildOutput;
 /// <param name="HasCopy">Whether the package cache or an installed SDK holds the same bytes under the same name; for a file that is not compiled also the files git tracks.</param>
 public sealed record ProofQuestions(Func<string, bool> IsElf, Func<string, BuildEntry, bool, bool> HasCopy);
 
-/// <summary>One project folder of the working tree <paramref name="Tree"/> with its <c>bin</c> and <c>obj</c> as they are now; a missing one has no entries.</summary>
-public sealed record BuildUnit(string Project, string Tree, BuildInventory? Bin, BuildInventory? Obj)
+/// <summary>One project folder with its <c>bin</c> and <c>obj</c> as they are now; a missing one has no entries.</summary>
+/// <param name="ProjectFiles">The names of the project files in it, such as <c>App.csproj</c>: the SDK names its own files after them.</param>
+public sealed record BuildUnit(BuildProject Place, IReadOnlyList<string> ProjectFiles, BuildInventory? Bin, BuildInventory? Obj)
 {
+    public string Project => Place.Folder;
+
     public IEnumerable<(string Name, BuildInventory Inventory)> Folders =>
         new (string, BuildInventory?)[] { ("bin", Bin), ("obj", Obj) }.Where(f => f.Item2 is not null).Select(f => (f.Item1, f.Item2!));
 
@@ -55,13 +59,13 @@ public readonly record struct BuildTime(DateTimeOffset Write, DateTimeOffset New
 /// <item>the SDK's own record of a build names it (<c>*.FileListAbsolute.txt</c>) and it is not later than that configuration's build. In <c>bin</c>
 /// this is enough only for a compiled file and for a name that only the SDK gives: another text there may have been edited;</item>
 /// <item>the <c>.deps.json</c> beside a library that the record names: the SDK copies it without a line of its own;</item>
-/// <item>in <c>obj</c>, a name of the closed list that the SDK writes without recording it;</item>
+/// <item>in <c>obj</c>, a name that only the SDK gives and does not record: a closed list, most of it after the name of the project;</item>
 /// <item>the same bytes as a file of that name in the package cache or an SDK, or — when it is not compiled — as a file git tracks.</item>
 /// </list>
 /// </summary>
-/// <remarks>What this does not see: a file put over a recorded one BEFORE the last write of the same configuration. That build, or the next, writes over such a
-/// file anyway.</remarks>
-public static class BuildProof
+/// <remarks>What this does not see: an edit of a file that only a build writes, when it was made in <c>obj</c> or before the last write of the same
+/// configuration. The next build writes over such a file anyway.</remarks>
+public static partial class BuildProof
 {
     public const string RecordSuffix = ".FileListAbsolute.txt";
 
@@ -70,15 +74,19 @@ public static class BuildProof
     private static readonly string[] Generated = [".runtimeconfig.json", ".runtimeconfig.dev.json", ".staticwebassets.runtime.json", ".staticwebassets.endpoints.json", ".sourcelink.json", "MvcTestingAppManifest.json"];
     private static readonly string[] Texts = [".json", ".js", ".ts", ".css", ".html", ".xml", ".txt", ".md", ".config", ".cs", ".yml", ".yaml", ".sh", ".py", ".sql", ".log", ".ini", ".props", ".targets"];
 
-    /// <summary>What a package restore writes directly in <c>obj</c>.</summary>
-    private static readonly string[] Restored = ["project.assets.json", "project.packagespec.json", "project.nuget.cache", ".nuget.dgspec.json", ".nuget.g.props", ".nuget.g.targets"];
+    /// <summary>What a package restore writes directly in <c>obj</c>: whole names, and endings after the name of the project file.</summary>
+    private static readonly string[] Restored = ["project.assets.json", "project.packagespec.json", "project.nuget.cache"];
+    private static readonly string[] RestoredAfterFile = [".nuget.dgspec.json", ".nuget.g.props", ".nuget.g.targets"];
 
-    /// <summary>What a build, or an editor that only asks the project, writes below <c>obj</c> without a line in the record.</summary>
-    private static readonly string[] Unrecorded =
+    /// <summary>What a build, or an editor that only asks the project, writes in a folder of <c>obj</c> without a line in the record: whole names, endings after the
+    /// name of the project, and endings after the name of its file.</summary>
+    private static readonly string[] Unrecorded = ["rbcswa.dswa.cache.json", "rjimswa.dswa.cache.json", "rjsmcshtml.dswa.cache.json", "rjsmrazor.dswa.cache.json", "rpswa.dswa.cache.json"];
+    private static readonly string[] UnrecordedAfterProject =
     [
-        RecordSuffix, ".AssemblyAttributes.cs", ".AssemblyInfo.cs", ".GlobalUsings.g.cs", ".AssemblyAttributes.vb", ".AssemblyInfo.vb", ".AssemblyAttributes.fs", ".AssemblyInfo.fs",
-        ".GeneratedMSBuildEditorConfig.editorconfig", ".cache", ".cache.json", ".Up2Date", ".CopyComplete", ".ilc.rsp", ".exports",
+        ".assets.cache", ".GlobalUsings.g.cs", ".AssemblyInfo.cs", ".AssemblyInfo.vb", ".AssemblyInfo.fs", ".AssemblyInfoInputs.cache", ".GeneratedMSBuildEditorConfig.editorconfig", ".genruntimeconfig.cache",
+        ".ilc.rsp", ".exports",
     ];
+    private static readonly string[] UnrecordedAfterFile = [".AssemblyReference.cache", ".CoreCompileInputs.cache", ".Up2Date", ".CopyComplete"];
 
     /// <summary>Why <paramref name="unit"/> is not wholly what a build writes again — one of <see cref="KeepReasons"/>, or empty.</summary>
     /// <param name="recorded">The full paths that the SDK's records of this project name, each with the time of its build.</param>
@@ -120,6 +128,9 @@ public static class BuildProof
 
     private static string NameOf(string path) => path[(path.LastIndexOf('/') + 1)..];
 
+    [GeneratedRegex(@"^\.NET(CoreApp|Standard|Framework),Version=v[0-9.]+\.AssemblyAttributes\.(cs|vb|fs)$", RegexOptions.CultureInvariant)]
+    private static partial Regex TargetFramework();
+
     /// <summary>The folder a path of an inventory is in, with its closing slash; empty for the top.</summary>
     public static string FolderOf(string path) => path[..(path.LastIndexOf('/') + 1)];
 
@@ -146,14 +157,18 @@ public static class BuildProof
 
         private static bool Is(string[] extensions, string name) => extensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
 
-        private static bool EndsWithOne(string[] names, string path) => names.Any(n => path.EndsWith(n, StringComparison.OrdinalIgnoreCase));
+        private static bool IsGenerated(string path, string name) => Generated.Any(n => name.EndsWith(n, StringComparison.OrdinalIgnoreCase)) || IsDependencies(path);
 
-        private static bool IsGenerated(string path, string name) => EndsWithOne(Generated, name) || IsDependencies(path);
-
-        /// <summary>A name of the two closed lists, or the SDK's own start program, which it copies beside the record under this name.</summary>
-        private bool IsUnrecorded(string path) =>
-            FolderOf(path) is var folder && folder.Length == 0 ? EndsWithOne(Restored, path)
-            : EndsWithOne(Unrecorded, path) || (NameOf(path) is "apphost" or "apphost.exe" or "singlefilehost" or "singlefilehost.exe" && _builds.Contains(folder));
+        /// <summary>A name of the closed lists, or the SDK's own start program, which it copies beside the record under this name.</summary>
+        private bool IsUnrecorded(string path)
+        {
+            var (folder, name) = (FolderOf(path), NameOf(path));
+            bool After(string[] endings, Func<string, string> stem) => unit.ProjectFiles.Any(file => endings.Any(e => name == stem(file) + e));
+            return folder.Length == 0 ? Restored.Contains(name) || After(RestoredAfterFile, file => file)
+                : path.EndsWith(RecordSuffix, StringComparison.Ordinal) || Unrecorded.Contains(name) || After(UnrecordedAfterProject, file => Path.GetFileNameWithoutExtension(file)) || After(UnrecordedAfterFile, file => file)
+                    || TargetFramework().IsMatch(name)
+                    || (name is "apphost" or "apphost.exe" or "singlefilehost" or "singlefilehost.exe" && _builds.Contains(folder));
+        }
 
         private static bool IsDependencies(string path) => path.EndsWith(Dependencies, StringComparison.OrdinalIgnoreCase);
 

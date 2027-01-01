@@ -24,13 +24,13 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
             _ => new FolderRemoval(inventory, cancellationToken).Of(folder),
         };
 
-    public bool SameBytes(string first, string second)
+    public bool SameBytes(string first, string second, CancellationToken cancellationToken)
     {
         try
         {
             using var a = OpenForReading(first);
             using var b = OpenForReading(second);
-            return a.Length == b.Length && SameContent(a, b);
+            return a.Length == b.Length && SameContent(a, b, cancellationToken);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -52,11 +52,12 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
         }
     }
 
-    private static bool SameContent(Stream a, Stream b)
+    private static bool SameContent(Stream a, Stream b, CancellationToken cancellationToken)
     {
         var (left, right) = (new byte[CompareBuffer], new byte[CompareBuffer]);
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var read = a.ReadAtLeast(left, left.Length, throwOnEndOfStream: false);
             if (read != b.ReadAtLeast(right, right.Length, throwOnEndOfStream: false) || !left.AsSpan(0, read).SequenceEqual(right.AsSpan(0, read)))
             {
