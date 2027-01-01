@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.10.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.9.0...daemon-v0.10.0) (2027-01-01)
+
+
+### Features
+
+* **extension:** a Machines page that installs, updates and checks the daemon everywhere ([#291](https://github.com/oleksandrdubyna88/wsl_care/issues/291)) ([f31897e](https://github.com/oleksandrdubyna88/wsl_care/commit/f31897ef66ec6ac735100bbebfc20bcaa28ca9c2))
+* **extension:** install and bundle daemon 0.9.0, and record its installation ([#292](https://github.com/oleksandrdubyna88/wsl_care/issues/292)) ([391d7e7](https://github.com/oleksandrdubyna88/wsl_care/commit/391d7e7efe2462bff100f7f363d311dcfa02d757))
+
+
+### Bug Fixes
+
+* **daemon:** a plain Linux server is not asked about Windows, and shows that it needs a restart ([#294](https://github.com/oleksandrdubyna88/wsl_care/issues/294)) ([eaca66f](https://github.com/oleksandrdubyna88/wsl_care/commit/eaca66f129994527a16994a2e22d058dd79d1727))
+* **daemon:** the archive takes the sessions that an administrator's elevated agent made ([#298](https://github.com/oleksandrdubyna88/wsl_care/issues/298)) ([954c0ec](https://github.com/oleksandrdubyna88/wsl_care/commit/954c0ece51903ba8cdb41b46650d6483fdd2b828))
+* the daily folder walk reads the worktrees once, and a cut walk is only a lower bound ([#296](https://github.com/oleksandrdubyna88/wsl_care/issues/296)) ([7794e55](https://github.com/oleksandrdubyna88/wsl_care/commit/7794e55f2bc76dbe3c07f7fbe344cf8702dd89ba))
+
 ## [0.9.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.8.0...daemon-v0.9.0) (2026-12-31)
 
 
