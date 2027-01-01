@@ -23,6 +23,8 @@ import { CleanupHost } from './cleanup/cleanupHost';
 import { newCleanRecorder, type CleanRecorder } from './cleanup/cleanRecorder';
 import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gpu/gpuWiring';
 import { cleanUiFor } from './cleanup/cleanUi';
+import type { Collector } from './logDatabase/collector';
+import { collectorOf } from './logDatabase/logWiring';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { LogsPanel } from './logsPage/logsPanel';
 import { MachinesHost, statusOf } from './machinesPage/machinesHost';
@@ -161,6 +163,8 @@ interface Parts {
   readonly servers: ServersHost;
   readonly ssh: SshCareClient;
   readonly sessions: ServerSessions;
+  /** Brings the run logs of every machine into the log database. */
+  readonly collector: Collector;
   readonly focus: { override: boolean | undefined };
   readonly log: vscode.LogOutputChannel;
 }
@@ -209,7 +213,7 @@ function build(context: vscode.ExtensionContext): Parts {
 
   return {
     testMode, client, runner, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, log,
-    ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }),
+    ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }), collector: collectorOf({ runner, wsl: client, windows: windowsClient, ssh, store, servers, numbers, focused: () => focus.override ?? vscode.window.state.focused, every: REAL_TIMERS.every, log: (line) => { log.error(line); } }),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
     gpu: gpuParts(context, testMode, numbers, (line) => log.error(line)),
@@ -688,7 +692,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     panel,
     pages,
     { dispose: () => poller.dispose() },
-    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.sessions.dispose(); parts.servers.dispose(); } },
+    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.sessions.dispose(); parts.collector.dispose(); parts.servers.dispose(); } },
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
     ...commandsOf(actions, () => pages.refresh()),
@@ -764,6 +768,9 @@ export function activate(context: vscode.ExtensionContext): WslCareTestApi | und
   parts.host.start();
   parts.sessions.start();
   parts.gpu.host.start();
+  if (!parts.testMode) {
+    parts.collector.start();
+  }
 
   return context.extensionMode === vscode.ExtensionMode.Test ? testApi(parts, wired) : undefined;
 }

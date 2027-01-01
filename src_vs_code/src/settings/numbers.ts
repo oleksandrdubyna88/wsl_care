@@ -32,6 +32,7 @@ const TIMEOUTS = {
   previewSeconds: { key: 'timeouts.previewSeconds', default: 350, minimum: above(WORST_CASE_S.preview), maximum: 7200, description: 'How long `preview --all --json` (one Docker snapshot, up to 100 containers) may take, in seconds.' },
   previewPerDockerRowSeconds: { key: 'timeouts.previewPerDockerRowSeconds', default: 350, minimum: above(WORST_CASE_S.preview), maximum: 7200, description: 'A cleanup\'s preview (`act <ids> --preview`) takes ONE Docker snapshot per Docker row (A4–A7): its ceiling is this many seconds per Docker row, plus A9\'s snap listing and a margin.' },
   archivePreviewSeconds: { key: 'timeouts.archivePreviewSeconds', default: 630, minimum: above(WORST_CASE_S.archivePreview), maximum: 7200, description: 'How long `archive preview --json` (what the AI-session archive would move) and `archive list --json` (what it holds, the Archive page) may take, in seconds — above the daemon ceiling `archive.previewTimeoutSeconds` at its maximum (600).' },
+  collectSeconds: { key: 'timeouts.collectSeconds', default: 180, minimum: 60, maximum: 1800, description: 'How long one call for the log database may take, in seconds: a page of runs from a machine (at most 3 MB, over SSH for a server), or storing it.' },
   runReadSeconds: { key: 'timeouts.runReadSeconds', default: 20, minimum: above(WORST_CASE_S.runRead), maximum: 600, description: 'How long `runs show`, `runs` and `logs` may take, in seconds — and the archive calls that start no child: `archive status`, `archive check-base` and the archive folder write (`config set archive.baseFolder`, which judges the folder again). Raise it when the archive folder is on a slow network share.' },
   detachSeconds: { key: 'timeouts.detachSeconds', default: 690, minimum: above(WORST_CASE_S.detach), maximum: 7200, description: 'How long a cleanup\'s confirm or *Run full check now* may take to hand the run to its unit, in seconds — at least the daemon\'s worst case: the shown list, one `systemctl show` per queued request (up to 32), the start and one more `systemctl show`. A detach that outruns it is followed as "outcome unknown", never reported as failed.' },
   wslListSeconds: { key: 'timeouts.wslListSeconds', default: 15, minimum: WSL_LIST_MINIMUM_S, maximum: 300, description: 'How long each of the three `wsl.exe --list` questions asked before a daemon call may take, in seconds (measured: about 50 ms each, warm).' },
@@ -92,6 +93,7 @@ const SERVERS = {
 } as const satisfies Readonly<Record<string, NumberSetting>>;
 
 const LOGS = {
+  collectMinutes: { key: 'logs.collectMinutes', default: 30, minimum: 5, maximum: 1440, description: 'How often the focused window collects the run logs of each machine into the log database, in minutes.' },
   maxRunIndex: { key: 'logs.maxRunIndex', default: 9_999, minimum: 100, maximum: 100_000, description: 'The largest run-list index the Logs page may name (a bound on its messages; the host still checks the index against the list it read).' },
 } as const satisfies Readonly<Record<string, NumberSetting>>;
 
