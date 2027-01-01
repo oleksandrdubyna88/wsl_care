@@ -53,18 +53,19 @@ public static class SourceIdentity
     }
 
     /// <summary>Writes a new id over the one that is there. Only under the run lock.</summary>
-    /// <returns>Why it was not written; empty when it was.</returns>
-    public static string Renew(IHostPaths paths, IFileSystem files)
+    /// <returns>The new id, or why it was not written.</returns>
+    public static (string? Id, string? Problem) Renew(IHostPaths paths, IFileSystem files)
     {
         try
         {
             files.CreateDirectory(paths.StateDirectory);
-            var json = JsonSerializer.SerializeToUtf8Bytes(new SourceIdFile(Core.SchemaVersion.Current, Guid.NewGuid().ToString("D")), WslCareJsonContext.Default.SourceIdFile);
-            return files.WriteFileAtomically(File(paths), json, new DeletionScope(paths.StateDirectory, "source-id")) is DeletionVerdict.Refused refused ? refused.Reason : string.Empty;
+            var id = Guid.NewGuid().ToString("D");
+            var json = JsonSerializer.SerializeToUtf8Bytes(new SourceIdFile(Core.SchemaVersion.Current, id), WslCareJsonContext.Default.SourceIdFile);
+            return files.WriteFileAtomically(File(paths), json, new DeletionScope(paths.StateDirectory, "source-id")) is DeletionVerdict.Refused refused ? (null, refused.Reason) : (id, null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return e.Message;
+            return (null, e.Message);
         }
     }
 

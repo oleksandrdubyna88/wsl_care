@@ -27,10 +27,14 @@ public sealed class SourceCommandTests : IDisposable
     [Critical]
     public void A_copied_server_gets_a_new_id_from_the_one_who_may_and_never_while_a_run_is_recorded()
     {
-        SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
-        var copied = Id;
-        SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
-        Id.Should().Be(copied, "a recorded run never changes it");
+        string? copied;
+        using (((ExclusiveLock.Held)RunLock.TryTake(_sandbox.Paths, _sandbox.Files)).Handle)
+        {
+            SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
+            copied = Id;
+            SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
+            Id.Should().Be(copied, "a recorded run never changes it");
+        }
 
         Renew(!May).Exit.Should().Be((int)(May ? ExitCode.NeedsRoot : ExitCode.NotAsRoot));
         using (((ExclusiveLock.Held)RunLock.TryTake(_sandbox.Paths, _sandbox.Files)).Handle)
