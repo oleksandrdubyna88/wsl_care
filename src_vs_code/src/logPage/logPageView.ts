@@ -51,8 +51,9 @@ export interface OtherPc {
   readonly name: string;
   readonly line: string;
   readonly level: ViewLevel;
-  /** One of its machines, mostly one that only that PC collects. */
+  /** One of its machines, mostly one that only that PC collects, and its name. */
   readonly source: SourceId | '';
+  readonly sourceName: string;
 }
 
 export interface LogPageView {

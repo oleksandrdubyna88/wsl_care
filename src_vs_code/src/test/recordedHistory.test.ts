@@ -197,6 +197,11 @@ critical('machines that only the database has get a button each, with the histor
   assert.equal(w.history.key(), 'ssh:web', 'it has a button of its own');
   assert.ok(!w.history.chooseSource(id(9)), 'nobody has it');
   assert.ok(w.history.chooseSource(id(4)));
+  w.database = { sources: [] };
+  assert.equal(w.history.key(), 'ssh:web', 'it is gone');
+  w.database = DATABASE;
+  assert.equal(w.history.key(), 'ssh:web', 'and does not take the page back');
+  assert.ok(w.history.chooseSource(id(4)));
   w.choice.choose('ssh:web');
   assert.equal(w.history.key(), 'ssh:web', 'the side panel chose');
 });

@@ -222,9 +222,12 @@ export class RecordedHistory {
     return onlyRecorded(this.options.collected());
   }
 
-  /** The chosen machine when only the database has it; it may be gone since. */
+  /** The chosen machine when only the database has it. One that is gone is no longer chosen, also when it comes back. */
   private onlyOne(): Recorded | undefined {
-    return this.only === undefined ? undefined : this.onlyOnes().find((one) => recordKey(one) === this.only);
+    const one = this.only === undefined ? undefined : this.onlyOnes().find((known) => recordKey(known) === this.only);
+    this.only = one && this.only;
+
+    return one;
   }
 
   private record(): Recorded | undefined {

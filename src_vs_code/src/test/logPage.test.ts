@@ -256,7 +256,7 @@ additional('the page draws the view and sends which button was pressed', () => {
   const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'logPage.js'), 'utf8'), { 'log-database': root });
   page.message({ type: 'logDatabase', view });
   const text = root.textContent;
-  for (const part of ['14.0 MB', HERE, 'Nothing was copied yet. 2 PCs in it.', 'office-pc', '1 machine: server-c. Collected 2.0 h ago.', 'it is a copy of it']) {
+  for (const part of ['14.0 MB', HERE, 'Nothing was copied yet. 2 PCs in it.', 'office-pc', '1 machine: server-c. Collected 2.0 h ago.', 'it is a copy of it', 'Show runs of server-c']) {
     assert.ok(text.includes(part), part);
   }
   for (const selector of ['[data-act="hours 6"]', '[data-act="renew ssh:clone"]', '[data-act="stopSharing"]', `[data-act="runs ${TWO}"]`]) {

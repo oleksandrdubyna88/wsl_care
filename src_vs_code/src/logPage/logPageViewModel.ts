@@ -156,14 +156,16 @@ function goneRow(machine: StoredMachine, now: number): LogRow {
 }
 
 /** A machine of another PC that this one does not collect itself, if there is one. */
-function foreign({ machines }: SharingPc, own: readonly StoredMachine[]): LogRow['source'] {
-  return idOf(machines.find(({ id }) => !own.some((here) => here.id === id)) ?? machines[0]);
+function foreign({ machines }: SharingPc, own: readonly StoredMachine[]): Pick<OtherPc, 'source' | 'sourceName'> {
+  const machine = machines.find(({ id }) => !own.some((here) => here.id === id)) ?? machines[0];
+
+  return machine === undefined ? { source: '', sourceName: '' } : { source: machine.id, sourceName: safeText(machine.name) };
 }
 
-function otherPc({ name, problem, machines, collected }: SharingPc, source: OtherPc['source'], now: number): OtherPc {
+function otherPc({ name, problem, machines, collected }: SharingPc, source: Pick<OtherPc, 'source' | 'sourceName'>, now: number): OtherPc {
   const line = `${many(machines.length, 'machine', 'machines')}${machines.length === 0 ? '' : `: ${machines.map((machine) => machine.name).join(', ')}`}. Collected ${ago(collected, now)}.`;
 
-  return problem === undefined ? { name: safeText(name), line: safeText(line), level: 'none', source } : { name: safeText(name), line: safeText(problem), level: 'warn', source };
+  return problem === undefined ? { name: safeText(name), line: safeText(line), level: 'none', ...source } : { name: safeText(name), line: safeText(problem), level: 'warn', ...source };
 }
 
 function rowsOf({ collector: { machines }, now }: PageFacts, stored: readonly StoredMachine[], renewing: ReadonlySet<string>): readonly LogRow[] {

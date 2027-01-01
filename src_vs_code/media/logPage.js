@@ -77,12 +77,12 @@
     return [];
   }
 
-  function showRuns(row) {
+  function showRuns(row, label) {
     if (row.source === '') {
       return [];
     }
-    const node = button('Show runs', 'runs ' + row.source, { type: 'showRuns', id: row.source }, true);
-    node.setAttribute('aria-label', 'Show the runs of ' + row.name);
+    const node = button(label, 'runs ' + row.source, { type: 'showRuns', id: row.source }, true);
+    node.setAttribute('aria-label', row.name + ': ' + label);
     return [node];
   }
 
@@ -98,13 +98,13 @@
   function line(row, free) {
     return box('tr', { machine: row.key }, [
       element('td', row.name, { name: '' }), element('td', row.collected, { collected: '' }), element('td', row.runs, { runs: '' }),
-      element('td', row.state, { works: '', level: row.level }), box('td', { actions: '' }, showRuns(row).concat(action(row, free))),
+      element('td', row.state, { works: '', level: row.level }), box('td', { actions: '' }, showRuns(row, 'Show runs').concat(action(row, free))),
     ]);
   }
 
   function otherPcs(others) {
     return others.length === 0 ? [] : [element('h2', 'Other PCs in the shared database', {}), table('pcs', ['PC', 'Machines', ''], others.map(function (pc) {
-      return box('tr', { pc: '' }, [element('td', pc.name, { name: '' }), element('td', pc.line, { works: '', level: pc.level }), box('td', { actions: '' }, showRuns(pc))]);
+      return box('tr', { pc: '' }, [element('td', pc.name, { name: '' }), element('td', pc.line, { works: '', level: pc.level }), box('td', { actions: '' }, showRuns(pc, 'Show runs of ' + pc.sourceName))]);
     }))];
   }
 
