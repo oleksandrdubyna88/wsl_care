@@ -30,16 +30,21 @@ public sealed class StoreCommandTests : IDisposable
         RunRecorder.Record(_sandbox.Paths, _sandbox.Files, id, "{}"u8.ToArray(), (relative, _) => new RunRecord(1, id, RunTrigger.Timer, at, at, RunOutcome.Completed, [], RecordedKind.Collect) { Detail = relative });
     }
 
+    private string SourceId => SourceIdentity.Read(_sandbox.Paths, _sandbox.Files).Id!;
+
+    private int Added()
+    {
+        var request = Run(string.Empty, "store", "request", "--source", SourceId).Stdout;
+        var page = Run(request, "runs", "export", "-").Stdout;
+        return JsonSerializer.Deserialize(Run(page, "store", "add", "-", "--name", "a server").Stdout, WslCareJsonContext.Default.StoreAddReport)!.Added;
+    }
+
     [Fact]
     [Critical]
     public void The_answers_of_the_commands_feed_each_other_until_everything_is_collected()
     {
         Record(Day);
         Record(Day.AddHours(1));
-        var source = SourceIdentity.Read(_sandbox.Paths, _sandbox.Files).Id!;
-        string Request() => Run(string.Empty, "store", "request", "--source", source).Stdout;
-        int Added() => JsonSerializer.Deserialize(Run(Run(Request(), "runs", "export", "-").Stdout, "store", "add", "-", "--name", "a server").Stdout, WslCareJsonContext.Default.StoreAddReport)!.Added;
-
         Added().Should().Be(2);
         var before = Status().File;
         var folder = Path.Combine(_sandbox.Root.Path, "moved");
@@ -49,7 +54,7 @@ public sealed class StoreCommandTests : IDisposable
 
         var status = Status();
         status.Should().Match<Core.Store.StoreStatusReport>(s => s.File.StartsWith(folder) && s.Bytes > 0 && s.Old.Count == 1 && s.Old[0] == before);
-        status.Sources.Should().ContainSingle().Which.Should().Match<Core.Store.StoreSource>(s => s.Id == source && s.Name == "a server" && s.Runs == 3);
+        status.Sources.Should().ContainSingle().Which.Should().Match<Core.Store.StoreSource>(s => s.Id == SourceId && s.Name == "a server" && s.Runs == 3);
 
         Run(string.Empty, "store", "merge", "--from", before).Exit.Should().Be((int)ExitCode.Ok);
         Run(string.Empty, "store", "discard").Exit.Should().Be((int)ExitCode.Ok);
@@ -76,5 +81,23 @@ public sealed class StoreCommandTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, string.Empty);
         Run(string.Empty, "store", "request", "--source", Guid.NewGuid().ToString("D")).Exit.Should().Be((int)ExitCode.Ok);
+    }
+
+    [Fact]
+    [Critical]
+    public void The_commands_of_the_shared_folder_name_it_copy_to_it_and_leave_it()
+    {
+        Record(Day);
+        Added().Should().Be(1);
+        var folder = Path.Combine(_sandbox.Root.Path, "nas");
+        Directory.CreateDirectory(folder);
+        Run(string.Empty, "store", "copy").Exit.Should().Be((int)ExitCode.Usage, "no folder was named");
+        Run(string.Empty, "store", "share", "--to", folder).Exit.Should().Be((int)ExitCode.Ok);
+
+        Run(string.Empty, "store", "copy").Exit.Should().Be((int)ExitCode.Ok);
+
+        Status().Share.Pcs.Should().ContainSingle().Which.Sources.Should().ContainSingle().Which.Name.Should().Be("a server");
+        Run(string.Empty, "store", "share", "--off").Exit.Should().Be((int)ExitCode.Ok);
+        Status().Share.Folder.Should().BeNull();
     }
 }

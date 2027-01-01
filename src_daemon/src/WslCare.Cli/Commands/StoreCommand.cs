@@ -25,6 +25,8 @@ internal static class StoreCommand
     /// <summary>How long a command waits for another window.</summary>
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(20);
 
+    private static readonly StoreShareWaits ShareWaits = new(LockWait, TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(15));
+
     /// <summary>Where OneDrive says that its folders are.</summary>
     private static readonly string[] SyncedFolders = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
@@ -54,7 +56,7 @@ internal static class StoreCommand
         {
             var (place, opened) = Open(host);
             using var store = opened;
-            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, store is not null, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? []);
+            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, store is not null, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? [], StoreShare.Report(place.Share));
             Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreStatusReport));
         });
 
@@ -70,6 +72,14 @@ internal static class StoreCommand
 
     public static int Merge(Request.StoreMerge request, CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Files(host).Merge(request.From, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreMergeReport)));
+
+    public static int Share(Request.StoreShareWith request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(new StoreShareAnswer(Core.SchemaVersion.Current, Shared(host).Set(request.To)), WslCareJsonContext.Default.StoreShareAnswer)));
+
+    public static int Copy(CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Shared(host).Copy(Environment.MachineName, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreCopyReport)));
+
+    private static StoreShare Shared(CliHost host) => new(host.Paths, host.Files, Place(host), ShareWaits);
 
     private static StorePlace Place(CliHost host) => new(host.Paths, host.Files);
 

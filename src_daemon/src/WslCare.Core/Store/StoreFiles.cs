@@ -31,11 +31,7 @@ public sealed record StoreMergeReport(
 /// <remarks>Every method holds the lock of <see cref="StorePlace"/> for its whole work.</remarks>
 public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace place, TimeSpan wait)
 {
-    private const string Action = "store";
-
-    /// <summary>What SQLite puts beside a database. The log is read with it.</summary>
-    private const string Log = "-wal";
-    private const string LogIndex = "-shm";
+    private readonly DatabaseFiles _databases = new(paths.Rules, files);
 
     private PathRules Rules => paths.Rules;
 
@@ -46,12 +42,12 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     {
         using var held = place.Lock(wait);
         var old = place.Read();
-        if (Refusal(old.Database, Rules.Normalize(Real(to)), to, driveOf, synced) is { } refusal)
+        if (Refusal(old, Rules.Normalize(Real(to)), to, driveOf, synced) is { } refusal)
         {
             throw new StoreInputException(refusal);
         }
 
-        var size = HistoryStore.Length(old.Database) + HistoryStore.Length(old.Database + Log);
+        var size = HistoryStore.Length(old.Database) + HistoryStore.Length(old.Database + DatabaseFiles.Log);
         var needed = size + (size / 10);
         if (files.MeasureVolume(Existing(to)) is VolumeReadResult.Measured volume && volume.AvailableBytes < needed)
         {
@@ -81,7 +77,7 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         var (removed, bytes) = (new List<string>(), 0L);
         foreach (var database in old)
         {
-            bytes += DeleteAll(database);
+            bytes += _databases.DeleteAll(database);
             removed.Add(database);
             place.Write(known with { Old = [.. old.Except(removed)] });
             RemoveEmpty(Rules.Parent(database));
@@ -109,13 +105,13 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         files.CreateDirectory(Rules.Parent(known.Database));
         try
         {
-            CopyBackup(from, copy);
-            using var backup = Checked(copy, from);
+            _databases.CopyIn(from, copy);
+            using var backup = DatabaseFiles.Checked(copy, from);
             return Into(known, backup, now);
         }
         finally
         {
-            DeleteLater(copy);
+            _databases.DeleteLater(copy);
         }
     }
 
@@ -124,26 +120,6 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         : HistoryStore.Length(from) == 0 ? $"there is no backup at {from}, or the file is empty"
         : new[] { database, copy }.Any(own => Rules.PathEquals(Real(from), Real(own))) ? "this file is in use by the program itself; a backup is another file"
         : null;
-
-    /// <summary>A copy in the program's own folder, with its log: the backup may be on a network drive or read-only, and nothing is ever written
-    /// beside it.</summary>
-    private void CopyBackup(string from, string copy)
-    {
-        (long, DateTime)[] State() => [.. new[] { from, from + Log }.Select(file => new FileInfo(file)).Select(info => info.Exists ? (info.Length, info.LastWriteTimeUtc) : default)];
-
-        // What a stopped merge left.
-        DeleteAll(copy);
-        var before = State();
-        foreach (var part in new[] { string.Empty, Log }.Where(part => files.FileExists(from + part)))
-        {
-            Done(files.CopyFile(from + part, copy + part, new DeletionScope(Rules.Parent(copy), Action)));
-        }
-
-        if (!State().SequenceEqual(before))
-        {
-            throw new StoreInputException($"{from} changed while it was copied; another program writes it, try again");
-        }
-    }
 
     /// <summary>Nothing is deleted while the database in use is damaged, or lacks something that an old one holds: somebody may have written
     /// the old one, or put another one at its path.</summary>
@@ -210,28 +186,13 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         }
     }
 
-    private static HistoryStore Checked(string copy, string name)
-    {
-        HistoryStore? store = null;
-        try
-        {
-            store = HistoryStore.Open(copy);
-            store.Check();
-            return store;
-        }
-        catch (Exception e) when (e is StoreException or SqliteException { IsDamaged: true })
-        {
-            store?.Dispose();
-            throw new StoreInputException($"{name} cannot be merged: {e.Message}");
-        }
-    }
-
     /// <param name="real">The folder with every link followed and the separators of this system.</param>
-    private string? Refusal(string database, string real, string to, Func<string, DriveType> driveOf, IEnumerable<string> synced) =>
+    private string? Refusal(StorePlaceFile known, string real, string to, Func<string, DriveType> driveOf, IEnumerable<string> synced) =>
         !Rules.IsAbsolute(to) ? "the folder must be a full path"
         : real.StartsWith(@"\\", StringComparison.Ordinal) || driveOf(Existing(real)) == DriveType.Network ? "a database that is in use does not work on a network drive; the shared folder is for that"
         : synced.Any(folder => Rules.IsSameOrUnder(real, Real(folder))) ? "a cloud program copies this folder while the database is written, and that damages it"
-        : Rules.PathEquals(real, Real(Rules.Parent(database))) ? "the database is in this folder already"
+        : known.Share?.Folder is { } shared && Rules.IsSameOrUnder(real, StoreShare.RootIn(Rules, shared)) ? "the shared database is in this folder; the one in use is another file"
+        : Rules.PathEquals(real, Real(Rules.Parent(known.Database))) ? "the database is in this folder already"
         : null;
 
     private static void Copy(string from, string to)
@@ -245,8 +206,6 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
             throw new StoreException("the copy does not hold the same runs; the old database stays in use");
         }
     }
-
-    private static string[] WithParts(string database) => [database, database + Log, database + LogIndex];
 
     private void MakeFolder(string folder)
     {
@@ -264,7 +223,7 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
     private string FreeName(string folder, DateTimeOffset now)
     {
         var name = Rules.Join(folder, HistoryStore.FileName);
-        while (WithParts(name).Any(files.FileExists))
+        while (DatabaseFiles.WithParts(name).Any(files.FileExists))
         {
             name = Rules.Join(folder, string.Create(CultureInfo.InvariantCulture, $"history-{now.UtcDateTime:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db"));
         }
@@ -272,45 +231,11 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         return name;
     }
 
-    /// <summary>Deletes a database with what SQLite put beside it; how large it was.</summary>
-    private long DeleteAll(string database)
-    {
-        var bytes = 0L;
-        foreach (var file in WithParts(database).Where(files.FileExists))
-        {
-            bytes += HistoryStore.Length(file);
-            Done(files.DeleteFile(file, new DeletionScope(Rules.Parent(file), Action)));
-        }
-
-        return bytes;
-    }
-
-    private static void Done(DeletionVerdict verdict)
-    {
-        if (verdict is DeletionVerdict.Refused refused)
-        {
-            throw new StoreException(refused.Reason);
-        }
-    }
-
-    /// <summary>For a copy that is not needed any more. It is no reason to report finished work as failed; the next one deletes it.</summary>
-    private void DeleteLater(string database)
-    {
-        try
-        {
-            DeleteAll(database);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // A virus scanner has it open.
-        }
-    }
-
     private void RemoveEmpty(string folder)
     {
         try
         {
-            _ = files.DeleteEmptyDirectory(folder, new DeletionScope(Rules.Parent(folder), Action));
+            _ = files.DeleteEmptyDirectory(folder, new DeletionScope(Rules.Parent(folder), DatabaseFiles.Action));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

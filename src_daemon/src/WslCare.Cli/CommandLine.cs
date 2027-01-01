@@ -210,6 +210,13 @@ internal abstract record Request
     /// <summary><c>store merge --from &lt;file&gt;</c> (#285): takes the runs of a backup in.</summary>
     internal sealed record StoreMerge(string From) : Request;
 
+    /// <summary><c>store share --to &lt;folder&gt;</c> or <c>--off</c> (#285).</summary>
+    /// <param name="To"><c>null</c> switches sharing off.</param>
+    internal sealed record StoreShareWith(string? To) : Request;
+
+    /// <summary><c>store copy</c> (#285): copies this PC's runs to the shared folder and the runs of the others back.</summary>
+    internal sealed record StoreCopy : Request;
+
     /// <summary><c>act &lt;A#&gt;[,&lt;A#&gt;…] (--preview or --confirm) [--manual] [--volume &lt;name&gt;]... [--only &lt;file&gt;] [--json]</c>
     /// (plan §6): preview the actions, or run them — a destructive run from the CLI needs <c>--confirm</c> (the button passes it
     /// after the person confirmed). <c>--manual</c> is the panel's mark (the run's trigger is <c>manual</c>); <c>--volume</c> and
@@ -369,6 +376,8 @@ internal static class CommandLine
         new([["store", "move"]], "store move --to <folder>", "copy the PC's database into another folder, check the copy and use it from then on; the old one stays until store discard. Refused: a network drive, a folder inside OneDrive, a drive without room", ["store", "move", "--to", "/srv/history"], StoreArguments.Move),
         new([["store", "discard"]], "store discard", "delete the old databases that store status lists: what a move left, and a damaged one that store merge replaced. Refused while one of them holds something that the one in use does not have", ["store", "discard"], StoreArguments.Discard),
         new([["store", "merge"]], "store merge --from <file>", "take the runs of a backup of the database in; nothing that is there already is lost to it. A damaged database stays as it is, and a new one starts from the backup", ["store", "merge", "--from", "/srv/backup/history.db"], StoreArguments.Merge),
+        new([["store", "share"]], "store share (--to <folder> | --off)", "name a folder, mostly on a NAS, in which several PCs keep one database of their runs together; --off ends it here and leaves the folder as it is", ["store", "share", "--off"], StoreArguments.Share),
+        new([["store", "copy"]], "store copy", "copy this PC's runs to the shared folder, and build the one database there and its copy here from the runs of all PCs", ["store", "copy"], StoreArguments.Copy),
     ];
 
     /// <summary>Every spelling of <see cref="Commands"/> with its command, longest first — ordered once,

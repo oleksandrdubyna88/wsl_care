@@ -1,4 +1,5 @@
 using WslCare.Core.Config;
+using System.Security.Cryptography;
 using System.Text;
 
 using WslCare.Core.Files.Deletion;
@@ -630,6 +631,15 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
 
     public DeletionVerdict MoveFile(string from, string to, DeletionScope scope) =>
         Act(Judge(FileOperation.Move, from, to, scope).Verdict, () => File.Move(from, to));
+
+    public string HashFile(string path)
+    {
+        using var stream = OpenForReading(path);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
+
+    public DeletionVerdict ReplaceFile(string from, string to, DeletionScope scope) =>
+        Act(Judge(FileOperation.Move, from, to, scope).Verdict, () => File.Move(from, to, overwrite: true));
 
     public DeletionVerdict CopyFile(string from, string to, DeletionScope scope) =>
         Act(Judge(FileOperation.Create, to, string.Empty, scope).Verdict, () =>

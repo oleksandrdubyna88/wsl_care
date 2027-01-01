@@ -9,6 +9,7 @@ internal static class StoreArguments
     private const string NameFlag = "--name";
     private const string ToFlag = "--to";
     private const string FromFlag = "--from";
+    private const string OffFlag = "--off";
 
     /// <summary>The longest name of a machine that the database takes.</summary>
     private const int MaxName = 200;
@@ -40,6 +41,17 @@ internal static class StoreArguments
     internal static Request Move(IReadOnlyList<string> rest) => WithPath("store move", rest, ToFlag, "the folder", path => new Request.StoreMove(path));
 
     internal static Request Merge(IReadOnlyList<string> rest) => WithPath("store merge", rest, FromFlag, "the backup's file", path => new Request.StoreMerge(path));
+
+    internal static Request Copy(IReadOnlyList<string> rest) => Alone("store copy", rest, new Request.StoreCopy());
+
+    internal static Request Share(IReadOnlyList<string> rest) =>
+        ReadOptions("store share", rest, [ToFlag], [OffFlag]) switch
+        {
+            (_, { } failure) => failure,
+            var (options, _) when options.Values.GetValueOrDefault(ToFlag) is { Length: > 0 } folder && !options.Flags.Contains(OffFlag) => new Request.StoreShareWith(folder),
+            var (options, _) when options.Values.Count == 0 && options.Flags.Contains(OffFlag) => new Request.StoreShareWith(null),
+            _ => new Request.Failed($"\"{BinaryName} store share\" needs {ToFlag} <folder> or {OffFlag}."),
+        };
 
     private static Request Alone(string verb, IReadOnlyList<string> rest, Request request) => ReadOptions(verb, rest, [], []).Failure ?? request;
 

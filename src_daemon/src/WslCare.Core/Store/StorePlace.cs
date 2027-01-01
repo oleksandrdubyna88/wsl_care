@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using WslCare.Core.Actions.Engine;
 using WslCare.Core.Files;
@@ -11,7 +12,36 @@ namespace WslCare.Core.Store;
 
 /// <summary><c>store.json</c>: which file is this user's database of collected runs.</summary>
 /// <param name="Old">The databases that were in use before and are still there: nothing else is ever offered for removal.</param>
-public sealed record StorePlaceFile(int SchemaVersion, string Database, IReadOnlyList<string> Old);
+/// <param name="Share">Absent until a shared folder was named once.</param>
+public sealed record StorePlaceFile(
+    int SchemaVersion,
+    string Database,
+    IReadOnlyList<string> Old,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] StoreShareState? Share = null);
+
+/// <summary>What this PC knows about the folder that it shares with other PCs.</summary>
+/// <param name="Pc">The id of this PC in the folder. It stays when sharing is switched off and on.</param>
+/// <param name="Folder">Absent while sharing is off.</param>
+/// <param name="Part">The name of the last part that this PC published.</param>
+/// <param name="Pending">The name of a part that is being published, or was when the program stopped.</param>
+/// <param name="Database">The local copy of the shared database.</param>
+/// <param name="Copied">When the last whole copy was done.</param>
+/// <param name="Before">The folders that were in use before. Without them this PC would not know its own parts there.</param>
+public sealed record StoreShareState(
+    string Pc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Folder = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Part = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pending = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Database = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Copied = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StoreShareFolder>? Before = null);
+
+/// <summary>What this PC published in a folder that it does not use now, and under which id: a copied disk gets a new one in the folder where the two meet.</summary>
+public sealed record StoreShareFolder(
+    string Folder,
+    string Pc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Part,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pending);
 
 /// <summary>Another window works on the database longer than the wait.</summary>
 public sealed class StoreBusyException(string message) : Exception(message);
@@ -49,19 +79,26 @@ public sealed class StorePlace(IHostPaths paths, IFileSystem files)
 
     /// <summary>Holds everybody else off until it is disposed. Read the place after it, never before.</summary>
     /// <exception cref="StoreBusyException">Another window held it for the whole <paramref name="wait"/>.</exception>
-    public IDisposable Lock(TimeSpan wait)
+    public IDisposable Lock(TimeSpan wait) => Lock("store.lock", "the database of collected runs is in use by another window; nothing was changed, try again", wait);
+
+    /// <summary>Held for a whole copy to the shared folder, which takes minutes, so nobody waits for it. Taken before <see cref="Lock(TimeSpan)"/>,
+    /// never after it.</summary>
+    /// <exception cref="StoreBusyException">A copy runs.</exception>
+    internal IDisposable LockShare() => Lock("share.lock", "a copy to the shared folder is running; try again when it is done", TimeSpan.Zero);
+
+    private IDisposable Lock(string name, string busy, TimeSpan wait)
     {
         var waited = Stopwatch.StartNew();
         while (true)
         {
-            if (files.TryLockExclusive(Own("store.lock")) is ExclusiveLock.Held held)
+            if (files.TryLockExclusive(Own(name)) is ExclusiveLock.Held held)
             {
                 return held.Handle;
             }
 
             if (waited.Elapsed >= wait)
             {
-                throw new StoreBusyException("the database of collected runs is in use by another window; nothing was changed, try again");
+                throw new StoreBusyException(busy);
             }
 
             Thread.Sleep(RetryEvery);
@@ -84,6 +121,7 @@ public sealed class StorePlace(IHostPaths paths, IFileSystem files)
         {
             return JsonSerializer.Deserialize(json, WslCareJsonContext.Default.StorePlaceFile) is { SchemaVersion: Core.SchemaVersion.Current, Database: { } database, Old: { } old } place
                 && old.Append(database).All(file => file is not null && paths.Rules.IsAbsolute(file))
+                && (place.Share is not { } share || (Guid.TryParseExact(share.Pc, "D", out _) && new[] { share.Folder, share.Database }.All(path => path is null || paths.Rules.IsAbsolute(path))))
                 ? place
                 : null;
         }

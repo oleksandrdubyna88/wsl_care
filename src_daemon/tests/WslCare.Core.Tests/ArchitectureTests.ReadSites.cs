@@ -48,6 +48,10 @@ public sealed partial class ArchitectureTests
         /// <summary>Names and sizes under the target home — a walk that never follows a link, or a listing of names. Residual,
         /// stated: a listing of a folder that is itself a link lists through it (names only, nothing read).</summary>
         TargetHomeMetadata,
+
+        /// <summary>Names in the folder that a person shares between their own PCs (#285). A part of another PC is copied here, and only
+        /// the copy is opened, checked and read; what this PC wrote there is read back for its hash.</summary>
+        SharedFolder,
     }
 
     /// <summary>The calls each class may use — the hardened readers for every class someone else controls.</summary>
@@ -61,6 +65,7 @@ public sealed partial class ArchitectureTests
         [ReadClass.WindowsProfile] = ["ReadNoFollowFile"],
         [ReadClass.Named] = ["ReadRegularFile"],
         [ReadClass.TargetHomeMetadata] = ["MeasureTree", "WalkTree", "ListDirectories", "ListFiles", "ListEntries"],
+        [ReadClass.SharedFolder] = ["ListFiles", "ListDirectories"],
         [ReadClass.OwnUnprivileged] = ["ReadRegularFile", "ReadUserFile"],
     };
 
@@ -107,6 +112,7 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Collectors/ProcessCollector.cs"] = new() { ["ListDirectories"] = (1, ReadClass.System), ["ProcText.Read"] = (5, ReadClass.System), ["ProcText.Bytes"] = (1, ReadClass.System) },
         ["WslCare.Core/Collectors/Procfs/ProcText.cs"] = new() { ["ReadFile"] = (1, ReadClass.System) },
         // #285: where this account's own database of collected runs is; the store commands run as that account.
+        ["WslCare.Core/Store/StoreShare.cs"] = new() { ["ListFiles"] = (2, ReadClass.SharedFolder), ["ListDirectories"] = (1, ReadClass.SharedFolder) },
         ["WslCare.Core/Store/StorePlace.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
         ["WslCare.Core/Config/ConfigLoader.cs"] = new() { ["ReadStateFile"] = (1, ReadClass.ConfigLayer), ["ReadUserFile"] = (1, ReadClass.ConfigLayer) },
         ["WslCare.Core/Config/UserConfigWriter.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.Named) },

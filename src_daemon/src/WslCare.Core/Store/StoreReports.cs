@@ -45,4 +45,38 @@ public sealed record StoreSource(
 /// <summary>The database (<c>store status</c>).</summary>
 /// <param name="Old">The databases that were replaced by a move or a merge and are still there (<c>store discard</c>).</param>
 /// <param name="Exists">False before the first collection, also when its file is still empty: reading never creates it.</param>
-public sealed record StoreStatusReport(int SchemaVersion, string File, bool Exists, long Bytes, IReadOnlyList<string> Old, IReadOnlyList<StoreSource> Sources);
+public sealed record StoreStatusReport(int SchemaVersion, string File, bool Exists, long Bytes, IReadOnlyList<string> Old, IReadOnlyList<StoreSource> Sources, StoreShareReport Share);
+
+/// <summary>The folder that this PC shares with others, as the last copy left it: reading it never asks the folder itself.</summary>
+/// <param name="Folder">Absent while sharing is off.</param>
+/// <param name="Pc">The id of this PC; absent until a folder was named once.</param>
+/// <param name="Copied">When the last whole copy was done.</param>
+public sealed record StoreShareReport(
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Folder,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pc,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Copied,
+    IReadOnlyList<StorePc> Pcs);
+
+/// <summary>The answer of <c>store share</c>.</summary>
+public sealed record StoreShareAnswer(int SchemaVersion, StoreShareReport Share);
+
+/// <summary>One PC of the shared folder.</summary>
+/// <param name="Problem">Why its runs are not in the shared database now; absent when they are.</param>
+/// <param name="Sources">The machines that it collects.</param>
+public sealed record StorePc(string Id, string Name, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Problem, IReadOnlyList<StorePcSource> Sources);
+
+/// <summary>A machine as one PC knows it. Its runs are in the shared database once, whoever collected them.</summary>
+public sealed record StorePcSource(
+    string Id,
+    string Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Since,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Collected);
+
+/// <summary>A copy to the shared folder (<c>store copy</c>).</summary>
+/// <param name="File">The one database in the shared folder.</param>
+/// <param name="NotReplaced">Why that file is still the one before; absent when it is new.</param>
+public sealed record StoreCopyReport(
+    int SchemaVersion,
+    string File,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? NotReplaced,
+    StoreShareReport Share);

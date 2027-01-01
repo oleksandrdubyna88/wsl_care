@@ -868,6 +868,12 @@ wsl-care store status
   refuses while one of them holds a run or a detail that the one in use does not have, or while the one in use is damaged.
 - `store merge --from <file>` takes the runs of a backup in, and nothing that is there already is lost to it. A damaged database stays as
   it is, and a new one starts from the backup. There is no command that puts an old state back in place of the present one.
+- `store share --to <folder>` names a folder, mostly on a NAS, that several PCs use together, and `store copy` does the work: this PC puts a
+  whole copy of its database into `wsl-care/parts/<its id>/`, and builds `wsl-care/history.db` from the parts of all PCs. It is one database:
+  the tables `pc` and `pc_source` say which PC collects which machine, and a run that two PCs collected is in it once. A PC writes only its
+  own part, so none can damage the runs of another. Each PC keeps a local copy of the shared database, and `store status` shows its PCs also
+  while the folder is off. Nothing in the folder is the only place of a run: what goes wrong there is right again after the next copy. The
+  files are not encrypted. `store share --off` ends it on this PC and leaves the folder as it is.
 - Exit codes: 0 done · 2 the page, the folder or the backup cannot be used · 4 the database refused or could not be used · 75 another window is writing, try again.
 
 ## AI agents — which are here, and how much they hold
