@@ -10,7 +10,7 @@ import { StoreClient } from '../logDatabase/storeClient';
 import type { ProcessResult, Runner } from '../process/runner';
 import { SshCareClient } from '../servers/SshCareClient';
 import { ManualClock } from './support/manualClock';
-import { daemonArgv, exited, exitedUtf16, LIST_QUIET, LIST_RUNNING, LIST_VERBOSE, recordingRunner, verboseTable } from './support/recordingRunner';
+import { daemonArgv, exited, exitedUtf16, LIST_QUIET, LIST_RUNNING, LIST_VERBOSE, recordingRunner, refused, verboseTable } from './support/recordingRunner';
 import { additional, critical } from './support/suites';
 
 /** The collector of the log database (#285): which machines, when, and what goes to each program. */
@@ -155,10 +155,10 @@ critical('a machine that fails does not stop the others and is told once; a busy
   assert.ok(w.collected.has(TWO));
 
   const two = world([machine('ssh:a', { id: ONE }), machine('ssh:b', { id: TWO })]);
-  two.answers.set('request', exited(75, '', 'another window writes'));
+  two.answers.set('request', refused(75, 'another window writes'));
   await two.collector.look();
   assert.deepEqual([two.asked.length, two.told, two.collector.view().failure], [2, [], undefined]);
-  two.answers.set('request', exited(4, '', 'the database is damaged'));
+  two.answers.set('request', refused(4, 'the database is damaged'));
   await two.collector.look();
   await two.collector.look();
   assert.deepEqual([two.asked.length, two.told, two.collector.view().failure], [4, ['log database: the log database: the database is damaged'], 'the database is damaged']);

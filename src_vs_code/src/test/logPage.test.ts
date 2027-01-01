@@ -17,7 +17,7 @@ import type { ProcessResult, Runner } from '../process/runner';
 import { ManualClock } from './support/manualClock';
 import { Element, runPageScript } from './support/pageHarness';
 import { EXTENSION_ROOT } from './support/paths';
-import { exited } from './support/recordingRunner';
+import { exited, refused } from './support/recordingRunner';
 import { additional, critical } from './support/suites';
 
 /** The page "Log database" and the scheduled copy (#285): what is asked, what is started, and what the page then says. */
@@ -114,10 +114,10 @@ critical('the copy to the shared folder runs when the last one is old enough, re
   await w.copier.look();
   assert.deepEqual(w.started, [], 'another window has the focus');
   w.focused = true;
-  w.answers.set('copy', exited(75, '', 'a copy to the shared folder is running'));
+  w.answers.set('copy', refused(75, 'a copy to the shared folder is running'));
   await w.copier.look();
   assert.deepEqual([w.started, w.told, w.copier.view().failure], [['copy'], [], undefined], 'another window copies: no failure');
-  w.answers.set('copy', exited(2, '', 'the folder does not answer'));
+  w.answers.set('copy', refused(2, 'the folder does not answer'));
   await w.copier.look();
   await w.copier.look();
   assert.deepEqual([w.started.length, w.told.length, w.copier.view().failure], [2, 1, 'the folder does not answer'], 'it rests');
@@ -162,7 +162,7 @@ critical('without a yes nothing starts, a refused folder is not copied to, one a
   assert.deepEqual([w.started, w.prompts.length, w.page.view().free], [[], 5, true]);
 
   w.folder = 'N:\\other';
-  w.answers.set('share', exited(2, '', 'the folder can not be written'));
+  w.answers.set('share', refused(2, 'the folder can not be written'));
   await w.press('choose');
   assert.deepEqual([w.started, w.page.view().notice, w.page.view().free], [['share --to N:\\other'], 'The folder was not chosen: the folder can not be written', true]);
   w.answers.set('share', () => Promise.reject(new Error('defect')));

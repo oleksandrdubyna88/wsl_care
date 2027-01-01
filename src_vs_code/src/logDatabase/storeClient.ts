@@ -1,11 +1,12 @@
 import { DAEMON_EXIT } from '../client/exitCodes';
+import { daemonMessages } from '../client/failures';
 import { checkedBody } from '../client/handshake';
 import type { JsonObject } from '../client/outcome';
 import { COLLECT_SETTING, directReason } from '../client/runExport';
 import {
   STORE_COPY_TAIL, STORE_DISCARD_TAIL, STORE_STATUS_TAIL, storeAddTail, storeMergeTail, storeMoveTail, storeRequestTail, storeShareTail, type SourceId,
 } from '../client/storeVerbs';
-import { endingReason, firstLine } from '../client/windowsTasks';
+import { endingReason } from '../client/windowsTasks';
 import { failureText } from '../failureText';
 import { signed32, type ProcessResult, type Runner } from '../process/runner';
 import { safeText } from '../text/safeText';
@@ -37,9 +38,9 @@ interface Ceiling {
 const WHOLE_SETTING = 'wslCare.timeouts.logDatabaseSeconds';
 const REASON_CHARS = 300;
 
-/** The store verbs write the reason of a refusal to stderr, and nothing else. */
+/** The reason of a refusal is the daemon's own message on stderr; log lines stand before it. */
 function refusal(code: number, stderr: Buffer): string {
-  const told = firstLine(stderr);
+  const told = daemonMessages(stderr.toString('utf8')).map((line) => line.replace(/^wsl-care: /, '')).join(' ');
 
   return told === '' ? directReason(code, stderr) : safeText(told, REASON_CHARS);
 }
