@@ -48,15 +48,23 @@ public static class SourceIdentity
             return;
         }
 
+        // Without one the export says that it waits for the first run.
+        _ = Renew(paths, files);
+    }
+
+    /// <summary>Writes a new id over the one that is there. Only under the run lock.</summary>
+    /// <returns>Why it was not written; empty when it was.</returns>
+    public static string Renew(IHostPaths paths, IFileSystem files)
+    {
         try
         {
             files.CreateDirectory(paths.StateDirectory);
             var json = JsonSerializer.SerializeToUtf8Bytes(new SourceIdFile(Core.SchemaVersion.Current, Guid.NewGuid().ToString("D")), WslCareJsonContext.Default.SourceIdFile);
-            files.WriteFileAtomically(File(paths), json, new DeletionScope(paths.StateDirectory, "source-id"));
+            return files.WriteFileAtomically(File(paths), json, new DeletionScope(paths.StateDirectory, "source-id")) is DeletionVerdict.Refused refused ? refused.Reason : string.Empty;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The export then says that it waits for the first run.
+            return e.Message;
         }
     }
 
