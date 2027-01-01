@@ -5,10 +5,11 @@ using WslCare.Core.Records;
 namespace WslCare.Core.History;
 
 /// <summary>The recorded runs of one machine with their details, wherever they are: on the machine itself, or in the database that
-/// collected them (#285). <c>logs</c>, <c>runs</c> and <c>runs show</c> answer the same from both.</summary>
+/// collected them (#285). <c>logs</c>, <c>runs</c> and <c>runs show</c> answer in the same form from both.</summary>
 public interface IRunRecords
 {
-    HistoryRead Read();
+    /// <summary>At least the runs of <paramref name="period"/>.</summary>
+    HistoryRead Read(LogPeriod period);
 
     bool HasDetail(RunRecord run);
 
@@ -19,7 +20,7 @@ public interface IRunRecords
 /// <summary>The records of this machine.</summary>
 public sealed class LocalRunRecords(IHostPaths paths, IFileSystem files) : IRunRecords
 {
-    public HistoryRead Read() => RunHistory.Read(paths, files);
+    public HistoryRead Read(LogPeriod period) => RunHistory.Read(paths, files);
 
     public bool HasDetail(RunRecord run) => files.FileExists(RunDetailStore.Absolute(paths, run.DetailPath));
 

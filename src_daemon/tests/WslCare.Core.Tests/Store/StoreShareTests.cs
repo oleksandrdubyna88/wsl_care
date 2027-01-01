@@ -21,6 +21,8 @@ public sealed class StoreShareTests : IDisposable
     private static readonly DateTimeOffset Day = new(2026, 10, 2, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Now = Day.AddDays(30);
 
+    private static readonly LogPeriod Always = ((PeriodParse.Parsed)LogPeriod.Parse("2026-10-01..2026-10-05", Now)).Period;
+
     private readonly Machine _server = new("share-server");
     private readonly Machine _other = new("share-other");
     private readonly Pc _a = new("share-a");
@@ -82,7 +84,7 @@ public sealed class StoreShareTests : IDisposable
 
             // Both machines have a run with the same number, and each answers for its own only.
             using var store = HistoryStore.OpenToRead(database);
-            store.Sources().Should().OnlyContain(source => new StoredRunRecords(store, source.Id).Read().Records.Count == source.Runs);
+            store.Sources().Should().OnlyContain(source => new StoredRunRecords(store, source.Id).Read(Always).Records.Count == source.Runs);
         }
 
         // The next copy leaves the new part and the one before it, and nothing of a copy that was stopped.

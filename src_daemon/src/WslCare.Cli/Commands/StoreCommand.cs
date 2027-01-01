@@ -85,9 +85,14 @@ internal static class StoreCommand
         var opened = Using(stderr, () =>
         {
             using var store = request.Shared ? Open(Place(host).Read().Share?.Database ?? string.Empty) : Open(host).Store;
-            if (store?.Sources().Any(s => s.Id == request.Source) is not true)
+            if (store is null)
             {
-                throw new StoreInputException("no runs of this machine were collected");
+                throw new StoreInputException(request.Shared ? "there is no copy of a shared database here yet; store copy makes it" : "nothing was collected yet");
+            }
+
+            if (!store.Sources().Any(s => s.Id == request.Source))
+            {
+                throw new StoreInputException($"no runs of the machine {request.Source} were collected; store status lists the machines");
             }
 
             var records = new StoredRunRecords(store, request.Source);
@@ -95,7 +100,7 @@ internal static class StoreCommand
             {
                 Request.Logs logs => LogsCommand.Logs(logs, records, host, stdout, stderr),
                 Request.Runs runs => LogsCommand.Runs(runs, records, host, stdout, stderr),
-                Request.RunsShow show => LogsCommand.Show(show, RunShow.Collected(records, show.RunId), stdout, stderr),
+                Request.RunsShow show => LogsCommand.Show(show, RunShow.Collected(records, show.RunId, records.Find(show.RunId)), stdout, stderr),
                 _ => throw new System.Diagnostics.UnreachableException("store read answers these three"),
             };
         });

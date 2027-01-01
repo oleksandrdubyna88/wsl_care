@@ -90,17 +90,17 @@ public static class RunShow
     {
         var request = RunRequests.Find(paths, files, runId);
         var holder = RunningReports.OfHolder(RunningState.Read(paths, files, processes, now, retry), NoHistory);
-        var records = new LocalRunRecords(paths, files);
-        var history = records.Read();
+        var history = RunHistory.Read(paths, files);
         var report = history.Records.LastOrDefault(r => r.RunId == runId) is { } line
-            ? Recorded(records, line)
+            ? Recorded(new LocalRunRecords(paths, files), line)
             : Holding(holder, runId) ?? Requested(request, runId, processes.Boot());
         return report with { Problem = history.Problem.Length > 0 ? history.Problem : null };
     }
 
     /// <summary>A run that was collected from another machine: what its line says, or unknown.</summary>
-    public static RunShowReport Collected(IRunRecords records, RunId runId) =>
-        records.Read().Records.LastOrDefault(r => r.RunId == runId) is { } line
+    /// <param name="line"><c>null</c> when it was not collected.</param>
+    public static RunShowReport Collected(IRunRecords records, RunId runId, RunRecord? line) =>
+        line is not null
             ? Recorded(records, line)
             : new RunShowReport(SchemaVersion.Current, runId.Text, RunShowState.Unknown, "the database of collected runs does not have this run");
 

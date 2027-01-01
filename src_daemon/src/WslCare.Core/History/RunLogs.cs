@@ -40,7 +40,7 @@ public static class RunLogs
     /// <summary>Every run whose start lies in <paramref name="period"/>, oldest first.</summary>
     public static RunsReport Runs(IRunRecords records, LogPeriod period)
     {
-        var history = records.Read();
+        var history = records.Read(period);
         var lines = InPeriod(history, period).Select(r => Line(r, StateOf(records, r))).ToList();
         return new RunsReport(SchemaVersion.Current, PeriodReport.Of(period), lines.Count, lines, history.Unparseable, Problem(history));
     }
@@ -56,7 +56,7 @@ public static class RunLogs
     /// <see cref="MaxDetailsRead"/> of them.</summary>
     public static LogsReport Logs(IRunRecords records, LogPeriod period, ActionId? action, bool detail = false)
     {
-        var history = records.Read();
+        var history = records.Read(period);
         var runs = InPeriod(history, period).ToList();
         var lines = runs.Select(r => Line(Narrowed(r, action), StateOf(records, r))).ToList();
         var withCleanup = runs.Select(r => Narrowed(r, action)).Where(IsCleanup).ToList();

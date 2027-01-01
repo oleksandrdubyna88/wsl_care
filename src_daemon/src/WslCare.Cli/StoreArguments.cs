@@ -56,8 +56,8 @@ internal static class StoreArguments
 
     internal static Request Read(IReadOnlyList<string> rest) => rest.ToArray() switch
     {
-        [SourceFlag, var id, SharedFlag, .. var inner] when Guid.TryParseExact(id, "D", out _) => Read(id, shared: true, inner),
-        [SourceFlag, var id, .. var inner] when Guid.TryParseExact(id, "D", out _) => Read(id, shared: false, inner),
+        [SourceFlag, var id, SharedFlag, .. var inner] when Guid.TryParseExact(id, "D", out var source) => Read(source.ToString("D"), shared: true, inner),
+        [SourceFlag, var id, .. var inner] when Guid.TryParseExact(id, "D", out var source) => Read(source.ToString("D"), shared: false, inner),
         _ => new Request.Failed($"\"{BinaryName} store read\" needs {SourceFlag} <id> first, the id of the machine in store status."),
     };
 
