@@ -71,7 +71,7 @@ function world(machines: readonly LogMachine[]): World {
   const made: World = {
     machines, clock, asked, told, collected, answers, pages, focused: true,
     collector: new Collector({
-      machines: () => made.machines, store: new StoreClient({ runner, exe: () => EXE, timeoutMs: () => 1 }), focused: () => made.focused, now: clock.nowMs, wallNow, collectMs: () => 30 * MINUTE,
+      machines: () => made.machines, store: new StoreClient({ runner, exe: () => EXE, timeoutMs: () => 1, wholeMs: () => 1 }), focused: () => made.focused, now: clock.nowMs, wallNow, collectMs: () => 30 * MINUTE,
       exportRuns: (key, request) => {
         asked.push(`${key} ? ${request.toString()}`);
         const text = pages.get(key)?.shift();

@@ -48,7 +48,7 @@ class World {
       runner: (request) => { if (request.args.includes('update')) { return Promise.resolve(this.auto(request.args)); } assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
       numbers: () => DEFAULT_NUMBERS, limits: () => FALLBACK_LIMITS, wallNow: () => Date.parse('2026-12-31T12:00:00Z'),
     }),
-    post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
+    post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, logDatabase: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
   });
 
   /** `update auto on|off`, as root. */

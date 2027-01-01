@@ -1,5 +1,6 @@
 import { LOOK_MS } from '../servers/serversHost';
 import type { StoreAnswer, StoreClient } from './storeClient';
+import type { SharedFolder } from './storeStatus';
 import { Tries } from './tries';
 
 /**
@@ -7,16 +8,10 @@ import { Tries } from './tries';
  * old enough. Apart from the collector, because a folder on a network can hang for minutes and no collection may wait for it.
  */
 
-export interface ShareState {
-  readonly folder: string;
-  /** When the last whole copy was done, as the wall clock's milliseconds. */
-  readonly copied: number | undefined;
-}
-
 export interface CopierOptions {
   readonly store: Pick<StoreClient, 'copy'>;
   /** The shared folder as the newest `store status` names it; `undefined` while there is none. */
-  readonly share: () => ShareState | undefined;
+  readonly share: () => SharedFolder | undefined;
   /** Reads the status again. */
   readonly refresh: () => Promise<void>;
   readonly focused: () => boolean;
@@ -86,14 +81,14 @@ export class Copier {
     return !this.disposed && this.running === undefined && this.options.focused() && this.tries.rested(COPY);
   }
 
-  /** An age below zero says that the clock was set back: then it is not known. */
   private isDue(): boolean {
     const [share, copyMs] = [this.options.share(), this.options.copyMs()];
-    if (share === undefined || copyMs === 0) {
-      return false;
-    }
-    const age = share.copied === undefined ? -1 : this.options.wallNow() - share.copied;
 
+    return share !== undefined && copyMs > 0 && this.isOld(this.options.wallNow() - (share.copied ?? Infinity), copyMs);
+  }
+
+  /** An age below zero says that the clock was set back: then it is not known. Without a copy there is none. */
+  private isOld(age: number, copyMs: number): boolean {
     return age < 0 || age >= copyMs;
   }
 

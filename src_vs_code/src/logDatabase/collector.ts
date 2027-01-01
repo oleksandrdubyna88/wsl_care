@@ -92,7 +92,7 @@ export class Collector {
 
   /** Reads the database's status again, whether or not something is due. */
   async refresh(): Promise<void> {
-    if (!this.disposed && this.options.store.usable()) {
+    if (!this.disposed && this.options.store.problem() === undefined) {
       await this.readDatabase();
     }
   }

@@ -27,6 +27,8 @@ export interface SettingsControllerOptions {
   readonly flow: (bound: () => boolean) => Pick<SettingsFlow, 'change'>;
   readonly post: (view: SettingsView) => void;
   readonly extensionSettings: () => void;
+  /** Opens the page "Log database". */
+  readonly logDatabase: () => void;
   /** Writes only to `distro`, the one that the page shows. */
   readonly chooseArchiveFolder: (distro: string) => Promise<unknown>;
 }
@@ -47,6 +49,7 @@ export class SettingsController {
     ready: () => this.ready(),
     refresh: () => this.refresh(),
     extensionSettings: () => { this.options.extensionSettings(); },
+    logDatabase: () => { this.options.logDatabase(); },
     chooseArchiveFolder: ({ generation }) => this.chooseFolder(generation),
     set: ({ key, value, generation }) => this.change({ key, raw: value }, generation),
     reset: ({ key, generation }) => this.change({ key, raw: undefined }, generation),

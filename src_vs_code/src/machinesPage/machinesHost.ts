@@ -2,7 +2,7 @@ import { ownVersion } from '../client/handshake';
 import type { DaemonVersion, Failure, StatusAnswer, VerbOutcome } from '../client/outcome';
 import type { TerminalTarget, WslCareClient } from '../client/WslCareClient';
 import { failureText } from '../failureText';
-import { SERVER_COMMAND, WSL_COMMAND, WSL_USER } from '../install/installCommand';
+import { NEW_ID_COMMAND, SERVER_COMMAND, WSL_COMMAND, WSL_USER } from '../install/installCommand';
 import type { TerminalSpec } from '../install/installFlow';
 import type { InstallUi } from '../install/installUi';
 import { serverKey, THIS_WSL, type MachineKey } from '../servers/machines';
@@ -108,8 +108,18 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
 
   readonly doctor = (key: MachineKey): Promise<VerbOutcome> => (key === THIS_WSL ? this.options.client.run('doctor', DEFAULT_TARGET) : this.options.ssh.body(aliasOf(key), 'doctor'));
 
-  readonly terminal = async ({ key, name }: Target): Promise<TerminalSpec | Failure> => {
-    const target = key === THIS_WSL ? await this.wslTerminal(name) : this.options.ssh.terminal(aliasOf(key), SERVER_COMMAND);
+  readonly terminal = ({ key, name }: Target): Promise<TerminalSpec | Failure> => this.terminalOf(key, name, key === THIS_WSL ? WSL_COMMAND : SERVER_COMMAND);
+
+  /** A terminal in which a copied machine gets an id of its own for its run records. */
+  readonly newIdTerminal = (key: MachineKey, name: string): Promise<TerminalSpec | Failure> => this.terminalOf(key, name, NEW_ID_COMMAND);
+
+  /** Asks the machine for its status now, and every page then shows it. */
+  readonly readAgain = async (key: MachineKey): Promise<void> => {
+    await (key === THIS_WSL ? this.options.readWsl() : this.serverAgain(aliasOf(key)));
+  };
+
+  private readonly terminalOf = async (key: MachineKey, name: string, command: readonly string[]): Promise<TerminalSpec | Failure> => {
+    const target = key === THIS_WSL ? await this.wslTerminal(name, command) : this.options.ssh.terminal(aliasOf(key), command);
 
     return target.kind === 'terminal' ? { name: `AI OS Care: ${name}`, shellPath: target.shellPath, shellArgs: target.shellArgs, env: { WSLENV: null } } : target;
   };
@@ -151,8 +161,8 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
     return undefined;
   }
 
-  private async wslTerminal(name: string): Promise<TerminalTarget | Failure> {
-    const target = await this.options.client.terminalTarget(DEFAULT_TARGET, { asUser: WSL_USER, command: WSL_COMMAND });
+  private async wslTerminal(name: string, command: readonly string[]): Promise<TerminalTarget | Failure> {
+    const target = await this.options.client.terminalTarget(DEFAULT_TARGET, { asUser: WSL_USER, command });
     const reason = target.kind === 'terminal' ? changed(name, target.distro) : undefined;
 
     return target.kind === 'terminal' && reason !== undefined ? { kind: 'distroRefused', distro: target.distro, reason } : target;
