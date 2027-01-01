@@ -449,5 +449,9 @@ public interface IFileSystem
 
     DeletionVerdict MoveFile(string from, string to, DeletionScope scope);
 
+    /// <summary>Copies a file to a name that is not there yet; <paramref name="scope"/> judges the new file, which can be written also when
+    /// the original cannot.</summary>
+    DeletionVerdict CopyFile(string from, string to, DeletionScope scope);
+
     DeletionVerdict MoveDirectory(string from, string to, DeletionScope scope);
 }

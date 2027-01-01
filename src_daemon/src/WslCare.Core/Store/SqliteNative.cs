@@ -14,6 +14,8 @@ internal static partial class SqliteNative
 
     public const int Ok = 0;
     public const int Busy = 5;
+    public const int Corrupt = 11;
+    public const int NotADatabase = 26;
     public const int Row = 100;
     public const int Done = 101;
     public const int OpenReadOnly = 0x1;

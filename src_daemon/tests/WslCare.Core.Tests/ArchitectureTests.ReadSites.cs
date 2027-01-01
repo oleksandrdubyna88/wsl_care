@@ -106,6 +106,8 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Collectors/Procfs/LoadAverageFile.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/Collectors/ProcessCollector.cs"] = new() { ["ListDirectories"] = (1, ReadClass.System), ["ProcText.Read"] = (5, ReadClass.System), ["ProcText.Bytes"] = (1, ReadClass.System) },
         ["WslCare.Core/Collectors/Procfs/ProcText.cs"] = new() { ["ReadFile"] = (1, ReadClass.System) },
+        // #285: where this account's own database of collected runs is; the store commands run as that account.
+        ["WslCare.Core/Store/StorePlace.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
         ["WslCare.Core/Config/ConfigLoader.cs"] = new() { ["ReadStateFile"] = (1, ReadClass.ConfigLayer), ["ReadUserFile"] = (1, ReadClass.ConfigLayer) },
         ["WslCare.Core/Config/UserConfigWriter.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.Named) },
         ["WslCare.Core/Docker/DockerHygiene.cs"] = new() { ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile) },

@@ -631,6 +631,15 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
     public DeletionVerdict MoveFile(string from, string to, DeletionScope scope) =>
         Act(Judge(FileOperation.Move, from, to, scope).Verdict, () => File.Move(from, to));
 
+    public DeletionVerdict CopyFile(string from, string to, DeletionScope scope) =>
+        Act(Judge(FileOperation.Create, to, string.Empty, scope).Verdict, () =>
+        {
+            File.Copy(from, to);
+
+            // The copy of a read-only file is read-only too, and could be neither used nor deleted.
+            File.SetAttributes(to, File.GetAttributes(to) & ~FileAttributes.ReadOnly);
+        });
+
     public DeletionVerdict MoveDirectory(string from, string to, DeletionScope scope) =>
         Act(Judge(FileOperation.Move, from, to, scope).Verdict, () => Directory.Move(from, to));
 

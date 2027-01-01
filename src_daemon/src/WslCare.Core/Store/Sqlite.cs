@@ -10,6 +10,9 @@ public sealed class SqliteException(int code, string message) : Exception($"{mes
 
     /// <summary>Another program held the database longer than the wait.</summary>
     public bool IsBusy => (Code & 0xff) == SqliteNative.Busy;
+
+    /// <summary>The file is damaged, or is no database at all.</summary>
+    public bool IsDamaged => (Code & 0xff) is SqliteNative.Corrupt or SqliteNative.NotADatabase;
 }
 
 /// <summary>One open database: statements with bound values, and nothing else. Used by one thread.</summary>

@@ -16,16 +16,10 @@ public sealed class StoreCommandTests : IDisposable
     private static readonly DateTimeOffset Day = new(2026, 10, 2, 0, 0, 0, TimeSpan.Zero);
 
     private readonly SandboxHost _sandbox = new("store-cmd");
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "wsl-care-store-" + Guid.NewGuid().ToString("N"));
 
-    public void Dispose()
-    {
-        _sandbox.Dispose();
-        if (Directory.Exists(_folder))
-        {
-            Directory.Delete(_folder, recursive: true);
-        }
-    }
+    public void Dispose() => _sandbox.Dispose();
+
+    private Core.Store.StoreStatusReport Status() => JsonSerializer.Deserialize(Run(string.Empty, "store", "status").Stdout, WslCareJsonContext.Default.StoreStatusReport)!;
 
     private (int Exit, string Stdout, string Stderr) Run(string stdin, params string[] args) =>
         CliRun.Over(new CliHost(_sandbox.Paths, _sandbox.Files, new FixedTimeProvider(), new RecordingCommandRunner()) { StandardInput = () => new MemoryStream(Encoding.UTF8.GetBytes(stdin)) }, args);
@@ -43,38 +37,44 @@ public sealed class StoreCommandTests : IDisposable
         Record(Day);
         Record(Day.AddHours(1));
         var source = SourceIdentity.Read(_sandbox.Paths, _sandbox.Files).Id!;
-        string Request() => Run(string.Empty, "store", "request", "--source", source, "--folder", _folder).Stdout;
-        int Added() => JsonSerializer.Deserialize(Run(Run(Request(), "runs", "export", "-").Stdout, "store", "add", "-", "--name", "a server", "--folder", _folder).Stdout, WslCareJsonContext.Default.StoreAddReport)!.Added;
+        string Request() => Run(string.Empty, "store", "request", "--source", source).Stdout;
+        int Added() => JsonSerializer.Deserialize(Run(Run(Request(), "runs", "export", "-").Stdout, "store", "add", "-", "--name", "a server").Stdout, WslCareJsonContext.Default.StoreAddReport)!.Added;
 
         Added().Should().Be(2);
+        var before = Status().File;
+        var folder = Path.Combine(_sandbox.Root.Path, "moved");
+        Run(string.Empty, "store", "move", "--to", folder).Exit.Should().Be((int)ExitCode.Ok);
         Record(Day.AddHours(2));
-        Added().Should().Be(1);
+        Added().Should().Be(1, "the moved database has the first two");
 
-        var status = JsonSerializer.Deserialize(Run(string.Empty, "store", "status", "--folder", _folder).Stdout, WslCareJsonContext.Default.StoreStatusReport)!;
+        var status = Status();
+        status.Should().Match<Core.Store.StoreStatusReport>(s => s.File.StartsWith(folder) && s.Bytes > 0 && s.Old.Count == 1 && s.Old[0] == before);
         status.Sources.Should().ContainSingle().Which.Should().Match<Core.Store.StoreSource>(s => s.Id == source && s.Name == "a server" && s.Runs == 3);
-        status.Bytes.Should().BePositive();
+
+        Run(string.Empty, "store", "merge", "--from", before).Exit.Should().Be((int)ExitCode.Ok);
+        Run(string.Empty, "store", "discard").Exit.Should().Be((int)ExitCode.Ok);
+        File.Exists(before).Should().BeFalse();
     }
 
     [Fact]
     [Critical]
     public void Reading_makes_no_database_and_a_page_that_is_none_is_refused()
     {
-        var status = Run(string.Empty, "store", "status", "--folder", _folder);
-        status.Exit.Should().Be((int)ExitCode.Ok);
-        JsonSerializer.Deserialize(status.Stdout, WslCareJsonContext.Default.StoreStatusReport)!.Exists.Should().BeFalse();
+        var file = Status().File;
+        Status().Exists.Should().BeFalse();
 
         // The second one is what a machine answers before its first run.
         foreach (var input in new[] { """{"runs":[{}]}""", Run("""{"schemaVersion":1}""", "runs", "export", "-").Stdout })
         {
-            var add = Run(input, "store", "add", "-", "--name", "x", "--folder", _folder);
+            var add = Run(input, "store", "add", "-", "--name", "x");
             add.Exit.Should().Be((int)ExitCode.Usage, add.Stderr);
         }
 
-        Directory.Exists(_folder).Should().BeFalse();
+        Directory.Exists(Path.GetDirectoryName(file)).Should().BeFalse();
 
         // A window that was stopped while it made the database leaves an empty file; the next collection must start.
-        Directory.CreateDirectory(_folder);
-        File.WriteAllText(Path.Combine(_folder, "history.db"), string.Empty);
-        Run(string.Empty, "store", "request", "--source", Guid.NewGuid().ToString("D"), "--folder", _folder).Exit.Should().Be((int)ExitCode.Ok);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, string.Empty);
+        Run(string.Empty, "store", "request", "--source", Guid.NewGuid().ToString("D")).Exit.Should().Be((int)ExitCode.Ok);
     }
 }
