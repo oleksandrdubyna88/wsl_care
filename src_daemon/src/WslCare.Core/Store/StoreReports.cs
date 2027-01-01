@@ -57,6 +57,9 @@ public sealed record StoreShareReport(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Copied,
     IReadOnlyList<StorePc> Pcs);
 
+/// <summary>The answer of <c>store share</c>.</summary>
+public sealed record StoreShareAnswer(int SchemaVersion, StoreShareReport Share);
+
 /// <summary>One PC of the shared folder.</summary>
 /// <param name="Problem">Why its runs are not in the shared database now; absent when they are.</param>
 /// <param name="Sources">The machines that it collects.</param>

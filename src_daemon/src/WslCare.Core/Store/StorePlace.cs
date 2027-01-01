@@ -36,9 +36,10 @@ public sealed record StoreShareState(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Copied = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<StoreShareFolder>? Before = null);
 
-/// <summary>What this PC published in a folder that it does not use now.</summary>
+/// <summary>What this PC published in a folder that it does not use now, and under which id: a copied disk gets a new one in the folder where the two meet.</summary>
 public sealed record StoreShareFolder(
     string Folder,
+    string Pc,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Part,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Pending);
 
