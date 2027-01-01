@@ -64,5 +64,8 @@ function command(options: string): readonly string[] {
 export const WSL_COMMAND = command(' --distro-name "$WSL_DISTRO_NAME"');
 export const SERVER_COMMAND = command('');
 
+/** A copied server gets an id of its own for its run records. Nothing of a page or an answer is in it. */
+export const NEW_ID_COMMAND: readonly string[] = ['/bin/sh', '-c', AS_ROOT, 'sh', `${DAEMON_PATH} source renew`];
+
 /** In WSL the terminal is root's from the start, so no password is asked. */
 export const WSL_USER = ['-u', 'root'] as const;

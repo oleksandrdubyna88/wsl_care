@@ -24,3 +24,21 @@ export function storeRequestTail(id: SourceId): readonly string[] {
 export function storeAddTail(name: string): readonly string[] {
   return ['store', 'add', '-', '--name', name];
 }
+
+/** The paths come from VS Code's own dialogs: absolute, so none is read as an option. */
+export function storeMoveTail(folder: string): readonly string[] {
+  return ['store', 'move', '--to', folder];
+}
+
+export function storeMergeTail(file: string): readonly string[] {
+  return ['store', 'merge', '--from', file];
+}
+
+export const STORE_DISCARD_TAIL: readonly string[] = ['store', 'discard'];
+
+/** The shared folder, or none. */
+export function storeShareTail(folder: string | undefined): readonly string[] {
+  return folder === undefined ? ['store', 'share', '--off'] : ['store', 'share', '--to', folder];
+}
+
+export const STORE_COPY_TAIL: readonly string[] = ['store', 'copy'];

@@ -179,6 +179,7 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 | `wslCare.timeouts.previewSeconds` | 350 | 340–7200 | How long `preview --all --json` (one Docker snapshot, up to 100 containers) may take, in seconds. |
 | `wslCare.timeouts.previewPerDockerRowSeconds` | 350 | 340–7200 | A cleanup's preview (`act <ids> --preview`) takes ONE Docker snapshot per Docker row (A4–A7): its ceiling is this many seconds per Docker row, plus A9's snap listing and a margin. |
 | `wslCare.timeouts.collectSeconds` | 180 | 60–1800 | How long one call for the log database may take, in seconds: a page of runs from a machine (at most 3 MB, over SSH for a server), or storing it. |
+| `wslCare.timeouts.logDatabaseSeconds` | 1200 | 1020–7200 | How long moving, restoring or sharing the log database may take, in seconds. It is above the time after which the daemon itself gives up a copy to the shared folder. |
 | `wslCare.timeouts.runReadSeconds` | 20 | 10–600 | How long `runs show`, `runs` and `logs` may take, in seconds — and the archive calls that start no child: `archive status`, `archive check-base` and the archive folder write (`config set archive.baseFolder`, which judges the folder again). Raise it when the archive folder is on a slow network share. |
 | `wslCare.timeouts.archivePreviewSeconds` | 630 | 610–7200 | How long `archive preview --json` (what the AI-session archive would move) and `archive list --json` (what it holds, the Archive page) may take, in seconds — above the daemon ceiling `archive.previewTimeoutSeconds` at its maximum (600). |
 | `wslCare.timeouts.detachSeconds` | 690 | 681–7200 | How long a cleanup's confirm or *Run full check now* may take to hand the run to its unit, in seconds — at least the daemon's worst case: the shown list, one `systemctl show` per queued request (up to 32), the start and one more `systemctl show`. A detach that outruns it is followed as "outcome unknown", never reported as failed. |
@@ -202,6 +203,7 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 | `wslCare.gpu.enableSettleSeconds` | 3 | 0–60 | How long *Enable <GPU>*'s elevated script waits after `Enable-PnpDevice` before it ends, so the re-read that follows sees the driver started, in seconds. |
 | `wslCare.gpu.ollamaLogTailKiB` | 256 | 16–4096 | How much of the end of Ollama's server.log is read for the device it last chose, in KiB. |
 | `wslCare.logs.collectMinutes` | 30 | 5–1440 | How often the focused window collects the run logs of each machine into the log database, in minutes. |
+| `wslCare.logs.copyHours` | 24 | 0–168 | How often the focused window copies the log database to the shared folder, in hours (0 = only by the button on the page *Log database*). It does nothing while no folder is chosen there. |
 | `wslCare.logs.maxRunIndex` | 9999 | 100–100000 | The largest run-list index the Logs page may name (a bound on its messages; the host still checks the index against the list it read). |
 
 Some numbers are NOT settings, because they mirror the daemon and a second copy could drift: the days of history it
