@@ -79,6 +79,10 @@ public sealed class StoreShareTests : IDisposable
         foreach (var database in new[] { Shared, _a.Place.Read().Share!.Database!, _b.Place.Read().Share!.Database! })
         {
             Machines(database).Should().Equal(("share-other", 1), ("share-server", 2));
+
+            // Both machines have a run with the same number, and each answers for its own only.
+            using var store = HistoryStore.OpenToRead(database);
+            store.Sources().Should().OnlyContain(source => new StoredRunRecords(store, source.Id).Read().Records.Count == source.Runs);
         }
 
         // The next copy leaves the new part and the one before it, and nothing of a copy that was stopped.

@@ -90,23 +90,33 @@ public sealed class StoreCommandTests : IDisposable
     [Critical]
     public void A_collected_machine_answers_from_the_database_what_it_answers_itself()
     {
-        Record(Day.AddHours(1));
+        var (lost, none) = (RunId.New(Day.AddHours(1), 5).Text, RunId.New(Day.AddHours(2), 5).Text);
+        Record(Day.AddHours(3));
+        string[] read = ["store", "read", "--source", SourceId];
+        Run(string.Empty, [.. read, "runs", "--json"]).Exit.Should().Be((int)ExitCode.Usage, "nothing was collected yet");
+        Run(string.Empty, [.. read, "--shared", "runs", "--json"]).Exit.Should().Be((int)ExitCode.Usage, "there is no shared folder");
+        File.Exists(Status().File).Should().BeFalse("reading makes no database");
+        Cleaned(Day.AddHours(1));
+        File.Delete(RunDetailStore.Absolute(_sandbox.Paths, RunDetailStore.RelativePath(RunId.New(Day.AddHours(1), 5))));
         Cleaned(Day);
-        Added().Should().Be(2);
+        Added().Should().Be(3);
         var folder = Path.Combine(_sandbox.Root.Path, "nas");
         Directory.CreateDirectory(folder);
         Run(string.Empty, "store", "share", "--to", folder);
         Run(string.Empty, "store", "copy").Exit.Should().Be((int)ExitCode.Ok);
-        foreach (var command in new string[][] { ["logs", "--period", "2026-10-01..2026-10-05", "--detail", "--json"], ["runs", "--period", "2026-10-01..2026-10-05", "--json"], ["runs", "show", RunId.New(Day, 5).Text, "--json"] })
+        foreach (var command in new string[][] { ["logs", "--period", "2026-10-01..2026-10-05", "--detail", "--json"], ["runs", "--period", "2026-10-01..2026-10-05", "--json"], ["runs", "show", RunId.New(Day, 5).Text, "--json"], ["runs", "show", lost, "--json"] })
         {
             var itself = Run(string.Empty, command);
-            itself.Stdout.Should().Contain(RunId.New(Day, 5).Text).And.NotContain("unreadable").And.NotContain("\"lost\"");
-            Run(string.Empty, ["store", "read", "--source", SourceId, .. command]).Stdout.Should().Be(itself.Stdout);
-            Run(string.Empty, ["store", "read", "--source", SourceId, "--shared", .. command]).Stdout.Should().Be(itself.Stdout);
+            itself.Stdout.Should().Contain(command[1] == "show" ? command[2] : lost).And.NotContain("unreadable");
+            Run(string.Empty, [.. read, .. command]).Stdout.Should().Be(itself.Stdout);
+            Run(string.Empty, [.. read, "--shared", .. command]).Stdout.Should().Be(itself.Stdout);
         }
 
+        Run(string.Empty, [.. read, "runs", "show", lost, "--json"]).Stdout.Should().Contain("\"detailState\": \"lost\"");
+        Run(string.Empty, [.. read, "runs", "show", none, "--json"]).Stdout.Should().Contain("\"state\": \"unknown\"");
+
         Run(string.Empty, "store", "read", "--source", Guid.NewGuid().ToString("D"), "runs", "--json").Exit.Should().Be((int)ExitCode.Usage);
-        Run(string.Empty, "store", "read", "--source", SourceId, "config", "get").Exit.Should().Be((int)ExitCode.Usage);
+        Run(string.Empty, [.. read, "config", "get"]).Exit.Should().Be((int)ExitCode.Usage);
     }
 
     private void Cleaned(DateTimeOffset at)
