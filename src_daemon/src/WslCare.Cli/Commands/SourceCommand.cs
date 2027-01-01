@@ -32,8 +32,10 @@ internal static class SourceCommand
             return (int)ExitCode.Busy;
         }
 
+        var before = string.Empty;
         using (held.Handle)
         {
+            before = SourceIdentity.Read(host.Paths, host.Files).Id ?? "none";
             if (SourceIdentity.Renew(host.Paths, host.Files) is { Length: > 0 } problem)
             {
                 Output.Note(stderr, $"the id stays as it was: {problem}");
@@ -41,6 +43,6 @@ internal static class SourceCommand
             }
         }
 
-        return Output.Answer(stdout, "this machine has a new id; the next collection takes its runs as those of a machine of its own");
+        return Output.Answer(stdout, $"this machine has the new id {SourceIdentity.Read(host.Paths, host.Files).Id} (before: {before}); the next collection takes its runs as those of a machine of its own");
     }
 }

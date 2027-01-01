@@ -1,6 +1,7 @@
 using FluentAssertions;
 
 using WslCare.Core.Files;
+using WslCare.Core.Files.Deletion;
 using WslCare.Core.Hosting;
 using WslCare.Core.Records;
 using WslCare.TestSupport;
@@ -16,8 +17,8 @@ public sealed class SourceCommandTests : IDisposable
 
     private string? Id => SourceIdentity.Read(_sandbox.Paths, _sandbox.Files).Id;
 
-    private int Renew(bool root) =>
-        CliRun.Over(new CliHost(_sandbox.Paths, _sandbox.Files, TimeProvider.System, new RecordingCommandRunner()) { Privilege = new ProcessPrivilege(root, "a test says so") }, "source", "renew").Exit;
+    private int Renew(bool root, IFileSystem? files = null) =>
+        CliRun.Over(new CliHost(_sandbox.Paths, files ?? _sandbox.Files, TimeProvider.System, new RecordingCommandRunner()) { Privilege = new ProcessPrivilege(root, "a test says so") }, "source", "renew").Exit;
 
     [Fact]
     [Critical]
@@ -25,6 +26,8 @@ public sealed class SourceCommandTests : IDisposable
     {
         SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
         var copied = Id;
+        SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
+        Id.Should().Be(copied, "a recorded run never changes it");
 
         Renew(root: false).Should().Be((int)ExitCode.NeedsRoot);
         using (((ExclusiveLock.Held)RunLock.TryTake(_sandbox.Paths, _sandbox.Files)).Handle)
@@ -32,8 +35,14 @@ public sealed class SourceCommandTests : IDisposable
             Renew(root: true).Should().Be((int)ExitCode.Busy);
         }
 
+        Renew(root: true, new FullDisk(_sandbox.Files)).Should().Be((int)ExitCode.RunFailed);
         Id.Should().Be(copied);
         Renew(root: true).Should().Be((int)ExitCode.Ok);
         Id.Should().NotBeNull().And.NotBe(copied);
+    }
+
+    private sealed class FullDisk(IFileSystem inner) : DelegatingFileSystem(inner)
+    {
+        public override DeletionVerdict WriteFileAtomically(string path, ReadOnlySpan<byte> content, DeletionScope scope) => throw new IOException("no space left on device");
     }
 }
