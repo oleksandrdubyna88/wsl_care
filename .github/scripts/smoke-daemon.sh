@@ -219,8 +219,8 @@ smoke_store() {
   local page out id=00000000-0000-4000-8000-000000000001
   sandbox store
   page="{\"schemaVersion\":1,\"source\":{\"id\":\"$id\"},\"side\":\"wsl\",\"redaction\":1,\"runs\":[],\"unparseableLines\":0}"
-  printf '%s' "$page" | "$bin" store add - --name smoke --folder "$WSL_CARE_ROOT/history" > /dev/null || fail "store add exited $?"
-  out="$("$bin" store status --folder "$WSL_CARE_ROOT/history")" || fail "store status exited $?"
+  printf '%s' "$page" | "$bin" store add - --name smoke > /dev/null || fail "store add exited $?"
+  out="$("$bin" store status)" || fail "store status exited $?"
   grep -q "$id" <<< "$out" || { printf '%s\n' "$out"; fail "the database does not have the machine that was written into it"; }
   echo "smoke: store add and store status over the system's SQLite"
 }

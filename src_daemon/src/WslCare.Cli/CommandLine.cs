@@ -193,13 +193,22 @@ internal abstract record Request
     internal sealed record RunsExport : Request;
 
     /// <summary><c>store request --source &lt;id&gt;</c> (#285): what to ask that machine for, as the JSON that <c>runs export -</c> reads.</summary>
-    internal sealed record StoreRequest(string Source, string Folder) : Request;
+    internal sealed record StoreRequest(string Source) : Request;
 
     /// <summary><c>store add - --name &lt;name&gt;</c> (#285): the page on stdin goes into the database.</summary>
-    internal sealed record StoreAdd(string Name, string Folder) : Request;
+    internal sealed record StoreAdd(string Name) : Request;
 
     /// <summary><c>store status</c> (#285): the database and its machines.</summary>
-    internal sealed record StoreStatus(string Folder) : Request;
+    internal sealed record StoreStatus : Request;
+
+    /// <summary><c>store move --to &lt;folder&gt;</c> (#285).</summary>
+    internal sealed record StoreMove(string To) : Request;
+
+    /// <summary><c>store discard</c> (#285): removes the databases that a move left.</summary>
+    internal sealed record StoreDiscard : Request;
+
+    /// <summary><c>store merge --from &lt;file&gt;</c> (#285): takes the runs of a backup in.</summary>
+    internal sealed record StoreMerge(string From) : Request;
 
     /// <summary><c>act &lt;A#&gt;[,&lt;A#&gt;…] (--preview or --confirm) [--manual] [--volume &lt;name&gt;]... [--only &lt;file&gt;] [--json]</c>
     /// (plan §6): preview the actions, or run them — a destructive run from the CLI needs <c>--confirm</c> (the button passes it
@@ -354,9 +363,12 @@ internal static class CommandLine
         new([["worktrees", "scan"]], "worktrees scan [--json]", "the Windows binary's, read-only: for each root in worktrees.roots (judged AGAIN: a hand-edited bad root is refused with its reason) tell what every direct child folder is (a worktree, a locked one, an orphan whose git folder is gone, a worktree made inside WSL, a main clone, not git) from file reads alone, how long each worktree and orphan has been idle (newest write outside its build output, plus each build folder's own write, plus git's admin files), and how much build output (bin and obj beside a project file, node_modules beside package.json) it holds and which of that is kept whole and why; writes %LOCALAPPDATA%\\wsl-care\\worktrees.json atomically. Deletes nothing and starts only git's three read-only questions (a clean environment, never git from PATH); a walk past worktrees.scanMaxEntries or worktrees.scanMaxSeconds, or an unreadable subfolder, leaves a folder UNKNOWN, never idle. Reclaimable is only what passes every check including git's confirmation (a24, a24Orphans, the rest under retained with its reason)", ["worktrees", "scan", "--json"], rest => WorktreesArguments.Parse("worktrees scan", rest, json => new Request.WorktreesScan(json), string.Empty)),
         new([["runs", "show"]], "runs show <runId> [--json]", "one run: queued, running, done with every object it removed and did not remove and the commands it ran with their exits, refused, interrupted or unknown (read-only)", ["runs", "show", "20261002T120000Z-123", "--json"], ParseRunsShow),
         new([["runs", "export"]], "runs export -", "for a program that collects the runs of many machines: one page of JSON with the runs and their packed details; what it has and where to go on stands in a JSON object on STDIN (read-only)", ["runs", "export", "-"], ParseRunsExport),
-        new([["store", "request"]], "store request --source <id> [--folder <path>]", "for the collector on a PC: the request to send to the machine with that source id (the input of its runs export -), which names the runs the PC's database already has (read-only)", ["store", "request", "--source", "00000000-0000-4000-8000-000000000001"], StoreArguments.Ask),
-        new([["store", "add"]], "store add - --name <name> [--folder <path>]", "put one page of runs export, read from STDIN, into the PC's database (made at the first page), whole or not at all; the answer holds the next request when the machine has more", ["store", "add", "-", "--name", "server"], StoreArguments.Add),
-        new([["store", "status"]], "store status [--folder <path>]", "the PC's database of collected runs: its file, its size and each machine in it (read-only)", ["store", "status"], StoreArguments.Status),
+        new([["store", "request"]], "store request --source <id>", "for the collector on a PC: the request to send to the machine with that source id (the input of its runs export -), which names the runs the PC's database already has (read-only)", ["store", "request", "--source", "00000000-0000-4000-8000-000000000001"], StoreArguments.Ask),
+        new([["store", "add"]], "store add - --name <name>", "put one page of runs export, read from STDIN, into the PC's database (made at the first page), whole or not at all; the answer holds the next request when the machine has more", ["store", "add", "-", "--name", "server"], StoreArguments.Add),
+        new([["store", "status"]], "store status", "the PC's database of collected runs: its file, its size, the old ones that a move left, and each machine in it (read-only)", ["store", "status"], StoreArguments.Status),
+        new([["store", "move"]], "store move --to <folder>", "copy the PC's database into another folder, check the copy and use it from then on; the old one stays until store discard. Refused: a network drive, a folder inside OneDrive, a drive without room", ["store", "move", "--to", "/srv/history"], StoreArguments.Move),
+        new([["store", "discard"]], "store discard", "delete the databases that were in use before a move, and their folders when nothing else is in them; the one in use is never touched", ["store", "discard"], StoreArguments.Discard),
+        new([["store", "merge"]], "store merge --from <file>", "take the runs of a backup of the database in; nothing that is there already is lost to it. A damaged database stays as it is, and a new one starts from the backup", ["store", "merge", "--from", "/srv/backup/history.db"], StoreArguments.Merge),
     ];
 
     /// <summary>Every spelling of <see cref="Commands"/> with its command, longest first — ordered once,

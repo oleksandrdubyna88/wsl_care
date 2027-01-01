@@ -1,13 +1,15 @@
 using System.Buffers.Text;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 using WslCare.Core.History;
+using WslCare.Core.Json;
 
 namespace WslCare.Core.Store;
 
 /// <summary>The page is damaged, tells of a problem or has no source id: the database is well, and the machine must be asked again.</summary>
-public sealed class PageException(string message) : Exception(message);
+public sealed class PageException(string message) : StoreInputException($"the page on stdin: {message}");
 
 /// <summary>A page of <c>runs export -</c> that was checked whole, before any database is opened for it.</summary>
 public sealed class StorePage
@@ -43,7 +45,7 @@ public sealed class StorePage
     {
         if (run.Detail.State != ExportState.Complete)
         {
-            return new StoreRun(run.Line, run.Detail.State, run.Detail.Source, null, null, null);
+            return Run(run, null);
         }
 
         try
@@ -52,7 +54,7 @@ public sealed class StorePage
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             if (packed.Length > 0 && Unpack(packed, hash.AppendData) == run.Detail.Bytes && Convert.ToHexStringLower(hash.GetHashAndReset()) == run.Detail.Digest)
             {
-                return new StoreRun(run.Line, run.Detail.State, run.Detail.Source, run.Detail.Digest, run.Detail.Bytes, packed);
+                return Run(run, packed);
             }
         }
         catch (Exception e) when (e is FormatException or InvalidDataException)
@@ -62,6 +64,9 @@ public sealed class StorePage
 
         throw new PageException($"the detail of run {run.Line.RunId} was damaged on the way; nothing of this page was stored");
     }
+
+    private static StoreRun Run(ExportedRun run, byte[]? packed) =>
+        new(run.Line.RunId.Text, run.Line.StartedAt.ToUnixTimeMilliseconds(), JsonSerializer.Serialize(run.Line, WslCareJsonContext.Default.RunRecord), run.Detail.State, run.Detail.Source, packed is null ? null : run.Detail.Digest, packed is null ? null : run.Detail.Bytes, packed);
 
     /// <summary>Unpacks at most what an export may hold, so that a small page cannot fill the memory; the number of bytes.</summary>
     internal static long Unpack(byte[] packed, Action<ReadOnlySpan<byte>> take)
@@ -86,5 +91,6 @@ public sealed class StorePage
 }
 
 /// <summary>One checked run. <paramref name="Digest"/>, <paramref name="Bytes"/> and <paramref name="Packed"/> are there exactly when it is complete.</summary>
+/// <param name="Line">Its line of the history, as JSON.</param>
 /// <param name="File">The digest of the file on the machine.</param>
-internal sealed record StoreRun(Records.RunRecord Line, string State, string? File, string? Digest, long? Bytes, byte[]? Packed);
+internal sealed record StoreRun(string Run, long Started, string Line, string State, string? File, string? Digest, long? Bytes, byte[]? Packed);

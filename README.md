@@ -854,15 +854,19 @@ wsl-care store request --source <id> | ssh server wsl-care runs export - | wsl-c
 wsl-care store status
 ```
 
-- The file is `history.db` in `--folder`, by default `%LOCALAPPDATA%\wsl-care\history`, `~/.local/share/wsl-care/history` on Linux
-  (`$XDG_DATA_HOME` counts). It is opened by the SQLite that the system has: `winsqlite3.dll` on Windows, `libsqlite3.so.0` on Linux.
+- The file is `history.db` in `%LOCALAPPDATA%\wsl-care\history`, on Linux in `~/.local/share/wsl-care/history`, on macOS in
+  `~/Library/Application Support/wsl-care/history`. `store.json` above that folder says so after a move. The file is opened by the SQLite that the system has: `winsqlite3.dll` on Windows, `libsqlite3.so.0` on Linux.
 - `store request` writes the request for a machine: everything except what the database has of it (it names the 4,000 newest of them;
   one that it does not name may come again). `store add` stores a page whole or not at
   all, and answers the `next` request while the machine has more.
 - A run that is held complete is never replaced by an incomplete copy, or by one under an older redaction rule. A copy under a newer rule
   replaces it. A different copy under the same rule is kept beside it and counted in `conflicts`.
 - `gaps` are times in which a machine may have deleted runs before they were collected.
-- Exit codes: 0 done · 2 the input is not a page, or a damaged one · 4 the database refused or could not be used · 75 another window is writing, try again.
+- `store move --to <folder>` copies the database, checks the copy and uses it from then on. A network drive and a folder inside OneDrive
+  are refused, because both damage a database that is in use. The old file stays until `store discard`, which deletes only what a move left.
+- `store merge --from <file>` takes the runs of a backup in, and nothing that is there already is lost to it. A damaged database stays as
+  it is, and a new one starts from the backup. There is no command that puts an old state back in place of the present one.
+- Exit codes: 0 done · 2 the page, the folder or the backup cannot be used · 4 the database refused or could not be used · 75 another window is writing, try again.
 
 ## AI agents — which are here, and how much they hold
 

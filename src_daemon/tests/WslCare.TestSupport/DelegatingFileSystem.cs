@@ -82,6 +82,8 @@ public class DelegatingFileSystem(IFileSystem inner) : IFileSystem
 
     public virtual DeletionVerdict DeleteEmptyDirectory(string path, DeletionScope scope) => inner.DeleteEmptyDirectory(path, scope);
 
+    public virtual DeletionVerdict CopyFile(string from, string to, DeletionScope scope) => inner.CopyFile(from, to, scope);
+
     public virtual DeletionVerdict MoveFile(string from, string to, DeletionScope scope) => inner.MoveFile(from, to, scope);
 
     public virtual DeletionVerdict MoveDirectory(string from, string to, DeletionScope scope) => inner.MoveDirectory(from, to, scope);

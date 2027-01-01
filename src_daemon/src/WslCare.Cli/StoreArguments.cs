@@ -7,37 +7,47 @@ internal static class StoreArguments
 {
     private const string SourceFlag = "--source";
     private const string NameFlag = "--name";
-    private const string FolderFlag = "--folder";
+    private const string ToFlag = "--to";
+    private const string FromFlag = "--from";
 
     /// <summary>The longest name of a machine that the database takes.</summary>
     private const int MaxName = 200;
 
     internal static Request Ask(IReadOnlyList<string> rest) =>
-        ReadOptions("store request", rest, [SourceFlag, FolderFlag], []) switch
+        ReadOptions("store request", rest, [SourceFlag], []) switch
         {
             (_, { } failure) => failure,
             var (options, _) when !Guid.TryParseExact(options.Values.GetValueOrDefault(SourceFlag), "D", out _) =>
                 new Request.Failed($"\"{BinaryName} store request\" needs {SourceFlag} <id>, the id in the source block of that machine's status --json."),
-            var (options, _) => new Request.StoreRequest(options.Values[SourceFlag], Folder(options)),
+            var (options, _) => new Request.StoreRequest(options.Values[SourceFlag]),
         };
 
     internal static Request Add(IReadOnlyList<string> rest) =>
         rest.Count == 0 || rest[0] != "-"
             ? new Request.Failed($"\"{BinaryName} store add\" takes - first: the page comes on stdin.")
-            : ReadOptions("store add", [.. rest.Skip(1)], [NameFlag, FolderFlag], []) switch
+            : ReadOptions("store add", [.. rest.Skip(1)], [NameFlag], []) switch
             {
                 (_, { } failure) => failure,
                 var (options, _) when options.Values.GetValueOrDefault(NameFlag) is not { Length: > 0 and <= MaxName } =>
                     new Request.Failed($"\"{BinaryName} store add\" needs {NameFlag} <name>, the machine's name in at most {MaxName} characters."),
-                var (options, _) => new Request.StoreAdd(options.Values[NameFlag], Folder(options)),
+                var (options, _) => new Request.StoreAdd(options.Values[NameFlag]),
             };
 
-    internal static Request Status(IReadOnlyList<string> rest) =>
-        ReadOptions("store status", rest, [FolderFlag], []) switch
+    internal static Request Status(IReadOnlyList<string> rest) => Alone("store status", rest, new Request.StoreStatus());
+
+    internal static Request Discard(IReadOnlyList<string> rest) => Alone("store discard", rest, new Request.StoreDiscard());
+
+    internal static Request Move(IReadOnlyList<string> rest) => WithPath("store move", rest, ToFlag, "the folder", path => new Request.StoreMove(path));
+
+    internal static Request Merge(IReadOnlyList<string> rest) => WithPath("store merge", rest, FromFlag, "the backup's file", path => new Request.StoreMerge(path));
+
+    private static Request Alone(string verb, IReadOnlyList<string> rest, Request request) => ReadOptions(verb, rest, [], []).Failure ?? request;
+
+    private static Request WithPath(string verb, IReadOnlyList<string> rest, string flag, string what, Func<string, Request> request) =>
+        ReadOptions(verb, rest, [flag], []) switch
         {
             (_, { } failure) => failure,
-            var (options, _) => new Request.StoreStatus(Folder(options)),
+            var (options, _) when options.Values.GetValueOrDefault(flag) is { Length: > 0 } path => request(path),
+            _ => new Request.Failed($"\"{BinaryName} {verb}\" needs {flag} <path>, {what}."),
         };
-
-    private static string Folder(Options options) => options.Values.GetValueOrDefault(FolderFlag, string.Empty);
 }

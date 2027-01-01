@@ -12,7 +12,7 @@ namespace WslCare.Cli.Commands;
 /// The <c>store</c> verbs (#285): the database of the runs of every machine, on the PC where VS Code runs. The extension carries the pages
 /// from the machines to here; only this program opens the database.
 /// </summary>
-/// <remarks>Exit codes: 0 done; 2 the input is not a page, or a damaged one; 4 the database refused or could not be used, and trying again does not help; 75
+/// <remarks>Exit codes: 0 done; 2 the page, the folder or the backup cannot be used; 4 the database refused or could not be used, and trying again does not help; 75
 /// another window wrote for longer than the wait, so try again later.</remarks>
 internal static class StoreCommand
 {
@@ -22,11 +22,17 @@ internal static class StoreCommand
     /// <summary>How long a page may take to arrive: it can come straight from a machine over a slow line.</summary>
     private static readonly TimeSpan PageCeiling = TimeSpan.FromMinutes(2);
 
+    /// <summary>How long a command waits for another window.</summary>
+    private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(20);
+
+    /// <summary>Where OneDrive says that its folders are.</summary>
+    private static readonly string[] SyncedFolders = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
+
     public static int Ask(Request.StoreRequest request, CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () =>
         {
-            var file = File(host, request.Folder);
-            using var store = Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
+            var file = Existing(host);
+            using var store = file.Length > 0 ? HistoryStore.OpenToRead(file) : null;
             var asked = store?.Request(request.Source) ?? new RunExportRequest(Core.SchemaVersion.Current, null, null, []);
             Output.Answer(stdout, JsonSerializer.Serialize(asked, WslCareJsonContext.Compact.RunExportRequest));
         });
@@ -36,36 +42,60 @@ internal static class StoreCommand
         {
             // Checked before anything is made on the disk.
             var page = Page(StdinList.Read(host.StandardInput(), MaxInput, PageCeiling));
-            var file = File(host, request.Folder);
-            host.Files.CreateDirectory(Path.GetDirectoryName(file)!);
+            var place = Place(host);
+            using var held = place.Lock(LockWait);
+            var file = place.Read().Database;
+            host.Files.CreateDirectory(host.Paths.Rules.Parent(file));
             using var store = HistoryStore.Open(file);
             Output.Answer(stdout, JsonSerializer.Serialize(store.Add(page, request.Name, host.Clock.GetUtcNow()), WslCareJsonContext.Compact.StoreAddReport));
         });
 
-    public static int Status(Request.StoreStatus request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+    public static int Status(CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () =>
         {
-            var file = File(host, request.Folder);
-            var length = Length(file);
-            using var store = length > 0 ? HistoryStore.OpenToRead(file) : null;
-            var report = new StoreStatusReport(Core.SchemaVersion.Current, file, length > 0, length, store?.Sources() ?? []);
+            var file = Existing(host);
+            var place = Place(host).Read();
+            using var store = file.Length > 0 ? HistoryStore.OpenToRead(file) : null;
+            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, file.Length > 0, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? []);
             Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreStatusReport));
         });
 
-    /// <summary>0 also for an empty file: another window is making the database, or was stopped while it did. Only <c>store add</c> goes on with it.</summary>
-    private static long Length(string file) => new FileInfo(file) is { Exists: true } info ? info.Length : 0;
+    public static int Move(Request.StoreMove request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () =>
+        {
+            var synced = SyncedFolders.Select(Environment.GetEnvironmentVariable).OfType<string>().Where(host.Paths.Rules.IsAbsolute);
+            Output.Answer(stdout, JsonSerializer.Serialize(Files(host).Move(request.To, DriveOf, synced, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreMoveReport));
+        });
 
-    /// <summary>Where the database is: the folder given, else the default one of this system.</summary>
-    private static string File(CliHost host, string folder) =>
-        host.Paths.Rules.Join(folder.Length > 0 ? folder : DefaultFolder(host.Paths), HistoryStore.FileName);
+    public static int Discard(CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Files(host).Discard(), WslCareJsonContext.Default.StoreDiscardReport)));
 
-    /// <summary>Windows: <c>%LOCALAPPDATA%\wsl-care\history</c>. Linux: <c>$XDG_DATA_HOME/wsl-care/history</c>, by default under
-    /// <c>~/.local/share</c>. macOS: <c>~/Library/Application Support/wsl-care/history</c>.</summary>
-    private static string DefaultFolder(IHostPaths paths) =>
-        paths.Side == HostSide.Windows ? paths.Rules.Join(paths.StateDirectory, "history")
-        : OperatingSystem.IsMacOS() ? paths.Rules.Join(paths.Home, "Library", "Application Support", "wsl-care", "history")
-        : Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? paths.Rules.Join(data, "wsl-care", "history")
-        : paths.Rules.Join(paths.Home, ".local", "share", "wsl-care", "history");
+    public static int Merge(Request.StoreMerge request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Files(host).Merge(request.From, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreMergeReport)));
+
+    private static StorePlace Place(CliHost host) => new(host.Paths, host.Files);
+
+    private static StoreFiles Files(CliHost host) => new(host.Paths, host.Files, Place(host), LockWait);
+
+    private static DriveType DriveOf(string path)
+    {
+        try
+        {
+            return new DriveInfo(path).DriveType;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            return DriveType.Unknown;
+        }
+    }
+
+    /// <summary>The database to read, or nothing when there is none yet. Asked twice, because a reader takes no lock: the file may have moved
+    /// away since the first answer.</summary>
+    private static string Existing(CliHost host)
+    {
+        var place = Place(host);
+        return new[] { 1, 2 }.Select(_ => place.Read().Database).FirstOrDefault(file => HistoryStore.Length(file) > 0, string.Empty);
+    }
 
     private static StorePage Page(FileReadResult read)
     {
@@ -93,9 +123,14 @@ internal static class StoreCommand
             Output.Note(stderr, "the database of collected runs is in use by another window; nothing was stored, try again");
             return (int)ExitCode.Busy;
         }
-        catch (PageException e)
+        catch (StoreBusyException e)
         {
-            Output.Note(stderr, $"the page on stdin: {e.Message}");
+            Output.Note(stderr, e.Message);
+            return (int)ExitCode.Busy;
+        }
+        catch (StoreInputException e)
+        {
+            Output.Note(stderr, e.Message);
             return (int)ExitCode.Usage;
         }
         catch (Exception e) when (e is StoreException or SqliteException or IOException or UnauthorizedAccessException or DllNotFoundException)
