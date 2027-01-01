@@ -1025,6 +1025,11 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   WSL, the servers of `wslCare.sshHosts`, and the other `Host` names of your SSH configuration (without patterns, git services and
   the files of an `Include`). For each it shows the daemon's version, whether it works (`doctor --json`) and whether it updates
   itself. Opening the page checks this WSL and your servers, and contacts nobody else.
+  `ssh -G`, which connects to nobody, says where each name leads (not for names outside the setting when the configuration has a
+  `Match … exec`, whose command it would run). Names with one address, port, `ProxyJump` and `ProxyCommand` are one machine with one
+  daemon: the name that logs in as root has it in its care (without one, the first name whose daemon answered), and the others say
+  *managed by* it and offer no installation. *Install or update all* installs once on each machine that needs it, and a machine gets
+  one installation at a time.
   *Install* and *Update* ask one question, and then open a terminal for each machine: in WSL as root through `wsl.exe`, on a server
   through `ssh -t`, where `ssh` and `sudo` may ask for a password. The extension never sees it. A daemon that can update itself runs
   `wsl-care update run`. Otherwise the terminal downloads `install.sh` from the tag of `INSTALL_DAEMON` (the newest release that
