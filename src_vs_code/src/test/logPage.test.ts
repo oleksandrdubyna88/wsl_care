@@ -178,6 +178,12 @@ critical('without a yes nothing starts, a refused folder is not copied to, one a
   end(exited(0, '{"schemaVersion":1}'));
   await copying;
   assert.ok(!w.started.includes('share --off'));
+
+  const two = new World();
+  two.put({ share: { folder: NAS, pcs: [] } });
+  two.answers.set('share', () => two.copier.look().then(() => exited(0, '{"schemaVersion":1}')));
+  await two.press('stopSharing');
+  assert.deepEqual(two.started, ['share --off'], 'no copy starts by itself while the folder changes');
 });
 
 critical('a new id is started only for a machine that the page shows as a copy, with a fixed command, and the machine is read again', async () => {
@@ -189,12 +195,18 @@ critical('a new id is started only for a machine that the page shows as a copy, 
   w.yes = [false];
   await w.press('renew', { key: 'ssh:clone' });
   assert.equal(w.terminals.length, 0);
+  const asking = w.press('renew', { key: 'ssh:clone' });
+  const copies = w.machines;
+  w.machines = [log('ssh:clone', { kind: 'collect', id: TWO as never })];
+  await asking;
+  assert.equal(w.terminals.length, 0, 'another window gave it a new id while the question was open');
+  w.machines = copies;
   await w.press('renew', { key: 'ssh:clone' });
   assert.deepEqual([w.terminals.map(({ shellArgs }) => shellArgs.at(-1)), w.again], [['/opt/wsl-care/bin/wsl-care source renew'], ['ssh:clone']]);
   assert.equal(w.page.view().noticeLevel, 'ok');
 });
 
-critical('the page says why each machine is not collected, and a damaged database can still be restored', () => {
+critical('the page says why each machine is not collected, and a damaged database can still be restored', async () => {
   const w = new World();
   w.machines = [
     log('ssh:web', { kind: 'collect', id: ONE as never }), log('ssh:off', { kind: 'silent' }, { machine: { key: 'ssh:off', name: 'off', status: undefined, failure: 'ssh could not connect' } }),
@@ -210,6 +222,8 @@ critical('the page says why each machine is not collected, and a damaged databas
   w.failure = 'the database is damaged';
   const { pc, free } = w.page.view();
   assert.deepEqual([pc.line, pc.readable, free], ['the database is damaged', false, true]);
+  await w.press('restore');
+  assert.deepEqual(w.started, [`merge --from ${NAS}`]);
 });
 
 critical('a message outside the closed set starts nothing', () => {

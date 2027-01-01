@@ -121,7 +121,7 @@
     notice.setAttribute('data-level', view.busy === '' ? view.noticeLevel : 'none');
     root.replaceChildren.apply(root, [
       element('h1', 'AI OS Care: Log database', {}), notice, box('div', { part: 'cards' }, [pcCard(view.pc, view.free), shareCard(view.share, view.free)]),
-      element('p', 'Logs are collected and copied on Windows, while you use a window of VS Code.', { hint: '' }), plain('Read again', 'refresh', true),
+      element('p', 'Logs are collected and copied on Windows, while you use a window of VS Code.', { hint: '' }), plain(view.reading ? 'Reading…' : 'Read again', 'refresh', !view.reading),
       element('h2', 'Machines of this PC', {}), table('machines', ['Machine', 'Collected', 'Runs', 'State', ''], view.rows.map(function (row) { return line(row, view.free); })),
     ].concat(otherPcs(view.others)));
     restoreFocus(act);

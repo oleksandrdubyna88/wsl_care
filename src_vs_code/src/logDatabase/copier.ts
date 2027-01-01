@@ -32,6 +32,7 @@ export class Copier {
   private readonly listeners = new Set<() => void>();
   private stopLooking: () => void = () => undefined;
   private disposed = false;
+  private held = false;
 
   constructor(private readonly options: CopierOptions) {
     this.tries = new Tries(options.now, options.log);
@@ -71,14 +72,24 @@ export class Copier {
     return this.running;
   }
 
-  /** Another folder, or none: what failed before says nothing about it. */
-  forget(): void {
-    this.tries.worked(COPY);
-    this.tell();
+  /** Runs a change of the folder: no copy starts by itself meanwhile, and what failed with the old folder says nothing about the new one. */
+  async changing(change: () => Promise<StoreAnswer>): Promise<StoreAnswer> {
+    this.held = true;
+    const answer = await change().finally(() => { this.held = false; });
+    if ('body' in answer) {
+      this.tries.worked(COPY);
+      this.tell();
+    }
+
+    return answer;
   }
 
   private mayLook(): boolean {
-    return !this.disposed && this.running === undefined && this.options.focused() && this.tries.rested(COPY);
+    return this.isIdle() && this.options.focused() && this.tries.rested(COPY);
+  }
+
+  private isIdle(): boolean {
+    return !this.disposed && !this.held && this.running === undefined;
   }
 
   private isDue(): boolean {

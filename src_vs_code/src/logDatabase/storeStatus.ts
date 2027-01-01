@@ -2,7 +2,7 @@ import type { JsonObject } from '../client/outcome';
 import { isJson, list } from '../panel/read';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 
-/** The daemon's `store status` as the page reads it: every field is checked, and one that is missing or strange is left out. Pure. */
+/** The daemon's `store status` as the page reads it: a machine without a right id is left out, a count that is missing is 0, a time that is missing is not known. Pure. */
 
 export interface StoredMachine {
   readonly id: SourceId;

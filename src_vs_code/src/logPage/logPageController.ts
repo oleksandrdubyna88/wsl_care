@@ -44,7 +44,7 @@ interface Copied {
 const NEW_ID_DETAIL = 'It is a copy of another machine and still has the id of that one, so their runs would be mixed. A terminal opens, and asks for a password when the account there is not root. Nothing else changes there.';
 
 export class LogPageController {
-  private state: PageState = { busy: undefined, notice: '', noticeLevel: 'none', renewing: new Set() };
+  private state: PageState = { busy: undefined, notice: '', noticeLevel: 'none', renewing: new Set(), reading: false };
   private readonly actions: StoreActions;
   private readonly handlers: Handlers = {
     ready: () => this.refresh(),
@@ -84,10 +84,11 @@ export class LogPageController {
   }
 
   async refresh(): Promise<void> {
-    this.changed();
-    await this.options.collector.refresh();
-    this.changed();
-    void this.options.collector.look();
+    if (!this.state.reading) {
+      this.put({ reading: true });
+      await this.options.collector.refresh().finally(() => { this.put({ reading: false }); });
+      void this.options.collector.look();
+    }
   }
 
   private put(change: Partial<PageState>): void {
@@ -99,7 +100,7 @@ export class LogPageController {
   private async act(action: () => Promise<End | undefined>): Promise<void> {
     if (this.state.busy === undefined) {
       this.put({ busy: '', notice: '', noticeLevel: 'none' });
-      const end = await action().catch((error: unknown) => bad(safeText(String(error))));
+      const end = await action().catch((error: unknown) => bad(safeText(error instanceof Error ? error.message : String(error))));
       this.put({ busy: undefined });
       this.told(end);
     }
@@ -133,7 +134,8 @@ export class LogPageController {
     let agreed: Copied | undefined;
     await this.act(async () => {
       const yes = machine !== undefined && await this.options.ui.confirm({ message: `Give ${machine.name} a new id for its run records?`, detail: NEW_ID_DETAIL, confirm: 'Give a new id' });
-      agreed = yes ? machine : undefined;
+      // Another window may have given it one while the question was open.
+      agreed = yes ? this.copied(raw)[0] : undefined;
 
       return undefined;
     });

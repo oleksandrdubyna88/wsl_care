@@ -59,6 +59,8 @@ export interface LogPageView {
   readonly busy: string;
   /** The buttons that change something may be pressed. */
   readonly free: boolean;
+  /** The status is being read because the person asked. */
+  readonly reading: boolean;
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
 }

@@ -7,7 +7,8 @@ import { safeText } from '../panel/format';
 import { sizeText } from '../text/format';
 
 /**
- * What the buttons of the page "Log database" do with the database: each asks first, then works, and ends with a line for the page.
+ * What the buttons of the page "Log database" do with the database: each change asks first, then works, and ends with a line for
+ * the page.
  * A path comes from VS Code's own dialogs or from the daemon's status, never from the page.
  */
 
@@ -20,7 +21,7 @@ export interface StoreActionsUi {
 
 export interface StoreActionsOptions {
   readonly collector: Pick<Collector, 'view' | 'refresh'>;
-  readonly copier: Pick<Copier, 'view' | 'copy' | 'forget'>;
+  readonly copier: Pick<Copier, 'view' | 'copy' | 'changing'>;
   readonly store: Pick<StoreClient, 'move' | 'discard' | 'merge' | 'share'>;
   readonly ui: StoreActionsUi;
   /** Says on the page what runs now. */
@@ -88,7 +89,9 @@ export class StoreActions {
   }
 
   async copy(): Promise<End> {
-    const answer = await this.work('Copying to the shared folder…', () => this.options.copier.copy());
+    this.options.working('Copying to the shared folder…');
+    // The copier reads the status again itself.
+    const answer = await this.options.copier.copy();
     const kept = 'body' in answer ? answer.body.notReplaced : undefined;
 
     return typeof kept === 'string' ? bad(`This PC's part is in the shared folder, but the shared database there is still the one before: ${safeText(kept)}`) : endOf(answer, 'The runs of this PC are in the shared folder.', 'The copy did not work');
@@ -114,19 +117,21 @@ export class StoreActions {
     if (!('body' in moved)) {
       return endOf(moved, '', 'The database was not moved');
     }
+    this.options.working('');
     const line = `The database is in ${safeText(folder)} now.`;
     const { good, line: more } = await this.discard('Moved and checked. Remove the old files?') ?? { good: true, line: '' };
 
     return { good, line: `${line} ${more}`.trimEnd() };
   }
 
-  /** Removes only the files that the question named: another window may have moved the database meanwhile. */
+  /** The list is compared with the one that the question named right before; the daemon itself removes no file that holds more than the database in use. */
   private async discard(message: string): Promise<End | undefined> {
     const asked = this.status().old.join('\n');
     const detail = `The old files are still there:\n${asked}\n\nThe daemon checks first that the database in use has everything that they hold. Any other answer keeps them.`;
     if (asked === '' || !(await this.options.ui.confirm({ message, detail, confirm: 'Remove the old files' }))) {
       return undefined;
     }
+    this.options.working('Removing the old files…');
     await this.options.collector.refresh();
 
     return this.status().old.join('\n') === asked
@@ -139,11 +144,6 @@ export class StoreActions {
     if (this.options.copier.view().copying) {
       return { kind: 'busy', reason: 'a copy to the folder is running; try again when it is done' };
     }
-    const answer = await this.work('Changing the shared folder…', () => this.options.store.share(folder));
-    if ('body' in answer) {
-      this.options.copier.forget();
-    }
-
-    return answer;
+    return this.options.copier.changing(() => this.work('Changing the shared folder…', () => this.options.store.share(folder)));
   }
 }

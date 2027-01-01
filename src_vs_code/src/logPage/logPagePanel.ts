@@ -1,3 +1,5 @@
+import * as os from 'node:os';
+
 import * as vscode from 'vscode';
 
 import type { InstallUi } from '../install/installUi';
@@ -51,8 +53,19 @@ export class LogPagePanel implements vscode.Disposable {
   }
 }
 
+/** A window on a WSL or a server may offer that machine's folders; the database and its daemon are on this one. */
+function localPath({ scheme, fsPath }: vscode.Uri): string {
+  if (scheme !== 'file') {
+    throw new Error('That place is on the other machine of this window. Choose one of this PC, or do it from a window that is not connected to a WSL or a server.');
+  }
+
+  return fsPath;
+}
+
 async function picked(options: vscode.OpenDialogOptions): Promise<string | undefined> {
-  return (await vscode.window.showOpenDialog({ canSelectMany: false, ...options }))?.[0]?.fsPath;
+  const chosen = await vscode.window.showOpenDialog({ canSelectMany: false, defaultUri: vscode.Uri.file(os.homedir()), ...options });
+
+  return chosen?.map(localPath)[0];
 }
 
 /** The questions and the terminal are the installation's; in Test mode those are recorded, and no dialog opens. */

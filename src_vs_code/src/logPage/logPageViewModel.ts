@@ -14,6 +14,8 @@ export interface PageState {
   readonly busy: string | undefined;
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
+  /** The status is being read because the person asked. */
+  readonly reading: boolean;
   /** The machines whose terminal for a new id is open. */
   readonly renewing: ReadonlySet<string>;
 }
@@ -162,11 +164,11 @@ function rowsOf({ collector: { machines }, now }: PageFacts, stored: readonly St
   return [...pairs.map(({ machine, known }) => rowOf(machine, known, now, renewing)), ...stored.filter(({ id }) => !shown.has(id)).map((machine) => goneRow(machine, now))];
 }
 
-export function buildLogPageView(facts: PageFacts, { busy, notice, noticeLevel, renewing }: PageState): LogPageView {
+export function buildLogPageView(facts: PageFacts, { busy, notice, noticeLevel, renewing, reading }: PageState): LogPageView {
   const status = storeStatusOf(facts.collector.database);
 
   return {
     pc: pcCard(status, facts.collector), share: shareCard(status, facts), rows: rowsOf(facts, status.machines, renewing), others: status.others.map((pc) => otherPc(pc, facts.now)),
-    busy: busy ?? '', free: busy === undefined, notice, noticeLevel,
+    busy: busy ?? '', free: busy === undefined, reading, notice, noticeLevel,
   };
 }

@@ -31,5 +31,6 @@ export function logDatabasePage(context: vscode.ExtensionContext, { logDatabase,
     newIdTerminal: machinesHost.newIdTerminal, readAgain: machinesHost.readAgain, wallNow: () => Date.now(),
   }, (line) => { log.error(line); });
   const changed = (): void => { page.changed(); };
-  context.subscriptions.push(page, vscode.commands.registerCommand('wslCare.openLogDatabase', () => { page.show(); }), ...[collector, copier, servers, store].map((source) => ({ dispose: source.onChange(changed) })));
+  context.subscriptions.push(page, vscode.commands.registerCommand('wslCare.openLogDatabase', () => { page.show(); }), ...[collector, copier, servers, store].map((source) => ({ dispose: source.onChange(changed) })),
+    vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration(`wslCare.${NUMBER_SETTINGS.copyHours.key}`)) { changed(); } }));
 }
