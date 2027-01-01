@@ -1,13 +1,15 @@
 import type { Verb } from '../client/verbs';
 import type { Failure, ReadOutcome, VerbOutcome } from '../client/outcome';
+import { exportedOf, type Exported } from '../client/runExport';
 import { readRefusal } from '../client/runReadChecks';
+import { EXPORT_TAIL } from '../client/storeVerbs';
 import { runReadTail, VERBS, type MachineRead } from '../client/verbs';
 import { DAEMON_PATH } from '../client/WslCareClient';
 import type { ProcessResult, Runner } from '../process/runner';
 import { system32File } from '../wsl/wslExecutable';
 import type { SshAlias } from './sshHosts';
 import { sshRouteOf, type SshRoute } from './sshRoute';
-import { serverBodyOf, serverHistoryOf, serverReadOf, type ServerRead } from './sshStatus';
+import { exitReason, serverBodyOf, serverHistoryOf, serverReadOf, type ServerRead } from './sshStatus';
 
 /**
  * Reads one server's `status` and its run history with Windows' own OpenSSH, by its absolute path. Read-only.
@@ -117,13 +119,20 @@ export class SshCareClient {
     return ssh === undefined ? { kind: 'serverFailed', server: alias, reason: NO_SSH } : { kind: 'terminal', shellPath: ssh, shellArgs: sshTerminalArgs(alias, command) };
   }
 
+  /** The machine's runs for the log database. The request goes on stdin, so the server's shell reads no value of it. */
+  async exportRuns(alias: SshAlias, request: Buffer, timeoutMs: number): Promise<Exported> {
+    const result = await this.ask(alias, EXPORT_TAIL, timeoutMs, request);
+
+    return result === undefined ? { reason: NO_SSH } : exportedOf(result, exitReason);
+  }
+
   private file(): string | undefined {
     return this.options.platform === 'win32' ? system32File(this.options.env, 'OpenSSH', 'ssh.exe') : undefined;
   }
 
-  private async ask(alias: SshAlias, tail: readonly string[], timeoutMs = this.options.timeoutMs()): Promise<ProcessResult | undefined> {
+  private async ask(alias: SshAlias, tail: readonly string[], timeoutMs = this.options.timeoutMs(), stdin: Buffer = NO_INPUT): Promise<ProcessResult | undefined> {
     const file = this.file();
 
-    return file === undefined ? undefined : this.options.runner({ file, args: sshArgs(alias, tail), timeoutMs, stdin: NO_INPUT });
+    return file === undefined ? undefined : this.options.runner({ file, args: sshArgs(alias, tail), timeoutMs, stdin });
   }
 }
