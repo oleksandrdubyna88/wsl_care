@@ -18,6 +18,9 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   into, per agent what is old enough to be archived, and a warning when an agent's own cleanup deletes its sessions sooner
   than the archive would take them — with **Choose archive folder…**, **Stop archiving** and **Archive now…**. A figure the daemon could not read says
   why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0. A server shows its rows without buttons.
+- **The Log database** (the button with the database in the panel's title) — one database on your PC with the runs of this WSL, of
+  Windows and of every server, also of runs that the machine itself no longer keeps. It is filled by itself while you use VS Code. You
+  can move it, restore it from a backup, and share it with your other PCs in a folder, for example on a NAS.
 - **The Logs page, History** (*Logs* in the panel's title, or beside *Last cleanup*) — what the runs of a period did: This run,
   Today, Yesterday, a day or a range of your LOCAL days (the 90 the daemon keeps). Totals, runs with and without a
   cleanup, the runs that freed the most and the least, each figure's max and min, the MemAvailable and swap trend, and the
