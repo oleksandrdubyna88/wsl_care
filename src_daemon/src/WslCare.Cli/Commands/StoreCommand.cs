@@ -1,0 +1,98 @@
+using System.Text.Json;
+
+using WslCare.Core.Files;
+using WslCare.Core.History;
+using WslCare.Core.Hosting;
+using WslCare.Core.Json;
+using WslCare.Core.Store;
+
+namespace WslCare.Cli.Commands;
+
+/// <summary>
+/// The <c>store</c> verbs (#285): the database of the runs of every machine, on the PC where VS Code runs. The extension carries the pages
+/// from the machines to here; only this program opens the database.
+/// </summary>
+/// <remarks>Exit codes: 0 done; 2 the input is not a page; 4 the database refused or could not be used.</remarks>
+internal static class StoreCommand
+{
+    /// <summary>A page and what a newer machine may add to it.</summary>
+    private const int MaxInput = RunExport.MaxPageBytes + 1024 * 1024;
+
+    public static int Ask(Request.StoreRequest request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () =>
+        {
+            var file = File(host, request.Folder);
+            using var store = host.Files.FileExists(file) ? HistoryStore.OpenToRead(file) : null;
+            var asked = store?.Request(request.Source) ?? new RunExportRequest(Core.SchemaVersion.Current, null, null, []);
+            Output.Answer(stdout, JsonSerializer.Serialize(asked, WslCareJsonContext.Compact.RunExportRequest));
+        });
+
+    public static int Add(Request.StoreAdd request, CliHost host, TextWriter stdout, TextWriter stderr)
+    {
+        if (Page(StdinList.Read(host.StandardInput(), MaxInput, host.StdinCeiling)) is not { } page)
+        {
+            Output.Note(stderr, "the input of \"store add\" is not a page of \"runs export\"");
+            return (int)ExitCode.Usage;
+        }
+
+        return Using(stderr, () =>
+        {
+            var file = File(host, request.Folder);
+            host.Files.CreateDirectory(Path.GetDirectoryName(file)!);
+            using var store = HistoryStore.Open(file);
+            Output.Answer(stdout, JsonSerializer.Serialize(store.Add(page, request.Name, host.Clock.GetUtcNow()), WslCareJsonContext.Compact.StoreAddReport));
+        });
+    }
+
+    public static int Status(Request.StoreStatus request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () =>
+        {
+            var file = File(host, request.Folder);
+            var exists = host.Files.FileExists(file);
+            using var store = exists ? HistoryStore.OpenToRead(file) : null;
+            var report = new StoreStatusReport(Core.SchemaVersion.Current, file, exists, exists ? new FileInfo(file).Length : 0, store?.Sources() ?? []);
+            Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreStatusReport));
+        });
+
+    /// <summary>Where the database is: the folder given, else the default one of this system.</summary>
+    private static string File(CliHost host, string folder) =>
+        host.Paths.Rules.Join(folder.Length > 0 ? folder : DefaultFolder(host.Paths), HistoryStore.FileName);
+
+    /// <summary>Windows: <c>%LOCALAPPDATA%\wsl-care\history</c>. Linux: <c>$XDG_DATA_HOME/wsl-care/history</c>, by default under
+    /// <c>~/.local/share</c>. macOS: <c>~/Library/Application Support/wsl-care/history</c>.</summary>
+    private static string DefaultFolder(IHostPaths paths) =>
+        paths.Side == HostSide.Windows ? paths.Rules.Join(paths.StateDirectory, "history")
+        : OperatingSystem.IsMacOS() ? paths.Rules.Join(paths.Home, "Library", "Application Support", "wsl-care", "history")
+        : Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? paths.Rules.Join(data, "wsl-care", "history")
+        : paths.Rules.Join(paths.Home, ".local", "share", "wsl-care", "history");
+
+    private static RunExportPage? Page(FileReadResult read)
+    {
+        try
+        {
+            return read is FileReadResult.Content content
+                && JsonSerializer.Deserialize(content.Bytes, WslCareJsonContext.Default.RunExportPage) is { Source: not null, Runs: { } runs } page
+                && runs.All(r => r is { Line.RunId: not null, Detail.State: not null })
+                ? page
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static int Using(TextWriter stderr, Action work)
+    {
+        try
+        {
+            work();
+            return (int)ExitCode.Ok;
+        }
+        catch (Exception e) when (e is StoreException or SqliteException or IOException or UnauthorizedAccessException or DllNotFoundException)
+        {
+            Output.Note(stderr, $"the database of collected runs: {e.Message}");
+            return (int)ExitCode.RecordsUnreadable;
+        }
+    }
+}

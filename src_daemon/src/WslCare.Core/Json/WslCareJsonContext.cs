@@ -59,6 +59,8 @@ namespace WslCare.Core.Json;
 [JsonSerializable(typeof(History.RunExportPage))]
 [JsonSerializable(typeof(History.RunExportRequest))]
 [JsonSerializable(typeof(SourceIdFile))]
+[JsonSerializable(typeof(Store.StoreAddReport))]
+[JsonSerializable(typeof(Store.StoreStatusReport))]
 [JsonSerializable(typeof(Actions.Engine.RunRequestFile))]
 [JsonSerializable(typeof(Actions.Engine.HandOffReport))]
 [JsonSerializable(typeof(Agents.AgentCatalogueFile))]

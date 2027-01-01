@@ -88,6 +88,9 @@ public static class Capabilities
     /// carries the <c>source</c> block (#285).</summary>
     public const string RunsExport = "runs.export";
 
+    /// <summary>The <c>store</c> verbs keep the collected runs of many machines in one database (#285).</summary>
+    public const string Store = "store";
+
     /// <summary>Every capability this build has, in the order they were added.</summary>
-    public static IReadOnlyList<string> All { get; } = [ActShownList, RunsShow, RunningBlock, LogsInstantRange, ActDetach, ActOnlyStdin, ActStop, ConfigContract, AgentsList, AgentsProbe, ConfigAgentsExtra, StatusMcpServers, ArchiveCheckBase, ArchivePreview, ArchiveRun, ArchiveRestore, ArchiveList, ActEntryStdin, ActProcessList, StatusInteropRelays, UpdateSelf, RunsExport];
+    public static IReadOnlyList<string> All { get; } = [ActShownList, RunsShow, RunningBlock, LogsInstantRange, ActDetach, ActOnlyStdin, ActStop, ConfigContract, AgentsList, AgentsProbe, ConfigAgentsExtra, StatusMcpServers, ArchiveCheckBase, ArchivePreview, ArchiveRun, ArchiveRestore, ArchiveList, ActEntryStdin, ActProcessList, StatusInteropRelays, UpdateSelf, RunsExport, Store];
 }

@@ -847,6 +847,21 @@ length of the unpacked text. `next` is absent on the last page; `oldestKept` is 
 - `source.id` is a random id that the first recorded run writes to `source-id.json` in the state folder. Without it nothing is exported, and
   `problem` says so (exit 0: the next recorded run writes it). A history or an id that cannot be read is exit 4. `status --json` has the same `source`. Copied servers answer with one `source.id` and different `bootId`s.
 
+The `store` verbs keep the runs of many machines in one database on the PC where VS Code runs. The extension calls them; each answers JSON.
+
+```bash
+wsl-care store request --source <id> | ssh server wsl-care runs export - | wsl-care store add - --name server
+wsl-care store status
+```
+
+- The file is `history.db` in `--folder`, by default `%LOCALAPPDATA%\wsl-care\history`, `~/.local/share/wsl-care/history` on Linux
+  (`$XDG_DATA_HOME` counts). It is opened by the SQLite that the system has: `winsqlite3.dll` on Windows, `libsqlite3.so.0` on Linux.
+- `store request` writes the request for a machine: everything except what the database has of it. `store add` stores a page whole or not at
+  all, and answers the `next` request while the machine has more.
+- A run that is held complete is never replaced by a lost or a different copy. A different copy is kept beside it and counted in `conflicts`.
+- `gaps` are times in which a machine may have deleted runs before they were collected.
+- Exit codes: 0 done · 2 the input is not a page · 4 the database refused or could not be used.
+
 ## AI agents — which are here, and how much they hold
 
 ```bash
