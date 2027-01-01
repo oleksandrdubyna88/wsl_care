@@ -17,7 +17,7 @@ import { Tries } from './tries';
 export interface CollectorOptions {
   readonly machines: () => readonly LogMachine[];
   readonly exportRuns: (key: LogKey, request: Buffer) => Promise<Exported>;
-  readonly store: Pick<StoreClient, 'usable' | 'status' | 'request' | 'add'>;
+  readonly store: Pick<StoreClient, 'problem' | 'status' | 'request' | 'add'>;
   readonly focused: () => boolean;
   /** The monotonic clock. */
   readonly now: () => number;
@@ -74,7 +74,7 @@ export class Collector {
     return {
       machines: machines.map((machine) => ({ machine, role: roles.get(machine.key) as LogRole, collecting: machine.key === this.collecting, failure: this.tries.failureOf(machine.key) })),
       database: this.database,
-      failure: this.tries.failureOf(DATABASE),
+      failure: this.options.store.problem() ?? this.tries.failureOf(DATABASE),
     };
   }
 
@@ -104,7 +104,7 @@ export class Collector {
   }
 
   private mayWork(): boolean {
-    return !this.disposed && this.options.focused() && this.options.store.usable();
+    return !this.disposed && this.options.focused() && this.options.store.problem() === undefined;
   }
 
   private due(): readonly Due[] {
@@ -140,7 +140,14 @@ export class Collector {
       return true;
     }
 
-    return this.mayWork() && await this.collect(next) && this.collectEach(rest);
+    return this.mayWork() && await this.collectStill(next) && this.collectEach(rest);
+  }
+
+  /** The machines before it took time: another one may have answered since, and may show that this one is its copy. */
+  private async collectStill(due: Due): Promise<boolean> {
+    const role = rolesOf(this.options.machines(), this.known).get(due.machine.key);
+
+    return role?.kind === 'collect' && role.id === due.id ? this.collect(due) : true;
   }
 
   private async readDatabase(): Promise<boolean> {

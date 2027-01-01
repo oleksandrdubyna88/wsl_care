@@ -57,9 +57,11 @@ function answerOf(result: ProcessResult): StoreAnswer {
 export class StoreClient {
   constructor(private readonly options: StoreClientOptions) {}
 
-  /** Whether this PC can keep the database at all. */
-  usable(): boolean {
-    return typeof this.options.exe() === 'string';
+  /** Why this PC can not keep the database at all. */
+  problem(): string | undefined {
+    const exe = this.options.exe();
+
+    return typeof exe === 'string' ? undefined : exe.reason;
   }
 
   status(): Promise<StoreAnswer> {

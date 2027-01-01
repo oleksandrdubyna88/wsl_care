@@ -106,6 +106,7 @@ critical('runs are never mixed: a copied server is not collected, one machine wi
 
   assert.deepEqual(roles([machine('ssh:c', { id: ONE, bootId: 'y' }), { ...first, failure: 'off' }], known), ['copy of a', 'silent'], 'the copy stands before the original');
   assert.deepEqual(roles([machine('ssh:c', { id: ONE, bootId: 'y' }), machine('ssh:a', { id: ONE, bootId: 'z' })], known), ['copy of a', 'collect'], 'also when the original was started again');
+  assert.deepEqual(roles([machine('ssh:c', { id: ONE, bootId: 'x' }), machine('ssh:a', { id: ONE, bootId: 'z' })], known), ['copy of a', 'collect'], 'what the original tells now counts, not what the database knows');
   const wsl = { sources: [{ id: ONE, name: 'This WSL (Ubuntu)', bootId: 'x' }] };
   assert.deepEqual(roles([{ ...machine('wsl', undefined, { name: 'This WSL' }), status: undefined }, machine('ssh:c', { id: ONE, bootId: 'y' })], wsl), ['silent', 'copy of This WSL']);
 
