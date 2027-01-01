@@ -23,6 +23,7 @@ public static partial class ConfigKeys
         AptCache.TriggerMb,
         ToolCaches.TriggerGb,
         EditorServers.KeepNewest,
+        BuildOutput.OlderThanDays, BuildOutput.MinGb, BuildOutput.MaxSeconds, BuildOutput.ScanMaxSeconds, BuildOutput.ScanMaxEntries, BuildOutput.ReferenceFileMaxBytes,
         Processes.CpuWindowSeconds,
         Processes.TermGraceSeconds,
         Runs.HistoryRetentionDays,

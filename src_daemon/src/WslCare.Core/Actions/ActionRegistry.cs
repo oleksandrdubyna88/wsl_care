@@ -48,6 +48,7 @@ public sealed class ActionRegistry
         new Archive.ArchiveAction(),
         new Archive.RestoreAction(),
         new WindowsTemp.WindowsTempAction(),
+        new BuildOutput.OldBuildOutput(),
     ]);
 
     public IReadOnlyList<ICleanupAction> Actions { get; }

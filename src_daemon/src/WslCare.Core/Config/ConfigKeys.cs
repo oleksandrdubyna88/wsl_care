@@ -74,6 +74,9 @@ public static partial class ConfigKeys
         /// OWN first dry week (<c>first-timer-run-A23.json</c>, started by the first timer run that reaches A23's deletion gate): the common
         /// stamp the Windows watch and the archive body start never opens A23 (the Fable own review M3).</summary>
         public static readonly ConfigKey.BoolKey A23 = new("auto.A23") { Trust = KeyTrust.Off };
+
+        /// <summary>A24 removes old build output below <c>~/git</c>. Off by default: the one cleanup that deletes there.</summary>
+        public static readonly ConfigKey.BoolKey A24 = new("auto.A24") { Trust = KeyTrust.Off };
     }
 
     public static class Volumes
@@ -141,7 +144,7 @@ public static partial class ConfigKeys
     [
         DryRun, Distro, RefreshSeconds,
         Auto.A1, Auto.A2, Auto.A3, Auto.A4, Auto.A5, Auto.A5Testcontainers, Auto.A6, Auto.A6Unused, Auto.A7, Auto.A8,
-        Auto.A9, Auto.A10, Auto.A11, Auto.A12, Auto.A13, Auto.A14, Auto.A15, Auto.A16, Auto.A17, Auto.A19, Auto.A21, Auto.A23,
+        Auto.A9, Auto.A10, Auto.A11, Auto.A12, Auto.A13, Auto.A14, Auto.A15, Auto.A16, Auto.A17, Auto.A19, Auto.A21, Auto.A23, Auto.A24,
         Volumes.AnonymousMaxCount, Volumes.AnonymousMaxGb, Volumes.AnonymousOlderThanDays,
         Containers.StoppedOlderThanDays, Containers.TestcontainersOlderThanHours,
         Images.UnusedOlderThanDays, Images.UnusedMaxGb,

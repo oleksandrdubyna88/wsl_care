@@ -98,6 +98,11 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Actions/UserCaches/CacheFolders.cs"] = new() { ["MeasureTree"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Actions/UserCaches/EditorServerCleanup.cs"] = new() { ["ListDirectories"] = (2, ReadClass.TargetHomeMetadata), ["ReadUserFile"] = (1, ReadClass.TargetHome) },
         ["WslCare.Core/Collectors/ContainerCgroups.cs"] = new() { ["ListDirectories"] = (2, ReadClass.System), ["ProcText.Read"] = (3, ReadClass.System) },
+        // A24 (#241): the account's own unprivileged process (the verbs refuse uid 0), over its own files and the kernel's.
+        ["WslCare.Core/BuildOutput/BuildOutputScan.cs"] = new() { ["ListEntries"] = (2, ReadClass.TargetHomeMetadata), ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
+        ["WslCare.Core/BuildOutput/FolderUse.cs"] = new() { ["ListDirectories"] = (1, ReadClass.System), ["ListEntries"] = (1, ReadClass.System), ["ProcText.Read"] = (2, ReadClass.System) },
+        ["WslCare.Core/BuildOutput/SpareCopies.cs"] = new() { ["WalkTree"] = (1, ReadClass.TargetHomeMetadata) },
+        ["WslCare.Core/BuildOutput/StartReferences.cs"] = new() { ["ListEntries"] = (3, ReadClass.TargetHomeMetadata), ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
         ["WslCare.Core/Mcp/McpServerCollector.cs"] = new() { ["ProcText.Bytes"] = (1, ReadClass.System) },
         ["WslCare.Core/Mcp/McpRunLogs.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         // Plan E14 S1: the MCP CPU ledger — root's, read as root's state; an unprivileged status's own, owner-checked with no link

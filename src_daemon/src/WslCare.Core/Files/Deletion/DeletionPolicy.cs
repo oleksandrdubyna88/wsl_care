@@ -10,7 +10,8 @@ namespace WslCare.Core.Files.Deletion;
 /// <list type="number">
 /// <item><b>Agent memory.</b> Anything under an agent's <c>projects/*/memory/</c> — source or
 /// destination — is refused unconditionally. The archive permit does not reach it.</item>
-/// <item><b>The source.</b> Never under the Claude temp folder, never under <c>~/git</c>, never under
+/// <item><b>The source.</b> Never under the Claude temp folder, never under <c>~/git</c> (but a project's old <c>bin</c> and
+/// <c>obj</c> with A24's own permit), never under
 /// an AI agent's folder unless the scope holds the archive permit AND the operation is a move; and
 /// otherwise it must be strictly inside the declared root.</item>
 /// <item><b>The destination</b> of a move: never a protected place, and strictly inside the declared
@@ -87,10 +88,20 @@ public sealed class DeletionPolicy(ProtectedRoots roots, PathRules rules)
             return Refuse(DeletionRule.ClaudeTemp, request, $"it is under Claude Code's temp folder {temp}, which is never cleaned");
         }
 
-        return Under(path, roots.GitRoots) is { } git
-            ? Refuse(DeletionRule.GitFolder, request, $"it is under the repositories folder {git}; nothing under it is ever deleted")
+        return Under(path, roots.GitRoots) is { } git && !IsOldBuildOutput(request, git)
+            ? Refuse(DeletionRule.GitFolder, request, $"it is under the repositories folder {git}; nothing under it is ever deleted but old build output (A24)")
             : null;
     }
+
+    /// <summary>A24 (#241): the one thing that may go below the repositories folder — <c>bin</c> or <c>obj</c> directly in the declared
+    /// project folder, or what is in it. That the folder really is old build output is judged by its caller; this keeps a mistake there
+    /// away from every other file.</summary>
+    private bool IsOldBuildOutput(DeletionRequest request, string gitRoot) =>
+        request is { Operation: FileOperation.Delete, Permit: DeletionPermit.OldBuildOutput }
+        && rules.IsStrictlyUnder(request.RealRoot, gitRoot)
+        && rules.IsStrictlyUnder(request.RealPath, request.RealRoot)
+        && !rules.Segments(request.RealRoot).Any(s => Same(s, ".git"))
+        && rules.Segments(request.RealPath)[rules.Segments(request.RealRoot).Count] is "bin" or "obj";
 
     /// <summary>Retro gate over PR #4: a delete or a move is RECURSIVE, so a folder that holds a protected root takes that root
     /// with it — the never-list protects a root's ancestors as well as the root, under the same rule the root itself carries.</summary>

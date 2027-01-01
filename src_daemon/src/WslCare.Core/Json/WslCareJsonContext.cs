@@ -98,6 +98,8 @@ namespace WslCare.Core.Json;
 [JsonSerializable(typeof(Worktrees.WorktreeReport))]
 [JsonSerializable(typeof(Worktrees.RootVerdictsReport))]
 [JsonSerializable(typeof(Scheduler.StageRemoveReport))]
+[JsonSerializable(typeof(BuildOutput.BuildOutputScanReport))]
+[JsonSerializable(typeof(BuildOutput.BuildOutputCleanReport))]
 public sealed partial class WslCareJsonContext : JsonSerializerContext
 {
     public static readonly WslCareJsonContext Compact = new(new JsonSerializerOptions

@@ -85,7 +85,7 @@ public static class ExtraAgentRules
     /// temporary folders, <paramref name="agentFolders"/>, the folders a cleanup cleans, and the product's own folders.</summary>
     public static IReadOnlyList<ForbiddenFolder> ProtectedPlaces(IHostPaths paths, IEnumerable<ForbiddenFolder> agentFolders, IReadOnlyList<ForbiddenFolder> cleanupRoots) =>
     [
-        .. paths.GitRoots.Select(g => new ForbiddenFolder(g, "~/git, under which nothing is ever touched")),
+        .. paths.GitRoots.Select(g => new ForbiddenFolder(g, "~/git, where only old build output is ever removed")),
         .. paths.ClaudeTempRoots.Select(t => new ForbiddenFolder(t, "Claude's temporary folder")),
         .. agentFolders,
         .. cleanupRoots,

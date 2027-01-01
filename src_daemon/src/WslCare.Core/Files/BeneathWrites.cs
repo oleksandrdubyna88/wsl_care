@@ -171,6 +171,8 @@ internal static partial class BeneathWrites
     {
         public const int Regular = 0x8000;
 
+        public const int Folder = 0x4000;
+
         public static LinuxStatus None { get; } = new(false, 0, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0);
 
         public bool IsRegular => Known && Type == Regular;
