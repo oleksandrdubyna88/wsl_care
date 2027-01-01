@@ -97,19 +97,23 @@ function isOther(one: Identity, other: Identity): boolean {
   return one.id === other.id && otherBoot(one.bootId, other.bootId);
 }
 
-/** Whether the machine that the database knows under this id still has it, as far as it told. */
-function mayHave({ status }: LogMachine, identity: Identity): boolean {
-  const has = status === undefined ? identity : identityOf(status);
-
-  return has === identity || (typeof has === 'object' && isOther(has, identity));
+/** What a machine told of itself; while it told nothing, what the database knows of it. */
+function toldBy({ status }: LogMachine, source: KnownSource): Identity | 'tooOld' | 'empty' {
+  return status === undefined ? source : identityOf(status);
 }
 
 /** The machine of the list whose runs the database has under this id: this one, another one wherever it stands, or nobody. */
 function ownerOf(machine: LogMachine, identity: Identity, { machines, known }: Around): LogMachine | undefined {
   const source = known.find((one) => one.id === identity.id);
-  const named = source === undefined ? [] : [machine, ...machines].filter((one) => isNamed(one, source.name));
+  if (source === undefined) {
+    return undefined;
+  }
 
-  return named.find((one) => one === machine || (source !== undefined && isOther(source, identity) && mayHave(one, identity)));
+  return [machine, ...machines].filter((one) => isNamed(one, source.name)).find((one) => {
+    const told = toldBy(one, source);
+
+    return one === machine || (typeof told === 'object' && isOther(told, identity));
+  });
 }
 
 /** What another machine of the same id makes of this one; nothing when it is the same machine under a name that fails now. */

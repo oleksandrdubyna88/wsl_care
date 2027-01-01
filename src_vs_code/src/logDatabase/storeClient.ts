@@ -73,9 +73,11 @@ export class StoreClient {
     this.whole = { ms: options.wholeMs, setting: WHOLE_SETTING };
   }
 
-  /** Whether this PC can keep the database at all. */
-  usable(): boolean {
-    return typeof this.options.exe() === 'string';
+  /** Why this PC can not keep the database at all. */
+  problem(): string | undefined {
+    const exe = this.options.exe();
+
+    return typeof exe === 'string' ? undefined : exe.reason;
   }
 
   status(): Promise<StoreAnswer> {
