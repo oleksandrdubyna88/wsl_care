@@ -119,6 +119,11 @@ public sealed class HistoryStore : IDisposable
         return bytes.ToArray();
     }
 
+    /// <summary>The line of every run of a machine, the oldest first.</summary>
+    internal IReadOnlyList<string> Lines(string source) => _db.Query("SELECT line FROM run WHERE source = ?1 ORDER BY started, run", static row => row.Text(0), source);
+
+    internal IReadOnlySet<string> RunsWithDetail(string source) => _db.Query("SELECT run FROM run WHERE source = ?1 AND digest IS NOT NULL", static row => row.Text(0), source).ToHashSet();
+
     private byte[]? Packed(string source, string run) =>
         _db.Query("SELECT packed FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Blob(0), source, run) is [var packed] ? packed : null;
 

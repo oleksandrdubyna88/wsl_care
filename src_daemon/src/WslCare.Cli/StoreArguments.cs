@@ -10,6 +10,7 @@ internal static class StoreArguments
     private const string ToFlag = "--to";
     private const string FromFlag = "--from";
     private const string OffFlag = "--off";
+    private const string SharedFlag = "--shared";
 
     /// <summary>The longest name of a machine that the database takes.</summary>
     private const int MaxName = 200;
@@ -52,6 +53,24 @@ internal static class StoreArguments
             var (options, _) when options.Values.Count == 0 && options.Flags.Contains(OffFlag) => new Request.StoreShareWith(null),
             _ => new Request.Failed($"\"{BinaryName} store share\" needs {ToFlag} <folder> or {OffFlag}."),
         };
+
+    internal static Request Read(IReadOnlyList<string> rest) => rest.ToArray() switch
+    {
+        [SourceFlag, var id, SharedFlag, .. var inner] when Guid.TryParseExact(id, "D", out _) => Read(id, shared: true, inner),
+        [SourceFlag, var id, .. var inner] when Guid.TryParseExact(id, "D", out _) => Read(id, shared: false, inner),
+        _ => new Request.Failed($"\"{BinaryName} store read\" needs {SourceFlag} <id> first, the id of the machine in store status."),
+    };
+
+    private static Request Read(string source, bool shared, string[] command) =>
+        Inner(command) is var inner && inner is Request.Failed ? inner : new Request.StoreRead(source, shared, inner);
+
+    private static Request Inner(string[] command) => command switch
+    {
+        ["logs", .. var options] => ParseLogs(options),
+        ["runs", "show", .. var options] => ParseRunsShow(options),
+        ["runs", .. var options] => ParseRuns(options),
+        _ => new Request.Failed($"\"{BinaryName} store read\" answers logs, runs or runs show."),
+    };
 
     private static Request Alone(string verb, IReadOnlyList<string> rest, Request request) => ReadOptions(verb, rest, [], []).Failure ?? request;
 

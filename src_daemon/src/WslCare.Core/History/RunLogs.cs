@@ -4,7 +4,6 @@ using System.Text.Json;
 using WslCare.Core.Actions;
 using WslCare.Core.Actions.Engine;
 using WslCare.Core.Files;
-using WslCare.Core.Hosting;
 using WslCare.Core.Json;
 using WslCare.Core.Records;
 
@@ -17,7 +16,7 @@ public sealed record DetailKindView(RecordedKind Kind);
 public sealed record TimerPassView(TimerPass? TimerPass);
 
 /// <summary>
-/// <c>logs</c> and <c>runs</c> (plan §6, §7.4): READ-ONLY answers over <c>history.jsonl</c> and the run detail files — no lock,
+/// <c>logs</c> and <c>runs</c> (plan §6, §7.4): READ-ONLY answers over the run lines and the run details — no lock,
 /// nothing written, so an unprivileged process may ask (the state is 0644, plan §15b #3). The history line gives every run,
 /// its trigger, dry run, outcome, metrics and per-action counts; the detail gives what exactly was removed. The page
 /// computes nothing itself (plan §7.4): every sum, count and extreme is computed here.
@@ -39,10 +38,10 @@ public static class RunLogs
     ];
 
     /// <summary>Every run whose start lies in <paramref name="period"/>, oldest first.</summary>
-    public static RunsReport Runs(IHostPaths paths, IFileSystem files, LogPeriod period)
+    public static RunsReport Runs(IRunRecords records, LogPeriod period)
     {
-        var history = RunHistory.Read(paths, files);
-        var lines = InPeriod(history, period).Select(r => Line(r, StateOf(paths, files, r))).ToList();
+        var history = records.Read();
+        var lines = InPeriod(history, period).Select(r => Line(r, StateOf(records, r))).ToList();
         return new RunsReport(SchemaVersion.Current, PeriodReport.Of(period), lines.Count, lines, history.Unparseable, Problem(history));
     }
 
@@ -55,14 +54,14 @@ public static class RunLogs
     /// comes from the history lines ALONE (gate finding #10); the objects each cleanup removed are read from the run details
     /// only when asked — <paramref name="detail"/>, or one <paramref name="action"/> — and from at most
     /// <see cref="MaxDetailsRead"/> of them.</summary>
-    public static LogsReport Logs(IHostPaths paths, IFileSystem files, LogPeriod period, ActionId? action, bool detail = false)
+    public static LogsReport Logs(IRunRecords records, LogPeriod period, ActionId? action, bool detail = false)
     {
-        var history = RunHistory.Read(paths, files);
+        var history = records.Read();
         var runs = InPeriod(history, period).ToList();
-        var lines = runs.Select(r => Line(Narrowed(r, action), StateOf(paths, files, r))).ToList();
+        var lines = runs.Select(r => Line(Narrowed(r, action), StateOf(records, r))).ToList();
         var withCleanup = runs.Select(r => Narrowed(r, action)).Where(IsCleanup).ToList();
         var read = DetailsToRead(withCleanup, detail, action);
-        var opened = withCleanup.Select(r => (Run: r, Detail: read.Contains(r.RunId) ? Outcomes(paths, files, r) : NotOpened)).ToList();
+        var opened = withCleanup.Select(r => (Run: r, Detail: read.Contains(r.RunId) ? Outcomes(records, r) : NotOpened)).ToList();
         var cleanups = opened.SelectMany(o => Cleanups(o.Run, o.Detail)).ToList();
         var detailsRead = opened.Count(o => o.Detail.State is not (NotRead or Unreadable));
         var freed = lines.Where(l => l.FreedBytes > 0).ToList();
@@ -215,14 +214,14 @@ public static class RunLogs
     internal static IReadOnlyList<T> OrEmpty<T>(IReadOnlyList<T>? list) => list ?? [];
 
     /// <summary>The action outcomes the run's detail holds — an <c>act</c>'s, or a full run's timer pass — and the detail's state.</summary>
-    private static DetailOutcomes Outcomes(IHostPaths paths, IFileSystem files, RunRecord run)
+    private static DetailOutcomes Outcomes(IRunRecords records, RunRecord run)
     {
         if (run.DetailPath.Length == 0)
         {
             return new("none", []);
         }
 
-        return files.ReadFile(RunDetailStore.Absolute(paths, run.DetailPath), RootFileCaps.History) switch
+        return records.Detail(run) switch
         {
             FileReadResult.Content content => Parse(content.Bytes),
             FileReadResult.Missing => new("lost", []),
@@ -263,10 +262,10 @@ public static class RunLogs
     /// <summary>The detail state of a cleanup whose objects were not asked for (or fell past <see cref="MaxDetailsRead"/>).</summary>
     public const string NotRead = "notRead";
 
-    private static DetailState StateOf(IHostPaths paths, IFileSystem files, RunRecord record) =>
+    private static DetailState StateOf(IRunRecords records, RunRecord record) =>
         record.DetailPath.Length == 0
             ? DetailState.None
-            : files.FileExists(RunDetailStore.Absolute(paths, record.DetailPath)) ? DetailState.Present : DetailState.Lost;
+            : records.HasDetail(record) ? DetailState.Present : DetailState.Lost;
 
     private static int ExecutionIndex(string id) =>
         ActionId.ExecutionOrder.Select((a, i) => (a, i)).FirstOrDefault(x => x.a.Text == id) is { a: not null } found ? found.i : int.MaxValue;

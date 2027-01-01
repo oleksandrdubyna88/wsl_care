@@ -91,6 +91,29 @@ internal static class StoreCommand
             Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreCopyReport));
         });
 
+    public static int Read(Request.StoreRead request, CliHost host, TextWriter stdout, TextWriter stderr)
+    {
+        var answer = (int)ExitCode.Ok;
+        var opened = Using(stderr, () =>
+        {
+            using var store = request.Shared ? Open(Place(host).Read().Share?.Database ?? string.Empty) : Open(host).Store;
+            if (store?.Sources().Any(s => s.Id == request.Source) is not true)
+            {
+                throw new StoreInputException("no runs of this machine were collected");
+            }
+
+            var records = new StoredRunRecords(store, request.Source);
+            answer = request.Inner switch
+            {
+                Request.Logs logs => LogsCommand.Logs(logs, records, host, stdout, stderr),
+                Request.Runs runs => LogsCommand.Runs(runs, records, host, stdout, stderr),
+                Request.RunsShow show => LogsCommand.Show(show, RunShow.Collected(records, show.RunId), stdout, stderr),
+                _ => throw new System.Diagnostics.UnreachableException("store read answers these three"),
+            };
+        });
+        return opened == (int)ExitCode.Ok ? answer : opened;
+    }
+
     private static StoreShare Shared(CliHost host) => new(host.Paths, host.Files, Place(host), LockWait);
 
     /// <summary>A call to a network folder cannot be cancelled. So it runs beside, and when its time is over the command ends, and its locks
@@ -141,7 +164,7 @@ internal static class StoreCommand
     {
         try
         {
-            return HistoryStore.Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
+            return file.Length > 0 && HistoryStore.Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
         }
         catch (SqliteException) when (HistoryStore.Length(file) == 0)
         {
