@@ -104,6 +104,11 @@ critical('runs are never mixed: a copied server is not collected, one machine wi
   const known = { sources: [{ id: ONE, name: 'a', bootId: 'x' }] };
   assert.deepEqual(roles([{ ...first, status: undefined }, machine('ssh:c', { id: ONE, bootId: 'y' })], known), ['silent', 'copy of a'], 'the original did not answer yet, and the database knows it');
 
+  assert.deepEqual(roles([machine('ssh:c', { id: ONE, bootId: 'y' }), { ...first, failure: 'off' }], known), ['copy of a', 'silent'], 'the copy stands before the original');
+  assert.deepEqual(roles([machine('ssh:c', { id: ONE, bootId: 'y' }), machine('ssh:a', { id: ONE, bootId: 'z' })], known), ['copy of a', 'collect'], 'also when the original was started again');
+  const wsl = { sources: [{ id: ONE, name: 'This WSL (Ubuntu)', bootId: 'x' }] };
+  assert.deepEqual(roles([{ ...machine('wsl', undefined, { name: 'This WSL' }), status: undefined }, machine('ssh:c', { id: ONE, bootId: 'y' })], wsl), ['silent', 'copy of This WSL']);
+
   const w = world([first]);
   w.pages.set('ssh:a', [page(TWO)]);
   await w.collector.look();
@@ -127,6 +132,15 @@ critical('a machine is collected again when the DATABASE says that its last coll
   w.pages.set('ssh:web', [page(ONE)]);
   await Promise.all([w.collector.look(), w.collector.look()]);
   assert.equal(w.asked.filter((line) => line.startsWith('add')).length, 1, 'one round at a time');
+});
+
+critical('the database is read once when no machine can be collected, so the page has something to show', async () => {
+  const w = world([machine('ssh:off', undefined, { status: undefined })]);
+  w.collected.set(ONE, START);
+  await w.collector.look();
+  await w.collector.look();
+  assert.deepEqual(w.asked, ['status']);
+  assert.ok(w.collector.view().database !== undefined);
 });
 
 critical('a machine that fails does not stop the others and is told once; a busy database is no failure, and a broken one ends the round', async () => {

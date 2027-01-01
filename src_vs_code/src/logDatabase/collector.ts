@@ -9,7 +9,8 @@ import { Tries } from './tries';
 
 /**
  * Brings the run logs of every machine into the log database (#285), by itself: while the window has the focus, each machine again
- * when its last collection is old enough. The DATABASE says when that was, so a second window does not do the work again. One machine
+ * when its last collection is old enough. The DATABASE says when that was, so a second window does not repeat what is done; only a
+ * change of windows in the middle of a pass can leave two at work, and the database takes each run once. One machine
  * at a time, because the database takes one writer.
  */
 
@@ -99,7 +100,7 @@ export class Collector {
   }
 
   private mayLook(): boolean {
-    return this.mayWork() && this.tries.rested(DATABASE) && this.due().length > 0;
+    return this.mayWork() && this.tries.rested(DATABASE) && (this.database === undefined || this.due().length > 0);
   }
 
   private mayWork(): boolean {
@@ -133,44 +134,42 @@ export class Collector {
     }
   }
 
-  /** Whether the database took everything that there was. */
+  /** Whether the round went through: the database stayed usable, and the window kept the focus. */
   private async collectEach([next, ...rest]: readonly Due[]): Promise<boolean> {
     if (next === undefined) {
       return true;
     }
 
-    return !this.disposed && await this.collect(next) && this.collectEach(rest);
+    return this.mayWork() && await this.collect(next) && this.collectEach(rest);
   }
 
   private async readDatabase(): Promise<boolean> {
-    const startedAt = this.options.now();
     const answer = await this.options.store.status();
     if ('body' in answer) {
       this.database = answer.body;
       this.known = knownSources(answer.body);
     }
 
-    return this.ended({ key: DATABASE, name: DATABASE }, startedAt, 'body' in answer ? undefined : answer);
+    return this.ended({ key: DATABASE, name: DATABASE }, 'body' in answer ? undefined : answer) && 'body' in answer;
   }
 
   private async collect({ machine, id }: Due): Promise<boolean> {
     const { key, name } = machine;
-    const startedAt = this.options.now();
     this.collecting = key;
     this.tell();
-    const failure = await collectOne({ id, name, store: this.options.store, exportRuns: (request) => this.options.exportRuns(key, request) });
+    const failure = await collectOne({ id, name, stopped: () => this.disposed, store: this.options.store, exportRuns: (request) => this.options.exportRuns(key, request) });
     this.collecting = undefined;
 
-    return this.ended(machine, startedAt, failure);
+    return this.ended(machine, failure);
   }
 
   /** Whether the database can be used further. Another window that writes is no failure: the next look tries again. */
-  private ended({ key, name }: Pick<LogMachine, 'name'> & { readonly key: string }, startedAt: number, failure: StoreFailure | undefined): boolean {
+  private ended({ key, name }: Pick<LogMachine, 'name'> & { readonly key: string }, failure: StoreFailure | undefined): boolean {
     const notes: { readonly [K in StoreFailure['kind'] | 'none']: () => boolean } = {
       none: () => { this.tries.worked(key); return true; },
       busy: () => false,
-      refused: () => { this.tries.failedWith(key, name, startedAt, failure?.reason ?? ''); return true; },
-      unusable: () => { this.tries.failedWith(DATABASE, DATABASE, startedAt, failure?.reason ?? ''); return false; },
+      refused: () => { this.tries.failedWith(key, name, failure?.reason ?? ''); return true; },
+      unusable: () => { this.tries.failedWith(DATABASE, DATABASE, failure?.reason ?? ''); return false; },
     };
     const goesOn = notes[failure?.kind ?? 'none']();
     this.tell();

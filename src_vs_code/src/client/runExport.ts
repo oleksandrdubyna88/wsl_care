@@ -5,7 +5,10 @@ import { DAEMON_EXIT } from './exitCodes';
 import { classifyDirectExit } from './failures';
 import { endingReason } from './windowsTasks';
 
-/** A page of a machine's runs as the machine wrote it. It goes to the log database unread: the daemon there checks it. */
+/**
+ * A page of a machine's runs as the machine wrote it. The collector checks whose runs it holds, and the daemon of the log
+ * database checks the runs.
+ */
 export type Exported = { readonly page: Buffer } | { readonly reason: string };
 
 /** The setting that a timeout of the exchange names. */

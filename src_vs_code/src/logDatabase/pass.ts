@@ -2,6 +2,7 @@ import { checkedBody } from '../client/handshake';
 import type { JsonObject } from '../client/outcome';
 import type { Exported } from '../client/runExport';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
+import { failureText } from '../failureText';
 import { isJson } from '../panel/read';
 import type { StoreClient, StoreFailure } from './storeClient';
 
@@ -15,6 +16,8 @@ export interface PassParts {
   readonly name: string;
   readonly exportRuns: (request: Buffer) => Promise<Exported>;
   readonly store: Pick<StoreClient, 'request' | 'add'>;
+  /** The extension ends: no further page is asked for. */
+  readonly stopped: () => boolean;
 }
 
 /** Far more than 90 days of runs have: a machine that always has more must not keep the others waiting. */
@@ -25,19 +28,24 @@ function refused(reason: string): StoreFailure {
   return { kind: 'refused', reason };
 }
 
-/** Whose runs a page holds; `undefined` also for one that is no page. */
-function ownerOf(page: Buffer): SourceId | undefined {
+/** Why a page is not stored: it is no page, or it holds the runs of another machine. */
+function problemOf(page: Buffer, id: SourceId): string | undefined {
   const checked = checkedBody(page.toString('utf8'));
+  if ('kind' in checked) {
+    return failureText(checked).sentence;
+  }
+  const { source } = checked.body;
 
-  return 'body' in checked && isJson(checked.body.source) ? sourceIdOf(checked.body.source.id) : undefined;
+  // The request left out what the database has under the asked id, so the page is not whole for another one.
+  return isJson(source) && sourceIdOf(source.id) === id ? undefined : 'its answer is not about the machine that was asked: its id changed since its last status';
 }
 
 type Next = { readonly request: JsonObject | undefined } | StoreFailure;
 
-async function stored({ name, store }: PassParts, page: Buffer): Promise<Next> {
+async function stored({ name, store, stopped }: PassParts, page: Buffer): Promise<Next> {
   const added = await store.add(page, name);
 
-  return 'body' in added ? { request: isJson(added.body.next) ? added.body.next : undefined } : added;
+  return 'body' in added ? { request: isJson(added.body.next) && !stopped() ? added.body.next : undefined } : added;
 }
 
 async function onePage(parts: PassParts, request: JsonObject): Promise<Next> {
@@ -45,9 +53,9 @@ async function onePage(parts: PassParts, request: JsonObject): Promise<Next> {
   if (!('page' in exported)) {
     return refused(exported.reason);
   }
+  const problem = problemOf(exported.page, parts.id);
 
-  // The request left out what the database has under the asked id, so the page is not whole for another one.
-  return ownerOf(exported.page) === parts.id ? stored(parts, exported.page) : refused('its answer is not about the machine that was asked: its id changed since its last status');
+  return problem === undefined ? stored(parts, exported.page) : refused(problem);
 }
 
 async function pagesFrom(parts: PassParts, request: JsonObject, left: number): Promise<StoreFailure | undefined> {

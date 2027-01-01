@@ -1,7 +1,7 @@
 import type { JsonObject } from '../client/outcome';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import { isJson, list } from '../panel/read';
-import type { MachineKey } from '../servers/machines';
+import { THIS_WSL, type MachineKey } from '../servers/machines';
 
 /** Which machines the log database takes runs from, and why it takes none from the others. Pure. */
 
@@ -43,6 +43,12 @@ interface Identity {
   readonly bootId: string | undefined;
 }
 
+interface Around {
+  readonly earlier: readonly LogMachine[];
+  readonly machines: readonly LogMachine[];
+  readonly known: readonly KnownSource[];
+}
+
 function textOf(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
@@ -77,11 +83,33 @@ function otherBoot(one: string | undefined, other: string | undefined): boolean 
   return one !== undefined && other !== undefined && one !== other;
 }
 
-/** Another machine of the list that the database knows under this id, and that did not answer yet: it may be the original. */
-function silentOriginal(machine: LogMachine, { id, bootId }: Identity, machines: readonly LogMachine[], known: readonly KnownSource[]): string | undefined {
-  const source = known.find((one) => one.id === id && otherBoot(one.bootId, bootId));
+/** A distribution that did not answer yet is listed without its name. */
+function isNamed({ key, name }: LogMachine, known: string): boolean {
+  return name === known || (key === THIS_WSL && known.startsWith(`${name} (`));
+}
 
-  return machines.find((other) => other.key !== machine.key && other.status === undefined && other.name === source?.name)?.name;
+function isNamedIn(known: readonly KnownSource[], machine: LogMachine, { id }: Identity): boolean {
+  return known.some((source) => source.id === id && isNamed(machine, source.name));
+}
+
+/** Another machine with this id, as its newest good status told. */
+function isOther(one: Identity, other: Identity): boolean {
+  return one.id === other.id && otherBoot(one.bootId, other.bootId);
+}
+
+/** Whether the machine that the database knows under this id still has it, as far as it told. */
+function mayHave({ status }: LogMachine, identity: Identity): boolean {
+  const has = status === undefined ? identity : identityOf(status);
+
+  return has === identity || (typeof has === 'object' && isOther(has, identity));
+}
+
+/** The machine of the list whose runs the database has under this id: this one, another one wherever it stands, or nobody. */
+function ownerOf(machine: LogMachine, identity: Identity, { machines, known }: Around): LogMachine | undefined {
+  const source = known.find((one) => one.id === identity.id);
+  const named = source === undefined ? [] : [machine, ...machines].filter((one) => isNamed(one, source.name));
+
+  return named.find((one) => one === machine || (source !== undefined && isOther(source, identity) && mayHave(one, identity)));
 }
 
 /** What another machine of the same id makes of this one; nothing when it is the same machine under a name that fails now. */
@@ -99,20 +127,22 @@ function besides(identity: Identity, machine: LogMachine): LogRole | undefined {
   return typeof other === 'object' && other.id === identity.id ? twin(identity, machine, other) : undefined;
 }
 
-interface Around {
-  readonly earlier: readonly LogMachine[];
-  readonly machines: readonly LogMachine[];
-  readonly known: readonly KnownSource[];
+/** The other machines of this id. The owner stays the owner, also when its copy stands before it. */
+function amongTwins(machine: LogMachine, identity: Identity, { earlier, known }: Around): LogRole {
+  const owned = isNamedIn(known, machine, identity);
+  const [first] = earlier.flatMap((other) => besides(identity, other) ?? []).filter(({ kind }) => !owned || kind === 'same');
+
+  return first ?? { kind: 'collect', id: identity.id };
 }
 
-function roleOf(machine: LogMachine, status: JsonObject, { earlier, machines, known }: Around): LogRole {
+function roleOf(machine: LogMachine, status: JsonObject, around: Around): LogRole {
   const identity = identityOf(status);
   if (typeof identity === 'string') {
     return { kind: identity };
   }
-  const original = silentOriginal(machine, identity, machines, known);
+  const owner = ownerOf(machine, identity, around) ?? machine;
 
-  return earlier.map((other) => besides(identity, other)).find((role) => role !== undefined) ?? (original === undefined ? { kind: 'collect', id: identity.id } : { kind: 'copy', of: original });
+  return owner === machine ? amongTwins(machine, identity, around) : { kind: 'copy', of: owner.name };
 }
 
 /** What each machine is for the database, in the order of the list. */

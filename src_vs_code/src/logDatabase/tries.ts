@@ -5,7 +5,7 @@ import { waitMs } from '../servers/serversHost';
 interface Try {
   readonly failures: number;
   readonly failure: string;
-  readonly startedAt: number;
+  readonly endedAt: number;
 }
 
 /** The first wait after a failure; from the third failure in a row it grows, up to an hour. */
@@ -23,7 +23,7 @@ export class Tries {
   rested(key: string): boolean {
     const last = this.failed.get(key);
 
-    return last === undefined || this.now() - last.startedAt >= waitMs(RETRY_MS, last.failures);
+    return last === undefined || this.now() - last.endedAt >= waitMs(RETRY_MS, last.failures);
   }
 
   worked(key: string): void {
@@ -31,10 +31,10 @@ export class Tries {
   }
 
   /** Told to the log when the reason is new, not at every try. */
-  failedWith(key: string, name: string, startedAt: number, failure: string): void {
+  failedWith(key: string, name: string, failure: string): void {
     if (failure !== this.failureOf(key)) {
       this.log(`log database: ${name}: ${failure}`);
     }
-    this.failed = new Map([...this.failed, [key, { startedAt, failure, failures: (this.failed.get(key)?.failures ?? 0) + 1 }]]);
+    this.failed = new Map([...this.failed, [key, { endedAt: this.now(), failure, failures: (this.failed.get(key)?.failures ?? 0) + 1 }]]);
   }
 }
