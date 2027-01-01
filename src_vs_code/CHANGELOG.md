@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.11.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.10.0...extension-v0.11.0) (2027-01-01)
+
+
+### Features
+
+* **extension:** automatic updates on the Settings page, and why a server's timer leaves out a cleanup ([#295](https://github.com/oleksandrdubyna88/wsl_care/issues/295)) ([ae069f5](https://github.com/oleksandrdubyna88/wsl_care/commit/ae069f5f534b33d6ab8e2aba98050e3e820ce0e2))
+* **extension:** install and bundle daemon 0.10.0 ([#301](https://github.com/oleksandrdubyna88/wsl_care/issues/301)) ([8dc0804](https://github.com/oleksandrdubyna88/wsl_care/commit/8dc0804aed8a61f5c6b8b55d2ce58c7a7da285f3))
+
+
+### Bug Fixes
+
+* **extension:** a second window no longer releases a live install of the Windows Time guard ([#297](https://github.com/oleksandrdubyna88/wsl_care/issues/297)) ([2b94de8](https://github.com/oleksandrdubyna88/wsl_care/commit/2b94de846c6c5b2b515bb63d45526d642b36f575))
+* **extension:** the Logs page of a server shows Docker and what a cleanup would free there ([#300](https://github.com/oleksandrdubyna88/wsl_care/issues/300)) ([ff3f40a](https://github.com/oleksandrdubyna88/wsl_care/commit/ff3f40adcfd9725208b1fd003bd77f8d1079caea))
+* the daily folder walk reads the worktrees once, and a cut walk is only a lower bound ([#296](https://github.com/oleksandrdubyna88/wsl_care/issues/296)) ([7794e55](https://github.com/oleksandrdubyna88/wsl_care/commit/7794e55f2bc76dbe3c07f7fbe344cf8702dd89ba))
+
 ## [0.10.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.9.1...extension-v0.10.0) (2026-12-31)
 
 
