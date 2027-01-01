@@ -1,5 +1,7 @@
 using FluentAssertions;
 
+using WslCare.Core.Archive;
+using WslCare.Core.BuildOutput;
 using WslCare.Core.Hosting;
 using WslCare.TestSupport;
 
@@ -22,6 +24,8 @@ public sealed class BuildOutputCommandTests : IDisposable
         CliRun.Over(root, "build-output", "scan", "--json").Exit.Should().Be((int)ExitCode.NotAsRoot);
         CliRun.Over(root, "build-output", "clean", "--run-id", "20261006T120000Z-42", "--budget-seconds", "60", "--json").Exit.Should().Be((int)ExitCode.NotAsRoot);
         CliRun.Over(host, "build-output", "clean", "--budget-seconds", "60", "--json").Exit.Should().Be((int)ExitCode.Usage);
+        BuildOutputAnswers.Clean(CliRun.Over(host, "build-output", "clean", "--run-id", "20261006T120000Z-42", "--budget-seconds", "60", "--json").Stdout, "20261006T120000Z-42")
+            .Should().BeOfType<ChildAnswer<BuildOutputCleanReport>.Valid>("root reads this answer");
         CliRun.Over(host, "build-output", "scan", "--json").Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().ContainSingle("root reads one line").Which.Should().Contain("\"projects\":0");
     }
 }

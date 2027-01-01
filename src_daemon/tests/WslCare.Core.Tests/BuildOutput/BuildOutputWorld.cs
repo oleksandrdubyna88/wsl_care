@@ -28,9 +28,9 @@ internal sealed class BuildOutputWorld : IDisposable
         Directory.CreateDirectory(OnDisk("/home/me/git/repo/.git"));
         Git("init", "-q");
         Git("add", ".");
-        foreach (var built in new[] { "App.dll", "App.pdb", "App.deps.json", "App.runtimeconfig.json", "Lib.dll", "appsettings.json" })
+        foreach (var built in new[] { "App.dll", "App.pdb", "App.deps.json", "App.runtimeconfig.json", "Lib.dll", "appsettings.json", "App" })
         {
-            Write(Bin + built, built == "appsettings.json" ? "{ \"a\": 1 }" : built);
+            Write(Bin + built, built switch { "appsettings.json" => "{ \"a\": 1 }", "App" => "\u007fELF", _ => built });
         }
 
         Write(Bin + "Lib.deps.json", "the SDK copies it without a line in its record");
@@ -38,7 +38,7 @@ internal sealed class BuildOutputWorld : IDisposable
         Write("/home/me/.nuget/packages/package/1.0.0/lib/Package.dll", "package");
         Write(Obj + "App.AssemblyInfo.cs", "// generated");
         Write(Obj + "apphost", "\u007fELF");
-        Write(Obj + "App.csproj.FileListAbsolute.txt", string.Join('\n', new[] { "App.dll", "App.pdb", "App.deps.json", "App.runtimeconfig.json", "Lib.dll", "appsettings.json" }.Select(f => Bin + f)) + "\n");
+        Write(Obj + "App.csproj.FileListAbsolute.txt", string.Join('\n', new[] { "App.dll", "App.pdb", "App.deps.json", "App.runtimeconfig.json", "Lib.dll", "appsettings.json", "App" }.Select(f => Bin + f)) + "\n");
         Link("/proc/self/cwd", "/");
     }
 

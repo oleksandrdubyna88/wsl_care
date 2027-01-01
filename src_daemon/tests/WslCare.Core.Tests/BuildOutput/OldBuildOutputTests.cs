@@ -23,9 +23,10 @@ public sealed class OldBuildOutputTests : IDisposable
         ["a built library replaced later"] = (w => w.WrittenLater(Bin + "Lib.dll", TimeSpan.FromHours(1)), KeepReasons.Unproven),
         ["a built manifest edited later"] = (w => w.WrittenLater(Bin + "App.runtimeconfig.json", TimeSpan.FromHours(1)), KeepReasons.Unproven),
         ["a built library replaced before a later restore"] = (w => { w.WrittenLater(Bin + "Lib.dll", TimeSpan.FromHours(1)); w.Write(Project + "/obj/project.assets.json", "{}"); w.WrittenLater(Project + "/obj/project.assets.json", TimeSpan.FromHours(2)); }, KeepReasons.Unproven),
-        ["a source written by hand in obj"] = (w => w.Write(Obj + "Recovery.cs", "the only copy"), KeepReasons.Unproven),
+        ["a source written by hand in obj"] = (w => w.Write(Obj + "Customer.AssemblyInfo.cs", "the only copy"), KeepReasons.Unproven),
         ["a cache of a person in obj"] = (w => w.Write(Project + "/obj/backup/customer.cache.json", "the only copy"), KeepReasons.Unproven),
         ["notes named like a record"] = (w => w.Write(Project + "/obj/backup/customer.FileListAbsolute.txt", "the only copy"), KeepReasons.Unproven),
+        ["a recorded file that is no program"] = (w => { w.Write(Bin + "notes", "edited"); w.Record(Bin + "notes"); }, KeepReasons.Unproven),
         ["a manifest of no library"] = (w => { w.Write(Bin + "customer.runtimeconfig.json", "edited"); w.Record(Bin + "customer.runtimeconfig.json"); }, KeepReasons.Unproven),
         ["a database"] = (w => w.Write(Bin + "app.db", "rows"), KeepReasons.NeverFile),
         ["a key"] = (w => w.Write(Obj + "signing.pfx", "key"), KeepReasons.NeverFile),
@@ -86,7 +87,7 @@ public sealed class OldBuildOutputTests : IDisposable
         before.Except(_world.Everything()).Should().OnlyContain(f => f.StartsWith(Project + "/bin/", StringComparison.Ordinal) || f.StartsWith(Project + "/obj/", StringComparison.Ordinal));
         Directory.Exists(_world.OnDisk(Project + "/bin")).Should().BeFalse();
         Directory.Exists(_world.OnDisk(Project + "/obj")).Should().BeFalse();
-        report.Should().BeEquivalentTo(new { RunId = "run", StoppedBy = "", Projects = 1, Files = 11, Left = 0, Changed = 0, Failed = 0, Kept = new[] { new { Reason = KeepReasons.NoRecord, Projects = 1 } } });
+        report.Should().BeEquivalentTo(new { RunId = "run", StoppedBy = "", Projects = 1, Files = 12, Left = 0, Changed = 0, Failed = 0, Kept = new[] { new { Reason = KeepReasons.NoRecord, Projects = 1 } } });
     }
 
     [Fact]
@@ -99,6 +100,27 @@ public sealed class OldBuildOutputTests : IDisposable
 
         Clean(_world.Scan(), _world.Files, TimeSpan.Zero).Should().BeEquivalentTo(new { Projects = 0, Left = 1 });
         Clean(_world.Scan(folders: later), _world.Files).Should().BeEquivalentTo(new { Projects = 0, Changed = 1, Failed = 0 });
+        _world.Everything().Should().Equal(before);
+    }
+
+    /// <summary>The second judgement takes longer than a look at the processes is good for, or than the run has.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(6, 1, 0)]
+    [InlineData(600, 0, 1)]
+    public void A_slow_second_judgement_sees_a_new_process_and_still_ends_with_an_answer(int seconds, int changed, int left)
+    {
+        var (before, clock, looks) = (_world.Everything(), new ManualTimeProvider(_world.Now) { SteppedTimestamps = true, DrivesTimers = true }, 0);
+        var slow = new ChangingFolders(_world.Files, onLook: () =>
+        {
+            if (++looks == 3)
+            {
+                _world.Link("/proc/200/cwd", Project + "/bin/Debug");
+                clock.Advance(TimeSpan.FromSeconds(seconds));
+            }
+        });
+
+        Clean(_world.Scan(folders: slow), _world.Files, clock: clock).Should().BeEquivalentTo(new { Projects = 0, Changed = changed, Left = left, Failed = 0 });
         _world.Everything().Should().Equal(before);
     }
 
@@ -159,8 +181,8 @@ public sealed class OldBuildOutputTests : IDisposable
         File.Exists(Path.Combine(outside, "App.dll")).Should().BeTrue();
     }
 
-    private static BuildOutputCleanReport Clean(BuildOutputScan scan, IBuildFolderFiles folders, TimeSpan? budget = null) =>
-        new BuildOutputClean(scan, folders, TimeProvider.System, CancellationToken.None).Run("run", budget ?? TimeSpan.FromMinutes(5));
+    private static BuildOutputCleanReport Clean(BuildOutputScan scan, IBuildFolderFiles folders, TimeSpan? budget = null, TimeProvider? clock = null) =>
+        new BuildOutputClean(scan, folders, clock ?? TimeProvider.System, CancellationToken.None).Run("run", budget ?? TimeSpan.FromMinutes(5));
 
     /// <summary>The real file system, with something happening right before each look at a folder or each removal.</summary>
     private sealed class ChangingFolders(IBuildFolderFiles inner, Action? onLook = null, Action? onRemoval = null) : IBuildFolderFiles
