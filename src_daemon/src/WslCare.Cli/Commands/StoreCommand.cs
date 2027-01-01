@@ -79,6 +79,34 @@ internal static class StoreCommand
     public static int Copy(CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Shared(host).Copy(Environment.MachineName, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreCopyReport)));
 
+    public static int Read(Request.StoreRead request, CliHost host, TextWriter stdout, TextWriter stderr)
+    {
+        var answer = (int)ExitCode.Ok;
+        var opened = Using(stderr, () =>
+        {
+            using var store = request.Shared ? Open(Place(host).Read().Share?.Database ?? string.Empty) : Open(host).Store;
+            if (store is null)
+            {
+                throw new StoreInputException(request.Shared ? "there is no copy of a shared database here yet; store copy makes it" : "nothing was collected yet");
+            }
+
+            if (!store.Sources().Any(s => s.Id == request.Source))
+            {
+                throw new StoreInputException($"no runs of the machine {request.Source} were collected; store status lists the machines");
+            }
+
+            var records = new StoredRunRecords(store, request.Source);
+            answer = request.Inner switch
+            {
+                Request.Logs logs => LogsCommand.Logs(logs, records, host, stdout, stderr),
+                Request.Runs runs => LogsCommand.Runs(runs, records, host, stdout, stderr),
+                Request.RunsShow show => LogsCommand.Show(show, RunShow.Collected(records, show.RunId, records.Find(show.RunId)), stdout, stderr),
+                _ => throw new System.Diagnostics.UnreachableException("store read answers these three"),
+            };
+        });
+        return opened == (int)ExitCode.Ok ? answer : opened;
+    }
+
     private static StoreShare Shared(CliHost host) => new(host.Paths, host.Files, Place(host), ShareWaits);
 
     private static StorePlace Place(CliHost host) => new(host.Paths, host.Files);
@@ -115,7 +143,7 @@ internal static class StoreCommand
     {
         try
         {
-            return HistoryStore.Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
+            return file.Length > 0 && HistoryStore.Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
         }
         catch (SqliteException) when (HistoryStore.Length(file) == 0)
         {

@@ -874,6 +874,8 @@ wsl-care store status
   own part, so none can damage the runs of another. Each PC keeps a local copy of the shared database, and `store status` shows its PCs also
   while the folder is off. Nothing in the folder is the only place of a run: what goes wrong there is right again after the next copy. The
   files are not encrypted. `store share --off` ends it on this PC and leaves the folder as it is.
+- `store read --source <id> logs …`, `… runs …` and `… runs show <runId>` answer for a collected machine with the same options and
+  the same JSON as on the machine itself. A run that is not collected yet is `unknown`, also when it is running there. `--shared` after the id reads the database of all PCs.
 - Exit codes: 0 done · 2 the page, the folder or the backup cannot be used · 4 the database refused or could not be used · 75 another window is writing, try again.
 
 ## AI agents — which are here, and how much they hold

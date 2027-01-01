@@ -92,15 +92,22 @@ public static class RunShow
         var holder = RunningReports.OfHolder(RunningState.Read(paths, files, processes, now, retry), NoHistory);
         var history = RunHistory.Read(paths, files);
         var report = history.Records.LastOrDefault(r => r.RunId == runId) is { } line
-            ? Recorded(paths, files, line)
+            ? Recorded(new LocalRunRecords(paths, files), line)
             : Holding(holder, runId) ?? Requested(request, runId, processes.Boot());
         return report with { Problem = history.Problem.Length > 0 ? history.Problem : null };
     }
 
+    /// <summary>A run that was collected from another machine: what its line says, or unknown.</summary>
+    /// <param name="line"><c>null</c> when it was not collected.</param>
+    public static RunShowReport Collected(IRunRecords records, RunId runId, RunRecord? line) =>
+        line is not null
+            ? Recorded(records, line)
+            : new RunShowReport(SchemaVersion.Current, runId.Text, RunShowState.Unknown, "the database of collected runs does not have this run");
+
     /// <summary>The history holds the run: done, refused or interrupted — with its line and its detail.</summary>
-    private static RunShowReport Recorded(IHostPaths paths, IFileSystem files, RunRecord line)
+    private static RunShowReport Recorded(IRunRecords records, RunRecord line)
     {
-        var read = Detail(paths, files, line);
+        var read = Detail(records, line);
         return new RunShowReport(SchemaVersion.Current, line.RunId.Text, StateOf(line.Outcome), line.Reason)
         {
             Run = RunLogs.Line(line, DetailStateOf(read.State)),
@@ -153,14 +160,14 @@ public static class RunShow
 
     /// <summary>The detail file the line names: its state, and its content when it is present, parses and is of a kind this
     /// build reads.</summary>
-    private static DetailRead Detail(IHostPaths paths, IFileSystem files, RunRecord line)
+    private static DetailRead Detail(IRunRecords records, RunRecord line)
     {
         if (line.DetailPath.Length == 0)
         {
             return new("none", null, null);
         }
 
-        return files.ReadFile(RunDetailStore.Absolute(paths, line.DetailPath), RootFileCaps.History) switch
+        return records.Detail(line) switch
         {
             FileReadResult.Content content => Parsed(content.Bytes),
             FileReadResult.Missing => new("lost", null, null),

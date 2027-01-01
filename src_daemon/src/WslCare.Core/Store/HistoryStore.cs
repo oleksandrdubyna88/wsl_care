@@ -119,6 +119,17 @@ public sealed class HistoryStore : IDisposable
         return bytes.ToArray();
     }
 
+    /// <summary>The lines of a machine's runs in a period, the oldest first.</summary>
+    internal IReadOnlyList<string> Lines(string source, LogPeriod period) =>
+        [.. _db.Query("SELECT started, run FROM run WHERE source = ?1 ORDER BY started, run", static row => (Started: At(row.Integer(0)), Run: row.Text(1)), source)
+            .Where(run => period.Contains(run.Started)).SelectMany(run => Lines(source, run.Run))];
+
+    internal string? Line(string source, RunId run) => Lines(source, run.Text) is [var line] ? line : null;
+
+    internal bool HasDetail(string source, RunId run) => _db.Query("SELECT 1 FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Integer(0), source, run.Text).Count > 0;
+
+    private IReadOnlyList<string> Lines(string source, string run) => _db.Query("SELECT line FROM run WHERE source = ?1 AND run = ?2", static row => row.Text(0), source, run);
+
     private byte[]? Packed(string source, string run) =>
         _db.Query("SELECT packed FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Blob(0), source, run) is [var packed] ? packed : null;
 

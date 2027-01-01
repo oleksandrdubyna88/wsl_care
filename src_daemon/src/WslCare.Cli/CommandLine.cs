@@ -220,6 +220,12 @@ internal abstract record Request
     /// <summary><c>store copy</c> (#285): copies this PC's runs to the shared folder and the runs of the others back.</summary>
     internal sealed record StoreCopy : Request;
 
+    /// <summary><c>store read --source &lt;id&gt; [--shared] logs|runs|runs show …</c> (#285): the answer of that command for a machine that
+    /// was collected.</summary>
+    /// <param name="Shared">From the shared database of several PCs, and not from this PC's own.</param>
+    /// <param name="Inner"><see cref="Logs"/>, <see cref="Runs"/> or <see cref="RunsShow"/>.</param>
+    internal sealed record StoreRead(string Source, bool Shared, Request Inner) : Request;
+
     /// <summary><c>act &lt;A#&gt;[,&lt;A#&gt;…] (--preview or --confirm) [--manual] [--volume &lt;name&gt;]... [--only &lt;file&gt;] [--json]</c>
     /// (plan §6): preview the actions, or run them — a destructive run from the CLI needs <c>--confirm</c> (the button passes it
     /// after the person confirmed). <c>--manual</c> is the panel's mark (the run's trigger is <c>manual</c>); <c>--volume</c> and
@@ -382,6 +388,7 @@ internal static class CommandLine
         new([["store", "merge"]], "store merge --from <file>", "take the runs of a backup of the database in; nothing that is there already is lost to it. A damaged database stays as it is, and a new one starts from the backup", ["store", "merge", "--from", "/srv/backup/history.db"], StoreArguments.Merge),
         new([["store", "share"]], "store share (--to <folder> | --off)", "name a folder, mostly on a NAS, in which several PCs keep one database of their runs together; --off ends it here and leaves the folder as it is", ["store", "share", "--off"], StoreArguments.Share),
         new([["store", "copy"]], "store copy", "copy this PC's runs to the shared folder, and build the one database there and its copy here from the runs of all PCs", ["store", "copy"], StoreArguments.Copy),
+        new([["store", "read"]], "store read --source <id> [--shared] (logs | runs | runs show <runId>) ...", "answer logs, runs or runs show for a machine whose runs were collected, with the options of that command; --shared reads the database of all PCs (read-only)", ["store", "read", "--source", "00000000-0000-4000-8000-000000000001", "runs", "--json"], StoreArguments.Read),
     ];
 
     /// <summary>Every spelling of <see cref="Commands"/> with its command, longest first — ordered once,
@@ -717,7 +724,7 @@ internal static class CommandLine
         return names.Count > MaxShownVolumes ? ([], $"the {OnlyFlag} file names more than {MaxShownVolumes} volumes") : (names, string.Empty);
     }
 
-    private static Request ParseLogs(IReadOnlyList<string> rest) =>
+    internal static Request ParseLogs(IReadOnlyList<string> rest) =>
         ReadOptions("logs", rest, [PeriodFlag, FromFlag, ToFlag, ActionFlag], [DetailFlag, JsonFlag]) switch
         {
             (_, { } failure) => failure,
@@ -754,7 +761,7 @@ internal static class CommandLine
     private static string ProbePathProblem(string path) =>
         Core.Agents.ExtraAgentShape.PathProblem(path, Core.Agents.ExtraAgentShape.Wsl) is { Length: > 0 } problem ? problem : string.Empty;
 
-    private static Request ParseRuns(IReadOnlyList<string> rest) =>
+    internal static Request ParseRuns(IReadOnlyList<string> rest) =>
         ReadOptions("runs", rest, [PeriodFlag, FromFlag, ToFlag], [JsonFlag]) switch
         {
             (_, { } failure) => failure,
@@ -822,7 +829,7 @@ internal static class CommandLine
     private static Request ParseRunsExport(IReadOnlyList<string> rest) =>
         rest is ["-"] ? new Request.RunsExport() : new Request.Failed($"\"{BinaryName} runs export\" takes exactly one word, -: the request is a JSON object on stdin.");
 
-    private static Request ParseRunsShow(IReadOnlyList<string> rest) =>
+    internal static Request ParseRunsShow(IReadOnlyList<string> rest) =>
         RunIdVerb("runs show", rest, takesJson: true, (runId, json) => new Request.RunsShow(runId, json));
 
     /// <summary>The options a verb was given: each valued one with its value, each switch present.</summary>
