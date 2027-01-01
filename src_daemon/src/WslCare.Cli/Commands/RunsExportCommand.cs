@@ -9,7 +9,7 @@ namespace WslCare.Cli.Commands;
 /// <summary>
 /// <c>runs export -</c> (#285): a collector's request on stdin, one page of runs on stdout. Read-only, any user may ask.
 /// </summary>
-/// <remarks>Exit codes: 0 answered (no run yet too); 2 a request that is not the shape; 4 the history could not be read.</remarks>
+/// <remarks>Exit codes: 0 answered (no source id yet too); 2 a request that is not the shape; 4 the history or the source id could not be read.</remarks>
 internal static class RunsExportCommand
 {
     public static int Run(CliHost host, TextWriter stdout, TextWriter stderr)
@@ -21,9 +21,9 @@ internal static class RunsExportCommand
             return (int)ExitCode.Usage;
         }
 
-        var page = RunExport.Page(host.Paths, host.Files, host.Processes.Boot().BootId, request);
-        Output.Answer(stdout, JsonSerializer.Serialize(page, WslCareJsonContext.Default.RunExportPage));
-        if (page.Problem is null or RunExport.NoSource)
+        var page = RunExport.Page(host.Paths, host.Files, host.Processes.Boot(), request);
+        Output.Answer(stdout, JsonSerializer.Serialize(page, WslCareJsonContext.Compact.RunExportPage));
+        if (page.Problem is null or RunExport.NoSourceYet)
         {
             return (int)ExitCode.Ok;
         }
@@ -43,7 +43,7 @@ internal static class RunsExportCommand
         {
             return JsonSerializer.Deserialize(content.Bytes, WslCareJsonContext.Default.RunExportRequest) is { } request && IsWhole(request)
                 ? (request, string.Empty)
-                : (null, $"must be an object with schemaVersion {Core.SchemaVersion.Current}, and each run it names needs its id and state");
+                : (null, $"must be an object with schemaVersion {Core.SchemaVersion.Current}, and each run it names needs its id and a state this command knows");
         }
         catch (JsonException)
         {
@@ -55,5 +55,5 @@ internal static class RunsExportCommand
     private static bool IsWhole(RunExportRequest request) =>
         request.SchemaVersion == Core.SchemaVersion.Current
         && request.After is null or { RunId: not null }
-        && (request.Held ?? []).All(h => h is { RunId: not null, State: not null });
+        && (request.Held ?? []).All(h => h is { RunId: not null } && ExportState.All.Contains(h.State));
 }

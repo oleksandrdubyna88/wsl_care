@@ -845,7 +845,7 @@ length of the unpacked text. `next` is absent on the last page; `oldestKept` is 
 - A detail written before daemon 0.9.0 kept the texts of commands as they were. Its texts go through the redaction rule when it is exported;
   the file on this machine is not changed.
 - `source.id` is a random id that the first recorded run writes to `source-id.json` in the state folder. Without it nothing is exported, and
-  `problem` says so. `status --json` has the same `source`. Copied servers answer with one `source.id` and different `bootId`s.
+  `problem` says so (exit 0: the next recorded run writes it). A history or an id that cannot be read is exit 4. `status --json` has the same `source`. Copied servers answer with one `source.id` and different `bootId`s.
 
 ## AI agents — which are here, and how much they hold
 

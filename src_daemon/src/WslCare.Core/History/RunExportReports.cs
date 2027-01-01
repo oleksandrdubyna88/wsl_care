@@ -7,7 +7,7 @@ namespace WslCare.Core.History;
 // The wire shape of `runs export -` (#285): a collector asks with one JSON object on stdin and gets one page.
 
 /// <summary>A place in the order of the runs: by start, then by id.</summary>
-public sealed record RunCursor(DateTimeOffset StartedAt, RunId RunId);
+public sealed record RunCursor([property: JsonRequired] DateTimeOffset StartedAt, [property: JsonRequired] RunId RunId);
 
 /// <summary>A run the collector already holds.</summary>
 /// <param name="State">The state its detail had (<see cref="ExportState"/>).</param>
@@ -35,6 +35,8 @@ public static class ExportState
 
     /// <summary>The detail could not be read, or is no JSON object.</summary>
     public const string Unreadable = "unreadable";
+
+    public static IReadOnlyList<string> All { get; } = [Complete, None, Lost, TooLarge, Unreadable];
 }
 
 /// <summary>A run's detail in a page.</summary>

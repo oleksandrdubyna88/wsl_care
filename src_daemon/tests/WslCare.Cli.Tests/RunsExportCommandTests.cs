@@ -52,6 +52,8 @@ public sealed class RunsExportCommandTests : IDisposable
     [InlineData("""{"schemaVersion":2}""")]
     [InlineData("""{"schemaVersion":1,"held":[{"runId":"secret"}]}""")]
     [InlineData("""{"schemaVersion":1,"held":[null]}""")]
+    [InlineData("""{"schemaVersion":1,"held":[{"runId":"20261002T000000Z-5","state":"secret"}]}""")]
+    [InlineData("""{"schemaVersion":1,"after":{"runId":"20261002T000000Z-5"}}""")]
     [InlineData("""{"schemaVersion":1,"after":{"startedAt":"2026-10-02T00:00:00Z"}}""")]
     [Critical]
     public void A_request_that_is_not_the_shape_is_refused_and_not_quoted(string stdin)

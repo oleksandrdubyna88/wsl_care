@@ -24,16 +24,12 @@ public static class RecordRedaction
     /// A detail that is no JSON object throws <see cref="JsonException"/>.</summary>
     public static byte[] Exported(byte[] detail)
     {
-        if (JsonNode.Parse(detail) is not JsonObject root)
-        {
-            throw new JsonException("the detail is not a JSON object");
-        }
-
-        if (VersionOf(root) >= Version)
+        if (VersionOf(detail) >= Version)
         {
             return detail;
         }
 
+        var root = JsonNode.Parse(detail, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false })!.AsObject();
         Judge(root);
         return System.Text.Encoding.UTF8.GetBytes(root.ToJsonString());
     }
@@ -48,8 +44,28 @@ public static class RecordRedaction
 
     private static string? Shown(string? text) => text is null ? null : FreeText.Shown(text);
 
-    private static int VersionOf(JsonObject root) =>
-        root[Member] is JsonValue value && value.TryGetValue<int>(out var version) ? version : 0;
+    /// <summary>The number in the detail, 0 without one. It reads to the end, so a broken detail throws here, and builds no tree: most
+    /// details carry the number.</summary>
+    private static int VersionOf(byte[] detail)
+    {
+        var reader = new Utf8JsonReader(detail);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+        {
+            throw new JsonException("the detail is not a JSON object");
+        }
+
+        var version = 0;
+        while (reader.Read())
+        {
+            if (reader.CurrentDepth == 1 && reader.TokenType == JsonTokenType.PropertyName && reader.ValueTextEquals(Member) && reader.Read()
+                && reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out var number))
+            {
+                version = number;
+            }
+        }
+
+        return version;
+    }
 
     private static void Judge(JsonObject node)
     {

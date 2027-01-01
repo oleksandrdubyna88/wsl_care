@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using WslCare.Core.Actions.Engine;
 using WslCare.Core.Files;
 using WslCare.Core.Files.Deletion;
 using WslCare.Core.Hosting;
@@ -25,16 +26,24 @@ public static class SourceIdentity
 
     public static string File(IHostPaths paths) => paths.Rules.Join(paths.StateDirectory, FileName);
 
-    /// <summary>The id, or <c>null</c> when there is none that can be read.</summary>
-    public static string? Read(IHostPaths paths, IFileSystem files) =>
-        Stored(paths, files) is FileReadResult.Content content ? Parse(content.Bytes) : null;
+    /// <summary>The id. Without one the problem is empty when the next recorded run writes it, and says why when the file is there and cannot
+    /// be read: that does not mend itself.</summary>
+    public static (string? Id, string Problem) Read(IHostPaths paths, IFileSystem files) => files.ReadFile(File(paths), RootFileCaps.State) switch
+    {
+        FileReadResult.Content content => (Parse(content.Bytes), string.Empty),
+        FileReadResult.Unreadable unreadable => (null, $"{FileName} could not be read: {unreadable.Reason}"),
+        _ => (null, string.Empty),
+    };
+
+    /// <summary>The <c>source</c> block, the same in <c>status --json</c> and in an export.</summary>
+    public static SourceReport Report(string? id, BootClock boot) => new(id, boot.Known ? boot.BootId : null);
 
     /// <summary>Writes the id when there is none. A file that is there and does not read is left alone when it could not be opened, and
     /// replaced when it holds no id. A failure is no failure of the run: the next one tries again.</summary>
+    /// <remarks>Every run that records holds the run lock, so two never write an id at once.</remarks>
     public static void Ensure(IHostPaths paths, IFileSystem files)
     {
-        var read = Stored(paths, files);
-        if (read is FileReadResult.Unreadable || (read is FileReadResult.Content content && Parse(content.Bytes) is not null))
+        if (Read(paths, files) is { Id: not null } or { Problem.Length: > 0 })
         {
             return;
         }
@@ -50,8 +59,6 @@ public static class SourceIdentity
             // The export then says that it waits for the first run.
         }
     }
-
-    private static FileReadResult Stored(IHostPaths paths, IFileSystem files) => files.ReadFile(File(paths), RootFileCaps.State);
 
     private static string? Parse(byte[] json)
     {
