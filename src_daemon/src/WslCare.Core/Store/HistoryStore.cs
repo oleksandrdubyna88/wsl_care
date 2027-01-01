@@ -134,14 +134,19 @@ public sealed class HistoryStore : IDisposable
     /// <summary>Writes a copy as one file of its own, with everything that is in the write-ahead log.</summary>
     internal void CopyTo(string file) => _db.Run("VACUUM INTO ?1", file);
 
-    /// <exception cref="StoreException">SQLite found damage.</exception>
+    /// <exception cref="SqliteException">The database is damaged, also where no query would have read it.</exception>
     internal void Check()
     {
         if (_db.Query("PRAGMA quick_check(1)", static row => row.Text(0)) is not ["ok"])
         {
-            throw new StoreException("the database is damaged");
+            throw new SqliteException(SqliteNative.Corrupt, "the database is damaged");
         }
     }
+
+    /// <summary>Whether every run of <paramref name="other"/> is here too.</summary>
+    internal bool HoldsAllOf(HistoryStore other) => other.RunIds().Except(RunIds()).Any() is false;
+
+    private IReadOnlyList<(string Source, string Run)> RunIds() => _db.Query("SELECT source, run FROM run", static row => (row.Text(0), row.Text(1)));
 
     /// <summary>What a copy must have the same: the runs and the other copies of each machine.</summary>
     internal IReadOnlyList<(string Source, int Runs, int WithoutDetail, int Conflicts)> Counts() => [.. Sources().Select(s => (s.Id, s.Runs, s.WithoutDetail, s.Conflicts))];

@@ -74,9 +74,17 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         using var held = place.Lock(wait);
         var known = place.Read();
         var (removed, bytes) = (new List<string>(), 0L);
+
+        // A discard that stopped before its last write leaves a name in the list, and a later move may have given that name to the one in use.
+        known = known with { Old = [.. known.Old.Where(database => !Rules.PathEquals(Real(database), Real(known.Database)))] };
         foreach (var database in known.Old)
         {
-            bytes += Delete(database);
+            if (HasMore(database, known.Database))
+            {
+                throw new StoreInputException($"{database} holds runs that the database in use does not have; merge it first");
+            }
+
+            bytes += DeleteAll(database);
             removed.Add(database);
             place.Write(known with { Old = [.. known.Old.Except(removed)] });
             RemoveEmpty(Rules.Parent(database));
@@ -97,21 +105,62 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
 
         var folder = Rules.Parent(known.Database);
         files.CreateDirectory(folder);
-        var copy = Rules.Join(folder, $"merge-{Guid.NewGuid():N}.tmp");
+        var copy = Rules.Join(folder, "merge.tmp");
         try
         {
-            // A copy on this PC, with its log: the backup may be on a network drive or read-only, and nothing is ever written beside it.
-            foreach (var part in new[] { string.Empty, Log }.Where(part => files.FileExists(from + part)))
-            {
-                Done(files.CopyFile(from + part, copy + part, new DeletionScope(folder, Action)));
-            }
-
+            CopyBackup(from, copy);
             using var backup = Checked(copy, from);
             return Into(known, backup, now);
         }
         finally
         {
-            Delete(copy);
+            DeleteAll(copy);
+        }
+    }
+
+    /// <summary>A copy on this PC, with its log: the backup may be on a network drive or read-only, and nothing is ever written beside it.</summary>
+    private void CopyBackup(string from, string copy)
+    {
+        (long, DateTime)[] State() => [.. new[] { from, from + Log }.Select(file => new FileInfo(file)).Select(info => info.Exists ? (info.Length, info.LastWriteTimeUtc) : default)];
+
+        // One name for every merge, under the lock: what a stopped one left goes with the next.
+        DeleteAll(copy);
+        var before = State();
+        foreach (var part in new[] { string.Empty, Log }.Where(part => files.FileExists(from + part)))
+        {
+            Done(files.CopyFile(from + part, copy + part, new DeletionScope(Rules.Parent(copy), Action)));
+        }
+
+        if (!State().SequenceEqual(before))
+        {
+            throw new StoreInputException($"{from} changed while it was copied; another program writes it, try again");
+        }
+    }
+
+    /// <summary>Somebody may have put another database at the path since the move.</summary>
+    /// <exception cref="StoreException">The file at the path is not this program's.</exception>
+    private static bool HasMore(string old, string inUse)
+    {
+        if (HistoryStore.Length(old) == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var theirs = HistoryStore.OpenToRead(old);
+            if (HistoryStore.Length(inUse) == 0)
+            {
+                return true;
+            }
+
+            using var ours = HistoryStore.OpenToRead(inUse);
+            return !ours.HoldsAllOf(theirs);
+        }
+        catch (SqliteException e) when (e.IsDamaged)
+        {
+            // A damaged one was replaced by store merge; the person decided to remove it.
+            return false;
         }
     }
 
@@ -120,6 +169,7 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         try
         {
             using var store = HistoryStore.Open(known.Database);
+            store.Check();
             return store.Merge(backup, now);
         }
         catch (SqliteException e) when (e.IsDamaged)
@@ -172,18 +222,20 @@ public sealed class StoreFiles(IHostPaths paths, IFileSystem files, StorePlace p
         }
     }
 
-    /// <summary>A name that no file has, also none that a stopped move left.</summary>
+    private static string[] WithParts(string database) => [database, database + Log, database + LogIndex];
+
+    /// <summary>A name that no file has: none that a stopped move left, and no log of a removed database, which SQLite would read into the new one.</summary>
     private string FreeName(string folder, DateTimeOffset now)
     {
         var plain = Rules.Join(folder, HistoryStore.FileName);
-        return files.FileExists(plain) ? Rules.Join(folder, string.Create(CultureInfo.InvariantCulture, $"history-{now.UtcDateTime:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db")) : plain;
+        return WithParts(plain).Any(files.FileExists) ? Rules.Join(folder, string.Create(CultureInfo.InvariantCulture, $"history-{now.UtcDateTime:yyyyMMddHHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db")) : plain;
     }
 
     /// <summary>Deletes a database with what SQLite put beside it; how large it was.</summary>
-    private long Delete(string database)
+    private long DeleteAll(string database)
     {
         var bytes = 0L;
-        foreach (var file in new[] { database, database + Log, database + LogIndex }.Where(files.FileExists))
+        foreach (var file in WithParts(database).Where(files.FileExists))
         {
             bytes += HistoryStore.Length(file);
             Done(files.DeleteFile(file, new DeletionScope(Rules.Parent(file), Action)));

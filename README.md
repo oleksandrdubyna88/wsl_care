@@ -863,7 +863,8 @@ wsl-care store status
   replaces it. A different copy under the same rule is kept beside it and counted in `conflicts`.
 - `gaps` are times in which a machine may have deleted runs before they were collected.
 - `store move --to <folder>` copies the database, checks the copy and uses it from then on. A network drive and a folder inside OneDrive
-  are refused, because both damage a database that is in use. The old file stays until `store discard`, which deletes only what a move left.
+  are refused, because both damage a database that is in use. The old file stays until `store discard`, which deletes only what a move left, and refuses
+  while that file holds runs that the one in use does not have.
 - `store merge --from <file>` takes the runs of a backup in, and nothing that is there already is lost to it. A damaged database stays as
   it is, and a new one starts from the backup. There is no command that puts an old state back in place of the present one.
 - Exit codes: 0 done · 2 the page, the folder or the backup cannot be used · 4 the database refused or could not be used · 75 another window is writing, try again.

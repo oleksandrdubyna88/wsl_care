@@ -95,6 +95,65 @@ public sealed class StoreFilesTests : IDisposable
 
     [Fact]
     [Critical]
+    public void The_database_in_use_is_never_removed_although_a_stopped_discard_left_its_name_in_the_list()
+    {
+        var run = Record(Day, "text");
+        var first = InUse(Now);
+        Move(Folder("new"));
+
+        // The discard deleted the first database, stopped before it wrote the place, and left a log of it.
+        File.Delete(first);
+        File.WriteAllText(first + "-wal", "a log of the removed one");
+        var back = Move(Path.GetDirectoryName(first)!).To;
+        back.Should().NotBe(first);
+        _place.Write(_place.Read() with { Old = [first, back] });
+
+        _store.Discard().Removed.Should().Equal(first);
+
+        Contents(back, SourceId, run).Should().Equal(Detail("text"));
+        _place.Read().Should().BeEquivalentTo(new StorePlaceFile(1, back, []));
+    }
+
+    [Fact]
+    [Critical]
+    public void An_old_database_with_runs_that_the_one_in_use_does_not_have_is_not_removed()
+    {
+        Record(Day, "text");
+        var old = InUse(Now);
+        Move(Folder("new"));
+        Record(Day.AddHours(1), "only in the old one");
+        Collected(old, Now);
+
+        _store.Invoking(s => s.Discard()).Should().Throw<StoreInputException>().WithMessage("*merge it first*");
+        _store.Merge(old, Now).Added.Should().Be(1);
+        _store.Discard().Removed.Should().Equal(old);
+    }
+
+    [Fact]
+    [Critical]
+    public void Before_the_first_collection_the_place_can_be_chosen_and_a_read_only_backup_be_taken_in()
+    {
+        var run = Record(Day, "text");
+        var backup = Collected(Path.Combine(Folder("new"), HistoryStore.FileName), Now);
+        File.SetAttributes(backup, FileAttributes.ReadOnly);
+        try
+        {
+            var moved = Move(Folder("new"));
+            moved.To.Should().NotBe(backup, "the file there is not this PC's database");
+            _place.Read().Should().BeEquivalentTo(new StorePlaceFile(1, moved.To, []));
+
+            _store.Merge(backup, Now).Added.Should().Be(1);
+            Contents(moved.To, SourceId, run).Should().Equal(Detail("text"));
+            Directory.GetFiles(Folder("new"), "*.tmp*").Should().BeEmpty();
+        }
+        finally
+        {
+            File.SetAttributes(backup, FileAttributes.Normal);
+        }
+    }
+
+    [Fact]
+    [Critical]
     public void A_folder_that_cannot_hold_the_database_is_refused_and_nothing_changes()
     {
         Record(Day, "text");
@@ -165,9 +224,31 @@ public sealed class StoreFilesTests : IDisposable
             ours.Sources().Single().Should().Match<StoreSource>(s => s.Runs == 3 && s.WithoutDetail == 0 && s.Conflicts == 1 && s.Since == Day && s.Collected == Day.AddDays(3));
         }
 
-        Contents(database, SourceId, gone)[0].Should().Be(Detail("gone"));
-        Contents(database, SourceId, changed)[0].Should().Be(Detail("second"), "the one in use stays, the other is beside it");
-        Directory.GetFiles(Path.GetDirectoryName(database)!, "merge-*").Should().BeEmpty();
+        Contents(database, SourceId, gone)[0].Should().Be(Detail("gone"), "only the backup had it");
+        var (ours1, theirs1) = (Contents(database, SourceId, changed), Contents(backup, SourceId, changed));
+        ours1[0].Should().Be(Detail("second"), "the one in use stays, the other is beside it");
+        theirs1[0].Should().Be(Detail("first"));
+        ours1.Should().HaveCount(2);
+        theirs1.Should().HaveCount(2).And.NotContain(ours1[1], "each has the other's text beside its own");
+        Directory.GetFiles(Path.GetDirectoryName(database)!, "merge*").Should().BeEmpty();
+    }
+
+    [Fact]
+    [Critical]
+    public void Damage_that_the_merge_itself_would_not_meet_is_found_before_it()
+    {
+        for (var i = 0; i < 60; i++)
+        {
+            Record(Day.AddMinutes(i), new string('t', 50) + Guid.NewGuid());
+        }
+
+        var backup = Collected(Path.Combine(Folder("backup"), "a.db"), Now);
+        var database = InUse(Now);
+        var bytes = File.ReadAllBytes(database);
+        bytes.AsSpan(bytes.Length / 2, 4096).Fill(0xff);
+        File.WriteAllBytes(database, bytes);
+
+        _store.Merge(backup, Now).Should().Match<StoreMergeReport>(r => r.SetAside == database && r.Added == 60);
     }
 
     [Fact]
@@ -182,6 +263,7 @@ public sealed class StoreFilesTests : IDisposable
         _store.Merge(backup, Now).SetAside.Should().Be(database);
 
         File.ReadAllBytes(database).Should().HaveCount(5000).And.OnlyContain(b => b == (byte)'x');
+        _store.Merge(backup, Now).SetAside.Should().BeNull("the new one is well");
         _place.Read().Old.Should().Equal(database);
         Contents(_place.Read().Database, SourceId, run).Should().Equal(Detail("text"));
     }
@@ -207,7 +289,7 @@ public sealed class StoreFilesTests : IDisposable
 
         _store.Invoking(s => s.Merge(backup, Now)).Should().Throw<StoreException>().WithMessage("*newer version*");
         _place.Read().Should().BeEquivalentTo(new StorePlaceFile(1, database, []));
-        Directory.GetFiles(Path.GetDirectoryName(database)!, "merge-*").Should().BeEmpty();
+        Directory.GetFiles(Path.GetDirectoryName(database)!, "merge*").Should().BeEmpty();
     }
 
     /// <summary>The days that two databases cover, as "from-to"; the gaps that stay.</summary>
