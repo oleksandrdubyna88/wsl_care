@@ -83,9 +83,10 @@ public sealed class StoreShareTests : IDisposable
 
         // The next copy leaves the new part and the one before it, and nothing of a copy that was stopped.
         var pc = _a.Place.Read().Share!.Pc;
-        File.WriteAllText(Path.Combine(Folder, "wsl-care", "parts", pc, "00000001-x.db.tmp"), "half");
+        File.WriteAllText(Path.Combine(Folder, "wsl-care", "parts", pc, "00000001-0000000a.db.tmp"), "half");
+        File.WriteAllText(Path.Combine(Folder, "wsl-care", "parts", pc, "00000000-mine.db"), "a file of the person");
         _a.Copy();
-        Parts(pc).Should().HaveCount(2).And.OnlyContain(name => name.EndsWith(".db"));
+        Parts(pc).Should().HaveCount(3).And.OnlyContain(name => name.EndsWith(".db")).And.Contain("00000000-mine.db");
         _a.Share.Set(null).Should().Match<StoreShareReport>(s => s.Folder == null && s.Pcs.Count == 0);
         File.Exists(Shared).Should().BeTrue();
         _a.Share.Set(Folder).Pc.Should().Be(pc, "off and on again is the same PC");
@@ -118,6 +119,23 @@ public sealed class StoreShareTests : IDisposable
 
     [Fact]
     [Critical]
+    public void A_copied_disk_is_seen_after_a_copy_of_its_own_that_failed()
+    {
+        _server.Record(Day);
+        _a.Collect(_server);
+        _b.Collect(_server);
+        _a.Share.Set(Folder);
+        _a.Copy();
+        _b.Place.Write(_b.Place.Read() with { Share = _a.Place.Read().Share! with { Database = null, Pending = "00000009-0000000c.db" } });
+        _a.Copy();
+
+        _b.Copy();
+
+        _b.Status().Pc.Should().NotBe(_a.Status().Pc);
+    }
+
+    [Fact]
+    [Critical]
     public void A_PC_that_was_stopped_after_its_upload_and_failed_once_more_is_still_the_same_PC()
     {
         _server.Record(Day);
@@ -126,15 +144,18 @@ public sealed class StoreShareTests : IDisposable
         _a.Copy();
 
         // Stopped after the part had its name and before the PC wrote that down.
-        var arrived = "00000002-stopped.db";
+        var arrived = "00000002-0000000b.db";
         File.Copy(Path.Combine(Folder, "wsl-care", "parts", pc!, Parts(pc!)[0]), Path.Combine(Folder, "wsl-care", "parts", pc!, arrived));
         _a.Place.Write(_a.Place.Read() is var place ? place with { Share = place.Share! with { Pending = arrived } } : null!);
         _a.Files.BeforeUpload = () => throw new IOException("the folder is gone");
         _a.Invoking(a => a.Copy()).Should().Throw<IOException>();
         _a.Files.BeforeUpload = null;
+        var half = Path.Combine(Folder, "wsl-care", "parts", pc!, _a.Place.Read().Share!.Pending + ".tmp");
+        File.WriteAllText(half, "half");
 
         _a.Copy().Share.Pcs.Should().ContainSingle().Which.Id.Should().Be(pc);
         Parts(pc!).Should().HaveCount(2).And.Contain(arrived);
+        File.Exists(half).Should().BeFalse();
     }
 
     [Fact]
@@ -150,9 +171,12 @@ public sealed class StoreShareTests : IDisposable
         _b.Copy();
         _a.Copy();
         var pc = _b.Status().Pc!;
-        File.WriteAllText(Path.Combine(Folder, "wsl-care", "parts", pc, Parts(pc)[^1]), new string('x', 5000));
+        foreach (var damaged in new[] { new string('x', 5000), string.Empty })
+        {
+            File.WriteAllText(Path.Combine(Folder, "wsl-care", "parts", pc, Parts(pc)[^1]), damaged);
+            PcsOf(_a.Copy().Share).Should().Equal("share-a: share-server", "share-b: problem");
+        }
 
-        PcsOf(_a.Copy().Share).Should().Equal("share-a: share-server", "share-b: problem");
         Machines(Shared).Should().Equal(("share-server", 1));
         _b.Copy();
         PcsOf(_a.Copy().Share).Should().Equal("share-a: share-server", "share-b: share-other");
@@ -172,6 +196,9 @@ public sealed class StoreShareTests : IDisposable
         _a.Collect(_server);
         _a.Share.Set(Folder);
         var target = Path.Combine(_a.Root, "moved");
+        var mine = Path.Combine(target, "shared-a.db");
+        Directory.CreateDirectory(target);
+        File.WriteAllText(mine, "a file of the person");
         _a.Files.BeforeUpload = () =>
         {
             _a.Files.BeforeUpload = null;
@@ -184,6 +211,59 @@ public sealed class StoreShareTests : IDisposable
 
         _a.Place.Read().Database.Should().StartWith(target);
         _a.Status().Folder.Should().Be(Folder);
+        _a.Copy();
+        _a.Copy();
+        File.ReadAllText(mine).Should().Be("a file of the person");
+    }
+
+    [Fact]
+    [Critical]
+    public void The_database_in_use_is_never_in_the_place_of_the_shared_one()
+    {
+        _server.Record(Day);
+        _a.Collect(_server);
+        _a.Share.Set(Folder);
+        var inside = Path.Combine(Folder, "wsl-care");
+
+        _a.Invoking(a => a.Move(inside)).Should().Throw<StoreInputException>();
+
+        // A link leads there, which a move does not see.
+        _a.Move(Path.Combine(_a.Root, "moved"));
+        var database = _a.Place.Read().Database;
+        Directory.CreateDirectory(inside);
+        File.Copy(database, Path.Combine(inside, "history.db"));
+        _a.Place.Write(_a.Place.Read() with { Database = Path.Combine(inside, "history.db") });
+        _a.Invoking(a => a.Copy()).Should().Throw<StoreInputException>();
+        _a.Share.Set(null);
+        _a.Invoking(a => a.Share.Set(Folder)).Should().Throw<StoreInputException>();
+        Machines(Shared).Should().Equal(("share-server", 1));
+    }
+
+    [Fact]
+    [Critical]
+    public void A_folder_that_hangs_ends_the_command_and_another_one_hears_at_once_that_a_copy_runs()
+    {
+        using var answers = new ManualResetEventSlim();
+        _a.Share.Set(Folder);
+        _a.Files.BeforeLook = answers.Wait;
+        var impatient = _a.ShareWith(new StoreShareWaits(TimeSpan.Zero, TimeSpan.FromMilliseconds(100), TimeSpan.FromMinutes(1)));
+
+        impatient.Invoking(s => s.Copy("share-a", Now)).Should().Throw<IOException>().WithMessage("*did not answer*");
+
+        // The call that hangs cannot be ended, so its lock stays too.
+        _a.Invoking(a => a.Copy()).Should().Throw<StoreBusyException>();
+        answers.Set();
+    }
+
+    [Fact]
+    [Critical]
+    public void A_PC_without_runs_builds_the_shared_database_too()
+    {
+        _a.Share.Set(Folder);
+
+        _a.Copy().NotReplaced.Should().BeNull();
+
+        Machines(Shared).Should().BeEmpty();
     }
 
     [Fact]
@@ -201,6 +281,15 @@ public sealed class StoreShareTests : IDisposable
 
         _a.Share.Set(second).Should().Match<StoreShareReport>(s => s.Folder == second && s.Pcs.Count == 0 && s.Copied == null);
         _a.Invoking(a => a.Share.Set("relative")).Should().Throw<StoreInputException>();
+
+        // Back in the first one it knows its own parts, whatever it published in the second.
+        var pc = _a.Copy().Share.Pc!;
+        _a.Copy();
+        _a.Copy();
+        _a.Share.Set(null);
+        _a.Share.Set(Folder + Path.DirectorySeparatorChar);
+        _a.Copy().Share.Pcs.Should().ContainSingle().Which.Id.Should().Be(pc);
+        Parts(pc).Should().HaveCount(2);
     }
 
     /// <summary>A server with runs.</summary>
@@ -231,8 +320,10 @@ public sealed class StoreShareTests : IDisposable
             (_name, _host) = (name, new SandboxHost(name));
             Files = new NetworkFiles(_host.Files);
             Place = new StorePlace(_host.Paths, _host.Files);
-            Share = new StoreShare(_host.Paths, Files, Place, TimeSpan.Zero);
+            Share = ShareWith(new StoreShareWaits(TimeSpan.Zero, TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)));
         }
+
+        public StoreShare ShareWith(StoreShareWaits waits) => new(_host.Paths, Files, Place, waits);
 
         public NetworkFiles Files { get; }
 
@@ -263,6 +354,14 @@ public sealed class StoreShareTests : IDisposable
     private sealed class NetworkFiles(IFileSystem inner) : DelegatingFileSystem(inner)
     {
         public Action? BeforeUpload { get; set; }
+
+        public Action? BeforeLook { get; set; }
+
+        public override bool DirectoryExists(string path)
+        {
+            BeforeLook?.Invoke();
+            return base.DirectoryExists(path);
+        }
 
         public override DeletionVerdict CopyFile(string from, string to, DeletionScope scope)
         {

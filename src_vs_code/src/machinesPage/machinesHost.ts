@@ -7,8 +7,9 @@ import type { TerminalSpec } from '../install/installFlow';
 import type { InstallUi } from '../install/installUi';
 import { serverKey, THIS_WSL, type MachineKey } from '../servers/machines';
 import type { SshCareClient } from '../servers/SshCareClient';
+import type { SshRoute } from '../servers/sshRoute';
 import type { ServersHost, ServerState } from '../servers/serversHost';
-import { configuredHosts } from '../servers/sshConfig';
+import { configuredHosts, runsCommands } from '../servers/sshConfig';
 import { MAX_HOSTS, sshHostsOf, type SshAlias } from '../servers/sshHosts';
 import { DEFAULT_TARGET } from '../wsl/distroTarget';
 import type { MachinesControllerOptions, Target } from './machinesController';
@@ -18,7 +19,7 @@ import { withFound, type MachineFacts } from './machinesViewModel';
 
 export interface MachinesHostOptions {
   readonly client: Pick<WslCareClient, 'run' | 'terminalTarget'>;
-  readonly ssh: Pick<SshCareClient, 'status' | 'body' | 'terminal'>;
+  readonly ssh: Pick<SshCareClient, 'status' | 'body' | 'route' | 'terminal'>;
   readonly servers: Pick<ServersHost, 'view' | 'seen'>;
   readonly wslStatus: () => VerbOutcome | undefined;
   /** `status` of this WSL, read now and shown by every page. */
@@ -44,6 +45,7 @@ export function statusOf(outcome: VerbOutcome | undefined): StatusAnswer | undef
 }
 
 const THIS = 'This WSL';
+const RESOLVED_AT_ONCE = 8;
 
 function wslName(distro: string): string {
   return `${THIS} (${distro})`;
@@ -54,7 +56,7 @@ function changed(asked: string, distro: string): string | undefined {
   return asked === THIS || asked === wslName(distro) ? undefined : `the default distribution is now ${distro}, and you were asked about ${asked}`;
 }
 
-const UNREAD: MachineFacts = { key: THIS_WSL, name: THIS, known: true, status: undefined, version: undefined, failure: undefined };
+const UNREAD: MachineFacts = { key: THIS_WSL, name: THIS, machine: THIS_WSL, known: true, status: undefined, version: undefined, failure: undefined };
 
 function wslFacts(outcome: VerbOutcome | undefined): MachineFacts {
   if (outcome === undefined) {
@@ -66,7 +68,7 @@ function wslFacts(outcome: VerbOutcome | undefined): MachineFacts {
 }
 
 function serverFacts({ alias, good, failure }: ServerState): MachineFacts {
-  return { key: serverKey(alias), name: alias, known: true, version: versionText(good?.read.version), status: good?.read.answer, failure };
+  return { key: serverKey(alias), name: alias, machine: serverKey(alias), known: true, version: versionText(good?.read.version), status: good?.read.answer, failure };
 }
 
 function aliasOf(key: MachineKey): SshAlias {
@@ -83,6 +85,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly run: MachinesControllerOptions['run'];
 
   private found: readonly SshAlias[] = [];
+  private routes: ReadonlyMap<MachineKey, SshRoute> = new Map();
   private saving: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: MachinesHostOptions) {
@@ -93,11 +96,14 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly machines = (): readonly MachineFacts[] => {
     const known = [wslFacts(this.options.wslStatus()), ...this.options.servers.view().map(serverFacts)];
 
-    return withFound(known, this.found.map((alias) => ({ key: serverKey(alias), name: alias })));
+    return withFound(known, this.found.map((alias) => ({ key: serverKey(alias), name: alias })), this.routes);
   };
 
   readonly look = async (): Promise<void> => {
-    this.found = configuredHosts(await this.options.sshConfig());
+    const config = await this.options.sshConfig();
+    const found = configuredHosts(config);
+    await this.resolve([...new Set([...this.options.servers.view().map(({ alias }) => alias), ...(runsCommands(config) ? [] : found)])]);
+    this.found = found;
   };
 
   readonly doctor = (key: MachineKey): Promise<VerbOutcome> => (key === THIS_WSL ? this.options.client.run('doctor', DEFAULT_TARGET) : this.options.ssh.body(aliasOf(key), 'doctor'));
@@ -111,7 +117,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly remember = ({ key }: Target): Promise<string | undefined> => this.save(aliasOf(key));
 
   readonly version = async ({ key, name }: Target): Promise<{ readonly version: string } | { readonly reason: string }> => {
-    const read = key === THIS_WSL ? await this.wslAgain(name) : await this.serverAgain(aliasOf(key));
+    const read = key === THIS_WSL ? await this.wslAgain(name) : await this.installedOn(aliasOf(key));
 
     return read.version === undefined ? { reason: read.failure ?? 'it names no version' } : { version: read.version };
   };
@@ -157,6 +163,30 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
     const reason = outcome.kind === 'answered' ? changed(name, outcome.distro) : undefined;
 
     return reason === undefined ? wslFacts(outcome) : { version: undefined, failure: reason };
+  }
+
+  /** Some at a time: each is a program that starts, and a configuration may hold hundreds of names. */
+  private async resolve(aliases: readonly SshAlias[]): Promise<void> {
+    const routes = await Promise.all(aliases.slice(0, RESOLVED_AT_ONCE).map(async (alias) => [serverKey(alias), await this.options.ssh.route(alias)] as const));
+    this.routes = new Map([...this.routes, ...routes.flatMap(([key, route]) => (route === undefined ? [] : [[key, route] as const]))]);
+    if (aliases.length > RESOLVED_AT_ONCE) {
+      await this.resolve(aliases.slice(RESOLVED_AT_ONCE));
+    }
+  }
+
+  private async installedOn(alias: SshAlias): Promise<Pick<MachineFacts, 'version' | 'failure'>> {
+    // It was contacted now, so its way may be known too.
+    await this.resolve([alias]);
+    const [read] = await Promise.all([this.serverAgain(alias), this.otherNames(serverKey(alias))]);
+
+    return read;
+  }
+
+  /** The daemon is new for the other names of the machine too: what they showed until now is old. */
+  private async otherNames(key: MachineKey): Promise<void> {
+    const machines = this.machines();
+    const machine = machines.find((one) => one.key === key)?.machine;
+    await Promise.all(machines.filter((one) => one.known && one.key !== key && one.machine === machine).map((one) => this.serverAgain(aliasOf(one.key))));
   }
 
   private async serverAgain(alias: SshAlias): Promise<Pick<MachineFacts, 'version' | 'failure'>> {

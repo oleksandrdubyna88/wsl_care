@@ -874,6 +874,8 @@ wsl-care store status
   own part, so none can damage the runs of another. Each PC keeps a local copy of the shared database, and `store status` shows its PCs also
   while the folder is off. Nothing in the folder is the only place of a run: what goes wrong there is right again after the next copy. The
   files are not encrypted. `store share --off` ends it on this PC and leaves the folder as it is.
+- `store read --source <id> logs …`, `… runs …` and `… runs show <runId>` answer for a collected machine what that command answers on the
+  machine itself, with the same options and the same JSON. `--shared` after the id reads the database of all PCs.
 - Exit codes: 0 done · 2 the page, the folder or the backup cannot be used · 4 the database refused or could not be used · 75 another window is writing, try again.
 
 ## AI agents — which are here, and how much they hold
@@ -1025,6 +1027,11 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   WSL, the servers of `wslCare.sshHosts`, and the other `Host` names of your SSH configuration (without patterns, git services and
   the files of an `Include`). For each it shows the daemon's version, whether it works (`doctor --json`) and whether it updates
   itself. Opening the page checks this WSL and your servers, and contacts nobody else.
+  `ssh -G`, which connects to nobody, says where each name leads (not for names outside the setting when the configuration has a
+  `Match … exec`, whose command it would run). Names with one address, port, `ProxyJump` and `ProxyCommand` are one machine with one
+  daemon: the name that logs in as root has it in its care (without one, the first name whose daemon answered), and the others say
+  *managed by* it and offer no installation. *Install or update all* installs once on each machine that needs it, and a machine gets
+  one installation at a time.
   *Install* and *Update* ask one question, and then open a terminal for each machine: in WSL as root through `wsl.exe`, on a server
   through `ssh -t`, where `ssh` and `sudo` may ask for a password. The extension never sees it. A daemon that can update itself runs
   `wsl-care update run`. Otherwise the terminal downloads `install.sh` from the tag of `INSTALL_DAEMON` (the newest release that

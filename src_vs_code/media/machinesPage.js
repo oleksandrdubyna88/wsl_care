@@ -46,7 +46,7 @@
 
   function actions(row) {
     const install = row.install === '' ? [] : [named(button(row.install, 'install ' + row.key, { type: 'install', key: row.key }, true), row.install + ' ' + row.name)];
-    const check = row.note === '' ? [named(button('Check', 'check ' + row.key, { type: 'check', key: row.key }, row.check), 'Check ' + row.name)] : [];
+    const check = row.known ? [named(button('Check', 'check ' + row.key, { type: 'check', key: row.key }, row.check), 'Check ' + row.name)] : [];
     return install.concat(check);
   }
 
@@ -89,6 +89,7 @@
     notice.setAttribute('data-level', view.noticeLevel);
     const tools = box('div', { part: 'tools' }, [
       button('Check all', 'checkAll', { type: 'checkAll' }, true),
+      button('Install or update all', 'installAll', { type: 'installAll' }, view.installAll),
       button('Install or update the chosen ones', 'installChosen', { type: 'installChosen' }, view.installChosen),
       button('Add another server…', 'add', { type: 'add' }, true),
     ]);

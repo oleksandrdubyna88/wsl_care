@@ -49,8 +49,8 @@ public sealed partial class ArchitectureTests
         /// stated: a listing of a folder that is itself a link lists through it (names only, nothing read).</summary>
         TargetHomeMetadata,
 
-        /// <summary>Names in the folder that a person shares between their own PCs (#285). A file of it is copied here and checked before
-        /// anything opens it.</summary>
+        /// <summary>Names in the folder that a person shares between their own PCs (#285). A part of another PC is copied here, and only
+        /// the copy is opened, checked and read; what this PC wrote there is read back for its hash.</summary>
         SharedFolder,
     }
 

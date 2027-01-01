@@ -6,6 +6,7 @@ import { DAEMON_PATH } from '../client/WslCareClient';
 import type { ProcessResult, Runner } from '../process/runner';
 import { system32File } from '../wsl/wslExecutable';
 import type { SshAlias } from './sshHosts';
+import { sshRouteOf, type SshRoute } from './sshRoute';
 import { serverBodyOf, serverHistoryOf, serverReadOf, type ServerRead } from './sshStatus';
 
 /**
@@ -93,6 +94,13 @@ export class SshCareClient {
     const result = await this.ask(alias, VERBS[verb], this.options.slowTimeoutMs(verb));
 
     return result === undefined ? { kind: 'serverFailed', verb, server: alias, reason: NO_SSH } : serverBodyOf(result, alias, verb);
+  }
+
+  /** Where the name leads, as OpenSSH resolves it on this PC, without a question to DNS. The server is not contacted. */
+  async route(alias: SshAlias): Promise<SshRoute | undefined> {
+    const file = this.file();
+
+    return file === undefined ? undefined : sshRouteOf(await this.options.runner({ file, args: ['-G', '-o', 'CanonicalizeHostname=no', '--', alias], timeoutMs: this.options.timeoutMs(), stdin: NO_INPUT }));
   }
 
   /** Where an acting call goes: `ssh.exe` and the alias, or why there is none. */
