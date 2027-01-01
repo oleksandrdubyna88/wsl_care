@@ -49,6 +49,7 @@ export class MachinesController {
     check: ({ key }) => this.check([key]),
     choose: ({ key }) => { this.choose(key); },
     install: ({ key }) => this.install([key]),
+    installAll: () => this.install(this.options.machines().map(({ key }) => key)),
     installChosen: () => this.install([...this.state.chosen]),
     add: () => this.add(),
   };

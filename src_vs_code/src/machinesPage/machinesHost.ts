@@ -8,7 +8,7 @@ import type { InstallUi } from '../install/installUi';
 import { serverKey, THIS_WSL, type MachineKey } from '../servers/machines';
 import type { SshCareClient } from '../servers/SshCareClient';
 import type { ServersHost, ServerState } from '../servers/serversHost';
-import { configuredHosts } from '../servers/sshConfig';
+import { configuredHosts, type ConfiguredHost } from '../servers/sshConfig';
 import { MAX_HOSTS, sshHostsOf, type SshAlias } from '../servers/sshHosts';
 import { DEFAULT_TARGET } from '../wsl/distroTarget';
 import type { MachinesControllerOptions, Target } from './machinesController';
@@ -82,7 +82,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly confirm: MachinesControllerOptions['confirm'];
   readonly run: MachinesControllerOptions['run'];
 
-  private found: readonly SshAlias[] = [];
+  private found: readonly ConfiguredHost[] = [];
   private saving: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly options: MachinesHostOptions) {
@@ -93,7 +93,7 @@ export class MachinesHost implements Omit<MachinesControllerOptions, 'post'> {
   readonly machines = (): readonly MachineFacts[] => {
     const known = [wslFacts(this.options.wslStatus()), ...this.options.servers.view().map(serverFacts)];
 
-    return withFound(known, this.found.map((alias) => ({ key: serverKey(alias), name: alias })));
+    return withFound(known, this.found.map(({ alias, machine, root }) => ({ key: serverKey(alias), name: alias, machine, root })));
   };
 
   readonly look = async (): Promise<void> => {

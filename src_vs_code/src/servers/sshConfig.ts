@@ -9,9 +9,20 @@ const GIT_SERVICE = /(^|\.)(github\.com|gitlab\.com|bitbucket\.org|dev\.azure\.c
 
 const OPENS_BLOCK: ReadonlySet<string> = new Set(['host', 'match']);
 
+/** `ssh` takes the first value that it finds for each of them. */
+const KEPT: ReadonlySet<string> = new Set(['hostname', 'port', 'user']);
+
 interface Block {
   readonly names: readonly string[];
-  readonly address: string | undefined;
+  readonly values: Readonly<Record<string, string>>;
+}
+
+/** One name of the configuration, and where it leads. */
+export interface ConfiguredHost {
+  readonly alias: SshAlias;
+  /** Equal for two names of one machine: the address and the port. */
+  readonly machine: string;
+  readonly root: boolean;
 }
 
 /** "Host a b" and "Host=a b" are the same line to `ssh`. */
@@ -19,13 +30,12 @@ function wordsOf(line: string): readonly string[] {
   return line.trim().replace(/^(\w+)\s*=\s*/, '$1 ').split(/\s+/).map((word) => word.replace(/^"(.*)"$/, '$1'));
 }
 
-function opened(keyword: string, values: readonly string[]): Block {
-  return { names: keyword === 'host' ? values : [], address: undefined };
+function opened(keyword: string, names: readonly string[]): Block {
+  return { names: keyword === 'host' ? names : [], values: {} };
 }
 
-/** `ssh` takes the first `HostName` of a block. */
-function addressed(blocks: readonly Block[], address: string | undefined): readonly Block[] {
-  return blocks.map((block, i) => (i === blocks.length - 1 ? { ...block, address: block.address ?? address } : block));
+function valued(blocks: readonly Block[], keyword: string, value = ''): readonly Block[] {
+  return blocks.map((block, i) => (i === blocks.length - 1 ? { ...block, values: { [keyword]: value, ...block.values } } : block));
 }
 
 function after(blocks: readonly Block[], line: string): readonly Block[] {
@@ -35,15 +45,23 @@ function after(blocks: readonly Block[], line: string): readonly Block[] {
     return [...blocks, opened(keyword, values)];
   }
 
-  return keyword === 'hostname' ? addressed(blocks, values[0]) : blocks;
+  return KEPT.has(keyword) ? valued(blocks, keyword, values[0]) : blocks;
 }
 
-function givesShell({ names, address }: Block): boolean {
-  return ![...names, address ?? ''].some((name) => GIT_SERVICE.test(name));
+function givesShell({ names, values }: Block): boolean {
+  return ![...names, values.hostname ?? ''].some((name) => GIT_SERVICE.test(name));
 }
 
-export function configuredHosts(config: string): readonly SshAlias[] {
-  const names = config.split(/\r?\n/).reduce(after, [] as readonly Block[]).filter(givesShell).flatMap((block) => block.names);
+/** A name without a `HostName` is its own address. `%h` in one stands for the name. */
+function hostOf(alias: SshAlias, { values }: Block): ConfiguredHost {
+  const address = (values.hostname ?? alias).replaceAll('%h', alias).toLowerCase();
 
-  return sshHostsOf(names, Number.POSITIVE_INFINITY);
+  return { alias, machine: `${address}:${values.port ?? '22'}`, root: /^root$/.test(values.user ?? '') };
+}
+
+export function configuredHosts(config: string): readonly ConfiguredHost[] {
+  const hosts = config.split(/\r?\n/).reduce(after, [] as readonly Block[]).filter(givesShell)
+    .flatMap((block) => sshHostsOf(block.names, Number.POSITIVE_INFINITY).map((alias) => hostOf(alias, block)));
+
+  return hosts.filter(({ alias }, i) => hosts.findIndex((host) => host.alias === alias) === i);
 }

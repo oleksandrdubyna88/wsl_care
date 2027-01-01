@@ -42,6 +42,7 @@ class World {
   readonly views: MachinesView[] = [];
   hosts: readonly unknown[] = ['web-1'];
   distro = 'Ubuntu';
+  config = CONFIG;
   extra: object = {};
   doctor = HEALTHY;
   yes = true;
@@ -56,7 +57,7 @@ class World {
   private readonly ssh = new SshCareClient({ runner: this.runner, platform: 'win32', env: this.env, timeoutMs: () => 1000, slowTimeoutMs: () => 1000 });
   readonly host = new MachinesHost({
     client: this.client, ssh: this.ssh, servers: { view: () => sshHostsOf(this.hosts).map((alias) => this.stateOf(alias)), seen: () => undefined },
-    wslStatus: () => this.status, readWsl: async () => { this.status = await this.client.run('status', { kind: 'default' }); return this.status; }, sshConfig: () => Promise.resolve(CONFIG),
+    wslStatus: () => this.status, readWsl: async () => { this.status = await this.client.run('status', { kind: 'default' }); return this.status; }, sshConfig: () => Promise.resolve(this.config),
     savedHosts: () => this.hosts,
     saveHosts: async (hosts) => { await new Promise((resolve) => { setImmediate(resolve); }); this.hosts = hosts; },
     ui: {
@@ -267,6 +268,24 @@ critical('the command holds nothing that would end it early in the shell of a se
   const text = [...SERVER_COMMAND, ...WSL_COMMAND].join(' ');
   assert.equal(/['\n\r]/.test(text), false);
   assert.equal(/skip-attestation|\/main\//.test(text), false);
+});
+
+critical('a machine has one daemon: the other accounts on it are managed by root\'s name, and "all" installs once for each machine', async () => {
+  const names = (root: string): string => ['dev2', root, 'dev3'].map((user) => `Host box-${user}\n  HostName 192.0.2.7\n  User ${user}\n`).join('');
+  const w = await World.open((world) => { world.config = `${names('root')}Host other\n  HostName 192.0.2.7\n  Port 2222\n`; world.hosts = []; world.versions.set('wsl', '0.7.0'); });
+  assert.deepEqual(w.controller.view().rows.slice(1).map((row) => [row.name, row.works, row.install]), [
+    ['box-dev2', 'managed by box-root', ''], ['box-root', 'not contacted', 'Install'], ['box-dev3', 'managed by box-root', ''], ['other', 'not contacted', 'Install'],
+  ]);
+  await w.press('installAll');
+  assert.equal(w.prompts.length, 1);
+  assert.deepEqual(w.terminals.map(({ name }) => name).sort(), ['AI OS Care: This WSL (Ubuntu)', 'AI OS Care: box-root', 'AI OS Care: other']);
+  assert.deepEqual([w.controller.view().installAll, w.row('ssh:box-dev2').version], [false, INSTALL_VERSION], 'the account shows the daemon of its machine');
+  await w.press('installAll');
+  assert.equal(w.prompts.length, 1, 'with nothing to install nobody is asked');
+
+  // Without root's name in the configuration, the account whose daemon answers stands for the machine.
+  const plain = await World.open((world) => { world.config = names('admin'); world.hosts = ['box-dev2', 'box-dev3']; world.versions.set('box-dev3', INSTALL_VERSION); });
+  assert.deepEqual(['box-dev2', 'box-admin', 'box-dev3'].map((name) => plain.row(`ssh:${name}`)).map((row) => [row.note, row.install]), [['managed by box-dev3', ''], ['from your SSH configuration', ''], ['', '']]);
 });
 
 additional('a server is added by its name, and never beyond what the setting holds', async () => {
