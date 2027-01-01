@@ -74,7 +74,7 @@ internal static class StoreCommand
         Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Files(host).Merge(request.From, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreMergeReport)));
 
     public static int Share(Request.StoreShareWith request, CliHost host, TextWriter stdout, TextWriter stderr) =>
-        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Shared(host).Set(request.To), WslCareJsonContext.Default.StoreShareReport)));
+        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(new StoreShareAnswer(Core.SchemaVersion.Current, Shared(host).Set(request.To)), WslCareJsonContext.Default.StoreShareAnswer)));
 
     public static int Copy(CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Shared(host).Copy(Environment.MachineName, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreCopyReport)));

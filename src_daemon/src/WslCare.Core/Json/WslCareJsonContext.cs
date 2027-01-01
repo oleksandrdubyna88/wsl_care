@@ -65,7 +65,7 @@ namespace WslCare.Core.Json;
 [JsonSerializable(typeof(Store.StoreMoveReport))]
 [JsonSerializable(typeof(Store.StoreDiscardReport))]
 [JsonSerializable(typeof(Store.StoreMergeReport))]
-[JsonSerializable(typeof(Store.StoreShareReport))]
+[JsonSerializable(typeof(Store.StoreShareAnswer))]
 [JsonSerializable(typeof(Store.StoreCopyReport))]
 [JsonSerializable(typeof(Actions.Engine.RunRequestFile))]
 [JsonSerializable(typeof(Actions.Engine.HandOffReport))]

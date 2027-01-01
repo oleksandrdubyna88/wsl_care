@@ -285,7 +285,9 @@ public sealed class StoreShareTests : IDisposable
         // Back in the first one it knows its own parts, whatever it published in the second.
         var pc = _a.Copy().Share.Pc!;
         _a.Copy();
-        _a.Copy();
+        var other = Guid.NewGuid().ToString("D");
+        _a.Place.Write(_a.Place.Read() is var known ? known with { Share = known.Share! with { Pc = other } } : null!);
+        _a.Copy().Share.Pc.Should().Be(other, "a copied disk was met in the second folder");
         _a.Share.Set(null);
         _a.Share.Set(Folder + Path.DirectorySeparatorChar);
         _a.Copy().Share.Pcs.Should().ContainSingle().Which.Id.Should().Be(pc);

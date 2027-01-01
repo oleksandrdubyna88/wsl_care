@@ -67,9 +67,9 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
 
             // The local copy shows the PCs of the folder before. What was published there is kept for the day when it is chosen again.
             before = share.Database;
-            List<StoreShareFolder> known = [.. share.Before ?? [], .. share.Folder is null ? [] : new[] { new StoreShareFolder(share.Folder, share.Part, share.Pending) }];
+            List<StoreShareFolder> known = [.. share.Before ?? [], .. share.Folder is null ? [] : new[] { new StoreShareFolder(share.Folder, share.Pc, share.Part, share.Pending) }];
             var again = folder is null ? null : known.Find(one => Rules.PathEquals(one.Folder, folder));
-            return share with { Folder = folder, Part = again?.Part, Pending = again?.Pending, Database = null, Copied = null, Before = [.. known.Where(one => one != again)] };
+            return share with { Folder = folder, Pc = again?.Pc ?? share.Pc, Part = again?.Part, Pending = again?.Pending, Database = null, Copied = null, Before = [.. known.Where(one => one != again)] };
         });
         if (before is not null)
         {
@@ -91,6 +91,12 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         Reach(folder);
         var real = Real(Root(folder));
         reached();
+        RefuseInside(place.Read().Database, real);
+        if (state.Pending is { } stopped)
+        {
+            _databases.DeleteLater(Rules.Join(Root(folder), "parts", state.Pc, stopped + Writing));
+        }
+
         try
         {
             state = Publish(Root(folder), real, OwnOrNew(Root(folder), state), name);
@@ -181,13 +187,9 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         var folder = Rules.Join(root, "parts", state.Pc);
         var part = string.Create(CultureInfo.InvariantCulture, $"{Number(Last(state)) + 1:D8}-{Guid.NewGuid().ToString("N")[..8]}.db");
         _databases.DeleteAll(Staging);
-        if (state.Pending is { } stopped)
-        {
-            _databases.DeleteLater(Rules.Join(folder, stopped + Writing));
-        }
-
         using (place.Lock(waits.Lock))
         {
+            // Once more: a move may have ended just now.
             var known = place.Read();
             RefuseInside(known.Database, real);
             if (HistoryStore.Length(known.Database) == 0)
