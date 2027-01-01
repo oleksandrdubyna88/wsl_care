@@ -17,28 +17,33 @@ public sealed class SourceCommandTests : IDisposable
 
     private string? Id => SourceIdentity.Read(_sandbox.Paths, _sandbox.Files).Id;
 
-    private int Renew(bool root, IFileSystem? files = null) =>
-        CliRun.Over(new CliHost(_sandbox.Paths, files ?? _sandbox.Files, TimeProvider.System, new RecordingCommandRunner()) { Privilege = new ProcessPrivilege(root, "a test says so") }, "source", "renew").Exit;
+    /// <summary>On Linux root may, on Windows a process that is not elevated.</summary>
+    private static readonly bool May = !OperatingSystem.IsWindows();
+
+    private (int Exit, string Stdout, string Stderr) Renew(bool root, IFileSystem? files = null) =>
+        CliRun.Over(new CliHost(_sandbox.Paths, files ?? _sandbox.Files, TimeProvider.System, new RecordingCommandRunner()) { Privilege = new ProcessPrivilege(root, "a test says so") }, "source", "renew");
 
     [Fact]
     [Critical]
-    public void A_copied_server_gets_a_new_id_from_root_and_never_while_a_run_is_recorded()
+    public void A_copied_server_gets_a_new_id_from_the_one_who_may_and_never_while_a_run_is_recorded()
     {
         SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
         var copied = Id;
         SourceIdentity.Ensure(_sandbox.Paths, _sandbox.Files);
         Id.Should().Be(copied, "a recorded run never changes it");
 
-        Renew(root: false).Should().Be((int)ExitCode.NeedsRoot);
+        Renew(!May).Exit.Should().Be((int)(May ? ExitCode.NeedsRoot : ExitCode.NotAsRoot));
         using (((ExclusiveLock.Held)RunLock.TryTake(_sandbox.Paths, _sandbox.Files)).Handle)
         {
-            Renew(root: true).Should().Be((int)ExitCode.Busy);
+            Renew(May).Exit.Should().Be((int)ExitCode.Busy);
         }
 
-        Renew(root: true, new FullDisk(_sandbox.Files)).Should().Be((int)ExitCode.RunFailed);
+        Renew(May, new FullDisk(_sandbox.Files)).Exit.Should().Be((int)ExitCode.RunFailed);
         Id.Should().Be(copied);
-        Renew(root: true).Should().Be((int)ExitCode.Ok);
+        var renewed = Renew(May);
+        renewed.Exit.Should().Be((int)ExitCode.Ok);
         Id.Should().NotBeNull().And.NotBe(copied);
+        renewed.Stdout.Should().Contain($"new id {Id} (before: {copied})");
     }
 
     private sealed class FullDisk(IFileSystem inner) : DelegatingFileSystem(inner)
