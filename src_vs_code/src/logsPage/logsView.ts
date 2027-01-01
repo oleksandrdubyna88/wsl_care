@@ -83,7 +83,7 @@ export interface LogsView {
   readonly noticeLevel: ViewLevel;
   /** "Today, 2026-10-05 — local time: 2026-10-04 21:00 UTC to 2026-10-05 21:00 UTC". */
   readonly periodLabel: string;
-  /** Where the period's runs come from, and how old that is; '' when the machine alone was asked. */
+  /** Where the period's runs come from, and how old that is; '' until they are read, and when the log database has none of this machine. */
   readonly origin: string;
   readonly periods: readonly PeriodButton[];
   readonly picker: Picker;

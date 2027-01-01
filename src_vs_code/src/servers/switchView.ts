@@ -1,6 +1,5 @@
 import type { ViewLevel } from '../panel/view';
-import { recordKeyOf, type RecordKey } from '../logsPage/recordedMachines';
-import { machineKeyOf, type Machine, type MachineKey } from './machines';
+import { machineKeyOf, recordKeyOf, type Machine, type MachineKey, type RecordKey } from './machines';
 import { WORDS } from './serversView';
 
 /** The machine switch (`media/machines.js`): what the host posts to it, and the closed set of messages that it sends. Pure. */

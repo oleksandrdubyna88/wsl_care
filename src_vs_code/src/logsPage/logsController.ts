@@ -10,7 +10,7 @@ import { RUN_ID_SHAPE } from '../shared/shapes';
 import { parseLogsMessage, type LogsMessage } from './logsMessages';
 import type { LogsState, LogsView, ReadState } from './logsView';
 import { buildLogsView } from './logsViewModel';
-import type { RecordedState } from './recordedHistory';
+import { NO_ORIGIN, type RecordedState, type Round } from './recordedHistory';
 import { periodOf, readsFor, retainedDays, windowOf, type Period, type PeriodWindow } from './period';
 
 /**
@@ -44,7 +44,7 @@ export interface LogsControllerOptions {
   /** Reads the chosen machine's history. */
   readonly read: (request: HistoryRead) => Promise<ReadOutcome>;
   /** The reads of one period together; each by itself when the option is left out. */
-  readonly round?: (requests: readonly HistoryRead[]) => Promise<readonly ReadOutcome[]>;
+  readonly round?: (requests: readonly HistoryRead[]) => Promise<Round>;
   /** What the log database has of the chosen machine. */
   readonly recorded?: () => RecordedState;
   readonly openLogDatabase?: () => void;
@@ -58,7 +58,7 @@ export interface LogsControllerOptions {
   readonly numbers?: () => Numbers;
 }
 
-const NOT_RECORDED: RecordedState = { known: false, only: false, days: 0, line: '' };
+const NOT_RECORDED: RecordedState = { known: false, only: false, days: 0 };
 const TODAY: Period = { kind: 'today' };
 const IDLE: ReadState = { kind: 'idle' };
 const READING: ReadState = { kind: 'reading' };
@@ -143,6 +143,8 @@ export class LogsController {
   private logs: ReadState = IDLE;
   private runs: ReadState = IDLE;
   private show: ReadState = IDLE;
+  /** Where the answers in the slots come from. */
+  private origin = NO_ORIGIN;
   private readonly details = new Map<number, ReadState>();
   /** The run ids of the run list the host read, by index — what `expand` names. */
   private runIds: readonly (string | undefined)[] = [];
@@ -236,6 +238,7 @@ export class LogsController {
     this.logs = IDLE;
     this.runs = IDLE;
     this.show = IDLE;
+    this.origin = NO_ORIGIN;
     this.details.clear();
     this.runIds = [];
     this.window = period.kind === 'thisRun' ? undefined : windowOf(period, this.options.wallNow(), this.retentionDays());
@@ -303,16 +306,18 @@ export class LogsController {
     this.window = period.kind === 'thisRun' ? undefined : windowOf(period, this.options.wallNow(), this.retentionDays());
     const reads = readsFor(period, this.window);
     this.mark(reads, READING);
+    this.origin = NO_ORIGIN;
     await this.post();
-    const outcomes = await this.readAll(reads);
+    const { outcomes, origin } = await this.readAll(reads);
     if (generation === this.generation) {
+      this.origin = origin;
       reads.forEach((request, i) => this.mark([request], stateOf(outcomes[i] as ReadOutcome)));
       await this.post();
     }
   }
 
-  private readAll(reads: readonly HistoryRead[]): Promise<readonly ReadOutcome[]> {
-    return this.options.round?.(reads) ?? Promise.all(reads.map((request) => this.options.read(request)));
+  private async readAll(reads: readonly HistoryRead[]): Promise<Round> {
+    return this.options.round?.(reads) ?? { outcomes: await Promise.all(reads.map((request) => this.options.read(request))), origin: NO_ORIGIN };
   }
 
   /** Sets the state of each read's slot; a runs answer also gives the run ids the list's indexes name. */
@@ -397,7 +402,7 @@ export class LogsController {
       show: this.show,
       details: new Map(this.details),
       thisRunReason: this.recorded().only ? ONLY_RECORDED : thisRunReason(this.current, this.options.status()),
-      origin: this.recorded().line,
+      origin: this.origin(),
       notice: this.notice,
       noticeLevel: this.notice === '' ? 'none' : this.noticeLevel,
     };

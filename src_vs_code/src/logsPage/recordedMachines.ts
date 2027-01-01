@@ -6,9 +6,6 @@ import { machineKeyOf, THIS_WSL, type MachineKey } from '../servers/machines';
 
 /** Which runs of the log database (#285) belong to which machine of the Logs page, and the machines that only the database has. Pure. */
 
-/** A machine that only the database has: of this PC's own, or of the shared one of several PCs. */
-export type RecordKey = `log:${string}` | `shared:${string}`;
-
 export interface Recorded {
   readonly id: SourceId;
   /** Its runs are in the shared database, because another PC collects it. */
@@ -25,17 +22,6 @@ export interface Recorded {
 
 interface Source extends Recorded {
   readonly windows: boolean;
-}
-
-/** The key as a page may send it. Whether there is such a machine is the host's question. */
-export function recordKeyOf(value: unknown): RecordKey | undefined {
-  const id = typeof value === 'string' ? /^(?:log|shared):(.*)$/.exec(value)?.[1] : undefined;
-
-  return sourceIdOf(id) === undefined ? undefined : (value as RecordKey);
-}
-
-export function recordKey({ id, shared }: Pick<Recorded, 'id' | 'shared'>): RecordKey {
-  return shared ? `shared:${id}` : `log:${id}`;
 }
 
 function instant(value: Json, key: string): number | undefined {
@@ -78,17 +64,21 @@ function byId(log: MachineLog, sources: readonly Source[]): Link {
   return { log, source: sources.find((source) => source.id === id) };
 }
 
+/** By the name, while a machine did not tell its id. Two that did not and have one name: nobody knows whose runs those are. */
+function byName(link: Link, silent: readonly Link[], free: readonly Source[]): Link {
+  const source = free.find((one) => hasName(link.log, one) && silent.filter(({ log }) => hasName(log, one)).length === 1);
+
+  return source === undefined ? link : { ...link, source: { ...source, byName: true } };
+}
+
 /** Each listed machine with its runs. Windows is no button of its own there, so it is not among them. */
 function links({ machines, database }: CollectorView): readonly Link[] {
   const sources = ownSources(database);
   const told = machines.filter(({ machine }) => machineKeyOf(machine.key) !== undefined).map((log) => byId(log, sources));
   const free = sources.filter((source) => !told.some((link) => link.source === source)).sort(newestFirst);
+  const silent = told.filter(({ log }) => log.machine.status === undefined);
 
-  return told.map((link) => {
-    const named = link.log.machine.status === undefined ? free.find((source) => hasName(link.log, source)) : undefined;
-
-    return named === undefined ? link : { ...link, source: { ...named, byName: true } };
-  });
+  return told.map((link) => (silent.includes(link) ? byName(link, silent, free) : link));
 }
 
 /** The collected runs of a listed machine. */
@@ -112,13 +102,15 @@ function sharedSources(body: JsonObject | undefined): readonly Source[] {
     return source === undefined ? [] : [{ rank: good(pc), source: { ...source, name: `${source.name} (${text(pc, 'name')})` } }];
   })).sort((a, b) => a.rank - b.rank || newestFirst(a.source, b.source));
 
-  return all.map(({ source }) => source).filter((source, i, sources) => sources.findIndex(({ id }) => id === source.id) === i).sort((a, b) => a.name.localeCompare(b.name));
+  // The last one of an id stays in a Map, so the best goes in last.
+  return [...new Map(all.reverse().map(({ source }) => [source.id, source])).values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** What only the database has: Windows, machines that left the setting, and the machines of other PCs that this PC has no runs of. */
 export function onlyRecorded(view: CollectorView): readonly Recorded[] {
   const own = ownSources(view.database);
+  const ownIds = new Set(own.map(({ id }) => id));
   const listed = new Set(links(view).map(({ source }) => source?.id));
 
-  return [...own.filter(({ id }) => !listed.has(id)), ...sharedSources(view.database).filter(({ id }) => !own.some((source) => source.id === id))];
+  return [...own.filter(({ id }) => !listed.has(id)), ...sharedSources(view.database).filter(({ id }) => !ownIds.has(id))];
 }

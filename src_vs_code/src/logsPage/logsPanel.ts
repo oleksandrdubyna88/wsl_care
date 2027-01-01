@@ -128,6 +128,8 @@ export class LogsPanel implements vscode.Disposable {
       this.tab = message.tab;
       this.postNow();
     } else {
+      // A machine that only the database has is shown with its history alone.
+      this.tab = message.type === 'recorded' ? 'history' : this.tab;
       this.now.machine(message);
       this.changed();
     }

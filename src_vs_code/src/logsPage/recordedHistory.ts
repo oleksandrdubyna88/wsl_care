@@ -6,11 +6,12 @@ import type { CollectorView } from '../logDatabase/collector';
 import type { StoreClient } from '../logDatabase/storeClient';
 import { age, safeText } from '../panel/format';
 import type { MachineChoice } from '../servers/machineChoice';
-import type { MachineKey } from '../servers/machines';
+import { recordKey, type MachineKey, type RecordKey } from '../servers/machines';
 import { withRecorded, type SwitchMessage, type SwitchView } from '../servers/switchView';
 import { daemonLimitsOf } from '../shared/daemonLimits';
 import { DAY_MS } from '../shared/instants';
-import { listedFor, onlyRecorded, recordedOf, recordKey, type Recorded, type RecordKey } from './recordedMachines';
+import { daysSince } from './period';
+import { listedFor, onlyRecorded, recordedOf, type Recorded } from './recordedMachines';
 
 /**
  * Where the history of the Logs page comes from (#285): from the machine itself, or from the log database, which also has the runs of
@@ -39,12 +40,23 @@ export interface RecordedState {
   readonly only: boolean;
   /** How many days back its oldest run is. */
   readonly days: number;
-  /** Where the shown period comes from. */
-  readonly line: string;
+}
+
+/** The answers of one period, and where they come from. Together, because the next answers can come from somewhere else. */
+export interface Round {
+  readonly outcomes: readonly ReadOutcome[];
+  readonly origin: () => string;
 }
 
 type Place = (request: HistoryRead) => Promise<ReadOutcome>;
 type Window = Extract<HistoryRead, { readonly from: string }>;
+
+/** Which machine a question is about. Another one can be chosen before the answer is there. */
+interface Asked {
+  readonly record: Recorded;
+  readonly only: boolean;
+  readonly key: MachineKey | RecordKey;
+}
 
 interface Origin {
   readonly place: 'database' | 'machine';
@@ -54,6 +66,8 @@ interface Origin {
 }
 
 const DATABASE = 'the log database';
+
+export const NO_ORIGIN = (): string => '';
 
 function isWindow(request: HistoryRead | undefined): request is Window {
   return request !== undefined && request.read !== 'runsShow';
@@ -70,7 +84,6 @@ function saysLittle(outcome: ReadOutcome): boolean {
 
 export class RecordedHistory {
   private only: RecordKey | undefined;
-  private origin: Origin | undefined;
 
   constructor(private readonly options: RecordedHistoryOptions) {
     // Also when the side panel chooses: both pages show that machine then.
@@ -119,55 +132,64 @@ export class RecordedHistory {
   state(): RecordedState {
     const record = this.record();
 
-    return { known: record !== undefined, only: this.onlyOne() !== undefined, days: this.daysOf(record), line: record === undefined ? '' : this.line(record) };
+    return { known: record !== undefined, only: this.onlyOne() !== undefined, days: record?.first === undefined ? 0 : daysSince(record.first, this.options.wallNow()) };
   }
 
   /** The reads of one period, all from one place. The second place is tried once, when the first one fails. */
-  async round(requests: readonly HistoryRead[]): Promise<readonly ReadOutcome[]> {
-    const [window, record] = [requests.find(isWindow), this.record()];
-    this.origin = undefined;
-    if (record === undefined || window === undefined) {
-      return Promise.all(requests.map((request) => this.read(request)));
+  async round(requests: readonly HistoryRead[]): Promise<Round> {
+    const [window, asked] = [requests.find(isWindow), this.asked()];
+    if (asked === undefined || window === undefined) {
+      return { outcomes: await Promise.all(requests.map((request) => this.read(request))), origin: NO_ORIGIN };
     }
 
-    return this.roundOf(requests, window, record);
+    return this.roundOf(requests, window, asked);
   }
 
   /** One run. What the database has of a run does not change any more, so it is asked first; the rest only the machine knows. */
   async read(request: HistoryRead): Promise<ReadOutcome> {
-    const record = this.record();
-    if (record === undefined) {
+    const asked = this.asked();
+    if (asked === undefined) {
       return this.options.readMachine(request);
     }
-    const stored = await this.fromDatabase(record)(request);
+    const stored = await this.fromDatabase(asked.record)(request);
 
-    return this.onlyOne() === undefined && saysLittle(stored) ? this.better(stored, request) : stored;
+    return saysLittle(stored) && this.mayAskMachine(asked) ? this.better(stored, request) : stored;
   }
 
   private async better(stored: ReadOutcome, request: HistoryRead): Promise<ReadOutcome> {
     const told = await this.options.readMachine(request);
+    const hasRun = stored.kind === 'read' && stored.body.state !== 'unknown';
 
-    return saysLittle(told) && stored.kind === 'read' ? stored : told;
+    return hasRun && saysLittle(told) ? stored : told;
   }
 
-  private async roundOf(requests: readonly HistoryRead[], window: Window, record: Recorded): Promise<readonly ReadOutcome[]> {
-    const [first, second] = this.places(window, record);
-    const answers = await this.allFrom(first, requests, record);
-    const failure = failureOf(answers);
+  private asked(): Asked | undefined {
+    const record = this.record();
+
+    return record === undefined ? undefined : { record, only: this.onlyOne() !== undefined, key: this.key() };
+  }
+
+  /** The machine is the one that is chosen now, and a run of another one is not its business. */
+  private mayAskMachine({ only, key }: Asked): boolean {
+    return !only && key === this.key();
+  }
+
+  private async roundOf(requests: readonly HistoryRead[], window: Window, asked: Asked): Promise<Round> {
+    const [first, second] = this.places(window, asked);
+    const outcomes = await this.allFrom(first, requests, asked.record);
+    const failure = failureOf(outcomes);
     if (failure === undefined) {
-      this.origin = { place: first, window, failure: '' };
+      return { outcomes, origin: () => this.line(asked.record, { place: first, window, failure: '' }) };
     }
 
-    return failure === undefined || second === undefined ? answers : this.instead(answers, { place: second, window, failure }, requests, record);
+    return second === undefined ? { outcomes, origin: NO_ORIGIN } : this.instead(outcomes, { place: second, window, failure }, requests, asked);
   }
 
   /** The second place, or the first one's own failures when that does not help either. */
-  private async instead(failed: readonly ReadOutcome[], origin: Origin, requests: readonly HistoryRead[], record: Recorded): Promise<readonly ReadOutcome[]> {
-    const answers = await this.allFrom(origin.place, requests, record);
-    const helped = failureOf(answers) === undefined;
-    this.origin = helped ? origin : undefined;
+  private async instead(failed: readonly ReadOutcome[], origin: Origin, requests: readonly HistoryRead[], asked: Asked): Promise<Round> {
+    const outcomes = origin.place === 'database' || this.mayAskMachine(asked) ? await this.allFrom(origin.place, requests, asked.record) : failed;
 
-    return helped ? answers : failed;
+    return failureOf(outcomes) === undefined ? { outcomes, origin: () => this.line(asked.record, origin) } : { outcomes: failed, origin: NO_ORIGIN };
   }
 
   private allFrom(place: Origin['place'], requests: readonly HistoryRead[], record: Recorded): Promise<readonly ReadOutcome[]> {
@@ -175,16 +197,17 @@ export class RecordedHistory {
   }
 
   /** Whom to ask, and whom when that fails. A machine is not asked for days that it does not keep: it would answer with fewer runs. */
-  private places(window: Window, { collected = 0 }: Recorded): readonly [Origin['place'], Origin['place']?] {
-    if (!this.machineKeeps(window)) {
+  private places(window: Window, asked: Asked): readonly [Origin['place'], Origin['place']?] {
+    const { collected = 0 } = asked.record;
+    if (!this.machineKeeps(window, asked)) {
       return ['database'];
     }
 
     return Date.parse(window.to) <= collected ? ['database', 'machine'] : ['machine', 'database'];
   }
 
-  private machineKeeps({ from }: Window): boolean {
-    return this.onlyOne() === undefined && Date.parse(from) >= this.options.wallNow() - this.keptDays() * DAY_MS;
+  private machineKeeps({ from }: Window, { only }: Asked): boolean {
+    return !only && Date.parse(from) >= this.options.wallNow() - this.keptDays() * DAY_MS;
   }
 
   private fromDatabase({ id, shared }: Recorded): Place {
@@ -214,20 +237,11 @@ export class RecordedHistory {
     return daemonLimitsOf(status?.kind === 'answered' && status.answer.verb === 'status' ? status.answer.body : undefined).historyRetentionDays;
   }
 
-  private daysOf(record: Recorded | undefined): number {
-    return record?.first === undefined ? 0 : Math.ceil((this.options.wallNow() - record.first) / DAY_MS) + 1;
-  }
-
   private collectedText({ collected }: Recorded): string {
     return collected === undefined ? 'its first collection is not complete' : `collected ${age(Math.max(0, this.options.wallNow() - collected) / 1000)}`;
   }
 
-  private line(record: Recorded): string {
-    if (this.origin === undefined) {
-      return '';
-    }
-    const { place, failure, window } = this.origin;
-
+  private line(record: Recorded, { place, failure, window }: Origin): string {
     return place === 'machine'
       ? ['From the machine itself.', failure].filter((part) => part !== '').join(' ')
       : this.databaseLine(record, failure, window);
