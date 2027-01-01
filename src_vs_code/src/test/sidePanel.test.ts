@@ -204,7 +204,9 @@ critical('the Now page of a server shows what a cleanup of THAT server would fre
   w.serverStore('web-2').set('preview', rows(2e9));
   assert.match(cleanup()?.value ?? '', /^1 row, 2\.0 GB reclaimable/);
   w.serverStore('web-2').set('preview', { kind: 'serverFailed', verb: 'preview', server: 'web-2', reason: 'it took too long' });
-  assert.equal(cleanup()?.state, 'blocked', 'the rows of the last good read are not shown as the state now');
+  assert.equal(cleanup()?.state, 'blocked');
+  assert.doesNotMatch(cleanup()?.value ?? '', /2\.0 GB/, 'the last good read is not the state now');
+  assert.match(w.pages.nowView().notice, /^Docker and the cleanups were not read\. .*it took too long/);
 
   w.serverStore('web-3').set('preview', rows(1e9));
   w.choice.choose('ssh:web-3');

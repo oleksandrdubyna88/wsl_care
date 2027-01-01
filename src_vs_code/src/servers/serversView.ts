@@ -1,3 +1,4 @@
+import { failureText } from '../failureText';
 import type { StatusAnswer, VerbOutcome, Verdict } from '../client/outcome';
 import { age, safeText } from '../panel/format';
 import { at } from '../panel/jsonPath';
@@ -93,14 +94,23 @@ export function serverNotice(state: ServerState, now: number): Pick<PanelView, '
   return { notice: sentenceOf(state, now), noticeLevel: state.failure === undefined ? 'none' : 'warn' };
 }
 
+/** The rows of a failed `preview` say only that it failed; the reason stands once, above them. */
+function pageNotice(state: ServerState, now: number, preview: VerbOutcome | undefined): Pick<PanelView, 'notice' | 'noticeLevel'> {
+  const ofStatus = serverNotice(state, now);
+
+  return ofStatus.notice === '' && preview !== undefined && preview.kind !== 'answered'
+    ? { notice: `Docker and the cleanups were not read. ${failureText(preview).sentence}`, noticeLevel: 'warn' }
+    : ofStatus;
+}
+
 /**
  * The *Now* page of one server: its findings, then the sections that a Linux server has. No button acts on it. `preview` is what its session
  * read last: what a cleanup would free, and the containers.
  */
-export function serverPage(state: ServerState, now: number, preview?: VerbOutcome): PanelView {
+export function serverPage(state: ServerState, now: number, preview: VerbOutcome | undefined): PanelView {
   const findings = state.good === undefined ? [] : [findingsSection(state.good.read.answer)];
 
-  return buildServerPage(state.alias, serverNotice(state, now), { ...EMPTY, status: outcomeOf(state), preview }, findings);
+  return buildServerPage(state.alias, pageNotice(state, now, preview), { ...EMPTY, status: outcomeOf(state), preview }, findings);
 }
 
 export interface ServersBarMark {
