@@ -26,37 +26,34 @@ internal static class StoreCommand
         Using(stderr, () =>
         {
             var file = File(host, request.Folder);
-            using var store = host.Files.FileExists(file) ? HistoryStore.OpenToRead(file) : null;
+            using var store = Length(file) > 0 ? HistoryStore.OpenToRead(file) : null;
             var asked = store?.Request(request.Source) ?? new RunExportRequest(Core.SchemaVersion.Current, null, null, []);
             Output.Answer(stdout, JsonSerializer.Serialize(asked, WslCareJsonContext.Compact.RunExportRequest));
         });
 
-    public static int Add(Request.StoreAdd request, CliHost host, TextWriter stdout, TextWriter stderr)
-    {
-        if (Page(StdinList.Read(host.StandardInput(), MaxInput, PageCeiling)) is not { } page)
+    public static int Add(Request.StoreAdd request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () =>
         {
-            Output.Note(stderr, "the input of \"store add\" is not a page of \"runs export\"");
-            return (int)ExitCode.Usage;
-        }
-
-        return Using(stderr, () =>
-        {
+            // Checked before anything is made on the disk.
+            var page = Page(StdinList.Read(host.StandardInput(), MaxInput, PageCeiling));
             var file = File(host, request.Folder);
             host.Files.CreateDirectory(Path.GetDirectoryName(file)!);
             using var store = HistoryStore.Open(file);
             Output.Answer(stdout, JsonSerializer.Serialize(store.Add(page, request.Name, host.Clock.GetUtcNow()), WslCareJsonContext.Compact.StoreAddReport));
         });
-    }
 
     public static int Status(Request.StoreStatus request, CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () =>
         {
             var file = File(host, request.Folder);
-            var exists = host.Files.FileExists(file);
-            using var store = exists ? HistoryStore.OpenToRead(file) : null;
-            var report = new StoreStatusReport(Core.SchemaVersion.Current, file, exists, exists ? new FileInfo(file).Length : 0, store?.Sources() ?? []);
+            var length = Length(file);
+            using var store = length > 0 ? HistoryStore.OpenToRead(file) : null;
+            var report = new StoreStatusReport(Core.SchemaVersion.Current, file, length > 0, length, store?.Sources() ?? []);
             Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreStatusReport));
         });
+
+    /// <summary>0 also for an empty file: another window is making the database, or was stopped while it did. Only <c>store add</c> goes on with it.</summary>
+    private static long Length(string file) => new FileInfo(file) is { Exists: true } info ? info.Length : 0;
 
     /// <summary>Where the database is: the folder given, else the default one of this system.</summary>
     private static string File(CliHost host, string folder) =>
@@ -70,19 +67,17 @@ internal static class StoreCommand
         : Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? paths.Rules.Join(data, "wsl-care", "history")
         : paths.Rules.Join(paths.Home, ".local", "share", "wsl-care", "history");
 
-    private static RunExportPage? Page(FileReadResult read)
+    private static StorePage Page(FileReadResult read)
     {
         try
         {
             return read is FileReadResult.Content content
-                && JsonSerializer.Deserialize(content.Bytes, WslCareJsonContext.Default.RunExportPage) is { Source: not null, Runs: { } runs } page
-                && runs.All(r => r is { Line.RunId: not null, Detail.State: not null })
-                ? page
-                : null;
+                ? StorePage.Of(JsonSerializer.Deserialize(content.Bytes, WslCareJsonContext.Default.RunExportPage))
+                : throw new PageException($"it {(read as FileReadResult.Unreadable)?.Reason}; collect from this machine again");
         }
         catch (JsonException)
         {
-            return null;
+            return StorePage.Of(null);
         }
     }
 

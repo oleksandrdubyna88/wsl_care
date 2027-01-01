@@ -63,8 +63,18 @@ public sealed class StoreCommandTests : IDisposable
         status.Exit.Should().Be((int)ExitCode.Ok);
         JsonSerializer.Deserialize(status.Stdout, WslCareJsonContext.Default.StoreStatusReport)!.Exists.Should().BeFalse();
 
-        var add = Run("""{"runs":[{}]}""", "store", "add", "-", "--name", "x", "--folder", _folder);
-        add.Exit.Should().Be((int)ExitCode.Usage);
+        // The second one is what a machine answers before its first run.
+        foreach (var input in new[] { """{"runs":[{}]}""", Run("""{"schemaVersion":1}""", "runs", "export", "-").Stdout })
+        {
+            var add = Run(input, "store", "add", "-", "--name", "x", "--folder", _folder);
+            add.Exit.Should().Be((int)ExitCode.Usage, add.Stderr);
+        }
+
         Directory.Exists(_folder).Should().BeFalse();
+
+        // A window that was stopped while it made the database leaves an empty file; the next collection must start.
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(Path.Combine(_folder, "history.db"), string.Empty);
+        Run(string.Empty, "store", "request", "--source", Guid.NewGuid().ToString("D"), "--folder", _folder).Exit.Should().Be((int)ExitCode.Ok);
     }
 }

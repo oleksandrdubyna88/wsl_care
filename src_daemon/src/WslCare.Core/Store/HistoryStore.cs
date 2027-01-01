@@ -1,6 +1,3 @@
-using System.Buffers.Text;
-using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 using WslCare.Core.History;
@@ -11,9 +8,6 @@ namespace WslCare.Core.Store;
 
 /// <summary>The database refuses what it was given or is no database of this program; the message is for a person.</summary>
 public sealed class StoreException(string message) : Exception(message);
-
-/// <summary>The page is damaged or says that there are no runs: the database is well, and the machine must be asked again.</summary>
-public sealed class PageException(string message) : Exception(message);
 
 /// <summary>
 /// The runs of every machine that this PC collects, in one SQLite file (#285). A machine is its <see cref="SourceReport.Id"/>, never its name.
@@ -41,7 +35,8 @@ public sealed class HistoryStore : IDisposable
         CREATE TABLE run (source TEXT NOT NULL, run TEXT NOT NULL, started INTEGER NOT NULL, line TEXT NOT NULL, state TEXT NOT NULL,
           file TEXT, digest TEXT, redaction INTEGER NOT NULL, bytes INTEGER, stored INTEGER NOT NULL, packed BLOB, PRIMARY KEY (source, run))
         """,
-        "CREATE INDEX run_started ON run (source, started)",
+        // It holds all that a request and the status read, so neither walks through the packed details.
+        "CREATE INDEX run_held ON run (source, started, run, state, file, redaction, digest)",
         "CREATE TABLE conflict (source TEXT NOT NULL, run TEXT NOT NULL, digest TEXT NOT NULL, line TEXT NOT NULL, stored INTEGER NOT NULL, packed BLOB NOT NULL, PRIMARY KEY (source, run, digest))",
         "CREATE TABLE gap (source TEXT NOT NULL, after INTEGER NOT NULL, before INTEGER NOT NULL, PRIMARY KEY (source, after))",
     ];
@@ -97,30 +92,29 @@ public sealed class HistoryStore : IDisposable
     }
 
     /// <summary>Stores one page of a machine.</summary>
-    public StoreAddReport Add(RunExportPage page, string name, DateTimeOffset now)
+    public StoreAddReport Add(StorePage page, string name, DateTimeOffset now)
     {
-        if (page.Problem is { } problem || page.Source.Id is not { } source)
+        var done = _db.InTransaction(() =>
         {
-            throw new PageException($"the machine gave no runs: {page.Problem ?? RunExport.NoSourceYet}");
-        }
-
-        foreach (var run in page.Runs)
-        {
-            Verify(run);
-        }
-
-        return _db.InTransaction(() =>
-        {
-            var last = Seen(page, source, name, now);
-            var done = page.Runs.Select(run => Put(source, run, page.Redaction, now)).CountBy(d => d).ToDictionary();
-            var next = last ? null : Request(source, page.Next);
-            return new StoreAddReport(Core.SchemaVersion.Current, source, done.GetValueOrDefault(Placed.Added), done.GetValueOrDefault(Placed.Updated), done.GetValueOrDefault(Placed.Same), done.GetValueOrDefault(Placed.Conflict), next);
+            Seen(page, name, now);
+            return page.Runs.Select(run => Put(page.Source, run, page.Page.Redaction, now)).CountBy(d => d).ToDictionary();
         });
+        var next = page.Page.Next is { } after ? Request(page.Source, after) : null;
+        return new StoreAddReport(Core.SchemaVersion.Current, page.Source, done.GetValueOrDefault(Placed.Added), done.GetValueOrDefault(Placed.Updated), done.GetValueOrDefault(Placed.Same), done.GetValueOrDefault(Placed.Conflict), next);
     }
 
     /// <summary>The detail of a run, unpacked; <c>null</c> when it is not here.</summary>
-    public byte[]? Detail(string source, RunId run) =>
-        _db.Query("SELECT packed FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Blob(0), source, run.Text) is [var packed] ? Unpack(packed) : null;
+    public byte[]? Detail(string source, RunId run)
+    {
+        if (_db.Query("SELECT packed FROM run WHERE source = ?1 AND run = ?2 AND packed IS NOT NULL", static row => row.Blob(0), source, run.Text) is not [var packed])
+        {
+            return null;
+        }
+
+        using var bytes = new MemoryStream();
+        StorePage.Unpack(packed, bytes.Write);
+        return bytes.ToArray();
+    }
 
     public IReadOnlyList<StoreSource> Sources()
     {
@@ -142,9 +136,10 @@ public sealed class HistoryStore : IDisposable
         Conflict,
     }
 
-    /// <summary>Records that the machine answered. True when this was its last page.</summary>
-    private bool Seen(RunExportPage page, string source, string name, DateTimeOffset now)
+    /// <summary>Records that the machine answered. Only its last page makes the collection complete.</summary>
+    private void Seen(StorePage checkedPage, string name, DateTimeOffset now)
     {
+        var (page, source) = (checkedPage.Page, checkedPage.Source);
         var last = page.Next is null;
         var oldest = page.OldestKept?.ToUnixTimeMilliseconds();
         if (last && oldest is { } kept && _db.Query("SELECT collected FROM source WHERE id = ?1 AND collected < ?2", static row => row.Integer(0), source, kept) is [var before])
@@ -158,10 +153,9 @@ public sealed class HistoryStore : IDisposable
             ON CONFLICT (id) DO UPDATE SET name = ?2, side = ?3, boot = ?4, oldest = coalesce(?5, oldest), collected = coalesce(?6, collected)
             """,
             source, name, page.Side, page.Source.BootId, oldest, last ? now.ToUnixTimeMilliseconds() : null);
-        return last;
     }
 
-    private Placed Put(string source, ExportedRun run, int redaction, DateTimeOffset now)
+    private Placed Put(string source, StoreRun run, int redaction, DateTimeOffset now)
     {
         var held = _db.Query("SELECT state, digest, redaction FROM run WHERE source = ?1 AND run = ?2", static row => (State: row.Text(0), Digest: row.TextOrNull(1), Redaction: row.Integer(2)), source, run.Line.RunId.Text);
         if (held is not [var (state, digest, rule)])
@@ -170,75 +164,36 @@ public sealed class HistoryStore : IDisposable
             return Placed.Added;
         }
 
-        if (state != ExportState.Complete || (run.Detail.State == ExportState.Complete && redaction > rule))
+        var complete = run.State == ExportState.Complete;
+        if (state != ExportState.Complete || (complete && redaction > rule))
         {
             Write(source, run, redaction, now);
-            return state == run.Detail.State && state != ExportState.Complete ? Placed.Same : Placed.Updated;
+            return state == run.State && !complete ? Placed.Same : Placed.Updated;
+        }
+
+        if (!complete || redaction < rule)
+        {
+            // Nothing of it is kept, so its file must not count as held: the machine may send a better copy of it later.
+            return Placed.Same;
         }
 
         // The digest of the file that was looked at now, so that the machine does not send the same again.
-        _db.Run("UPDATE run SET file = coalesce(?3, file) WHERE source = ?1 AND run = ?2", source, run.Line.RunId.Text, run.Detail.Source);
-        return run.Detail.State != ExportState.Complete || redaction < rule || digest == run.Detail.Digest ? Placed.Same : KeepBeside(source, run, now);
+        _db.Run("UPDATE run SET file = ?3 WHERE source = ?1 AND run = ?2", source, run.Line.RunId.Text, run.File);
+        return digest == run.Digest ? Placed.Same : KeepBeside(source, run, now);
     }
 
-    private Placed KeepBeside(string source, ExportedRun run, DateTimeOffset now)
+    private Placed KeepBeside(string source, StoreRun run, DateTimeOffset now)
     {
-        _db.Run("INSERT OR IGNORE INTO conflict (source, run, digest, line, stored, packed) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", source, run.Line.RunId.Text, run.Detail.Digest, Line(run), now.ToUnixTimeMilliseconds(), Packed(run));
+        _db.Run("INSERT OR IGNORE INTO conflict (source, run, digest, line, stored, packed) VALUES (?1, ?2, ?3, ?4, ?5, ?6)", source, run.Line.RunId.Text, run.Digest, Line(run), now.ToUnixTimeMilliseconds(), run.Packed);
         return Placed.Conflict;
     }
 
-    private void Write(string source, ExportedRun run, int redaction, DateTimeOffset now) =>
+    private void Write(string source, StoreRun run, int redaction, DateTimeOffset now) =>
         _db.Run(
             "INSERT OR REPLACE INTO run (source, run, started, line, state, file, digest, redaction, bytes, stored, packed) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            source, run.Line.RunId.Text, run.Line.StartedAt.ToUnixTimeMilliseconds(), Line(run), run.Detail.State, run.Detail.Source, run.Detail.Digest, redaction, run.Detail.Bytes, now.ToUnixTimeMilliseconds(), Packed(run));
+            source, run.Line.RunId.Text, run.Line.StartedAt.ToUnixTimeMilliseconds(), Line(run), run.State, run.File, run.Digest, redaction, run.Bytes, now.ToUnixTimeMilliseconds(), run.Packed);
 
-    private static string Line(ExportedRun run) => JsonSerializer.Serialize(run.Line, WslCareJsonContext.Default.RunRecord);
-
-    private static byte[]? Packed(ExportedRun run) => run.Detail.Gzip is { } text ? Base64Url.DecodeFromChars(text) : null;
-
-    /// <summary>A complete detail must be what its digest says; anything else was damaged on the way.</summary>
-    private static void Verify(ExportedRun run)
-    {
-        if (run.Detail.State != ExportState.Complete)
-        {
-            return;
-        }
-
-        try
-        {
-            var bytes = Unpack(Packed(run) ?? []);
-            if (bytes.Length == run.Detail.Bytes && Convert.ToHexStringLower(SHA256.HashData(bytes)) == run.Detail.Digest)
-            {
-                return;
-            }
-        }
-        catch (Exception e) when (e is FormatException or InvalidDataException)
-        {
-            // Said below, the same as a wrong digest.
-        }
-
-        throw new PageException($"the detail of run {run.Line.RunId} was damaged on the way; nothing of this page was stored");
-    }
-
-    /// <summary>Unpacks at most what an export may hold, so that a small page cannot fill the memory.</summary>
-    private static byte[] Unpack(byte[] packed)
-    {
-        using var gzip = new GZipStream(new MemoryStream(packed), CompressionMode.Decompress);
-        using var bytes = new MemoryStream();
-        var buffer = new byte[81920];
-        int read;
-        while ((read = gzip.Read(buffer)) > 0)
-        {
-            if (bytes.Length + read > RunExport.MaxDetailBytes)
-            {
-                throw new InvalidDataException("larger than a detail may be");
-            }
-
-            bytes.Write(buffer, 0, read);
-        }
-
-        return bytes.ToArray();
-    }
+    private static string Line(StoreRun run) => JsonSerializer.Serialize(run.Line, WslCareJsonContext.Default.RunRecord);
 
     private static DateTimeOffset At(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds);
 
@@ -266,7 +221,8 @@ public sealed class HistoryStore : IDisposable
             return false;
         }
 
-        if (_db.Query("SELECT count(*) FROM sqlite_master", static row => row.Integer(0))[0] > 0)
+        // SQLite counts every change of the schema, so 0 is a file that never had a table.
+        if (Pragma("schema_version") != 0 || Pragma("user_version") != 0)
         {
             throw new StoreException("the file is a database of another program");
         }
@@ -290,7 +246,7 @@ public sealed class HistoryStore : IDisposable
 
         if (Pragma("user_version") is var version && version > Version)
         {
-            throw new StoreException($"the database was written by a newer version of ai-os-care (its format is {version}, this version reads {Version}); update ai-os-care on this PC");
+            throw new StoreException($"the database was written by a newer version of AI OS Care (its format is {version}, this version reads {Version}); update AI OS Care on this PC");
         }
     }
 

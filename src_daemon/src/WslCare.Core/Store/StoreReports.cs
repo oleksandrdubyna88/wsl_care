@@ -5,7 +5,7 @@ using WslCare.Core.History;
 namespace WslCare.Core.Store;
 
 /// <summary>What one page did to the database (<c>store add -</c>).</summary>
-/// <param name="Updated">Runs whose detail became better than the one held: complete now, or made under a newer redaction rule.</param>
+/// <param name="Updated">Runs held incomplete that came in another state, mostly complete, and complete ones that came under a newer redaction rule.</param>
 /// <param name="Conflicts">Runs that were held complete and came again with another content: the held one stays, the other is kept beside it.</param>
 /// <param name="Next">What to ask the machine for next; absent when this was its last page.</param>
 public sealed record StoreAddReport(
@@ -37,6 +37,6 @@ public sealed record StoreSource(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? Last,
     IReadOnlyList<StoreGap> Gaps);
 
-/// <summary>The database (<c>store status --json</c>).</summary>
-/// <param name="Exists">False before the first collection: reading never creates it.</param>
+/// <summary>The database (<c>store status</c>).</summary>
+/// <param name="Exists">False before the first collection, also when its file is still empty: reading never creates it.</param>
 public sealed record StoreStatusReport(int SchemaVersion, string File, bool Exists, long Bytes, IReadOnlyList<StoreSource> Sources);
