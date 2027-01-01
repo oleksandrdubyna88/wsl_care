@@ -124,7 +124,7 @@ export class Pages {
     const { store, actions, choice, now } = this.options;
     const server = choice.server();
 
-    return server === undefined ? panelViewOf(store, actions) : serverPage(server, now());
+    return server === undefined ? panelViewOf(store, actions) : serverPage(server, now(), this.snapshot().preview);
   }
 
   /** What a button of either page asks. */

@@ -3,6 +3,7 @@ import { age, safeText } from '../panel/format';
 import { at } from '../panel/jsonPath';
 import type { PanelView, ViewLevel, ViewRow, ViewSection } from '../panel/view';
 import { buildServerPage } from '../panel/viewModel';
+import { EMPTY } from '../state/outcomeStore';
 import type { ServerState } from './serversHost';
 import type { ServerRead } from './sshStatus';
 
@@ -92,11 +93,14 @@ export function serverNotice(state: ServerState, now: number): Pick<PanelView, '
   return { notice: sentenceOf(state, now), noticeLevel: state.failure === undefined ? 'none' : 'warn' };
 }
 
-/** The *Now* page of one server: its findings, then the sections that a Linux server has. No button acts on it. */
-export function serverPage(state: ServerState, now: number): PanelView {
+/**
+ * The *Now* page of one server: its findings, then the sections that a Linux server has. No button acts on it. `preview` is what its session
+ * read last: what a cleanup would free, and the containers.
+ */
+export function serverPage(state: ServerState, now: number, preview?: VerbOutcome): PanelView {
   const findings = state.good === undefined ? [] : [findingsSection(state.good.read.answer)];
 
-  return buildServerPage(state.alias, serverNotice(state, now), outcomeOf(state), findings);
+  return buildServerPage(state.alias, serverNotice(state, now), { ...EMPTY, status: outcomeOf(state), preview }, findings);
 }
 
 export interface ServersBarMark {
