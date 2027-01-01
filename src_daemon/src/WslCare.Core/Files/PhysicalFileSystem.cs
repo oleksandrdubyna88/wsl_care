@@ -27,6 +27,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
 
     private readonly PathRules _rules = PathRules.ForThisOs;
     private readonly DeletionPolicy _policy;
+    private readonly string _home;
     private readonly Func<string, string?> _readLinkTarget;
     private readonly Action<AtomicWriteStep, string> _onAtomicWriteStep;
     private readonly Action<ArchiveFileStep, string> _onArchiveStep;
@@ -52,6 +53,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
         _readLinkTarget = readLinkTarget;
         _onAtomicWriteStep = onAtomicWriteStep;
         _onArchiveStep = onArchiveStep;
+        _home = paths.Home;
         _policy = new DeletionPolicy(ProtectedRoots.From(paths, RealOrSpelled), _rules);
     }
 

@@ -1,3 +1,8 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Claims;
+using System.Security.Principal;
+
 using FluentAssertions;
 
 using WslCare.Core.Files;
@@ -14,6 +19,9 @@ namespace WslCare.Core.Tests.Files;
 public sealed partial class ArchiveFilesTests
 {
     private const string MyAccount = "S-1-5-21-1000-2000-3000-1001";
+    private const string OwnHome = "/home/me";
+    private const string Neighbour = OwnHome + "-too/.claude";
+    private const string AdministratorsGroup = "S-1-5-32-544";
 
     /// <summary>Finding 3: the folder holding a quarantined file is renamed away and a link to another folder put at its name AFTER
     /// the way was checked — the removal must never hash-and-remove the file the link leads to (same name, same bytes, outside the
@@ -68,13 +76,75 @@ public sealed partial class ArchiveFilesTests
     public void A_windows_session_file_another_account_owns_is_never_copied()
     {
         var mine = new ArchiveSourceRules.WindowsSource(true, 0x20, 1, MyAccount);
+        var me = new ArchiveSourceRules.WindowsAccount(MyAccount, false);
 
-        ArchiveSourceRules.WindowsProblem("s.jsonl", mine, MyAccount).Should().BeEmpty();
-        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Owner = "S-1-5-32-544" }, MyAccount).Should().Contain("not owned by this account");
-        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Owner = string.Empty }, string.Empty).Should().Contain("not owned by this account");
-        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Links = 2 }, MyAccount).Should().Contain("2 links");
-        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Attributes = 0x400 }, MyAccount).Should().Contain("not a regular file");
-        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Ok = false }, MyAccount).Should().Contain("could not be read");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", mine, me).Should().BeEmpty();
+        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Owner = AdministratorsGroup }, me).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Owner = string.Empty }, new(string.Empty, true)).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Links = 2 }, me).Should().Contain("2 links");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Attributes = 0x400 }, me).Should().Contain("not a regular file");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", mine with { Ok = false }, me).Should().Contain("could not be read");
+    }
+
+    /// <summary>#220: an administrator's elevated agent leaves sessions that the Administrators group owns. Only that group is accepted, and every
+    /// other check stays.</summary>
+    [Fact]
+    [Critical]
+    public void The_administrators_group_may_own_a_session_in_an_administrators_own_profile_and_nothing_else_is_relaxed()
+    {
+        var elevated = new ArchiveSourceRules.WindowsSource(true, 0x20, 1, AdministratorsGroup) { InOwnProfile = true };
+        var me = new ArchiveSourceRules.WindowsAccount(MyAccount, true);
+
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated, me).Should().BeEmpty();
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { InOwnProfile = false }, me).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated, me with { IsAdministrator = false }).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Owner = "S-1-5-21-1000-2000-3000-1002" }, me).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Owner = "S-1-5-18" }, me).Should().Contain("not owned by this account");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Links = 2 }, me).Should().Contain("2 links");
+        ArchiveSourceRules.WindowsProblem("s.jsonl", elevated with { Attributes = 0x400 }, me).Should().Contain("not a regular file");
+    }
+
+    /// <summary>Without elevation, UAC leaves the group in the token for denials only.</summary>
+    [Theory]
+    [Critical]
+    [InlineData(ClaimTypes.GroupSid, AdministratorsGroup, true)]
+    [InlineData(ClaimTypes.DenyOnlySid, AdministratorsGroup, true)]
+    [InlineData(ClaimTypes.GroupSid, "S-1-5-32-545", false)]
+    [InlineData(ClaimTypes.Name, AdministratorsGroup, false)]
+    public void An_administrator_is_known_by_the_group_in_its_token_elevated_or_not(string type, string value, bool administrator) =>
+        ArchiveSourceRules.IsAdministrator([new Claim(ClaimTypes.GroupSid, "S-1-1-0"), new Claim(type, value)]).Should().Be(administrator);
+
+    [Fact]
+    [Critical]
+    public void On_windows_a_file_of_the_administrators_group_is_opened_in_the_own_profile_only()
+    {
+        var session = Write($"{Layout}/projects/p/elevated.jsonl", "mine");
+        var outside = Write($"{Neighbour}/elevated.jsonl", "in the profile of a name that begins like mine");
+        Assert.SkipUnless(OperatingSystem.IsWindows() && GiveToAdministrators(session) && GiveToAdministrators(outside), "only an elevated Windows process may make the Administrators group an owner");
+
+        using (var opened = Files.OpenSource(On(Layout), session).Should().BeOfType<SourceOpen.Opened>().Subject.Stream)
+        {
+            opened.Length.Should().Be(4);
+        }
+
+        Files.OpenSource(On(Neighbour), outside).Should().BeOfType<SourceOpen.Refused>().Which.Why.Should().Contain("not owned by this account");
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static bool GiveToAdministrators(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            var security = file.GetAccessControl(AccessControlSections.Owner);
+            security.SetOwner(new SecurityIdentifier(AdministratorsGroup));
+            file.SetAccessControl(security);
+            return true;
+        }
+        catch (Exception e) when (e is InvalidOperationException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Finding 0's extraction keeps every Linux row: regular, one link, this account's.</summary>
