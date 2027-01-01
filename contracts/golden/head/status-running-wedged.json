@@ -617,7 +617,8 @@
     "act.processList",
     "status.interopRelays",
     "update.self",
-    "runs.export"
+    "runs.export",
+    "store"
   ],
   "source": {
     "bootId": "00000000-0000-4000-8000-000000000002"
