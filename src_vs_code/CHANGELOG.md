@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.12.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.11.0...extension-v0.12.0) (2027-01-01)
+
+
+### Features
+
+* **extension:** install and bundle daemon 0.11.0, and record its installation ([#313](https://github.com/oleksandrdubyna88/wsl_care/issues/313)) ([d7e2504](https://github.com/oleksandrdubyna88/wsl_care/commit/d7e25043ee6fd87a63e9f6ba6213998658ebede6))
+* **extension:** the Machines page installs on all machines at once, and accounts of one server share its daemon ([#306](https://github.com/oleksandrdubyna88/wsl_care/issues/306)) ([a8465bf](https://github.com/oleksandrdubyna88/wsl_care/commit/a8465bf5242a99db6d46333ba73b9602e8064d9f))
+* the history of the Logs page also reads the log database ([#316](https://github.com/oleksandrdubyna88/wsl_care/issues/316)) ([124eed2](https://github.com/oleksandrdubyna88/wsl_care/commit/124eed256c71f2377a0d31b1d4878b8ca4a3cd94))
+* the page Log database shows and controls the database and its shared folder ([#285](https://github.com/oleksandrdubyna88/wsl_care/issues/285)) ([#315](https://github.com/oleksandrdubyna88/wsl_care/issues/315)) ([4fe7441](https://github.com/oleksandrdubyna88/wsl_care/commit/4fe7441ee749ca925b50c4fb0f4be93da0437968))
+* the run logs of every machine are collected into one database ([#285](https://github.com/oleksandrdubyna88/wsl_care/issues/285)) ([#312](https://github.com/oleksandrdubyna88/wsl_care/issues/312)) ([1b49e30](https://github.com/oleksandrdubyna88/wsl_care/commit/1b49e30b301c8b1e7724746bffd940b356c8a3c4))
+
 ## [0.11.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.10.0...extension-v0.11.0) (2027-01-01)
 
 
