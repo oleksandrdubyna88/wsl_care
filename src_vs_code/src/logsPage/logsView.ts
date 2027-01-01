@@ -83,6 +83,8 @@ export interface LogsView {
   readonly noticeLevel: ViewLevel;
   /** "Today, 2026-10-05 — local time: 2026-10-04 21:00 UTC to 2026-10-05 21:00 UTC". */
   readonly periodLabel: string;
+  /** Where the period's runs come from, and how old that is; '' when the machine alone was asked. */
+  readonly origin: string;
   readonly periods: readonly PeriodButton[];
   readonly picker: Picker;
   readonly blocks: readonly LogsBlock[];
@@ -114,6 +116,7 @@ export interface LogsState {
   readonly details: ReadonlyMap<number, ReadState>;
   /** Why *This run* cannot be asked ('' when it can). */
   readonly thisRunReason: string;
+  readonly origin: string;
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
 }

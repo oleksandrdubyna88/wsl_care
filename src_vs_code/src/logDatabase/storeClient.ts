@@ -2,7 +2,9 @@ import { DAEMON_EXIT } from '../client/exitCodes';
 import { checkedBody } from '../client/handshake';
 import type { JsonObject } from '../client/outcome';
 import { COLLECT_SETTING, directReason } from '../client/runExport';
-import { STORE_STATUS_TAIL, storeAddTail, storeRequestTail, type SourceId } from '../client/storeVerbs';
+import { readRefusal } from '../client/runReadChecks';
+import { STORE_STATUS_TAIL, storeAddTail, storeReadTail, storeRequestTail, type SourceId } from '../client/storeVerbs';
+import type { HistoryRead } from '../client/verbs';
 import { endingReason, firstLine } from '../client/windowsTasks';
 import { failureText } from '../failureText';
 import { signed32, type ProcessResult, type Runner } from '../process/runner';
@@ -75,6 +77,13 @@ export class StoreClient {
 
   add(page: Buffer, name: string): Promise<StoreAnswer> {
     return this.ask(storeAddTail(name), page);
+  }
+
+  /** Runs of a collected machine, as that machine would answer. */
+  async read(id: SourceId, shared: boolean, request: HistoryRead): Promise<StoreAnswer> {
+    const refused = readRefusal(request);
+
+    return refused === undefined ? this.ask(storeReadTail(id, shared, request)) : { kind: 'refused', reason: refused };
   }
 
   private async ask(args: readonly string[], stdin?: Buffer): Promise<StoreAnswer> {

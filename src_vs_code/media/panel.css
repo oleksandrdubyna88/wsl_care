@@ -149,6 +149,11 @@ input[type="date"] {
   padding: 2px 4px;
 }
 
+p[data-origin]:empty {
+  display: none;
+}
+
+p[data-origin],
 p[data-period-label] {
   color: var(--vscode-descriptionForeground);
 }

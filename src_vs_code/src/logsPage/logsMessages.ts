@@ -10,6 +10,7 @@ import { realDay } from './period';
  *   run id from what IT read (`status.lastCleanup`, or the run it already shows) — a run id never comes from the page;
  * - `day` / `range` carry real calendar `yyyy-MM-dd` texts (the date picker's values) — the host clamps them to the
  *   retention and checks the order before it builds the window;
+ * - `openLogDatabase` opens the page *Log database*;
  * - `expand` / `collapse` carry an INDEX into the run list the host read itself;
  * - `historyReady` asks for the current view — the host posts the answers it holds for the current period and reads it only when
  *   it holds none (review C5: a tab returning keeps its expanded runs and asks nothing); `historyRefresh` reads the current period
@@ -19,6 +20,7 @@ import { realDay } from './period';
 export type LogsMessage =
   | { readonly type: 'historyReady' }
   | { readonly type: 'historyRefresh' }
+  | { readonly type: 'openLogDatabase' }
   | { readonly type: 'today' }
   | { readonly type: 'yesterday' }
   | { readonly type: 'thisRun' }
@@ -48,6 +50,7 @@ const BARE: Shape = { keys: [], valid: () => true };
 const SHAPES: { readonly [K in LogsMessage['type']]: Shape } = {
   historyReady: BARE,
   historyRefresh: BARE,
+  openLogDatabase: BARE,
   today: BARE,
   yesterday: BARE,
   thisRun: BARE,

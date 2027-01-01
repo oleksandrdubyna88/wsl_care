@@ -25,7 +25,9 @@ import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gp
 import { cleanUiFor } from './cleanup/cleanUi';
 import type { Collector } from './logDatabase/collector';
 import { collectorOf } from './logDatabase/logWiring';
+import { StoreClient } from './logDatabase/storeClient';
 import { lastCleanupPeriod } from './logsPage/logsController';
+import { RecordedHistory } from './logsPage/recordedHistory';
 import { LogsPanel } from './logsPage/logsPanel';
 import { MachinesHost, statusOf } from './machinesPage/machinesHost';
 import { MachinesPanel } from './machinesPage/machinesPanel';
@@ -491,14 +493,24 @@ function windowsTimeFixer(parts: Parts): () => void {
 
 /** The Logs page: its history and its *Now* half are the chosen machine's (`side/pages.ts`). */
 function logsPanel(context: vscode.ExtensionContext, parts: Parts, pages: () => Pages, choice: MachineChoice): LogsPanel {
-  const { log } = parts;
+  const { log, runner, collector } = parts;
+  const windows = windowsClientOf(context, runner);
+  const wallNow = (): number => Date.now();
+  const history = new RecordedHistory({
+    collected: () => collector.view(), store: new StoreClient({ runner, exe: () => windows.exe(), timeoutMs: () => numbers().collectSeconds * 1000 }),
+    choice, readMachine: (request) => pages().read(request), status: () => pages().status(), wallNow,
+  });
 
-  return new LogsPanel(context.extensionUri, {
-    durable: context.globalState, read: (request) => pages().read(request), machine: () => choice.key(), status: () => pages().status(), wallNow: () => Date.now(), numbers,
+  const logs = new LogsPanel(context.extensionUri, {
+    durable: context.globalState, read: (request) => history.read(request), round: (requests) => history.round(requests), recorded: () => history.state(),
+    openLogDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); }, machine: () => history.key(), status: () => history.status(), wallNow, numbers,
   }, {
-    view: () => pages().nowView(), machines: (tab) => pages().machines(tab), refresh: () => pages().refresh(), page: (message) => pages().page(message),
-    machine: (message) => { if (message.type === 'machine') { choice.choose(message.key); } },
+    view: () => pages().nowView(), machines: (tab) => history.machines(pages().machines(tab)), refresh: () => pages().refresh(), page: (message) => pages().page(message),
+    machine: (message) => { history.choose(message); }, source: (id) => history.chooseSource(id),
   }, (line) => log.error(line));
+  context.subscriptions.push({ dispose: collector.onChange(() => { logs.changed(); }) });
+
+  return logs;
 }
 
 /** What the timer of the shown machine leaves out, from its last `status`. */

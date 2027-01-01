@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 
+import type { SourceId } from '../client/storeVerbs';
 import { parsePageMessage, type PageMessage } from '../panel/messages';
 import { newNonce, panelOptions, panelShell } from '../panel/panelHtml';
 import { PanelSlot } from '../panel/panelSlot';
@@ -31,6 +32,8 @@ export interface LogsNow {
   readonly refresh: () => void;
   readonly page: (message: PageMessage) => void;
   readonly machine: (message: SwitchMessage) => void;
+  /** Chooses the machine with these collected runs; false when there is none. */
+  readonly source: (id: SourceId) => boolean;
 }
 
 export class LogsPanel implements vscode.Disposable {
@@ -60,6 +63,16 @@ export class LogsPanel implements vscode.Disposable {
       // The selection is made before its persist awaits; the new page's `ready` reads it.
       await this.controller.choose(period);
     }
+  }
+
+  /** Opens the page on the history of the machine that the log database has under this id, its own or that of all PCs. */
+  async showRunsOf(id: SourceId): Promise<void> {
+    if (!this.now.source(id)) {
+      void vscode.window.showInformationMessage('AI OS Care: the log database has no runs of this machine any more.');
+      return;
+    }
+    this.tab = 'history';
+    await this.show();
   }
 
   /** The serializer's restore after a reload — wired when no panel is open, disposed when one is. */
@@ -116,6 +129,7 @@ export class LogsPanel implements vscode.Disposable {
       this.postNow();
     } else {
       this.now.machine(message);
+      this.changed();
     }
   }
 

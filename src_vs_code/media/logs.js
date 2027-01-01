@@ -99,15 +99,18 @@
   const heading = element('h1', '', { heading: '' });
   const periods = element('div', undefined, { part: 'periods' });
   const periodLabel = element('p', '', { 'period-label': '' });
+  const origin = element('p', '', { origin: '' });
   const top = element('header', undefined, { part: 'header' });
-  [heading, notice, periods, picker, periodLabel].forEach(function (node) { top.appendChild(node); });
+  [heading, notice, periods, picker, periodLabel, origin].forEach(function (node) { top.appendChild(node); });
 
   function header(view) {
     heading.textContent = view.heading;
     updateNotice(view);
-    periods.replaceChildren(...view.periods.map(periodButton), button('Refresh', { action: 'refresh' }, false, function () { return { type: 'historyRefresh' }; }));
+    periods.replaceChildren(...view.periods.map(periodButton), button('Refresh', { action: 'refresh' }, false, function () { return { type: 'historyRefresh' }; }),
+      button('Log database', { action: 'log-database' }, false, function () { return { type: 'openLogDatabase' }; }));
     updatePicker(view.picker);
     periodLabel.textContent = view.periodLabel;
+    origin.textContent = view.origin;
     return top;
   }
 

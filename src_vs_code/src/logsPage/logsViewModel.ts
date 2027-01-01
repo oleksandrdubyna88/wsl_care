@@ -27,7 +27,7 @@ function daysText(state: LogsState): string {
     return '';
   }
   const days = window.firstDay === window.lastDay ? window.firstDay : `${window.firstDay} to ${window.lastDay}`;
-  const clamped = window.clamped ? ` (clamped to the ${state.retentionDays} days the daemon keeps)` : '';
+  const clamped = window.clamped ? ` (clamped to the ${state.retentionDays} days that are kept)` : '';
 
   return `${days}${clamped} — local days, asked as ${minuteOf(window.from)} to ${minuteOf(window.to)}`;
 }
@@ -92,6 +92,7 @@ export function buildLogsView(state: LogsState): LogsView {
     notice: safeText(state.notice),
     noticeLevel: state.noticeLevel,
     periodLabel: periodLabel(state),
+    origin: safeText(state.origin),
     periods: periodButtons(state),
     picker: pickerOf(state),
     blocks: state.period.kind === 'thisRun' ? thisRunBlocks(state.show) : dayBlocks(state),
