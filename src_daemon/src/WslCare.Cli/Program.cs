@@ -131,6 +131,8 @@ internal static class Program
             Request.StoreStatus => StoreCommand.Status(host, stdout, stderr),
             Request.StoreMove move => StoreCommand.Move(move, host, stdout, stderr),
             Request.StoreDiscard => StoreCommand.Discard(host, stdout, stderr),
+            Request.StoreShareWith share => StoreCommand.Share(share, host, stdout, stderr),
+            Request.StoreCopy => StoreCommand.Copy(host, stdout, stderr),
             Request.StoreMerge merge => StoreCommand.Merge(merge, host, stdout, stderr),
             Request.ActFromRequest fromRequest => DetachedRuns.FromRequest(fromRequest, host, loaded, stdout, stderr, logger.ForContext(typeof(DetachedRuns)), cancellationToken),
             Request.UnitsDropIn dropIn => UnitsDropIn(dropIn, loaded, stdout, stderr),

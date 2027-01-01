@@ -222,7 +222,12 @@ smoke_store() {
   printf '%s' "$page" | "$bin" store add - --name smoke > /dev/null || fail "store add exited $?"
   out="$("$bin" store status)" || fail "store status exited $?"
   grep -q "$id" <<< "$out" || { printf '%s\n' "$out"; fail "the database does not have the machine that was written into it"; }
-  echo "smoke: store add and store status over the system's SQLite"
+  mkdir -p "$WSL_CARE_ROOT/shared"
+  "$bin" store share --to "$WSL_CARE_ROOT/shared" > /dev/null || fail "store share exited $?"
+  out="$("$bin" store copy)" || fail "store copy exited $?"
+  grep -q "$id" <<< "$out" || { printf '%s\n' "$out"; fail "the shared database does not have the machine of this PC"; }
+  [ -s "$WSL_CARE_ROOT/shared/wsl-care/history.db" ] || fail "store copy left no database in the shared folder"
+  echo "smoke: store add, store status, store share and store copy over the system's SQLite"
 }
 
 smoke_help_and_version

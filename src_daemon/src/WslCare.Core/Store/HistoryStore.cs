@@ -39,6 +39,9 @@ public sealed class HistoryStore : IDisposable
         "CREATE INDEX run_held ON run (source, started, run, state, file, redaction, digest)",
         "CREATE TABLE conflict (source TEXT NOT NULL, run TEXT NOT NULL, digest TEXT NOT NULL, line TEXT NOT NULL, stored INTEGER NOT NULL, packed BLOB NOT NULL, PRIMARY KEY (source, run, digest))",
         "CREATE TABLE gap (source TEXT NOT NULL, after INTEGER NOT NULL, before INTEGER NOT NULL, PRIMARY KEY (source, after))",
+        // The PCs of a shared folder and the machines that each of them collects. In the database of one PC it is that PC alone.
+        "CREATE TABLE pc (id TEXT PRIMARY KEY, name TEXT NOT NULL, part TEXT, problem TEXT)",
+        "CREATE TABLE pc_source (pc TEXT NOT NULL, source TEXT NOT NULL, name TEXT NOT NULL, since INTEGER, collected INTEGER, PRIMARY KEY (pc, source))",
     ];
 
     private readonly Sqlite _db;
@@ -195,6 +198,38 @@ public sealed class HistoryStore : IDisposable
             return placed.CountBy(p => p).ToDictionary();
         });
         return new StoreMergeReport(Core.SchemaVersion.Current, done.GetValueOrDefault(Placed.Added), done.GetValueOrDefault(Placed.Updated), done.GetValueOrDefault(Placed.Same), done.GetValueOrDefault(Placed.Conflict) + beside, null);
+    }
+
+    /// <summary>Says whose database this is, before a copy of it goes to the shared folder.</summary>
+    internal void BelongsTo(string pc, string name) =>
+        _db.InTransaction(() => _db.Run("DELETE FROM pc") + _db.Run("INSERT INTO pc (id, name) VALUES (?1, ?2)", pc, name));
+
+    /// <summary>The name that the PC gave its own database.</summary>
+    internal string? Owner() => _db.Query("SELECT name FROM pc", static row => row.Text(0)) is [var name] ? name : null;
+
+    /// <summary>Takes the part of one PC into the shared database.</summary>
+    internal void AddPart(string pc, string file, HistoryStore part, DateTimeOffset now)
+    {
+        Merge(part, now);
+        _db.InTransaction(() =>
+        {
+            foreach (var source in part.Sources())
+            {
+                _db.Run("INSERT INTO pc_source (pc, source, name, since, collected) VALUES (?1, ?2, ?3, ?4, ?5)", pc, source.Id, source.Name, source.Since?.ToUnixTimeMilliseconds(), source.Collected?.ToUnixTimeMilliseconds());
+            }
+
+            return _db.Run("INSERT INTO pc (id, name, part) VALUES (?1, ?2, ?3)", pc, part.Owner() ?? pc, file);
+        });
+    }
+
+    /// <summary>Names a PC whose part cannot be used.</summary>
+    internal void AddProblem(string pc, string name, string problem) => _db.Run("INSERT INTO pc (id, name, problem) VALUES (?1, ?2, ?3)", pc, name, problem);
+
+    /// <summary>The PCs of the shared database.</summary>
+    public IReadOnlyList<StorePc> Pcs()
+    {
+        var sources = _db.Query("SELECT pc, source, name, since, collected FROM pc_source ORDER BY name, source", static row => (Pc: row.Text(0), Source: new StorePcSource(row.Text(1), row.Text(2), AtOrNull(row.IntegerOrNull(3)), AtOrNull(row.IntegerOrNull(4))))).ToLookup(s => s.Pc, s => s.Source);
+        return _db.Query("SELECT id, name, problem FROM pc ORDER BY name, id", row => new StorePc(row.Text(0), row.Text(1), row.TextOrNull(2), [.. sources[row.Text(0)]]));
     }
 
     /// <summary>The machine as the one of the two knows it that collected it last, and the time that both cover together.</summary>

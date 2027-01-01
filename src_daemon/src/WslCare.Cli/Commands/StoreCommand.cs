@@ -25,6 +25,10 @@ internal static class StoreCommand
     /// <summary>How long a command waits for another window.</summary>
     private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(20);
 
+    private static readonly TimeSpan ReachCeiling = TimeSpan.FromSeconds(30);
+
+    private static readonly TimeSpan CopyCeiling = TimeSpan.FromMinutes(15);
+
     /// <summary>Where OneDrive says that its folders are.</summary>
     private static readonly string[] SyncedFolders = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 
@@ -54,7 +58,7 @@ internal static class StoreCommand
         {
             var (place, opened) = Open(host);
             using var store = opened;
-            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, store is not null, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? []);
+            var report = new StoreStatusReport(Core.SchemaVersion.Current, place.Database, store is not null, HistoryStore.Length(place.Database), place.Old, store?.Sources() ?? [], StoreShare.Report(place.Share));
             Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreStatusReport));
         });
 
@@ -70,6 +74,38 @@ internal static class StoreCommand
 
     public static int Merge(Request.StoreMerge request, CliHost host, TextWriter stdout, TextWriter stderr) =>
         Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Files(host).Merge(request.From, host.Clock.GetUtcNow()), WslCareJsonContext.Default.StoreMergeReport)));
+
+    public static int Share(Request.StoreShareWith request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () => Output.Answer(stdout, JsonSerializer.Serialize(Within(ReachCeiling, () => Shared(host).Set(request.To)), WslCareJsonContext.Default.StoreShareReport)));
+
+    public static int Copy(CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Using(stderr, () =>
+        {
+            // A network folder that is off can take minutes to say so, and the person is told before that.
+            if (Place(host).Read().Share?.Folder is { } folder)
+            {
+                Within(ReachCeiling, () => host.Files.DirectoryExists(folder));
+            }
+
+            var report = Within(CopyCeiling, () => Shared(host).Copy(Environment.MachineName, host.Clock.GetUtcNow()));
+            Output.Answer(stdout, JsonSerializer.Serialize(report, WslCareJsonContext.Default.StoreCopyReport));
+        });
+
+    private static StoreShare Shared(CliHost host) => new(host.Paths, host.Files, Place(host), LockWait);
+
+    /// <summary>A call to a network folder cannot be cancelled. So it runs beside, and when its time is over the command ends, and its locks
+    /// end with the process.</summary>
+    internal static T Within<T>(TimeSpan ceiling, Func<T> work)
+    {
+        try
+        {
+            return Task.Run(work).WaitAsync(ceiling).GetAwaiter().GetResult();
+        }
+        catch (TimeoutException)
+        {
+            throw new IOException($"the shared folder did not answer within {ceiling.TotalSeconds} s");
+        }
+    }
 
     private static StorePlace Place(CliHost host) => new(host.Paths, host.Files);
 

@@ -449,6 +449,12 @@ public interface IFileSystem
 
     DeletionVerdict MoveFile(string from, string to, DeletionScope scope);
 
+    /// <summary>The SHA-256 of a file of any size, read in pieces.</summary>
+    string HashFile(string path);
+
+    /// <summary>Moves a file over another one in the same folder in one step, so the old one is there until the new one is.</summary>
+    DeletionVerdict ReplaceFile(string from, string to, DeletionScope scope);
+
     /// <summary>Copies a file to a name that is not there yet; <paramref name="scope"/> judges the new file, which can be written also when
     /// the original cannot.</summary>
     DeletionVerdict CopyFile(string from, string to, DeletionScope scope);

@@ -186,6 +186,19 @@ public sealed class StoreFilesTests : IDisposable
 
     [Fact]
     [Critical]
+    public void A_link_to_a_folder_of_a_cloud_program_does_not_hide_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a link needs a right there that the account of a test does not have");
+        Record(Day, "text");
+        InUse(Now);
+        Directory.CreateDirectory(Folder("cloud"));
+        Directory.CreateSymbolicLink(Folder("link"), Folder("cloud"));
+
+        this.Invoking(t => t.Move(Path.Combine(Folder("link"), "new"), synced: Folder("cloud"))).Should().Throw<StoreInputException>().WithMessage("*cloud program*");
+    }
+
+    [Fact]
+    [Critical]
     public void A_place_that_does_not_read_is_never_replaced_by_the_default_one()
     {
         Record(Day, "text");
