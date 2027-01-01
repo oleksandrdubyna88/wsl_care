@@ -135,8 +135,7 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Health/ToolVersions.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/History/RunExport.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
-        ["WslCare.Core/History/RunLogs.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
-        ["WslCare.Core/History/RunShow.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
+        ["WslCare.Core/History/RunRecords.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Archive/AgentRetentionReader.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
         // WR-D1 (PLAN_windows_runner.md §3.7): stage.json beside a staged copy, under %LOCALAPPDATA%\wsl-care\bin — the unelevated
         // Windows binary's own file, read capped (records.maxStateFileBytes).

@@ -85,7 +85,7 @@ public sealed class RunLogsTests : IDisposable
     [Additional]
     public void Today_counts_from_00_00_00_utc_and_sums_runs_with_and_without_a_cleanup_dry_runs_apart()
     {
-        var logs = RunLogs.Logs(_sandbox.Paths, _sandbox.Files, Period("today"), action: null);
+        var logs = RunLogs.Logs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), Period("today"), action: null);
 
         logs.Period.Should().Be(new PeriodReport("today", "2026-10-02", "2026-10-02"));
         logs.Runs.Should().Be(new RunCounts(Total: 4, WithCleanup: 2, WithoutCleanup: 2, DryRun: 1, WouldFreeBytes: 500, Timer: 2, Manual: 1, Cli: 1, Failed: 0, Interrupted: 0));
@@ -100,7 +100,7 @@ public sealed class RunLogsTests : IDisposable
     [Critical]
     public void Each_cleanup_lists_what_its_detail_says_was_removed_and_a_lost_detail_says_so()
     {
-        var cleanups = RunLogs.Logs(_sandbox.Paths, _sandbox.Files, Period("today"), action: null, detail: true).Cleanups;
+        var cleanups = RunLogs.Logs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), Period("today"), action: null, detail: true).Cleanups;
 
         cleanups.Select(c => $"{c.Action}:{c.DetailState}").Should().Equal("A10:present", "A4:lost");
         cleanups[0].Removed.Select(r => r.Name).Should().Equal("/var/log/journal/x/system@1.journal", "/var/log/journal/x/system@2.journal");
@@ -122,14 +122,14 @@ public sealed class RunLogsTests : IDisposable
         });
         Act(at, RunTrigger.Manual, outcome);
 
-        var logs = RunLogs.Logs(_sandbox.Paths, _sandbox.Files, Period("2026-09-26"), action: null, detail: true);
+        var logs = RunLogs.Logs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), Period("2026-09-26"), action: null, detail: true);
 
         logs.FreedBytes.Should().Be(59_000_000_000, "what a failed action measurably removed was removed");
         logs.ObjectsRemoved.Should().Be(386);
         logs.Runs.WithCleanup.Should().Be(1);
         logs.PerAction.Single().Should().Match<ActionTotal>(t => t.Count == 386 && t.FreedBytes == 59_000_000_000 && t.Failed == 1);
         logs.Cleanups.Single().Should().Match<CleanupDetail>(c => c.Status == ActionStatus.Failed && c.Count == 386 && c.Failure == failure);
-        RunLogs.Runs(_sandbox.Paths, _sandbox.Files, Period("2026-09-26")).Runs.Single().Actions.Single().Failure.Should().Be(failure);
+        RunLogs.Runs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), Period("2026-09-26")).Runs.Single().Actions.Single().Failure.Should().Be(failure);
     }
 
     // ---------- E6.S0: the instant range (§15j M7) and RunLine.metrics ----------
@@ -145,7 +145,7 @@ public sealed class RunLogsTests : IDisposable
     {
         var period = Instants("2026-10-02T00:00:00+03:00", "2026-10-03T00:00:00+03:00");
 
-        var runs = RunLogs.Runs(_sandbox.Paths, _sandbox.Files, period);
+        var runs = RunLogs.Runs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), period);
 
         runs.Runs.Select(r => r.StartedAt).Should().Equal(Today.AddSeconds(-1), Today, Today.AddHours(4), Today.AddHours(8), Today.AddHours(10));
         runs.Period.Label.Should().Be(LogPeriod.InstantsLabel);
@@ -153,6 +153,6 @@ public sealed class RunLogsTests : IDisposable
         runs.Period.ToInstant.Should().Be(new DateTimeOffset(2026, 10, 2, 21, 0, 0, TimeSpan.Zero));
         runs.Period.FromInstant!.Value.Offset.Should().Be(TimeSpan.Zero, "every instant the answer names is UTC");
         (runs.Period.From, runs.Period.To).Should().Be(("2026-10-01", "2026-10-02"), "the UTC days the instants touch");
-        RunLogs.Logs(_sandbox.Paths, _sandbox.Files, period, action: null).Runs.Total.Should().Be(5);
+        RunLogs.Logs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), period, action: null).Runs.Total.Should().Be(5);
     }
 }

@@ -23,35 +23,38 @@ internal static class LogsCommand
 {
     private const double BytesPerGigabyte = 1e9;
 
-    public static int Logs(Request.Logs request, CliHost host, TextWriter stdout, TextWriter stderr)
+    /// <param name="records">Of this machine, or of another one that was collected (<c>store read</c>).</param>
+    public static int Logs(Request.Logs request, IRunRecords records, CliHost host, TextWriter stdout, TextWriter stderr)
     {
         if (Period(request.Period, request.From, request.To, host, stderr) is not { } period)
         {
             return (int)ExitCode.Usage;
         }
 
-        var report = RunLogs.Logs(host.Paths, host.Files, period, request.Action, request.Detail);
+        var report = RunLogs.Logs(records, period, request.Action, request.Detail);
         Output.Answer(stdout, request.Json ? JsonSerializer.Serialize(report, WslCareJsonContext.Default.LogsReport) : LogsText(report));
         return Exit(report.Problem, stderr);
     }
 
-    public static int Runs(Request.Runs request, CliHost host, TextWriter stdout, TextWriter stderr)
+    public static int Runs(Request.Runs request, IRunRecords records, CliHost host, TextWriter stdout, TextWriter stderr)
     {
         if (Period(request.Period, request.From, request.To, host, stderr) is not { } period)
         {
             return (int)ExitCode.Usage;
         }
 
-        var report = RunLogs.Runs(host.Paths, host.Files, period);
+        var report = RunLogs.Runs(records, period);
         Output.Answer(stdout, request.Json ? JsonSerializer.Serialize(report, WslCareJsonContext.Default.RunsReport) : RunsText(report));
         return Exit(report.Problem, stderr);
     }
 
     /// <summary><c>runs show &lt;runId&gt;</c> (plan §15j M3): read-only, exit 0 whatever the state (<c>unknown</c> included) —
     /// 4 only when the history exists and cannot be read (the answer then comes from the running state and requests alone).</summary>
-    public static int Show(Request.RunsShow request, CliHost host, TextWriter stdout, TextWriter stderr)
+    public static int Show(Request.RunsShow request, CliHost host, TextWriter stdout, TextWriter stderr) =>
+        Show(request, RunShow.Read(host.Paths, host.Files, host.Processes, host.Clock.GetUtcNow(), Core.Actions.Engine.RunningReadRetry.Default, request.RunId), stdout, stderr);
+
+    public static int Show(Request.RunsShow request, RunShowReport report, TextWriter stdout, TextWriter stderr)
     {
-        var report = RunShow.Read(host.Paths, host.Files, host.Processes, host.Clock.GetUtcNow(), Core.Actions.Engine.RunningReadRetry.Default, request.RunId);
         Output.Answer(stdout, request.Json ? JsonSerializer.Serialize(report, WslCareJsonContext.Default.RunShowReport) : ShowText(report));
         return Exit(report.Problem, stderr);
     }

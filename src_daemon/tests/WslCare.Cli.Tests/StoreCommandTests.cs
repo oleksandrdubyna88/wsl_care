@@ -4,6 +4,8 @@ using System.Text.Json;
 using FluentAssertions;
 
 using WslCare.Cli.Commands;
+using WslCare.Core.Actions;
+using WslCare.Core.Actions.Engine;
 using WslCare.Core.Json;
 using WslCare.Core.Records;
 using WslCare.TestSupport;
@@ -81,6 +83,49 @@ public sealed class StoreCommandTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, string.Empty);
         Run(string.Empty, "store", "request", "--source", Guid.NewGuid().ToString("D")).Exit.Should().Be((int)ExitCode.Ok);
+    }
+
+    /// <summary>The run details are the recorder's, so what the machine answers and what the database answers differ in nothing.</summary>
+    [Fact]
+    [Critical]
+    public void A_collected_machine_answers_from_the_database_what_it_answers_itself()
+    {
+        var (lost, none) = (RunId.New(Day.AddHours(1), 5).Text, RunId.New(Day.AddHours(2), 5).Text);
+        Record(Day.AddHours(3));
+        string[] read = ["store", "read", "--source", SourceId];
+        Run(string.Empty, [.. read, "runs", "--json"]).Exit.Should().Be((int)ExitCode.Usage, "nothing was collected yet");
+        Run(string.Empty, [.. read, "--shared", "runs", "--json"]).Exit.Should().Be((int)ExitCode.Usage, "there is no shared folder");
+        File.Exists(Status().File).Should().BeFalse("reading makes no database");
+        Cleaned(Day.AddHours(1));
+        File.Delete(RunDetailStore.Absolute(_sandbox.Paths, RunDetailStore.RelativePath(RunId.New(Day.AddHours(1), 5))));
+        Cleaned(Day);
+        Added().Should().Be(3);
+        var folder = Path.Combine(_sandbox.Root.Path, "nas");
+        Directory.CreateDirectory(folder);
+        Run(string.Empty, "store", "share", "--to", folder);
+        Run(string.Empty, "store", "copy").Exit.Should().Be((int)ExitCode.Ok);
+        foreach (var command in new string[][] { ["logs", "--period", "2026-10-01..2026-10-05", "--detail", "--json"], ["runs", "--period", "2026-10-01..2026-10-05", "--json"], ["runs", "show", RunId.New(Day, 5).Text, "--json"], ["runs", "show", lost, "--json"] })
+        {
+            var itself = Run(string.Empty, command);
+            itself.Stdout.Should().Contain(command[1] == "show" ? command[2] : lost).And.NotContain("unreadable");
+            Run(string.Empty, [.. read, .. command]).Stdout.Should().Be(itself.Stdout);
+            Run(string.Empty, [.. read, "--shared", .. command]).Stdout.Should().Be(itself.Stdout);
+        }
+
+        Run(string.Empty, [.. read, "runs", "show", lost, "--json"]).Stdout.Should().Contain("\"detailState\": \"lost\"");
+        Run(string.Empty, [.. read, "runs", "show", none, "--json"]).Stdout.Should().Contain("\"state\": \"unknown\"");
+
+        Run(string.Empty, "store", "read", "--source", Guid.NewGuid().ToString("D"), "runs", "--json").Exit.Should().Be((int)ExitCode.Usage);
+        Run(string.Empty, [.. read, "config", "get"]).Exit.Should().Be((int)ExitCode.Usage);
+    }
+
+    private void Cleaned(DateTimeOffset at)
+    {
+        var id = RunId.New(at, 5);
+        var outcome = new ActionOutcome("A4", "A4 summary", ActionStatus.Ran, "ran", null, new ActionRun(1, 7, "measured", null, null, [new ActionItem("volume", "aaa", 7)], [], string.Empty));
+        var detail = new ActRunDetail(1, id, RunTrigger.Manual, at, at, false, "act", RunOutcome.Completed, "wsl", "a button never dry-runs", new WslCare.Core.Actions.Engine.TargetUserReport(true, "me", "/home/me", "test"), [outcome], []);
+        RunDetailStore.Write(_sandbox.Paths, _sandbox.Files, id, JsonSerializer.SerializeToUtf8Bytes(detail, WslCareJsonContext.Default.ActRunDetail));
+        new RunRecordWriter(_sandbox.Paths, _sandbox.Files).Append(new RunRecord(1, id, RunTrigger.Manual, at, at, RunOutcome.Completed, [new ActionRecord("A4", 1, 7) { Status = ActionStatus.Ran }], null) { Detail = RunDetailStore.RelativePath(id) });
     }
 
     [Fact]

@@ -71,7 +71,7 @@ public sealed class RunKindTests : IDisposable
 
         read.Unparseable.Should().Be(0);
         read.Records.Single().Kind.IsAbsent.Should().BeTrue();
-        RunLogs.Runs(_sandbox.Paths, _sandbox.Files, Period()).Runs.Single().Kind.Should().BeNull("absent, never guessed");
+        RunLogs.Runs(new LocalRunRecords(_sandbox.Paths, _sandbox.Files), Period()).Runs.Single().Kind.Should().BeNull("absent, never guessed");
     }
 
     private void Append(string json)
