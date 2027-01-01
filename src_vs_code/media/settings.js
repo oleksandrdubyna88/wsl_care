@@ -195,11 +195,12 @@
     notice.setAttribute('data-level', view.noticeLevel);
     const again = button('Read again', { refresh: '' }, view.refresh, function () { vscode.postMessage({ type: 'refresh' }); });
     const extension = button('Settings of the extension', { extension: '' }, true, function () { vscode.postMessage({ type: 'extensionSettings' }); });
-    return box('header', {}, [element('h1', 'AI OS Care: Settings'), element('p', view.scope, { hint: '' }), box('div', { part: 'tools' }, [again, extension]), notice]
+    const database = button('Log database: folders and schedule…', { database: '' }, true, function () { vscode.postMessage({ type: 'logDatabase' }); });
+    return box('header', {}, [element('h1', 'AI OS Care: Settings'), element('p', view.scope, { hint: '' }), box('div', { part: 'tools' }, [again, extension, database]), notice]
       .concat(view.stops.map(function (stop) { return element('p', stop, { stop: '' }); })));
   }
 
-  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension'];
+  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database'];
 
   /** The selector of what has the focus, or ''. A render replaces every element, and the focus must stay where it was. */
   function focused() {

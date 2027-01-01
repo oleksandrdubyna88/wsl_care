@@ -20,7 +20,7 @@ import { MapStore } from './support/memento';
 import { answered, headBody } from './support/outcomes';
 import { Element, runPageScript } from './support/pageHarness';
 import { EXTENSION_ROOT, goldenFile } from './support/paths';
-import { exited } from './support/recordingRunner';
+import { exited, refused } from './support/recordingRunner';
 import { additional, critical } from './support/suites';
 
 /** The history of the Logs page from the log database (#285): who is asked, whose runs they are, and what the page says of it. */
@@ -203,13 +203,15 @@ critical('machines that only the database has get a button each, with the histor
 
 critical('the question to the database: fixed words, a checked id, and nothing at all for a value that no daemon writes', async () => {
   const asked: string[] = [];
-  const answer: ProcessResult = exited(0, '{"schemaVersion":1}');
-  const store = new StoreClient({ runner: ({ args }) => { asked.push(args.join(' ')); return Promise.resolve(answer); }, exe: () => 'x.exe', timeoutMs: () => 1 });
+  let answer: ProcessResult = exited(0, '{"schemaVersion":1}');
+  const store = new StoreClient({ runner: ({ args }) => { asked.push(args.join(' ')); return Promise.resolve(answer); }, exe: () => 'x.exe', timeoutMs: () => 1, wholeMs: () => 1 });
   await store.read(id(1), false, RUN);
   await store.read(id(1), true, PAST);
   const bad = await store.read(id(1), false, { read: 'runsShow', runId: '--shared' });
   assert.deepEqual(asked, [`store read --source ${id(1)} runs show 20270101T100000Z-1 --json`, `store read --source ${id(1)} --shared runs --from 2026-12-30T00:00:00Z --to 2026-12-31T00:00:00Z --json`]);
   assert.ok('reason' in bad);
+  answer = refused(2, 'no runs of the machine were collected');
+  assert.deepEqual(await store.read(id(1), false, PAST), { kind: 'refused', reason: 'no runs of the machine were collected' });
   assert.deepEqual(parseSwitchMessage({ type: 'machine', key: `shared:${id(1)}` }), { type: 'recorded', key: `shared:${id(1)}` });
   assert.deepEqual([`log:--shared`, `logs:${id(1)}`, `log:${id(1)} `].map((key) => parseSwitchMessage({ type: 'machine', key })), [undefined, undefined, undefined]);
 });

@@ -1,7 +1,7 @@
-import type { JsonObject } from '../client/outcome';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import type { CollectorView, MachineLog } from '../logDatabase/collector';
-import { isJson, list, num, text, type Json } from '../panel/read';
+import { storeStatusOf, type SharedMachine, type SharingPc, type StoredMachine } from '../logDatabase/storeStatus';
+import { isJson } from '../panel/read';
 import { machineKeyOf, THIS_WSL, type MachineKey } from '../servers/machines';
 
 /** Which runs of the log database (#285) belong to which machine of the Logs page, and the machines that only the database has. Pure. */
@@ -24,22 +24,12 @@ interface Source extends Recorded {
   readonly windows: boolean;
 }
 
-function instant(value: Json, key: string): number | undefined {
-  const at = Date.parse(text(value, key, ''));
-
-  return Number.isNaN(at) ? undefined : at;
+function sourceOf({ id, name, windows, collected }: SharedMachine): Source {
+  return { id, name, windows, collected, shared: false, first: undefined, conflicts: 0, byName: false };
 }
 
-function sourceOf(source: Json, shared: boolean): Source | undefined {
-  const id = sourceIdOf(source.id);
-
-  return id === undefined ? undefined : {
-    id, shared, name: text(source, 'name'), collected: instant(source, 'collected'), first: instant(source, 'first'), conflicts: num(source, 'conflicts') ?? 0, byName: false, windows: text(source, 'side', '') === 'windows',
-  };
-}
-
-function ownSources(body: JsonObject | undefined): readonly Source[] {
-  return list(body, 'sources').flatMap((source) => sourceOf(source, false) ?? []);
+function ownSources(machines: readonly StoredMachine[]): readonly Source[] {
+  return machines.map((machine) => ({ ...sourceOf(machine), first: machine.first, conflicts: machine.conflicts }));
 }
 
 function newestFirst(one: Source, other: Source): number {
@@ -73,7 +63,7 @@ function byName(link: Link, silent: readonly Link[], free: readonly Source[]): L
 
 /** Each listed machine with its runs. Windows is no button of its own there, so it is not among them. */
 function links({ machines, database }: CollectorView): readonly Link[] {
-  const sources = ownSources(database);
+  const sources = ownSources(storeStatusOf(database).machines);
   const told = machines.filter(({ machine }) => machineKeyOf(machine.key) !== undefined).map((log) => byId(log, sources));
   const free = sources.filter((source) => !told.some((link) => link.source === source)).sort(newestFirst);
   const silent = told.filter(({ log }) => log.machine.status === undefined);
@@ -92,15 +82,10 @@ export function listedFor(id: SourceId, view: CollectorView): MachineKey | undef
 }
 
 /** The machines of the other PCs; one that several of them collect is named after the PC that reads well and collected it last. */
-function sharedSources(body: JsonObject | undefined): readonly Source[] {
-  const share = isJson(body?.share) ? body.share : {};
-  const others = list(share, 'pcs').filter((pc) => text(pc, 'id', '') !== text(share, 'pc', ''));
-  const good = (pc: Json): number => (text(pc, 'problem', '') === '' ? 0 : 1);
-  const all = others.flatMap((pc) => list(pc, 'sources').flatMap((raw) => {
-    const source = sourceOf(raw, true);
-
-    return source === undefined ? [] : [{ rank: good(pc), source: { ...source, name: `${source.name} (${text(pc, 'name')})` } }];
-  })).sort((a, b) => a.rank - b.rank || newestFirst(a.source, b.source));
+function sharedSources(others: readonly SharingPc[]): readonly Source[] {
+  const all = others.flatMap(({ name, problem, machines }) => machines.map((machine) => ({
+    damaged: problem === undefined ? 0 : 1, source: { ...sourceOf(machine), shared: true, name: `${machine.name} (${name})` },
+  }))).sort((a, b) => a.damaged - b.damaged || newestFirst(a.source, b.source));
 
   // The last one of an id stays in a Map, so the best goes in last.
   return [...new Map(all.reverse().map(({ source }) => [source.id, source])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -108,9 +93,10 @@ function sharedSources(body: JsonObject | undefined): readonly Source[] {
 
 /** What only the database has: Windows, machines that left the setting, and the machines of other PCs that this PC has no runs of. */
 export function onlyRecorded(view: CollectorView): readonly Recorded[] {
-  const own = ownSources(view.database);
+  const { machines, others } = storeStatusOf(view.database);
+  const own = ownSources(machines);
   const ownIds = new Set(own.map(({ id }) => id));
   const listed = new Set(links(view).map(({ source }) => source?.id));
 
-  return [...own.filter(({ id }) => !listed.has(id)), ...sharedSources(view.database).filter(({ id }) => !ownIds.has(id))];
+  return [...own.filter(({ id }) => !listed.has(id)), ...sharedSources(others).filter(({ id }) => !ownIds.has(id))];
 }

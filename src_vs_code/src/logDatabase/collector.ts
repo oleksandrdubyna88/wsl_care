@@ -90,6 +90,13 @@ export class Collector {
     this.listeners.clear();
   }
 
+  /** Reads the database's status again, whether or not something is due. */
+  async refresh(): Promise<void> {
+    if (!this.disposed && this.options.store.problem() === undefined) {
+      await this.readDatabase();
+    }
+  }
+
   /** Collects what is due; a look while a round runs joins it. */
   look(): Promise<void> {
     if (this.round === undefined && this.mayLook()) {

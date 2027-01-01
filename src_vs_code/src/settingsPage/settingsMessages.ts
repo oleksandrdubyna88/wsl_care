@@ -7,6 +7,7 @@ export type SettingsMessage =
   | { readonly type: 'ready' }
   | { readonly type: 'refresh' }
   | { readonly type: 'extensionSettings' }
+  | { readonly type: 'logDatabase' }
   | { readonly type: 'chooseArchiveFolder'; readonly generation: number }
   | { readonly type: 'set'; readonly key: string; readonly value: string; readonly generation: number }
   | { readonly type: 'reset'; readonly key: string; readonly generation: number }
@@ -29,6 +30,7 @@ const SHAPES: { readonly [K in SettingsMessage['type']]: Readonly<Record<string,
   ready: {},
   refresh: {},
   extensionSettings: {},
+  logDatabase: {},
   chooseArchiveFolder: { generation: isCount },
   set: { key: isShort, value: isShort, generation: isCount },
   reset: { key: isShort, generation: isCount },

@@ -23,9 +23,8 @@ import { CleanupHost } from './cleanup/cleanupHost';
 import { newCleanRecorder, type CleanRecorder } from './cleanup/cleanRecorder';
 import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gpu/gpuWiring';
 import { cleanUiFor } from './cleanup/cleanUi';
-import type { Collector } from './logDatabase/collector';
-import { collectorOf } from './logDatabase/logWiring';
-import { StoreClient } from './logDatabase/storeClient';
+import { logDatabaseOf, type LogDatabase } from './logDatabase/logWiring';
+import { logDatabasePage } from './logPage/logPageWiring';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { RecordedHistory } from './logsPage/recordedHistory';
 import { LogsPanel } from './logsPage/logsPanel';
@@ -166,7 +165,7 @@ interface Parts {
   readonly ssh: SshCareClient;
   readonly sessions: ServerSessions;
   /** Brings the run logs of every machine into the log database. */
-  readonly collector: Collector;
+  readonly logDatabase: LogDatabase;
   readonly focus: { override: boolean | undefined };
   readonly log: vscode.LogOutputChannel;
 }
@@ -215,7 +214,7 @@ function build(context: vscode.ExtensionContext): Parts {
 
   return {
     testMode, client, runner, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, log,
-    ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }), collector: collectorOf({ runner, wsl: client, windows: windowsClient, ssh, store, servers, numbers, focused: () => focus.override ?? vscode.window.state.focused, every: REAL_TIMERS.every, log: (line) => { log.error(line); } }),
+    ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }), logDatabase: logDatabaseOf({ runner, wsl: client, windows: windowsClient, ssh, store, servers, numbers, focused: () => focus.override ?? vscode.window.state.focused, every: REAL_TIMERS.every, log: (line) => { log.error(line); } }),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
     gpu: gpuParts(context, testMode, numbers, (line) => log.error(line)),
@@ -446,9 +445,9 @@ async function sshConfigText(): Promise<string> {
 }
 
 /** The Machines page: install, update and check the daemon of this WSL and of the servers. The terminal is real, or recorded in Test mode. */
-function machinesPanel(context: vscode.ExtensionContext, parts: Parts, refreshWsl: () => Promise<void>): MachinesPanel {
+function machinesPanel(context: vscode.ExtensionContext, parts: Parts, refreshWsl: () => Promise<void>): { readonly page: MachinesPanel; readonly machinesHost: MachinesHost } {
   const { client, ssh, servers, store, poller, log, testMode } = parts;
-  const page = new MachinesPanel(context.extensionUri, new MachinesHost({
+  const machinesHost = new MachinesHost({
     client, ssh, servers, wslStatus: () => store.snapshot().status, sshConfig: () => (testMode ? Promise.resolve('') : sshConfigText()), ui: installUiFor(testMode, parts.install),
     readWsl: async () => {
       const outcome = await poller.askStatus(DEFAULT_TARGET);
@@ -459,10 +458,11 @@ function machinesPanel(context: vscode.ExtensionContext, parts: Parts, refreshWs
     },
     savedHosts: () => { const saved = settings().get<unknown>('sshHosts'); return Array.isArray(saved) ? saved as readonly unknown[] : []; },
     saveHosts: async (hosts) => { await settings().update('sshHosts', hosts, vscode.ConfigurationTarget.Global); },
-  }), (line) => { log.error(line); });
+  });
+  const page = new MachinesPanel(context.extensionUri, machinesHost, (line) => { log.error(line); });
   context.subscriptions.push(page, { dispose: servers.onChange(() => { page.changed(); }) }, { dispose: store.onChange(() => { page.changed(); }) });
 
-  return page;
+  return { page, machinesHost };
 }
 
 /**
@@ -493,12 +493,10 @@ function windowsTimeFixer(parts: Parts): () => void {
 
 /** The Logs page: its history and its *Now* half are the chosen machine's (`side/pages.ts`). */
 function logsPanel(context: vscode.ExtensionContext, parts: Parts, pages: () => Pages, choice: MachineChoice): LogsPanel {
-  const { log, runner, collector } = parts;
-  const windows = windowsClientOf(context, runner);
+  const { log, logDatabase: { collector, store } } = parts;
   const wallNow = (): number => Date.now();
   const history = new RecordedHistory({
-    collected: () => collector.view(), store: new StoreClient({ runner, exe: () => windows.exe(), timeoutMs: () => numbers().collectSeconds * 1000 }),
-    choice, readMachine: (request) => pages().read(request), status: () => pages().status(), wallNow,
+    collected: () => collector.view(), store, choice, readMachine: (request) => pages().read(request), status: () => pages().status(), wallNow,
   });
 
   const logs = new LogsPanel(context.extensionUri, {
@@ -534,6 +532,7 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
     skips: () => timerSkips(choice, store),
     flow: (bound) => new SettingsFlow({ read, bound, target: () => client.rootTarget(DEFAULT_TARGET), confirm: (modal) => ui.confirm(modal), runner: parts.runner, numbers, limits: () => limitsOf(store), wallNow: () => Date.now() }),
     extensionSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
+    logDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); },
     chooseArchiveFolder: (distro) => parts.archive.choose(DEFAULT_TARGET, distro),
   }, (line) => { log.error(line); });
 }
@@ -692,7 +691,8 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const reminders = remindersOf(context, parts, install);
   const refreshAll = panelRefresh(parts, reminders);
   const settingsPage = settingsPanel(context, parts, choice);
-  const machines = machinesPanel(context, parts, refreshAll);
+  const { page: machines, machinesHost } = machinesPanel(context, parts, refreshAll);
+  logDatabasePage(context, { ...parts, machinesHost, openMachines: install, showRuns: (id) => { void logs.showRunsOf(id); }, numbers, settings });
   const actions = panelActions(parts, { refresh: refreshAll, install, openSettings: () => settingsPage.show(), openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
     store, actions, choice, servers: parts.servers, sessions: parts.sessions, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
@@ -704,7 +704,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     panel,
     pages,
     { dispose: () => poller.dispose() },
-    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.sessions.dispose(); parts.collector.dispose(); parts.servers.dispose(); } },
+    { dispose: () => { host.dispose(); parts.archive.dispose(); parts.sessions.dispose(); parts.logDatabase.dispose(); parts.servers.dispose(); } },
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
     ...commandsOf(actions, () => pages.refresh()),
@@ -781,7 +781,7 @@ export function activate(context: vscode.ExtensionContext): WslCareTestApi | und
   parts.sessions.start();
   parts.gpu.host.start();
   if (!parts.testMode) {
-    parts.collector.start();
+    parts.logDatabase.start();
   }
 
   return context.extensionMode === vscode.ExtensionMode.Test ? testApi(parts, wired) : undefined;

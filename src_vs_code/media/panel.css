@@ -401,3 +401,41 @@ main#machines-page div[data-notice][data-level="warn"] {
 td[data-works][data-level="unknown"] {
   color: var(--vscode-descriptionForeground);
 }
+
+/* The page "Log database" (media/logPage.js): two cards, side by side while there is room. */
+main#log-database div[data-part="cards"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+main#log-database section[data-card] {
+  flex: 1 1 320px;
+  border: 1px solid var(--vscode-panel-border, var(--vscode-widget-border, transparent));
+  padding: 8px 12px;
+}
+
+main#log-database section[data-card] h2 {
+  margin-top: 0;
+}
+
+main#log-database p[data-place],
+main#log-database p[data-old] {
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+
+main#log-database button {
+  margin: 0 4px 4px 0;
+  white-space: nowrap;
+}
+
+main#log-database p[data-notice][data-level="warn"],
+main#log-database p[data-line][data-level="warn"] {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+main#log-database p[data-line][data-level="critical"],
+main#log-database td[data-works][data-level="critical"] {
+  color: var(--vscode-errorForeground);
+}
