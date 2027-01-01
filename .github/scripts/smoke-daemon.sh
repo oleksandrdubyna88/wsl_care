@@ -9,7 +9,7 @@
 # native, so the Windows binary is never handed an MSYS path. Run from the repository root (the captured procfs tree
 # and src_daemon/version.txt are read from there). Under bash on every runner, Git Bash on Windows.
 #
-# Six parts, each USING a capability rather than only starting the binary (starting is not
+# Seven parts, each USING a capability rather than only starting the binary (starting is not
 # working); every one runs under a sandbox WSL_CARE_ROOT, so the runner's real profile, state and
 # tools are never touched; nothing destructive runs — act is PREVIEW only:
 #   1. --help lists --help and --version; --version prints src_daemon/version.txt
@@ -22,6 +22,7 @@
 #   6. preview --all --json with NO docker reachable (PATH = an empty folder): exit 0, the JSON parses (Python's json —
 #      the runners all carry it), schemaVersion 1, every row `available: false` with its reason (never 0 GB), nothing
 #      written — plan §15e #5 named this part; the E4 review found it missing
+#   7. store add and store status: a database made, written and read over the SQLite of this system (#285)
 #
 # Output is captured rather than piped into `grep -q`, which can SIGPIPE the binary under pipefail; `tr -d '\r'`
 # because the Windows binary ends its lines with CRLF. A failure prints a GitHub `::error::` line and exits 1.
@@ -212,10 +213,23 @@ print(len(rows))
   echo "smoke: preview --all --json without docker: $rows rows, each available: false with its reason, nothing written"
 }
 
+# The database of collected runs uses the SQLite of the system (winsqlite3 on Windows, libsqlite3 on Linux), which only the
+# published program on this system can prove: it makes a database, writes a machine into it and reads it back.
+smoke_store() {
+  local page out id=00000000-0000-4000-8000-000000000001
+  sandbox store
+  page="{\"schemaVersion\":1,\"source\":{\"id\":\"$id\"},\"side\":\"wsl\",\"redaction\":1,\"runs\":[],\"unparseableLines\":0}"
+  printf '%s' "$page" | "$bin" store add - --name smoke --folder "$WSL_CARE_ROOT/history" > /dev/null || fail "store add exited $?"
+  out="$("$bin" store status --folder "$WSL_CARE_ROOT/history")" || fail "store status exited $?"
+  grep -q "$id" <<< "$out" || { printf '%s\n' "$out"; fail "the database does not have the machine that was written into it"; }
+  echo "smoke: store add and store status over the system's SQLite"
+}
+
 smoke_help_and_version
 smoke_config_round_trip
 smoke_status
 smoke_full_run
 smoke_act_preview
 smoke_preview_without_docker
-echo "smoke-daemon.sh: the published $os binary $bin passed all six parts"
+smoke_store
+echo "smoke-daemon.sh: the published $os binary $bin passed all seven parts"

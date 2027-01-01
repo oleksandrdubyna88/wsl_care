@@ -56,6 +56,7 @@ number. The names are in `Status/Capabilities.cs`.
 |---|---|
 | Read | `status`, `preview --all`, `doctor`, `busy`, `logs`, `runs`, `runs show <id>`, `runs export -`, `agents list`, `agents probe <path>` |
 | Measure and act | `collect`, `watch`, `events follow`, `act <ids> --preview` or `--confirm`, `act --request <id>`, `act --stop <id>` |
+| Collected runs (on the PC) | `store request`, `store add -`, `store status` |
 | Configuration | `config get`, `config set`, `config reset`, `units dropin <unit>` |
 | Archive | `archive check-base`, `preview`, `run`, `reach`, `status`, `list`, `restore`, `reconcile --scan` |
 | Windows only | `tasks render`, `run`, `preview`, `stage`; `worktrees roots set`, `roots clear`, `scan` |
