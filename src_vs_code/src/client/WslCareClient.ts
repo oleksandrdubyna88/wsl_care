@@ -1,3 +1,4 @@
+import { failureText } from '../failureText';
 import type { ProcessResult, Runner } from '../process/runner';
 import type { WSL_USER } from '../install/installCommand';
 import { DISTRO_NAME, defaultRow, distroSettingText, isDistroName, parseQuietList, parseVerboseTable } from '../wsl/distros';
@@ -12,7 +13,9 @@ import type { Answer, DaemonVersion, Failure, JsonObject, ReadOutcome, VerbOutco
 import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import type { DaemonLimits } from '../shared/daemonLimits';
 import { ceilingMs } from './ceilings';
+import { exportedOf, type Exported } from './runExport';
 import { answerExitsOf, readRefusal } from './runReadChecks';
+import { EXPORT_TAIL } from './storeVerbs';
 import { PREVIEW_CONTAINER_ASSUMPTION, RUN_READ_CALLS, runReadTail, VERBS, type RunRead, type Verb } from './verbs';
 
 /**
@@ -242,6 +245,17 @@ export class WslCareClient {
     this.readsInFlight.set(key, started);
 
     return started;
+  }
+
+  /** The distribution's runs for the log database; a stopped one is not started for it. */
+  async exportRuns(request: Buffer, target: DistroTarget, timeoutMs: number): Promise<Exported> {
+    const resolved = await this.target(false, this.scopeOf(target));
+    if (!resolved.ok) {
+      return { reason: failureText(resolved.failure).sentence };
+    }
+    const { wsl, distro } = resolved.value;
+
+    return exportedOf(await this.options.runner({ file: wsl, args: daemonArgv(distro, EXPORT_TAIL), timeoutMs, stdin: request }));
   }
 
   private scopeOf(target: DistroTarget): Scope {

@@ -5,7 +5,9 @@ import { signed32 } from '../process/runner';
 import type { VerbOutcome } from './outcome';
 import { STAGED_DIGEST_SHAPE } from '../shared/shapes';
 import { sha256OfFile } from './fileDigest';
+import { exportedOf, type Exported } from './runExport';
 import { answerExitsOf, readRefusal } from './runReadChecks';
+import { EXPORT_TAIL } from './storeVerbs';
 import { RUN_READ_TIMEOUT_MS, runReadTail, TASKS_DEFAULT_TIMEOUT_MS, TASKS_REMOVE_TAIL, TASKS_STAGE_TAIL, tasksRenderTail, VERBS, WINDOWS_READ_NAMES, type RunReadName, type TaskName, type WindowsRunRead } from './verbs';
 import { endingReason, firstLine, readOutcomeOf, removeResultOf, renderResultOf, stagedDigest, stageResultOf, type RemoveResult, type RenderResult, type StageResult, type WindowsReadOutcome } from './windowsTasks';
 import { windowsStatusOutcomeOf, windowsStatusUnavailable } from './windowsStatus';
@@ -284,6 +286,13 @@ export class WindowsCareClient {
     const refusal = windowsReadRefusal(request);
 
     return refusal === undefined ? this.readFrom(request, source) : { kind: 'readRefused', read: request.read, detail: refusal };
+  }
+
+  /** The runs of Windows itself for the log database. */
+  async exportRuns(request: Buffer, timeoutMs: number): Promise<Exported> {
+    const file = this.exe();
+
+    return typeof file === 'string' ? exportedOf(await this.options.runner({ file, args: EXPORT_TAIL, timeoutMs, stdin: request })) : file;
   }
 
   private async readFrom(request: WindowsRunRead, source: ExeSource): Promise<WindowsReadOutcome> {
