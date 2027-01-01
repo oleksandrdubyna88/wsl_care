@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.10.0...daemon-v0.11.0) (2027-01-01)
+
+
+### Features
+
+* a copied server gets an id of its own with source renew ([#285](https://github.com/oleksandrdubyna88/wsl_care/issues/285)) ([#311](https://github.com/oleksandrdubyna88/wsl_care/issues/311)) ([6a4c8ac](https://github.com/oleksandrdubyna88/wsl_care/commit/6a4c8ac1095cf1efebbca4a3db5e6afaf10ff499))
+* **daemon:** the wsl-care daemon's runs export command gives its runs to a collector of many machines ([#304](https://github.com/oleksandrdubyna88/wsl_care/issues/304)) ([5c5078c](https://github.com/oleksandrdubyna88/wsl_care/commit/5c5078c7888f225051697f6e0eaf789270bdd5d0))
+* **daemon:** the wsl-care daemon's store commands keep the runs of many machines in one database ([#305](https://github.com/oleksandrdubyna88/wsl_care/issues/305)) ([82960e0](https://github.com/oleksandrdubyna88/wsl_care/commit/82960e03a285f4465f0dbf519cdc5094f54458f0))
+* **daemon:** the wsl-care daemon's store commands move the database and merge a backup into it ([#307](https://github.com/oleksandrdubyna88/wsl_care/issues/307)) ([5c6f13b](https://github.com/oleksandrdubyna88/wsl_care/commit/5c6f13b820212dc4a5463e25702f43722b28b7d1))
+* **extension:** install and bundle daemon 0.10.0 ([#301](https://github.com/oleksandrdubyna88/wsl_care/issues/301)) ([8dc0804](https://github.com/oleksandrdubyna88/wsl_care/commit/8dc0804aed8a61f5c6b8b55d2ce58c7a7da285f3))
+* several PCs keep one database of runs in a shared folder ([#285](https://github.com/oleksandrdubyna88/wsl_care/issues/285)) ([#308](https://github.com/oleksandrdubyna88/wsl_care/issues/308)) ([4882a42](https://github.com/oleksandrdubyna88/wsl_care/commit/4882a42eb748ed53ee2c1d200ebf502d428daf26))
+* the runs of a collected machine are read from the database ([#285](https://github.com/oleksandrdubyna88/wsl_care/issues/285)) ([#310](https://github.com/oleksandrdubyna88/wsl_care/issues/310)) ([9f8527a](https://github.com/oleksandrdubyna88/wsl_care/commit/9f8527a929ba22ae149d764ecc32799f42e9dd84))
+
 ## [0.10.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.9.0...daemon-v0.10.0) (2027-01-01)
 
 
