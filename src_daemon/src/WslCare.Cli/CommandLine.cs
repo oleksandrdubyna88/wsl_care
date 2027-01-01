@@ -189,6 +189,9 @@ internal abstract record Request
     /// refused, interrupted or unknown. The run id is already well formed (a <see cref="Core.Records.RunId"/>).</summary>
     internal sealed record RunsShow(Core.Records.RunId RunId, bool Json) : Request;
 
+    /// <summary><c>runs export -</c> (#285): one page of the runs with their details, for what the JSON object on stdin asks.</summary>
+    internal sealed record RunsExport : Request;
+
     /// <summary><c>act &lt;A#&gt;[,&lt;A#&gt;…] (--preview or --confirm) [--manual] [--volume &lt;name&gt;]... [--only &lt;file&gt;] [--json]</c>
     /// (plan §6): preview the actions, or run them — a destructive run from the CLI needs <c>--confirm</c> (the button passes it
     /// after the person confirmed). <c>--manual</c> is the panel's mark (the run's trigger is <c>manual</c>); <c>--volume</c> and
@@ -341,6 +344,7 @@ internal static class CommandLine
         new([["worktrees", "roots", "clear"]], "worktrees roots clear [--json]", "the Windows binary's: empty worktrees.roots (remove it from the user layer); the worktree report then looks at nothing until folders are chosen again", ["worktrees", "roots", "clear"], rest => WorktreesArguments.Parse("worktrees roots clear", rest, json => new Request.WorktreesRootsClear(json), string.Empty)),
         new([["worktrees", "scan"]], "worktrees scan [--json]", "the Windows binary's, read-only: for each root in worktrees.roots (judged AGAIN: a hand-edited bad root is refused with its reason) tell what every direct child folder is (a worktree, a locked one, an orphan whose git folder is gone, a worktree made inside WSL, a main clone, not git) from file reads alone, how long each worktree and orphan has been idle (newest write outside its build output, plus each build folder's own write, plus git's admin files), and how much build output (bin and obj beside a project file, node_modules beside package.json) it holds and which of that is kept whole and why; writes %LOCALAPPDATA%\\wsl-care\\worktrees.json atomically. Deletes nothing and starts only git's three read-only questions (a clean environment, never git from PATH); a walk past worktrees.scanMaxEntries or worktrees.scanMaxSeconds, or an unreadable subfolder, leaves a folder UNKNOWN, never idle. Reclaimable is only what passes every check including git's confirmation (a24, a24Orphans, the rest under retained with its reason)", ["worktrees", "scan", "--json"], rest => WorktreesArguments.Parse("worktrees scan", rest, json => new Request.WorktreesScan(json), string.Empty)),
         new([["runs", "show"]], "runs show <runId> [--json]", "one run: queued, running, done with every object it removed and did not remove and the commands it ran with their exits, refused, interrupted or unknown (read-only)", ["runs", "show", "20261002T120000Z-123", "--json"], ParseRunsShow),
+        new([["runs", "export"]], "runs export -", "for a program that collects the runs of many machines: one page of JSON with the runs and their packed details; what it has and where to go on stands in a JSON object on STDIN (read-only)", ["runs", "export", "-"], ParseRunsExport),
     ];
 
     /// <summary>Every spelling of <see cref="Commands"/> with its command, longest first — ordered once,
@@ -777,6 +781,9 @@ internal static class CommandLine
         rest.All(f => f is RemoveFlag or JsonFlag) && rest.Distinct(StringComparer.Ordinal).Count() == rest.Count
             ? new Request.TasksStage(rest.Contains(RemoveFlag), rest.Contains(JsonFlag))
             : new Request.Failed($"\"{BinaryName} tasks stage\" takes {RemoveFlag} and {JsonFlag}, each once; got \"{Printable(string.Join(' ', rest))}\".");
+
+    private static Request ParseRunsExport(IReadOnlyList<string> rest) =>
+        rest is ["-"] ? new Request.RunsExport() : new Request.Failed($"\"{BinaryName} runs export\" takes exactly one word, -: the request is a JSON object on stdin.");
 
     private static Request ParseRunsShow(IReadOnlyList<string> rest) =>
         RunIdVerb("runs show", rest, takesJson: true, (runId, json) => new Request.RunsShow(runId, json));

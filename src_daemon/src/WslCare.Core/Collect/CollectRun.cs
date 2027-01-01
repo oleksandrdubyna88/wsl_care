@@ -445,6 +445,7 @@ public static class CollectRun
             housekeeping,
             [])
         {
+            Redaction = RecordRedaction.Version,
             Config = ConfigValueReport.NotDefault(c.Loaded),
             ConfigNotices = ConfigNoticeReport.Of(c.Loaded),
             Settled = c.Settled is { } settled ? RunSettledReport.From(settled) : null,

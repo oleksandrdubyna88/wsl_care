@@ -121,6 +121,11 @@ public sealed record ActRunDetail(
     /// <summary>User values this run did not take (plan §15q); absent when none.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Config.ConfigNoticeReport>? ConfigNotices { get; init; }
+
+    /// <summary>The rule that took the secrets out of this detail's texts (<see cref="Records.RecordRedaction.Version"/>, #285); absent on
+    /// every detail that an older daemon wrote.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Redaction { get; init; }
 }
 
 /// <summary>How an <c>act</c> ended — a closed set.</summary>

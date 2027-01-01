@@ -830,6 +830,23 @@ anything recorded it), `running` (its `running` block), `queued`, or `unknown` (
 older than the 90-day retention). Read-only like `logs`. Exit codes: 0 answered (an empty period, an unknown run too) ·
 2 a period or a run id that is none of these · 4 the history exists but cannot be read.
 
+`runs export -` is for a program that collects the runs of many machines. It reads one JSON object from stdin and answers one page:
+
+```bash
+echo '{"schemaVersion":1}' | wsl-care runs export -
+```
+
+The object may name `from` (an instant), `after` (the `next` of the page before) and `held` (the runs the collector has: `runId`, `state`,
+`source`, `redaction`). The page has `runs`, each with its history line and its `detail`: a `state` (`complete`, `none`, `lost`, `tooLarge`,
+`unreadable`), the digest of the file (`source`) and, when complete, the text packed with gzip in base64url (`gzip`) with the digest and the
+length of the unpacked text. `next` is absent on the last page; `oldestKept` is the start of the oldest run this machine still keeps.
+
+- A run that the collector holds complete is not sent again while its file is the same, nor after the file is gone.
+- A detail written before daemon 0.9.0 kept the texts of commands as they were. Its texts go through the redaction rule when it is exported;
+  the file on this machine is not changed.
+- `source.id` is a random id that the first recorded run writes to `source-id.json` in the state folder. Without it nothing is exported, and
+  `problem` says so. `status --json` has the same `source`. Copied servers answer with one `source.id` and different `bootId`s.
+
 ## AI agents — which are here, and how much they hold
 
 ```bash

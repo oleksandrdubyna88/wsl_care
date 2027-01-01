@@ -78,6 +78,9 @@ public sealed record StatusReport(
     /// (§15j M5). Additive (E6.S0).</summary>
     public IReadOnlyList<string>? Capabilities { get; init; }
 
+    /// <summary>Whose runs this daemon records, for a collector of many machines (#285). Additive; absent from the sample a run detail embeds.</summary>
+    public Records.SourceReport? Source { get; init; }
+
     /// <summary>Which run is acting, queued, wedged or dead, read-only (§15j M3) — never a sweep. Additive (E6.S0).</summary>
     public RunningReport? Running { get; init; }
 

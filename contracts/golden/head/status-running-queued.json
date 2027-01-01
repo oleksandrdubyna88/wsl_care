@@ -616,8 +616,12 @@
     "act.entryStdin",
     "act.processList",
     "status.interopRelays",
-    "update.self"
+    "update.self",
+    "runs.export"
   ],
+  "source": {
+    "bootId": "00000000-0000-4000-8000-000000000002"
+  },
   "running": {
     "state": "queued",
     "reason": "run 20000101T000000Z-1 (A4) was accepted and has not started yet",

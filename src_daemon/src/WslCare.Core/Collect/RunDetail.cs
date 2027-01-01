@@ -61,6 +61,11 @@ public sealed record RunDetail(
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Actions.Engine.TimerPass? TimerPass { get; init; }
 
+    /// <summary>The rule that took the secrets out of this detail's texts (<see cref="Records.RecordRedaction.Version"/>, #285); absent on
+    /// every detail that an older daemon wrote.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Redaction { get; init; }
+
     /// <summary>Plan §15q R1.4: every setting this run used whose value did NOT come from the embedded defaults, with the layer
     /// that set it — so a run the timer did under a user's value says so ("A5 ran with containers.stoppedOlderThanDays = 0, user
     /// layer"). Absent when every value is a default.</summary>
