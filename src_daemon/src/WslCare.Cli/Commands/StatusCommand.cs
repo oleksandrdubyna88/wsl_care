@@ -54,6 +54,7 @@ internal static class StatusCommand
             // Read-only: judged, never swept — status is unprivileged (plan §15b #3, §15j M3).
             Running = RunningReports.Read(host.Paths, host.Files, host.Processes, now, Core.Actions.Engine.RunningReadRetry.Default, history),
             LastCleanup = LastCleanups.From(history),
+            Source = SourceIdentity.Report(SourceIdentity.Read(host.Paths, host.Files).Id, host.Processes.Boot()),
             Limits = StatusLimits.From(loaded.Config),
             McpServers = McpServersReport.From(mcp),
             InteropRelays = kind == HostKind.Wsl && host.Paths is LinuxHostPaths ? InteropRelaysReport.From(sample.Vm.Bind(vm => vm.Processes), host.Paths, host.Files, loaded.Config) : null,

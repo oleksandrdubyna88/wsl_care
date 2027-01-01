@@ -126,6 +126,7 @@ public sealed partial class ArchitectureTests
         // #256: how many versions an agent CLI or an editor server keeps — names and kinds only, nothing opened.
         ["WslCare.Core/Health/ToolVersions.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
+        ["WslCare.Core/History/RunExport.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunLogs.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunShow.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Archive/AgentRetentionReader.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
@@ -151,6 +152,7 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Records/RunDetailStore.cs"] = new() { ["ListDirectories"] = (1, ReadClass.RootState), ["ListFiles"] = (1, ReadClass.RootState), ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Records/RunHistory.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Records/RunRetention.cs"] = new() { ["ListDirectories"] = (2, ReadClass.RootState), ["ListFiles"] = (3, ReadClass.RootState) },
+        ["WslCare.Core/Records/SourceIdentity.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Status/FullRunVerdicts.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         // E7.S1: the agents — walks and listings of their folders (names and sizes, nothing opened), and a package.json read
         // only when not root.

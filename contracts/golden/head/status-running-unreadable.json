@@ -616,8 +616,12 @@
     "act.entryStdin",
     "act.processList",
     "status.interopRelays",
-    "update.self"
+    "update.self",
+    "runs.export"
   ],
+  "source": {
+    "bootId": "00000000-0000-4000-8000-000000000002"
+  },
   "running": {
     "state": "unreadable",
     "reason": "/golden-root/var/lib/wsl-care/running.json does not parse: it is not a running record (read 4 times, 100 ms apart); remove it by hand once no wsl-care act runs"

@@ -94,6 +94,8 @@ internal static partial class GoldenContracts
         new("sideFolder", "the archive's side folder names this machine and its distribution (plan §15r D4)", _ => "wsl-host-distro"),
         new("zone", "the archive preview's months are in this machine's time zone", _ => "UTC"),
         new("productVersion", "the commit after +, and the release number, which every release-please bump moves (a golden pinned to it would turn the release pull request red)", _ => FixedVersion),
+        new("source.id", "the random id of the sandbox's installation (#285)", _ => "00000000-0000-4000-8000-000000000001"),
+        new("source.bootId", "this machine's boot (#285)", _ => "00000000-0000-4000-8000-000000000002"),
         new("vm.disk.path", "df / is the sandbox's filesystem", _ => FixedRoot),
         new("vm.disk.totalBytes", "df / is the runner's own disk", _ => 100_000_000_000L),
         new("vm.disk.usedBytes", "df / is the runner's own disk", _ => 13_000_000_000L),

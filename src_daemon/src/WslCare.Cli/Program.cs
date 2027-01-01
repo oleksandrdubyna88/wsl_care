@@ -125,6 +125,7 @@ internal static class Program
             Request.Logs logs => LogsCommand.Logs(logs, host, stdout, stderr),
             Request.Runs runs => LogsCommand.Runs(runs, host, stdout, stderr),
             Request.RunsShow show => LogsCommand.Show(show, host, stdout, stderr),
+            Request.RunsExport => RunsExportCommand.Run(host, stdout, stderr),
             Request.ActFromRequest fromRequest => DetachedRuns.FromRequest(fromRequest, host, loaded, stdout, stderr, logger.ForContext(typeof(DetachedRuns)), cancellationToken),
             Request.UnitsDropIn dropIn => UnitsDropIn(dropIn, loaded, stdout, stderr),
             Request.TasksRender render => TasksCommand.Render(render, host, loaded, stdout, stderr),

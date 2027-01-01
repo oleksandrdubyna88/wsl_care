@@ -54,7 +54,7 @@ number. The names are in `Status/Capabilities.cs`.
 
 | Group | Verbs |
 |---|---|
-| Read | `status`, `preview --all`, `doctor`, `busy`, `logs`, `runs`, `runs show <id>`, `agents list`, `agents probe <path>` |
+| Read | `status`, `preview --all`, `doctor`, `busy`, `logs`, `runs`, `runs show <id>`, `runs export -`, `agents list`, `agents probe <path>` |
 | Measure and act | `collect`, `watch`, `events follow`, `act <ids> --preview` or `--confirm`, `act --request <id>`, `act --stop <id>` |
 | Configuration | `config get`, `config set`, `config reset`, `units dropin <unit>` |
 | Archive | `archive check-base`, `preview`, `run`, `reach`, `status`, `list`, `restore`, `reconcile --scan` |

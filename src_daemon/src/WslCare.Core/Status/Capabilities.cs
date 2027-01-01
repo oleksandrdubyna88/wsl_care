@@ -84,6 +84,10 @@ public static class Capabilities
     /// <summary><c>update next / run / recover / auto</c>, and the <c>update</c> block of <c>status --json</c> (#257).</summary>
     public const string UpdateSelf = "update.self";
 
+    /// <summary><c>runs export -</c> answers the runs of this machine with their details, a page at a time, and <c>status --json</c>
+    /// carries the <c>source</c> block (#285).</summary>
+    public const string RunsExport = "runs.export";
+
     /// <summary>Every capability this build has, in the order they were added.</summary>
-    public static IReadOnlyList<string> All { get; } = [ActShownList, RunsShow, RunningBlock, LogsInstantRange, ActDetach, ActOnlyStdin, ActStop, ConfigContract, AgentsList, AgentsProbe, ConfigAgentsExtra, StatusMcpServers, ArchiveCheckBase, ArchivePreview, ArchiveRun, ArchiveRestore, ArchiveList, ActEntryStdin, ActProcessList, StatusInteropRelays, UpdateSelf];
+    public static IReadOnlyList<string> All { get; } = [ActShownList, RunsShow, RunningBlock, LogsInstantRange, ActDetach, ActOnlyStdin, ActStop, ConfigContract, AgentsList, AgentsProbe, ConfigAgentsExtra, StatusMcpServers, ArchiveCheckBase, ArchivePreview, ArchiveRun, ArchiveRestore, ArchiveList, ActEntryStdin, ActProcessList, StatusInteropRelays, UpdateSelf, RunsExport];
 }

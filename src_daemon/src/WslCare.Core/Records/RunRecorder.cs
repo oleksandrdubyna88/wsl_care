@@ -14,7 +14,8 @@ public sealed record RecordResult(Recording Recording, string Reason, string Det
 /// <summary>
 /// The write order of plan §15b #1, for every kind of run (<c>collect</c>, <c>act</c>): the run detail FIRST (atomic:
 /// temp + rename), then the history line that names it — or, when the detail failed, a <c>failed</c> line with the
-/// reason. A failed write makes the run <c>failed</c> with the reason, never a silent success.
+/// reason. A failed write makes the run <c>failed</c> with the reason, never a silent success. It also writes the
+/// id of this installation when there is none (<see cref="SourceIdentity.Ensure"/>); that may fail without harm to the run.
 /// </summary>
 public static class RunRecorder
 {
@@ -23,6 +24,7 @@ public static class RunRecorder
     /// the failure (empty when it was written).</param>
     public static RecordResult Record(IHostPaths paths, IFileSystem files, RunId runId, byte[] detailJson, Func<string, string, RunRecord> line)
     {
+        SourceIdentity.Ensure(paths, files);
         var relative = RunDetailStore.RelativePath(runId);
         var failure = WriteDetail(paths, files, runId, detailJson);
         try
