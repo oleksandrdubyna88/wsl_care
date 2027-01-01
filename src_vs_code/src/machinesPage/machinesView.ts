@@ -6,8 +6,10 @@ import type { MachineKey } from '../servers/machines';
 export interface MachineRow {
   readonly key: MachineKey;
   readonly name: string;
-  /** Where the name comes from, for a server that is not in the setting; else `''`. */
+  /** Where the name comes from, for a server that is not in the setting; who manages the daemon there; else `''`. */
   readonly note: string;
+  /** The extension reads it anyway, so it has a *Check*. */
+  readonly known: boolean;
   readonly version: string;
   /** Whether its daemon works, in words. */
   readonly works: string;
@@ -26,6 +28,8 @@ export interface MachinesView {
   readonly newest: string;
   readonly rows: readonly MachineRow[];
   readonly installChosen: boolean;
+  /** At least one machine has something to install. */
+  readonly installAll: boolean;
   /** How the last installation or addition ended, one line each. */
   readonly notice: readonly string[];
   readonly noticeLevel: ViewLevel;
