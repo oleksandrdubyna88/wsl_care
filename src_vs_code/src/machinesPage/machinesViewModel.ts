@@ -5,6 +5,7 @@ import { isJson, list, text, type Json } from '../panel/read';
 import type { ViewLevel } from '../panel/view';
 import { safeText } from '../panel/format';
 import { THIS_WSL, type MachineKey } from '../servers/machines';
+import type { SshRoute } from '../servers/sshRoute';
 import type { MachineRow, MachinesView } from './machinesView';
 
 /** The Machines page from what each machine answered. Pure. */
@@ -22,12 +23,17 @@ export interface MachineFacts {
   readonly status: StatusAnswer | undefined;
   /** Why the newest `status` failed. */
   readonly failure: string | undefined;
+  /** The name that has the daemon of this machine in its care, when this one is only another account there. A machine has ONE daemon. */
+  readonly managedBy?: string | undefined;
+  /** Equal for the names of one machine. */
+  readonly machine: string;
 }
 
 export interface MachinesState {
   readonly checked: ReadonlyMap<MachineKey, Checked>;
   readonly checking: ReadonlySet<MachineKey>;
-  readonly installing: ReadonlySet<MachineKey>;
+  /** The MACHINES with an installation that runs, not their names: a second one on the same machine would get in its way. */
+  readonly installing: ReadonlySet<string>;
   readonly chosen: ReadonlySet<MachineKey>;
   readonly notice: readonly string[];
   readonly noticeLevel: ViewLevel;
@@ -79,6 +85,10 @@ function silentLabel({ known, failure }: MachineFacts): string {
 }
 
 function installLabel(machine: MachineFacts, newest: string): string {
+  if (machine.managedBy !== undefined) {
+    return '';
+  }
+
   return machine.version === undefined ? silentLabel(machine) : versionLabel(machine, machine.version, newest);
 }
 
@@ -115,16 +125,20 @@ function checkedWords(checked: Checked): Words {
   return 'body' in checked ? judged(checked.body) : { works: safeText(`not known: ${checked.reason}`), level: 'unknown' };
 }
 
+function managedWords({ managedBy }: MachineFacts): string | undefined {
+  return managedBy === undefined ? undefined : safeText(`managed by ${managedBy}`);
+}
+
 function readWords(machine: MachineFacts): Words {
   if (machine.failure !== undefined) {
     return { works: safeText(machine.failure), level: 'unknown' };
   }
 
-  return { works: machine.known ? 'not checked yet' : 'not contacted', level: 'none' };
+  return { works: machine.known ? 'not checked yet' : (managedWords(machine) ?? 'not contacted'), level: 'none' };
 }
 
 function wordsOf(machine: MachineFacts, state: MachinesState): Words {
-  if (state.installing.has(machine.key)) {
+  if (state.installing.has(machine.machine)) {
     return { works: 'installing, see its terminal', level: 'none' };
   }
   if (state.checking.has(machine.key)) {
@@ -158,16 +172,18 @@ function updatesText(machine: MachineFacts): string {
 }
 
 /** Only a machine that the extension reads anyway may be checked. */
-function sourceOf({ key, known }: MachineFacts, state: MachinesState): Pick<MachineRow, 'note' | 'check'> {
-  return known ? { note: '', check: !state.installing.has(key) && !state.checking.has(key) } : { note: 'from your SSH configuration', check: false };
+function sourceOf(machine: MachineFacts, state: MachinesState): Pick<MachineRow, 'note' | 'check'> {
+  const { key, known } = machine;
+
+  return known ? { note: managedWords(machine) ?? '', check: !state.installing.has(machine.machine) && !state.checking.has(key) } : { note: 'from your SSH configuration', check: false };
 }
 
 function rowOf(machine: MachineFacts, state: MachinesState, newest: string): MachineRow {
   const { key, name, version = '' } = machine;
-  const install = state.installing.has(key) ? '' : installLabel(machine, newest);
+  const install = state.installing.has(machine.machine) ? '' : installLabel(machine, newest);
 
   return {
-    key, name: safeText(name), version: safeText(version), ...wordsOf(machine, state), ...sourceOf(machine, state),
+    key, known: machine.known, name: safeText(name), version: safeText(version), ...wordsOf(machine, state), ...sourceOf(machine, state),
     updates: updatesText(machine), install, chosen: install !== '' && state.chosen.has(key),
   };
 }
@@ -176,14 +192,37 @@ export function buildMachinesView(machines: readonly MachineFacts[], state: Mach
   const newest = newestOf(machines);
   const rows = machines.map((machine) => rowOf(machine, state, newest));
 
-  return { newest, rows, installChosen: rows.some((row) => row.chosen), notice: state.notice.map((line) => safeText(line)), noticeLevel: state.noticeLevel };
+  return { newest, rows, installChosen: rows.some((row) => row.chosen), installAll: rows.some((row) => row.install !== ''), notice: state.notice.map((line) => safeText(line)), noticeLevel: state.noticeLevel };
+}
+
+interface Named {
+  readonly facts: MachineFacts;
+  readonly route: SshRoute;
 }
 
 /** This WSL, the servers of the setting, then the names of the SSH configuration that are not among them. */
-export function withFound(known: readonly MachineFacts[], found: readonly { readonly key: MachineKey; readonly name: string }[]): readonly MachineFacts[] {
-  const keys = new Set(known.map((machine) => machine.key));
+export function withFound(known: readonly MachineFacts[], found: readonly { readonly key: MachineKey; readonly name: string }[], routes: ReadonlyMap<MachineKey, SshRoute>): readonly MachineFacts[] {
+  const keys = new Set(known.map(({ key }) => key));
+  const offered = found.filter(({ key }) => !keys.has(key)).map(({ key, name }): MachineFacts => ({ key, name, machine: key, known: false, version: undefined, status: undefined, failure: undefined }));
+  // A name whose way is not known stands alone.
+  const all = [...known, ...offered].map((facts): Named => ({ facts, route: routes.get(facts.key) ?? { machine: facts.key, root: false } }));
+  const machines = new Set(all.map(({ route }) => route.machine));
+  const shown = new Map([...machines].flatMap((machine) => ofOneMachine(machine, all.filter(({ route }) => route.machine === machine))));
 
-  return [...known, ...found.filter(({ key }) => !keys.has(key)).map(({ key, name }) => ({ key, name, known: false, version: undefined, status: undefined, failure: undefined }))];
+  return all.map(({ facts }) => shown.get(facts.key) ?? facts);
+}
+
+/** `names` are all names of the machine. What one of them learned of the daemon holds for all. */
+function ofOneMachine(machine: string, names: readonly Named[]): readonly (readonly [MachineKey, MachineFacts])[] {
+  const answered = names.find(({ facts }) => facts.version !== undefined)?.facts;
+  // Root's name, which runs the installer without `sudo`; without one, a name whose daemon answered.
+  const manager = names.find(({ route }) => route.root)?.facts ?? answered;
+
+  return names.map(({ facts }) => [facts.key, { ...withDaemon(facts, answered), machine, managedBy: manager?.key === facts.key ? undefined : manager?.name }]);
+}
+
+function withDaemon(own: MachineFacts, answered: MachineFacts | undefined): MachineFacts {
+  return own.version === undefined && answered !== undefined ? { ...own, version: answered.version, status: answered.status } : own;
 }
 
 export function isWsl(key: MachineKey): boolean {
