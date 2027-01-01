@@ -13,7 +13,7 @@ namespace WslCare.Core.Tests.BuildOutput;
 public sealed class BuildOutputAnswersTests
 {
     private static readonly BuildOutputScanReport Report = new(
-        SchemaVersion.Current, true, 30, 1, 100, 2, [new("repo/App", 100, DateTimeOffset.UnixEpoch)], [new(KeepReasons.Young, 1, 5)], 0);
+        SchemaVersion.Current, "", 30, 1, 100, 2, [new("repo/App", 100, DateTimeOffset.UnixEpoch)], [new(KeepReasons.Young, 1, 5)], 0, "");
 
     [Fact]
     [Critical]
@@ -28,8 +28,9 @@ public sealed class BuildOutputAnswersTests
         Takes(Report with { Kept = [new("a sentence of its own", 1, 5)] }).Should().BeFalse();
         Takes(Report with { Largest = [new("../../etc", 100, DateTimeOffset.UnixEpoch)] }).Should().BeFalse();
         Takes(Report with { Largest = [new("repo/\u001b[2J", 100, DateTimeOffset.UnixEpoch)] }).Should().BeFalse();
+        Takes(Report with { StoppedBy = "a limit of its own" }).Should().BeFalse();
         BuildOutputAnswers.Scan("{}").Should().BeOfType<ChildAnswer<BuildOutputScanReport>.Invalid>();
-        BuildOutputAnswers.Clean(JsonSerializer.Serialize(new BuildOutputCleanReport(SchemaVersion.Current, "one", true, 1, 1, 1, 0, 0, 0, []), WslCareJsonContext.Compact.BuildOutputCleanReport), "another")
+        BuildOutputAnswers.Clean(JsonSerializer.Serialize(new BuildOutputCleanReport(SchemaVersion.Current, "one", "", 1, 1, 1, 0, 0, 0, []), WslCareJsonContext.Compact.BuildOutputCleanReport), "another")
             .Should().BeOfType<ChildAnswer<BuildOutputCleanReport>.Invalid>();
     }
 }

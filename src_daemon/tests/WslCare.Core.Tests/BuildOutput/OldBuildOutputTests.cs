@@ -22,6 +22,8 @@ public sealed class OldBuildOutputTests : IDisposable
         ["a library put there by hand"] = (w => w.Write(Project + "/bin/Release/lib/Vendor.dll", "the only copy"), KeepReasons.Unproven),
         ["a built library replaced later"] = (w => w.WrittenLater(Bin + "Lib.dll", TimeSpan.FromHours(1)), KeepReasons.Unproven),
         ["a built manifest edited later"] = (w => w.WrittenLater(Bin + "App.runtimeconfig.json", TimeSpan.FromHours(1)), KeepReasons.Unproven),
+        ["a built library replaced before a later restore"] = (w => { w.WrittenLater(Bin + "Lib.dll", TimeSpan.FromHours(1)); w.Write(Project + "/obj/project.assets.json", "{}"); w.WrittenLater(Project + "/obj/project.assets.json", TimeSpan.FromHours(2)); }, KeepReasons.Unproven),
+        ["a source written by hand in obj"] = (w => w.Write(Obj + "Recovery.cs", "the only copy"), KeepReasons.Unproven),
         ["a database"] = (w => w.Write(Bin + "app.db", "rows"), KeepReasons.NeverFile),
         ["a key"] = (w => w.Write(Obj + "signing.pfx", "key"), KeepReasons.NeverFile),
         ["an environment file"] = (w => w.Write(Bin + ".env.local", "X=1"), KeepReasons.NeverFile),
@@ -36,6 +38,7 @@ public sealed class OldBuildOutputTests : IDisposable
         ["a process that works in it"] = (w => w.Link("/proc/100/cwd", Project + "/bin/Debug"), KeepReasons.InUse),
         ["a process that maps a file of it"] = (w => w.Write("/proc/100/maps", $"7f00-7f01 r--p 00000000 08:30 42    {Bin}App.dll\n"), KeepReasons.InUse),
         ["processes that cannot be seen"] = (w => File.Delete(w.OnDisk("/proc/self/cwd")), KeepReasons.ProcessesUnknown),
+        ["a process that hides all but its command line"] = (w => w.Write("/proc/100/cmdline", $"{Bin}App\0--serve\0"), KeepReasons.InUse),
         ["a service that starts it"] = (w => w.Write("/home/me/.config/systemd/user/app.service", $"ExecStart=dotnet %h/git/repo/App/bin/Debug/net10.0/App.dll\n"), KeepReasons.Named),
         ["a service that works in its repository"] = (w => w.Write("/etc/systemd/system/app.service", "WorkingDirectory=/home/me/git/repo\nExecStart=/usr/bin/dotnet App/bin/Debug/net10.0/App.dll\n"), KeepReasons.Named),
         ["an MCP server of an agent"] = (w => w.Write("/home/me/.codex/config.toml", $"command = \"{Bin}App\""), KeepReasons.Named),
@@ -70,7 +73,8 @@ public sealed class OldBuildOutputTests : IDisposable
         _world.Write("/home/me/git/repo/Other/Other.csproj", "<Project />");
         _world.Write("/home/me/git/repo/Other/bin/Debug/mine.txt", "not from a build");
         _world.Write("/home/me/git/repo/tools/bin/script.sh", "a bin folder without a project");
-        _world.Write("/home/me/.bashrc", "cd ~/git/repo; export PATH=~/git/repo/App/binaries:$PATH");
+        _world.Write("/home/me/dotfiles/bashrc", "cd ~/git/repo; export PATH=~/git/repo/App/binaries:$PATH");
+        _world.Link("/home/me/.bashrc", "dotfiles/bashrc");
         _world.Link("/etc/systemd/system/masked.service", "/dev/null");
         var before = _world.Everything();
 
@@ -79,15 +83,28 @@ public sealed class OldBuildOutputTests : IDisposable
         before.Except(_world.Everything()).Should().OnlyContain(f => f.StartsWith(Project + "/bin/", StringComparison.Ordinal) || f.StartsWith(Project + "/obj/", StringComparison.Ordinal));
         Directory.Exists(_world.OnDisk(Project + "/bin")).Should().BeFalse();
         Directory.Exists(_world.OnDisk(Project + "/obj")).Should().BeFalse();
-        report.Should().BeEquivalentTo(new { RunId = "run", Complete = true, Projects = 1, Files = 11, Left = 0, Changed = 0, Failed = 0, Kept = new[] { new { Reason = KeepReasons.NoRecord, Projects = 1 } } });
+        report.Should().BeEquivalentTo(new { RunId = "run", StoppedBy = "", Projects = 1, Files = 11, Left = 0, Changed = 0, Failed = 0, Kept = new[] { new { Reason = KeepReasons.NoRecord, Projects = 1 } } });
     }
 
-    /// <summary>A build that starts between the judgement and the removal, and a run that was cut after <c>bin</c>.</summary>
     [Fact]
     [Critical]
-    public void A_project_that_changes_during_the_run_stays_and_a_cut_run_is_finished_by_the_next()
+    public void A_project_that_git_takes_in_during_the_run_stays_and_a_run_without_time_removes_nothing()
     {
-        var builds = new ChangingFolders(_world.Files, () => _world.Write(Bin + "New.dll", "a build has started"));
+        var before = _world.Everything();
+        var looks = 0;
+        var later = new ChangingFolders(_world.Files, onLook: () => { if (++looks == 3) { _world.Git("add", "-f", "App/bin/Debug/net10.0/App.dll"); } });
+
+        Clean(_world.Scan(), _world.Files, TimeSpan.Zero).Should().BeEquivalentTo(new { Projects = 0, Left = 1 });
+        Clean(_world.Scan(folders: later), _world.Files).Should().BeEquivalentTo(new { Projects = 0, Changed = 1, Failed = 0 });
+        _world.Everything().Should().Equal(before);
+    }
+
+    /// <summary>A build that starts while the files go, and a run that was cut after <c>bin</c>.</summary>
+    [Fact]
+    [Critical]
+    public void A_file_written_during_the_removal_stays_and_a_cut_run_is_finished_by_the_next()
+    {
+        var builds = new ChangingFolders(_world.Files, onRemoval: () => _world.Write(Bin + "New.dll", "a build has started"));
         Clean(_world.Scan(), builds).Should().BeEquivalentTo(new { Projects = 0, Changed = 0, Failed = 1 });
         File.Exists(_world.OnDisk(Bin + "New.dll")).Should().BeTrue();
 
@@ -133,17 +150,21 @@ public sealed class OldBuildOutputTests : IDisposable
         File.Exists(Path.Combine(outside, "App.dll")).Should().BeTrue();
     }
 
-    private static BuildOutputCleanReport Clean(BuildOutputScan scan, IBuildFolderFiles folders) =>
-        new BuildOutputClean(scan, folders, TimeProvider.System, CancellationToken.None).Run("run", TimeSpan.FromMinutes(5));
+    private static BuildOutputCleanReport Clean(BuildOutputScan scan, IBuildFolderFiles folders, TimeSpan? budget = null) =>
+        new BuildOutputClean(scan, folders, TimeProvider.System, CancellationToken.None).Run("run", budget ?? TimeSpan.FromMinutes(5));
 
-    /// <summary>The real file system, with something happening right before the first removal.</summary>
-    private sealed class ChangingFolders(IBuildFolderFiles inner, Action change) : IBuildFolderFiles
+    /// <summary>The real file system, with something happening right before each look at a folder or each removal.</summary>
+    private sealed class ChangingFolders(IBuildFolderFiles inner, Action? onLook = null, Action? onRemoval = null) : IBuildFolderFiles
     {
-        public BuildInventory Inventory(string folder, int maxEntries, CancellationToken cancellationToken) => inner.Inventory(folder, maxEntries, cancellationToken);
+        public BuildInventory Inventory(string folder, int maxEntries, CancellationToken cancellationToken)
+        {
+            onLook?.Invoke();
+            return inner.Inventory(folder, maxEntries, cancellationToken);
+        }
 
         public BuildFolderRemoval RemoveInventory(string folder, BuildInventory inventory, DeletionScope scope, CancellationToken cancellationToken)
         {
-            change();
+            onRemoval?.Invoke();
             return inner.RemoveInventory(folder, inventory, scope, cancellationToken);
         }
 

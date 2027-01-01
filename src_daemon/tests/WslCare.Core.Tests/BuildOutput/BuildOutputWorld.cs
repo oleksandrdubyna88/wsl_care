@@ -66,10 +66,10 @@ internal sealed class BuildOutputWorld : IDisposable
         }
     }
 
-    public BuildOutputScan Scan(Func<BuildOutputSettings, BuildOutputSettings>? change = null)
+    public BuildOutputScan Scan(Func<BuildOutputSettings, BuildOutputSettings>? change = null, Core.Files.IBuildFolderFiles? folders = null)
     {
         var settings = BuildOutputSettings.From(ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config);
-        return new BuildOutputScan(_sandbox.Paths, _sandbox.Files, _sandbox.Files, new ProcessCommandRunner(CommandPolicy.Product), change?.Invoke(settings) ?? settings, Now, CancellationToken.None);
+        return new BuildOutputScan(_sandbox.Paths, _sandbox.Files, folders ?? _sandbox.Files, new ProcessCommandRunner(CommandPolicy.Product), change?.Invoke(settings) ?? settings, Now, CancellationToken.None);
     }
 
     /// <summary>Every file below the home but git's own, as the distribution spells it.</summary>

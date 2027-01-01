@@ -29,8 +29,8 @@ public sealed class OldBuildOutputActionTests : IDisposable
     public async Task A24_counts_what_the_account_s_own_process_removed_in_this_run_only(string answeredFor, int counted, string failure)
     {
         _sandbox.Write("/etc/pam.d/runuser", ArchiveActionTests.SafeRunuserStack);
-        var scan = new BuildOutputScanReport(SchemaVersion.Current, false, 30, 3, 20_000_000_000, 9, [new("repo/App", 15_000_000_000, DateTimeOffset.UnixEpoch)], [], 0);
-        var clean = new BuildOutputCleanReport(SchemaVersion.Current, answeredFor, true, 3, 19_000_000_000, 9, 1, 0, 0, []);
+        var scan = new BuildOutputScanReport(SchemaVersion.Current, "buildOutput.scanMaxSeconds", 30, 3, 20_000_000_000, 9, [new("repo/App", 15_000_000_000, DateTimeOffset.UnixEpoch)], [], 0, "");
+        var clean = new BuildOutputCleanReport(SchemaVersion.Current, answeredFor, "", 3, 19_000_000_000, 9, 1, 0, 0, []);
         var runner = new RecordingCommandRunner()
             .Script(argv => argv.Contains("scan"), RecordingCommandRunner.Exited(0, JsonSerializer.Serialize(scan, WslCareJsonContext.Compact.BuildOutputScanReport)))
             .Script(argv => argv.Contains("clean"), RecordingCommandRunner.Exited(0, JsonSerializer.Serialize(clean, WslCareJsonContext.Compact.BuildOutputCleanReport)));
@@ -42,7 +42,7 @@ public sealed class OldBuildOutputActionTests : IDisposable
         var run = await action.RunAsync(context, preview, commands, CancellationToken.None);
 
         preview.Should().BeEquivalentTo(new { Available = true, Count = 3, Bytes = 20_000_000_000L });
-        preview.Basis.Should().Contain("only a part");
+        preview.Basis.Should().Contain("only a part").And.Contain("buildOutput.scanMaxSeconds");
         action.Trigger(preview, context.Config).Fired.Should().BeTrue();
         action.Trigger(preview with { Bytes = 9_000_000_000 }, context.Config).Fired.Should().BeFalse();
         run.Count.Should().Be(counted);

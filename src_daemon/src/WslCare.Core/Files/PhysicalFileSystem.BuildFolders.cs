@@ -8,7 +8,7 @@ namespace WslCare.Core.Files;
 public sealed partial class PhysicalFileSystem : IBuildFolderFiles
 {
     private const string LinuxOnly = "the cleanup of build output works on Linux only";
-    private const int CompareBuffer = 128 * 1024;
+    private const int CompareBuffer = 64 * 1024;
     private static readonly byte[] ElfMark = [0x7F, (byte)'E', (byte)'L', (byte)'F'];
 
     public BuildInventory Inventory(string folder, int maxEntries, CancellationToken cancellationToken) =>
@@ -73,7 +73,8 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
     [SupportedOSPlatform("linux")]
     private static BuildInventory InventoryLinux(string folder, int maxEntries, CancellationToken cancellationToken)
     {
-        var chain = BeneathWrites.OpenChain("/", folder.Split('/', StringSplitOptions.RemoveEmptyEntries), readable: true);
+        var parts = folder.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var chain = BeneathWrites.OpenChain("/", parts[..^1], readable: true);
         if (chain.Folder.Failed)
         {
             return BuildInventory.Unusable($"could not be opened at {chain.FailedAt} (errno {chain.Folder.Errno})");
@@ -81,13 +82,34 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
 
         try
         {
-            var top = BeneathWrites.Stat(chain.Folder.Value, string.Empty);
-            var listing = new FolderListing(top, maxEntries, cancellationToken);
-            return top.Known ? new BuildInventory(top.Identity, listing.Entries, listing.Below(chain.Folder.Value, string.Empty)) : BuildInventory.Unusable("could not be inspected");
+            return InventoryIn(chain.Folder.Value, parts[^1], maxEntries, cancellationToken);
         }
         finally
         {
             BeneathWrites.Close(chain.Folder.Value);
+        }
+    }
+
+    [SupportedOSPlatform("linux")]
+    private static BuildInventory InventoryIn(int parent, string name, int maxEntries, CancellationToken cancellationToken)
+    {
+        var opened = BeneathWrites.OpenFolderAt(parent, name, readable: true);
+        if (opened.Failed)
+        {
+            return BuildInventory.Unusable($"could not be opened (errno {opened.Errno})");
+        }
+
+        try
+        {
+            var (project, top) = (BeneathWrites.Stat(parent, string.Empty), BeneathWrites.Stat(opened.Value, string.Empty));
+            var listing = new FolderListing(top, maxEntries, cancellationToken);
+            return !project.Known || !top.Known ? BuildInventory.Unusable("could not be inspected")
+                : !top.SameMount(project) ? BuildInventory.Unusable("is another file system mounted there")
+                : new BuildInventory(top.Identity, listing.Entries, listing.Below(opened.Value, string.Empty));
+        }
+        finally
+        {
+            BeneathWrites.Close(opened.Value);
         }
     }
 
@@ -131,7 +153,7 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
             Entries.Count >= maxEntries ? "holds more entries than the limit"
             : !status.Known ? $"{path} could not be inspected"
             : !status.IsRegular && !IsFolder(status) ? $"{path} is a link or another special file"
-            : (status.DeviceMajor, status.DeviceMinor) != (top.DeviceMajor, top.DeviceMinor) ? $"{path} is on another file system"
+            : !status.SameMount(top) ? $"{path} is on another file system"
             : string.Empty;
 
         [SupportedOSPlatform("linux")]
@@ -218,7 +240,7 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
         {
             if (cancellationToken.IsCancellationRequested)
             {
-                return TimeIsUp;
+                return BuildFolderRemoval.TimeIsUp;
             }
 
             var name = entry.Path[(entry.Path.LastIndexOf('/') + 1)..];
@@ -250,7 +272,4 @@ public sealed partial class PhysicalFileSystem : IBuildFolderFiles
 
         private static string Shown(string path) => path.Length == 0 ? "the folder" : path;
     }
-
-    /// <summary>Why a removal stopped when its time was used up: the next run goes on.</summary>
-    public const string TimeIsUp = "the time of this run was used up";
 }

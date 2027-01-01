@@ -228,7 +228,7 @@ A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6.
   It works on open folders, compares each file with what it judged, and stops when one is new or different.
 - **Processes.** A signal goes to a pid and its start time, through a pidfd. Idle is measured. No history means "not idle".
 - **Lists.** Where a preview shows a list, the run acts only on objects that are in the shown list and that are still
-  allowed now.
+  allowed now. One exception: A24 shows the 20 largest projects and its run judges all of them afresh. The preview says so.
 - **Limits.** Each child process has a time limit and an output limit. On a timeout its whole process tree is ended.
 
 ### Which user

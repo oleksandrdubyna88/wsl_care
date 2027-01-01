@@ -15,13 +15,19 @@ public sealed record BuildInventory(FileIdentity Folder, IReadOnlyList<BuildEntr
 }
 
 /// <summary>What a removal took away, and why it stopped; <paramref name="Stopped"/> is empty when the folder is gone.</summary>
-public sealed record BuildFolderRemoval(long Bytes, int Files, string Stopped);
+public sealed record BuildFolderRemoval(long Bytes, int Files, string Stopped)
+{
+    /// <summary>Why a removal stopped when its time was used up: the next run goes on.</summary>
+    public const string TimeIsUp = "the time of this run was used up";
+}
 
 /// <summary>
 /// The file system as the cleanup of old build output needs it (A24, #241). Folders are held by descriptor and never followed through
-/// a link, and a removal takes only the entries that an inventory named, each still the same file: nothing that appeared, was
-/// replaced or was moved in since the inventory is ever removed.
+/// a link, and a removal takes only the entries that an inventory named, each compared right before it goes: the same file, size and write
+/// time. What appeared, was replaced or was moved in since the inventory stops it.
 /// </summary>
+/// <remarks>Linux removes by name: a file that another program renames over the name BETWEEN the comparison and the removal is lost. Moving each
+/// file aside first would not close this (a program may hold the folder open) and would leave strange names after a crash.</remarks>
 public interface IBuildFolderFiles
 {
     /// <summary>The inventory of the folder at the real path <paramref name="folder"/>, at most <paramref name="maxEntries"/> entries.</summary>

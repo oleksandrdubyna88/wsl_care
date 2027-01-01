@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
+using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Hosting;
 using WslCare.Core.Processes;
@@ -10,15 +11,25 @@ namespace WslCare.Core.BuildOutput;
 /// <summary>A project whose <c>bin</c> and <c>obj</c> may be judged, and the working tree it is in.</summary>
 public sealed record BuildProject(string Folder, string Tree);
 
-/// <summary>What the judgement of one project came to; <paramref name="Kept"/> is empty for one that may go.</summary>
-public sealed record JudgedUnit(BuildUnit Unit, string Kept);
+/// <summary>What the judgement of one project came to. Its list of files is not held: a run may judge a million of them.</summary>
+/// <param name="Fingerprint">Of every file and folder as it was judged (<see cref="BuildUnit.Fingerprint"/>).</param>
+/// <param name="Kept">Why it stays; empty for one that may go.</param>
+public sealed record JudgedUnit(BuildProject Project, long Bytes, int Files, DateTimeOffset Newest, string Fingerprint, string Kept)
+{
+    public static JudgedUnit Of(BuildUnit unit, string kept) =>
+        new(new BuildProject(unit.Project, unit.Tree), unit.Bytes, unit.Files.Count(), unit.Newest, kept.Length == 0 ? unit.Fingerprint() : string.Empty, kept);
+}
+
+/// <summary>What may use a build folder now, or start something from it later.</summary>
+public sealed record Surroundings(StartReferences References, FolderUse Use);
 
 /// <summary>Everything one run looked at.</summary>
-/// <param name="Cut">A limit ended it: what was not reached is not in <paramref name="Units"/> and is not touched.</param>
-public sealed record BuildOutputFindings(IReadOnlyList<JudgedUnit> Units, FolderUse Use, bool Cut)
+/// <param name="StoppedBy">The configuration key of the limit that ended it; empty when it came to its end. What was not reached is not in
+/// <paramref name="Units"/> and is not touched.</param>
+public sealed record BuildOutputFindings(IReadOnlyList<JudgedUnit> Units, Surroundings Around, string StoppedBy)
 {
     /// <summary>What may go, the largest first.</summary>
-    public IReadOnlyList<BuildUnit> Old { get; } = [.. Units.Where(u => u.Kept.Length == 0).Select(u => u.Unit).OrderByDescending(u => u.Bytes)];
+    public IReadOnlyList<JudgedUnit> Old { get; } = [.. Units.Where(u => u.Kept.Length == 0).OrderByDescending(u => u.Bytes)];
 }
 
 /// <summary>
@@ -33,25 +44,42 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     private static readonly string[] SdkFolders = ["/usr/share/dotnet", "/usr/lib/dotnet"];
 
     private readonly Stopwatch _watch = Stopwatch.StartNew();
-    private readonly SpareCopies _copies = new(
-        [.. PackageFolders.Select(f => paths.Rules.Join(paths.Home, f.Split('/'))), .. SdkFolders.Select(paths.DistroPath)], files, new TreeLimits(settings.ScanMaxEntries, settings.ScanTime), cancellationToken);
+    private SpareCopies? _copies;
+    private int _searched;
+    private int _judged;
+    private string _stoppedBy = string.Empty;
 
-    private int _entries;
-    private bool _cut;
+    private SpareCopies Copies => _copies ??= new SpareCopies(
+        [.. PackageFolders.Select(f => paths.Rules.Join(paths.Home, f.Split('/'))), .. SdkFolders.Select(paths.DistroPath)],
+        files,
+        () => new TreeLimits(settings.ScanMaxEntries, settings.ScanTime > _watch.Elapsed ? settings.ScanTime - _watch.Elapsed : TimeSpan.Zero),
+        () => _stoppedBy = ConfigKeys.BuildOutput.ScanMaxSeconds.Name,
+        cancellationToken);
 
+    /// <summary>Looks for the projects, for at most half of the time, and then judges those it found: a search that a limit ends still has an answer.</summary>
     public BuildOutputFindings Run()
     {
         var projects = paths.GitRoots.Where(files.DirectoryExists).SelectMany(root => Projects(root, string.Empty)).ToList();
-        var references = StartReferences.Read(paths, files, settings.ReferenceFileMaxBytes);
-        var use = UseNow();
-        var units = projects.GroupBy(p => p.Tree, StringComparer.Ordinal).SelectMany(tree => Judge(tree.Key, [.. tree], references, use)).ToList();
-        return new BuildOutputFindings(units, use, _cut);
+        var around = LookAround();
+        var units = projects.GroupBy(p => p.Tree, StringComparer.Ordinal).SelectMany(tree => Judge(tree.Key, [.. tree.TakeWhile(_ => !IsJudgingOver()).Select(Read)], around, IsJudgingOver)).ToList();
+        return new BuildOutputFindings(units, around, _stoppedBy);
     }
 
-    public FolderUse UseNow() => FolderUse.Scan(paths, files, settings.ProcessScan, cancellationToken);
+    /// <summary>The project as it is now, when the same judgement, with git asked again, still lets it go and nothing in it changed; otherwise null.</summary>
+    public BuildUnit? Again(JudgedUnit judged, Surroundings around)
+    {
+        var unit = Read(judged.Project);
+        return Judge(unit.Tree, [unit], around, () => false).Single() is { Kept.Length: 0 } now && now.Fingerprint == judged.Fingerprint ? unit : null;
+    }
 
-    /// <summary>The project as it is on disk now.</summary>
-    public BuildUnit Read(string project) => new(project, Inventory(project, "bin"), Inventory(project, "obj"));
+    public Surroundings LookAround() => new(StartReferences.Read(paths, files, settings.ReferenceFileMaxBytes), FolderUse.Scan(paths, files, settings.ProcessScan, cancellationToken));
+
+    private BuildUnit Read(BuildProject project)
+    {
+        var unit = new BuildUnit(project.Folder, project.Tree, Inventory(project.Folder, "bin"), Inventory(project.Folder, "obj"));
+        _judged += unit.Folders.Sum(f => f.Inventory.Entries.Count);
+        return unit;
+    }
 
     private BuildInventory? Inventory(string project, string name)
     {
@@ -62,13 +90,13 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     /// <summary>The projects below <paramref name="folder"/>. Folders whose name begins with a dot, packages and build output are not entered.</summary>
     private IEnumerable<BuildProject> Projects(string folder, string tree)
     {
-        if (OutOfBounds())
+        if (IsOver(_searched, settings.ScanTime / 2))
         {
             return [];
         }
 
         var entries = files.ListEntries(folder);
-        _entries += entries.Count;
+        _searched += entries.Count;
         var here = entries.Any(e => e.Name == ".git" && e.Kind != EntryKind.Link) ? folder : tree;
         var own = here.Length > 0 && entries.Any(IsProjectFile) && entries.Any(e => e.Kind == EntryKind.Directory && Output.Contains(e.Name)) ? new[] { new BuildProject(folder, here) } : [];
         return own.Concat(entries.Where(IsEntered).SelectMany(e => Projects(folder + "/" + e.Name, here)).ToList());
@@ -78,53 +106,60 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
 
     private static bool IsEntered(FileEntry entry) => entry.Kind == EntryKind.Directory && !entry.Name.StartsWith('.') && entry.Name != "node_modules" && !Output.Contains(entry.Name);
 
-    private bool OutOfBounds()
+    private bool IsJudgingOver() => IsOver(_judged, settings.ScanTime);
+
+    /// <summary>Whether a pass has used up its entries or its time; the limit is then named in the answer.</summary>
+    private bool IsOver(int entries, TimeSpan time)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        _cut |= _watch.Elapsed > settings.ScanTime || _entries > settings.ScanMaxEntries;
-        return _cut;
+        var limit = _watch.Elapsed > time ? ConfigKeys.BuildOutput.ScanMaxSeconds.Name : entries > settings.ScanMaxEntries ? ConfigKeys.BuildOutput.ScanMaxEntries.Name : string.Empty;
+        _stoppedBy = limit.Length > 0 ? limit : _stoppedBy;
+        return limit.Length > 0;
     }
 
-    private IEnumerable<JudgedUnit> Judge(string tree, IReadOnlyList<BuildProject> projects, StartReferences references, FolderUse use)
+    private IEnumerable<JudgedUnit> Judge(string tree, IReadOnlyList<BuildUnit> units, Surroundings around, Func<bool> isOver)
     {
-        var units = projects.TakeWhile(_ => !OutOfBounds()).Select(p => Counted(Read(p.Folder))).ToList();
-        var early = units.Select(u => new JudgedUnit(u, EarlyReason(u, references, use))).ToList();
+        var early = units.Select(u => (Unit: u, Kept: EarlyReason(u, around))).ToList();
         var open = early.Where(u => u.Kept.Length == 0).Select(u => u.Unit).ToList();
-        return early.Where(u => u.Kept.Length > 0).Concat(open.Count == 0 ? [] : Prove(tree, open));
+        return early.Where(u => u.Kept.Length > 0).Select(u => JudgedUnit.Of(u.Unit, u.Kept)).Concat(open.Count == 0 ? [] : Prove(tree, open, isOver));
     }
 
-    private BuildUnit Counted(BuildUnit unit)
-    {
-        _entries += unit.Folders.Sum(f => f.Inventory.Entries.Count);
-        return unit;
-    }
-
-    private string EarlyReason(BuildUnit unit, StartReferences references, FolderUse use) =>
+    private string EarlyReason(BuildUnit unit, Surroundings around) =>
         unit.Folders.Any(f => f.Inventory.Problem.Length > 0) ? KeepReasons.Unreadable
         : now - unit.Newest < settings.OlderThan ? KeepReasons.Young
-        : !references.Complete ? KeepReasons.ReferencesUnknown
-        : references.Name(paths.ToDistro(unit.Project)) ? KeepReasons.Named
-        : UseReason(unit.Project, use);
-
-    /// <summary>Why the processes keep a project's folders; empty when they do not.</summary>
-    public string UseReason(string project, FolderUse use) =>
-        !use.Complete ? KeepReasons.ProcessesUnknown
-        : Output.Any(name => use.Holds(paths.ToDistro(project) + "/" + name)) ? KeepReasons.InUse
+        : around.References.Unread.Length > 0 ? KeepReasons.ReferencesUnknown
+        : around.References.Name(paths.ToDistro(unit.Project)) ? KeepReasons.Named
+        : !around.Use.Complete ? KeepReasons.ProcessesUnknown
+        : Output.Any(name => around.Use.Holds(paths.ToDistro(unit.Project) + "/" + name)) ? KeepReasons.InUse
         : string.Empty;
 
-    private IEnumerable<JudgedUnit> Prove(string tree, IReadOnlyList<BuildUnit> units)
+    private IEnumerable<JudgedUnit> Prove(string tree, IReadOnlyList<BuildUnit> units, Func<bool> isOver)
     {
         string NameOf(BuildUnit unit, string folder) => (unit.Project + "/" + folder + "/")[(tree.Length + 1)..];
         var answer = LinuxGit.Ask(git, settings.Git, tree, [.. units.SelectMany(u => u.Folders.Select(f => NameOf(u, f.Name)))], cancellationToken);
         var tracked = answer.Tracked.ToLookup(p => p[(p.LastIndexOf('/') + 1)..], StringComparer.Ordinal);
-        foreach (var unit in units.TakeWhile(_ => !OutOfBounds()))
+        var withTracked = answer.Tracked.SelectMany(OutputFoldersAbove).ToHashSet(StringComparer.Ordinal);
+        foreach (var unit in units.TakeWhile(_ => !isOver()))
         {
             var names = unit.Folders.Select(f => NameOf(unit, f.Name)).ToList();
             var kept = answer.Problem.Length > 0 ? answer.Problem
-                : answer.Tracked.Any(t => names.Any(n => t.StartsWith(n, StringComparison.Ordinal) || t + "/" == n)) ? KeepReasons.Tracked
+                : names.Any(withTracked.Contains) ? KeepReasons.Tracked
                 : !names.All(answer.Ignored.Contains) ? KeepReasons.NotIgnored
                 : BuildProof.Problem(unit, Recorded(unit), settings.Skew, new ProofQuestions(folders.IsElf, (path, entry, withSources) => HasCopy(tree, tracked, path, entry, withSources)));
-            yield return new JudgedUnit(unit, kept);
+            yield return JudgedUnit.Of(unit, kept);
+        }
+    }
+
+    /// <summary>Each <c>bin/</c> or <c>obj/</c> on the way to a tracked path, itself included: git may track a whole repository under that name.</summary>
+    private static IEnumerable<string> OutputFoldersAbove(string tracked)
+    {
+        var path = tracked + "/";
+        for (var (start, end) = (0, path.IndexOf('/', StringComparison.Ordinal)); end >= 0; (start, end) = (end + 1, path.IndexOf('/', end + 1)))
+        {
+            if (Output.Contains(path[start..end]))
+            {
+                yield return path[..(end + 1)];
+            }
         }
     }
 
@@ -132,17 +167,27 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     {
         var name = Path.GetFileName(path);
         var sources = withSources ? tracked[name].Select(t => tree + "/" + t) : [];
-        return sources.Concat(_copies.Of(name, entry.Length)).Any(copy => folders.SameBytes(path, copy));
+        return sources.Concat(Copies.Of(name, entry.Length)).Any(copy => folders.SameBytes(path, copy));
     }
 
-    /// <summary>The paths that the SDK's records in <c>obj</c> name, as this process sees them.</summary>
-    private HashSet<string> Recorded(BuildUnit unit) =>
-    [
-        .. (unit.Obj?.Entries ?? []).Where(e => e.Path.EndsWith(BuildProof.RecordSuffix, StringComparison.Ordinal))
-            .Select(e => files.ReadRegularFile(unit.Project + "/obj/" + e.Path, settings.ReferenceFileMaxBytes))
-            .OfType<FileReadResult.Content>()
-            .SelectMany(c => Encoding.UTF8.GetString(c.Bytes).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-            .Where(line => line.StartsWith('/'))
-            .Select(paths.DistroPath),
-    ];
+    /// <summary>The paths that the SDK's records in <c>obj</c> name, as this process sees them, with the last write of the configuration that the record is of.</summary>
+    private Dictionary<string, BuildTime> Recorded(BuildUnit unit)
+    {
+        var (obj, recorded) = ((unit.Obj?.Entries ?? []).Where(e => !e.IsFolder).ToList(), new Dictionary<string, BuildTime>(StringComparer.Ordinal));
+        foreach (var record in obj.Where(e => e.Path.EndsWith(BuildProof.RecordSuffix, StringComparison.Ordinal)))
+        {
+            var built = obj.Where(e => e.Path.StartsWith(BuildProof.FolderOf(record.Path), StringComparison.Ordinal)).Select(e => new BuildTime(e.LastWriteUtc, e.NewestUtc)).Aggregate((a, b) => a.Later(b));
+            foreach (var path in Lines(unit.Project + "/obj/" + record.Path))
+            {
+                recorded[path] = recorded.TryGetValue(path, out var other) ? other.Later(built) : built;
+            }
+        }
+
+        return recorded;
+    }
+
+    private IEnumerable<string> Lines(string record) =>
+        files.ReadRegularFile(record, settings.ReferenceFileMaxBytes) is FileReadResult.Content content
+            ? Encoding.UTF8.GetString(content.Bytes).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(line => line.StartsWith('/')).Select(paths.DistroPath)
+            : [];
 }

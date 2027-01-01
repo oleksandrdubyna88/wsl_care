@@ -8,10 +8,10 @@ using WslCare.Core.Hosting;
 
 namespace WslCare.Core.BuildOutput;
 
-/// <summary>The paths below the repositories that processes use now: their program, working directory, open files and mapped files.</summary>
+/// <summary>The paths below the repositories that processes use now: their program, working directory, open files, mapped files and the words of their command line.</summary>
 /// <param name="Complete">Every process was reached in time and this one could be read; otherwise nothing may be removed.</param>
-/// <param name="Unreadable">Processes of this account that do not let themselves be read. They are counted and named, not waited for:
-/// some always run.</param>
+/// <param name="Unreadable">Processes of this account that hide a part of this. They are counted and shown and keep nothing: some always run.
+/// Their command line can still be read.</param>
 public sealed record FolderUse(IReadOnlyList<string> Paths, bool Complete, int Unreadable)
 {
     public bool Holds(string folder) => Paths.Any(p => p.StartsWith(folder, StringComparison.Ordinal) && (p.Length == folder.Length || p[folder.Length] == '/'));
@@ -28,23 +28,23 @@ public sealed record FolderUse(IReadOnlyList<string> Paths, bool Complete, int U
                 return new FolderUse([.. found], false, unreadable);
             }
 
-            var used = Used(files, process);
-            unreadable += used.Count == 0 && IsMine(files, process) ? 1 : 0;
+            var (used, hidden) = Used(files, process);
+            unreadable += hidden && IsMine(files, process) ? 1 : 0;
             found.UnionWith(used.Where(u => roots.Any(r => u.StartsWith(r, StringComparison.Ordinal))));
         }
 
         return new FolderUse([.. found], files.ReadLink(Path.Combine(paths.ProcRoot, "self", "cwd")) is LinkReadResult.Target, unreadable);
     }
 
-    private static List<string> Used(IFileSystem files, string process)
+    private static (List<string> Paths, bool Hidden) Used(IFileSystem files, string process)
     {
-        var links = new[] { "exe", "cwd", "root" }.Select(name => Path.Combine(process, name))
-            .Concat(files.ListEntries(Path.Combine(process, "fd")).Where(e => e.Kind == EntryKind.Link).Select(e => Path.Combine(process, "fd", e.Name)));
-        return
-        [
-            .. links.Select(files.ReadLink).OfType<LinkReadResult.Target>().Select(t => t.Path),
-            .. ProcText.Read(files, Path.Combine(process, "maps")).Map(Mapped).ValueOr([]),
-        ];
+        var fixedLinks = new[] { "exe", "cwd", "root" }.Select(name => files.ReadLink(Path.Combine(process, name))).ToList();
+        var open = files.ListEntries(Path.Combine(process, "fd")).Where(e => e.Kind == EntryKind.Link).Select(e => files.ReadLink(Path.Combine(process, "fd", e.Name)));
+        var maps = ProcText.Read(files, Path.Combine(process, "maps")).Map(Mapped);
+        var words = ProcText.Read(files, Path.Combine(process, "cmdline")).Map(c => c.Split('\0')).ValueOr([]);
+        return (
+            [.. fixedLinks.Concat(open).OfType<LinkReadResult.Target>().Select(t => t.Path), .. maps.ValueOr([]), .. words],
+            fixedLinks.Any(l => l is not LinkReadResult.Target) || maps is not Reading<IReadOnlyList<string>>.Available);
     }
 
     /// <summary>The files of a <c>maps</c> text: the path is what follows the fifth column.</summary>
@@ -54,6 +54,7 @@ public sealed record FolderUse(IReadOnlyList<string> Paths, bool Complete, int U
     private static bool IsMine(IFileSystem files, string process) =>
         ProcText.Read(files, Path.Combine(process, "status")).Map(s => OwnerOf(s) == RegularFiles.EffectiveUid().ToString(CultureInfo.InvariantCulture)).ValueOr(false);
 
+    /// <summary>The EFFECTIVE owner: a program that runs as root for the account is not its own.</summary>
     private static string OwnerOf(string status) =>
-        status.Split('\n').FirstOrDefault(l => l.StartsWith("Uid:", StringComparison.Ordinal))?.Split('\t', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(1) ?? string.Empty;
+        status.Split('\n').FirstOrDefault(l => l.StartsWith("Uid:", StringComparison.Ordinal))?.Split('\t', StringSplitOptions.RemoveEmptyEntries).ElementAtOrDefault(2) ?? string.Empty;
 }

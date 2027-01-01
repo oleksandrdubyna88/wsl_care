@@ -100,7 +100,7 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Collectors/ContainerCgroups.cs"] = new() { ["ListDirectories"] = (2, ReadClass.System), ["ProcText.Read"] = (3, ReadClass.System) },
         // A24 (#241): the account's own unprivileged process (the verbs refuse uid 0), over its own files and the kernel's.
         ["WslCare.Core/BuildOutput/BuildOutputScan.cs"] = new() { ["ListEntries"] = (2, ReadClass.TargetHomeMetadata), ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
-        ["WslCare.Core/BuildOutput/FolderUse.cs"] = new() { ["ListDirectories"] = (1, ReadClass.System), ["ListEntries"] = (1, ReadClass.System), ["ProcText.Read"] = (2, ReadClass.System) },
+        ["WslCare.Core/BuildOutput/FolderUse.cs"] = new() { ["ListDirectories"] = (1, ReadClass.System), ["ListEntries"] = (1, ReadClass.System), ["ProcText.Read"] = (3, ReadClass.System) },
         ["WslCare.Core/BuildOutput/SpareCopies.cs"] = new() { ["WalkTree"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/BuildOutput/StartReferences.cs"] = new() { ["ListEntries"] = (3, ReadClass.TargetHomeMetadata), ["ReadRegularFile"] = (1, ReadClass.OwnUnprivileged) },
         ["WslCare.Core/Mcp/McpServerCollector.cs"] = new() { ["ProcText.Bytes"] = (1, ReadClass.System) },

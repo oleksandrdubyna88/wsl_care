@@ -64,7 +64,8 @@ public sealed class OldBuildOutput : ICleanupAction
         var basis = string.Join("; ", new[]
         {
             "the sizes of the files, read now by the account itself",
-            report.Complete ? string.Empty : "only a part was looked at before a limit was reached, so a run may find more",
+            report.StoppedBy.Length == 0 ? string.Empty : $"only a part was looked at before the limit {report.StoppedBy} was reached, so there may be more",
+            report.UnreadStartFile.Length == 0 ? string.Empty : $"everything stays, because the start-up file {report.UnreadStartFile} could not be read or is longer than {ConfigKeys.BuildOutput.ReferenceFileMaxBytes.Name}",
             report.UnreadableProcesses > 0 ? string.Create(CultureInfo.InvariantCulture, $"{report.UnreadableProcesses} process(es) of the account hide which files they use") : string.Empty,
             report.Kept.Count > 0 ? "kept: " + Kept(report.Kept) : string.Empty,
         }.Where(s => s.Length > 0));
@@ -107,9 +108,9 @@ public sealed class OldBuildOutput : ICleanupAction
             yield return string.Create(CultureInfo.InvariantCulture, $"{report.Changed} project(s) kept: they changed or came into use during the run");
         }
 
-        if (!report.Complete)
+        if (report.StoppedBy.Length > 0)
         {
-            yield return "only a part of ~/git was looked at before a limit was reached";
+            yield return $"only a part of ~/git was looked at before the limit {report.StoppedBy} was reached";
         }
 
         if (report.Kept.Count > 0)
@@ -132,7 +133,7 @@ public sealed class OldBuildOutput : ICleanupAction
                 _ => throw new System.Diagnostics.UnreachableException("ChildAnswer is a closed set"),
             },
             CommandOutcome.Exited exited => (null, string.Create(CultureInfo.InvariantCulture, $"{template.Name} ended without an answer (exit code {exited.ExitCode})")),
-            CommandOutcome.TimedOut timedOut => (null, string.Create(CultureInfo.InvariantCulture, $"{template.Name} ran longer than {timedOut.Timeout.TotalSeconds:0} s and was stopped; what it removed by then is gone, and the next run goes on")),
+            CommandOutcome.TimedOut timedOut => (null, string.Create(CultureInfo.InvariantCulture, $"{template.Name} ran longer than {timedOut.Timeout.TotalSeconds:0} s and was stopped; {(template == Clean ? "what it removed by then is gone, and the next run goes on" : "it only looks, so nothing was removed")}")),
             CommandOutcome.FailedToStart failed => (null, $"{template.Name} did not start: {failed.Reason}"),
             CommandOutcome.Refused refused => (null, $"{template.Name} was refused: {refused.Reason}"),
             _ => throw new System.Diagnostics.UnreachableException("CommandOutcome is a closed set"),

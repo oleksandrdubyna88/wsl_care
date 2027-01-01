@@ -60,9 +60,14 @@ internal static class BuildOutputCommand
         var lines = new List<string> { string.Create(CultureInfo.InvariantCulture, $"{report.Projects} project(s) hold {Size(report.Bytes)} of build output older than {report.OlderThanDays} days that a build writes again") };
         lines.AddRange(report.Largest.Select(f => string.Create(CultureInfo.InvariantCulture, $"  {Size(f.Bytes),10}  ~/git/{f.Project}  (last written {f.NewestUtc.UtcDateTime:yyyy-MM-dd})")));
         lines.AddRange(report.Kept.Select(k => string.Create(CultureInfo.InvariantCulture, $"  kept: {k.Projects} project(s), {Size(k.Bytes)}: {k.Reason}")));
-        if (!report.Complete)
+        if (report.StoppedBy.Length > 0)
         {
-            lines.Add("  only a part was looked at before a limit was reached");
+            lines.Add($"  only a part was looked at before the limit {report.StoppedBy} was reached");
+        }
+
+        if (report.UnreadStartFile.Length > 0)
+        {
+            lines.Add($"  this start-up file could not be read, so everything stays: {report.UnreadStartFile} (see {ConfigKeys.BuildOutput.ReferenceFileMaxBytes.Name})");
         }
 
         return string.Join('\n', lines.Select(Core.Processes.Redaction.ShownText.Printable));

@@ -14,10 +14,10 @@ public static partial class ConfigKeys
         /// <summary>One cleaning run stops after this long and says what is left. Default 900.</summary>
         public static readonly ConfigKey.IntKey MaxSeconds = new("buildOutput.maxSeconds", 60, 3600) { Trust = KeyTrust.Lower };
 
-        /// <summary>Looking and judging stop after this long; what was not reached is not touched. Default 300.</summary>
+        /// <summary>Looking for projects stops at half of this, judging them at the whole; what was not reached is not touched. Default 300.</summary>
         public static readonly ConfigKey.IntKey ScanMaxSeconds = new("buildOutput.scanMaxSeconds", 30, 1800) { Trust = KeyTrust.Lower };
 
-        /// <summary>At most this many files and folders are looked at. Default 2,000,000.</summary>
+        /// <summary>Looking for projects, and then judging them, each stop after the folder that takes them over this many files and folders. Default 2,000,000.</summary>
         public static readonly ConfigKey.IntKey ScanMaxEntries = new("buildOutput.scanMaxEntries", 10_000, 50_000_000) { Trust = KeyTrust.Lower };
 
         /// <summary>A start-up file longer than this is not searched, and then nothing is removed. Default 16 MiB.</summary>

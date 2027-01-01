@@ -176,7 +176,7 @@ public static class ReadCommandTemplates
         GitLsFiles,
         GitCheckIgnore,
         GitCheckIgnoreOrphan,
-        .. BuildOutput.LinuxGit.All,
+        .. LinuxGitProgram.All,
     ];
 
     private static CommandTemplate Machine(string name, string executable, IReadOnlyList<ArgPart> parts, ConfigKey.IntKey timeoutSeconds) =>

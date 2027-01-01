@@ -27,14 +27,15 @@ public sealed class StartReferences
     private static readonly string[] LinkFolders = ["~/.local/bin", "~/bin"];
 
     private readonly LinuxHostPaths _paths;
-    private readonly List<string> _units = [];
-    private readonly List<string> _others = [];
+    private readonly IReadOnlyList<string> _roots;
+    private readonly List<ReadOnlyMemory<char>> _units = [];
+    private readonly List<ReadOnlyMemory<char>> _others = [];
     private readonly List<string> _linked = [];
 
-    private StartReferences(LinuxHostPaths paths) => _paths = paths;
+    private StartReferences(LinuxHostPaths paths) => (_paths, _roots) = (paths, [.. paths.GitRoots.Select(paths.ToDistro)]);
 
-    /// <summary>Every file of the list that exists was read.</summary>
-    public bool Complete { get; private set; } = true;
+    /// <summary>The first file of the list that exists and could not be read whole; empty when every one was read.</summary>
+    public string Unread { get; private set; } = string.Empty;
 
     public static StartReferences Read(LinuxHostPaths paths, IFileSystem files, int maxBytes)
     {
@@ -46,7 +47,7 @@ public sealed class StartReferences
 
         foreach (var file in StartFiles.Select(references.OnDisk).Where(files.FileExists))
         {
-            references.Take(files, file, maxBytes, references._others);
+            references.Take(files, files.ResolvePath(file) is RealPathResult.Resolved { Path: var real } ? real : file, maxBytes, references._others);
         }
 
         references._linked.AddRange(LinkFolders.Select(references.OnDisk).SelectMany(folder => references.Links(files, folder)));
@@ -58,13 +59,13 @@ public sealed class StartReferences
     public bool Name(string project)
     {
         var folders = new[] { project + "/bin", project + "/obj" };
-        return folders.Any(f => _units.Concat(_others).Any(text => Names(text, f, orBelow: true)) || _linked.Any(l => l.StartsWith(f + "/", StringComparison.Ordinal)))
-            || Upwards(project).Any(f => _units.Any(text => Names(text, f, orBelow: false)));
+        return folders.Any(f => _units.Concat(_others).Any(text => Names(text.Span, f, orBelow: true)) || _linked.Any(l => l.StartsWith(f + "/", StringComparison.Ordinal)))
+            || Upwards(project).Any(f => _units.Any(text => Names(text.Span, f, orBelow: false)));
     }
 
     private IEnumerable<string> Upwards(string project)
     {
-        var root = _paths.GitRoots.Select(_paths.ToDistro).FirstOrDefault(r => project.StartsWith(r + "/", StringComparison.Ordinal)) ?? project;
+        var root = _roots.FirstOrDefault(r => project.StartsWith(r + "/", StringComparison.Ordinal)) ?? project;
         for (var folder = project; folder.Length > root.Length; folder = folder[..folder.LastIndexOf('/')])
         {
             yield return folder;
@@ -73,18 +74,30 @@ public sealed class StartReferences
 
     private string OnDisk(string path) => path.StartsWith("~/", StringComparison.Ordinal) ? _paths.Rules.Join(_paths.Home, path[2..].Split('/')) : _paths.DistroPath(path);
 
-    private void Take(IFileSystem files, string file, int maxBytes, List<string> into)
+    private void Take(IFileSystem files, string file, int maxBytes, List<ReadOnlyMemory<char>> into)
     {
         switch (files.ReadRegularFile(file, maxBytes))
         {
             case FileReadResult.Content content:
-                into.Add(Spelled(Encoding.UTF8.GetString(content.Bytes)));
+                into.AddRange(Mentions(Spelled(Encoding.UTF8.GetString(content.Bytes))));
                 break;
             case FileReadResult.Missing:
                 break;
             default:
-                Complete = false;
+                Unread = Unread.Length > 0 ? Unread : _paths.ToDistro(file);
                 break;
+        }
+    }
+
+    /// <summary>The text from each place on where it names something below the repositories: a project is compared with these only.</summary>
+    private IEnumerable<ReadOnlyMemory<char>> Mentions(string text)
+    {
+        foreach (var root in _roots)
+        {
+            for (var at = text.IndexOf(root + "/", StringComparison.Ordinal); at >= 0; at = text.IndexOf(root + "/", at + 1, StringComparison.Ordinal))
+            {
+                yield return text.AsMemory(at);
+            }
         }
     }
 
@@ -95,19 +108,8 @@ public sealed class StartReferences
         return new[] { "${HOME}", "$HOME", "%h", "~" }.Aggregate(text, (t, spelling) => t.Replace(spelling + "/", home + "/", StringComparison.Ordinal));
     }
 
-    private static bool Names(string text, string folder, bool orBelow)
-    {
-        for (var at = text.IndexOf(folder, StringComparison.Ordinal); at >= 0; at = text.IndexOf(folder, at + 1, StringComparison.Ordinal))
-        {
-            var rest = text.AsSpan(at + folder.Length);
-            if (Ends(rest) || (rest[0] == '/' && (orBelow || Ends(rest[1..]))))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool Names(ReadOnlySpan<char> mention, string folder, bool orBelow) =>
+        mention.StartsWith(folder, StringComparison.Ordinal) && mention[folder.Length..] is var rest && (Ends(rest) || (rest[0] == '/' && (orBelow || Ends(rest[1..]))));
 
     private static bool Ends(ReadOnlySpan<char> rest) => rest.Length == 0 || !(char.IsLetterOrDigit(rest[0]) || rest[0] is '/' or '-' or '_' or '.' or '+');
 

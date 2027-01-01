@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 using WslCare.Core.Archive;
+using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Hosting;
 using WslCare.Core.Json;
@@ -16,27 +17,29 @@ public sealed record BuildOutputKept(string Reason, int Projects, long Bytes);
 public sealed record BuildOutputFolder(string Project, long Bytes, DateTimeOffset NewestUtc);
 
 /// <summary><c>build-output scan --json</c>: what a cleaning run would remove now.</summary>
-/// <param name="Complete">The whole of <c>~/git</c> was looked at; otherwise a run may find more.</param>
+/// <param name="StoppedBy">The configuration key of the limit that ended the look at <c>~/git</c>; empty when all of it was looked at.</param>
 /// <param name="Largest">At most <see cref="MaxLargest"/> of them, the largest first.</param>
 /// <param name="UnreadableProcesses">Processes of the account that hide what they use.</param>
+/// <param name="UnreadStartFile">The start-up file that could not be read, so that everything stays; empty when there is none.</param>
 public sealed record BuildOutputScanReport(
-    int SchemaVersion, bool Complete, int OlderThanDays, int Projects, long Bytes, int Files, IReadOnlyList<BuildOutputFolder> Largest, IReadOnlyList<BuildOutputKept> Kept, int UnreadableProcesses)
+    int SchemaVersion, string StoppedBy, int OlderThanDays, int Projects, long Bytes, int Files, IReadOnlyList<BuildOutputFolder> Largest, IReadOnlyList<BuildOutputKept> Kept, int UnreadableProcesses, string UnreadStartFile)
 {
     public const int MaxLargest = 20;
 
     public static BuildOutputScanReport Of(BuildOutputFindings found, BuildOutputSettings settings, LinuxHostPaths paths) => new(
         Core.SchemaVersion.Current,
-        !found.Cut,
+        found.StoppedBy,
         (int)settings.OlderThan.TotalDays,
         found.Old.Count,
         found.Old.Sum(u => u.Bytes),
-        found.Old.Sum(u => u.Files.Count()),
-        [.. found.Old.Take(MaxLargest).Select(u => new BuildOutputFolder(Shown(paths, u.Project), u.Bytes, u.Newest))],
+        found.Old.Sum(u => u.Files),
+        [.. found.Old.Take(MaxLargest).Select(u => new BuildOutputFolder(Shown(paths, u.Project.Folder), u.Bytes, u.Newest))],
         KeptOf(found),
-        found.Use.Unreadable);
+        found.Around.Use.Unreadable,
+        found.Around.References.Unread);
 
     internal static IReadOnlyList<BuildOutputKept> KeptOf(BuildOutputFindings found) =>
-        [.. found.Units.Where(u => u.Kept.Length > 0).GroupBy(u => u.Kept).Select(g => new BuildOutputKept(g.Key, g.Count(), g.Sum(u => u.Unit.Bytes))).OrderByDescending(k => k.Bytes)];
+        [.. found.Units.Where(u => u.Kept.Length > 0).GroupBy(u => u.Kept).Select(g => new BuildOutputKept(g.Key, g.Count(), g.Sum(u => u.Bytes))).OrderByDescending(k => k.Bytes)];
 
     private static string Shown(LinuxHostPaths paths, string project) =>
         paths.GitRoots.Where(r => project.StartsWith(r + "/", StringComparison.Ordinal)).Select(r => project[(r.Length + 1)..]).FirstOrDefault(string.Empty);
@@ -44,24 +47,29 @@ public sealed record BuildOutputScanReport(
 
 /// <summary><c>build-output clean --json</c>: what one cleaning run removed.</summary>
 /// <param name="Projects">Projects whose folders are gone.</param>
-/// <param name="Left">Old ones that the time of the run did not reach.</param>
+/// <param name="StoppedBy">As in the scan: the limit that ended the look at <c>~/git</c>.</param>
+/// <param name="Left">Old ones that the time of the run did not reach, or not to their end.</param>
 /// <param name="Changed">Old ones that changed, or came into use, between the judgement and the removal.</param>
 /// <param name="Failed">Old ones that could not be removed whole.</param>
-public sealed record BuildOutputCleanReport(int SchemaVersion, string RunId, bool Complete, int Projects, long Bytes, int Files, int Left, int Changed, int Failed, IReadOnlyList<BuildOutputKept> Kept);
+public sealed record BuildOutputCleanReport(int SchemaVersion, string RunId, string StoppedBy, int Projects, long Bytes, int Files, int Left, int Changed, int Failed, IReadOnlyList<BuildOutputKept> Kept);
 
 /// <summary>The answers of the account's own process, judged before root takes one figure from them: they are data, never an instruction.</summary>
 public static class BuildOutputAnswers
 {
     private const int MaxPath = 4096;
 
+    /// <summary>What may have ended a look: a CLOSED set.</summary>
+    private static readonly string[] Limits = [string.Empty, ConfigKeys.BuildOutput.ScanMaxSeconds.Name, ConfigKeys.BuildOutput.ScanMaxEntries.Name];
+
     public static ChildAnswer<BuildOutputScanReport> Scan(string json) =>
         Parsed(json, WslCareJsonContext.Default.BuildOutputScanReport, r =>
-            r.SchemaVersion == SchemaVersion.Current && AllCounts(r.OlderThanDays, r.Projects, r.Bytes, r.Files, r.UnreadableProcesses) && IsKept(r.Kept)
-            && r.Largest is { Count: <= BuildOutputScanReport.MaxLargest } && r.Largest.Count <= r.Projects && r.Largest.All(IsFolder));
+            r.SchemaVersion == SchemaVersion.Current && Limits.Contains(r.StoppedBy) && AllCounts(r.OlderThanDays, r.Projects, r.Bytes, r.Files, r.UnreadableProcesses) && IsKept(r.Kept)
+            && r.Largest is { Count: <= BuildOutputScanReport.MaxLargest } && r.Largest.Count <= r.Projects && r.Largest.All(IsFolder)
+            && r.UnreadStartFile is { Length: <= MaxPath } && !r.UnreadStartFile.Any(char.IsControl));
 
     public static ChildAnswer<BuildOutputCleanReport> Clean(string json, string runId) =>
         Parsed(json, WslCareJsonContext.Default.BuildOutputCleanReport, r =>
-            r.SchemaVersion == SchemaVersion.Current && r.RunId == runId && AllCounts(r.Projects, r.Bytes, r.Files, r.Left, r.Changed, r.Failed) && IsKept(r.Kept));
+            r.SchemaVersion == SchemaVersion.Current && r.RunId == runId && Limits.Contains(r.StoppedBy) && AllCounts(r.Projects, r.Bytes, r.Files, r.Left, r.Changed, r.Failed) && IsKept(r.Kept));
 
     private static ChildAnswer<T> Parsed<T>(string json, JsonTypeInfo<T> type, Func<T, bool> holds)
     {
