@@ -549,7 +549,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
     private static string Reason(DeletionVerdict verdict) => verdict is DeletionVerdict.Refused refused ? refused.Reason : "refused by the deletion policy";
 
     /// <summary>
-    /// The atomic write's rename over the target. On Windows a rename onto a file another handle holds open is refused
+    /// The rename over the target, of the atomic write and of a file for a shared folder. On Windows a rename onto a file another handle holds open is refused
     /// (access denied) even when that handle shares delete — a reader of <c>running.json</c> or the history holds it for
     /// microseconds — so the rename is retried for up to <see cref="ReplaceRetryFor"/> before the failure is thrown. On Linux
     /// a rename never meets an open file, and a failure is real at once. Each refusal that will be retried is reported as
@@ -639,15 +639,20 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IArchiveFiles
     }
 
     public DeletionVerdict ReplaceFile(string from, string to, DeletionScope scope) =>
-        Act(Judge(FileOperation.Move, from, to, scope).Verdict, () => File.Move(from, to, overwrite: true));
+        Act(Judge(FileOperation.Move, from, to, scope).Verdict, () => MoveReplacing(from, to));
 
     public DeletionVerdict CopyFile(string from, string to, DeletionScope scope) =>
         Act(Judge(FileOperation.Create, to, string.Empty, scope).Verdict, () =>
         {
             File.Copy(from, to);
 
-            // The copy of a read-only file is read-only too, and could be neither used nor deleted.
-            File.SetAttributes(to, File.GetAttributes(to) & ~FileAttributes.ReadOnly);
+            // The copy of a read-only file is read-only too, and could be neither used nor deleted. Only then: a NAS can refuse every
+            // change of attributes to an account that may write files.
+            var attributes = File.GetAttributes(to);
+            if (attributes.HasFlag(FileAttributes.ReadOnly))
+            {
+                File.SetAttributes(to, attributes & ~FileAttributes.ReadOnly);
+            }
         });
 
     public DeletionVerdict MoveDirectory(string from, string to, DeletionScope scope) =>

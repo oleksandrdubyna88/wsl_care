@@ -263,6 +263,24 @@ public sealed class StoreShareTests : IDisposable
 
     [Fact]
     [Critical]
+    public void A_folder_that_is_away_for_a_moment_ends_the_copy_and_the_database_with_the_runs_stays()
+    {
+        _server.Record(Day);
+        _a.Collect(_server);
+        _a.Share.Set(Folder);
+        _a.Copy();
+        _a.Files.Away = true;
+
+        _a.Invoking(a => a.Copy()).Should().Throw<IOException>().WithMessage("*stopped answering*");
+
+        PcsOf(_a.Status()).Should().Equal("share-a: share-server");
+        Machines(Shared).Should().Equal(("share-server", 1));
+        _a.Files.Away = false;
+        _a.Copy().NotReplaced.Should().BeNull();
+    }
+
+    [Fact]
+    [Critical]
     public void A_PC_without_runs_builds_the_shared_database_too()
     {
         _a.Share.Set(Folder);
@@ -364,6 +382,11 @@ public sealed class StoreShareTests : IDisposable
         public Action? BeforeUpload { get; set; }
 
         public Action? BeforeLook { get; set; }
+
+        /// <summary>The folder lists nothing and gives no error, as a network folder that does not answer.</summary>
+        public bool Away { get; set; }
+
+        public override IReadOnlyList<string> ListDirectories(string path) => Away ? [] : base.ListDirectories(path);
 
         public override bool DirectoryExists(string path)
         {

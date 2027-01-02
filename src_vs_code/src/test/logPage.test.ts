@@ -128,6 +128,20 @@ critical('the copy to the shared folder runs when the last one is old enough, re
   assert.equal(w.started.length, 3);
 });
 
+critical('a copy that could not replace the shared database is told as a failure, and tried again without waiting for the next day', async () => {
+  const w = new World();
+  w.put({ share: { folder: NAS, copied: new Date(START - 25 * HOUR).toISOString(), pcs: [] } });
+  w.answers.set('copy', exited(0, '{"schemaVersion":1,"notReplaced":"denied"}'));
+  await w.copier.look();
+  w.put({ share: { folder: NAS, copied: new Date(START).toISOString(), pcs: [] } });
+  assert.match(w.page.view().share.line, /^The last copy did not work: the shared database in the folder is still the one before: denied\. Nothing is lost/);
+
+  w.answers.clear();
+  w.clock.advance(HOUR);
+  await w.copier.look();
+  assert.deepEqual([w.started.length, w.copier.view().failure], [2, undefined]);
+});
+
 critical('a move asks first, and the old files go only after a second yes and only when they are the ones that the question named', async () => {
   const w = new World();
   w.yes = [true, false];

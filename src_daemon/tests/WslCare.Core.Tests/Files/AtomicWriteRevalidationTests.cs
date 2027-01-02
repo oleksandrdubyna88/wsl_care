@@ -66,6 +66,24 @@ public sealed class AtomicWriteRevalidationTests
         Directory.EnumerateFileSystemEntries(elsewhere).Should().BeEmpty("nothing was written through the link");
     }
 
+    [Fact]
+    [Critical]
+    public void A_file_for_the_shared_folder_replaces_one_that_a_reader_holds_open_for_a_moment()
+    {
+        // Windows refuses it while the file is open, as a virus scanner or the index of a NAS has it. Linux never does.
+        using var host = new SandboxHost("replace-held");
+        var root = host.Root.Dir("share");
+        var written = host.Root.File("share/history.db.tmp", "new");
+        var target = host.Root.File("share/history.db", "old");
+        using var reader = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        SwappingAt(host, AtomicWriteStep.ReplaceRefused, reader.Dispose).ReplaceFile(written, target, new DeletionScope(root, "store"))
+            .IsAllowed.Should().BeTrue();
+
+        reader.Dispose();
+        File.ReadAllText(target).Should().Be("new");
+    }
+
     /// <summary>A file system that runs <paramref name="swap"/> once, at <paramref name="at"/>.</summary>
     private static PhysicalFileSystem SwappingAt(SandboxHost host, AtomicWriteStep at, Action swap) =>
         new(host.Paths, PhysicalFileSystem.ReadLinkTarget, (step, _) =>
