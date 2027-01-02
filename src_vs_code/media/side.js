@@ -7,6 +7,11 @@
   const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
   const alerts = document.getElementById('alerts');
   const root = document.getElementById('side');
+  // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
+  let shown = '';
+  // The buttons that a render replaces: the name in `dataset`, and the attribute. Name and value say which action it is, so the
+  // focus never comes to another action. (The graphics card's buttons are replaced only when its alert changes.)
+  const HELD = { fullCheck: 'full-check', clean: 'clean', stop: 'stop', action: 'action' };
 
   function element(tag, text, data) {
     const node = document.createElement(tag);
@@ -105,10 +110,10 @@
   }
 
   function cleanupButtons(cleanup) {
-    const stop = cleanup.stop ? [button(cleanup.stop.label, { stop: '' }, true, { type: 'stop', index: cleanup.stop.index })] : [];
+    const stop = cleanup.stop ? [button(cleanup.stop.label, { stop: String(cleanup.stop.index) }, true, { type: 'stop', index: cleanup.stop.index })] : [];
     return filled(element('div', '', { part: 'actions' }), [
       button('Check now', { 'full-check': '' }, cleanup.check, { type: 'runFullCheck' }),
-      button('Clean…', { clean: '' }, cleanup.cleanRows.length > 0, cleanMessage(cleanup.cleanRows)),
+      button('Clean…', { clean: cleanup.cleanRows.join(' ') }, cleanup.cleanRows.length > 0, cleanMessage(cleanup.cleanRows)),
     ].concat(stop));
   }
 
@@ -120,11 +125,29 @@
       results, [table(past.map(function (row) { return figureRow({ id: row.id, label: row.label, value: row.value, level: 'none' }); })), totals(cleanup)]));
   }
 
+  /** The button that has the focus, as its name and value, or undefined. A render replaces the buttons, and the focus must stay; a page
+   * that the person has left (the editor has the focus) must not take it back. */
+  function focused() {
+    const data = document.activeElement === null || !document.hasFocus() ? {} : document.activeElement.dataset;
+    const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
+    return key === undefined ? undefined : { key: key, value: data[key] };
+  }
+
+  function buttonOf(held) {
+    return Array.from(document.body.querySelectorAll('[data-' + HELD[held.key] + ']')).find(function (node) { return node.dataset[held.key] === held.value; });
+  }
+
   function render(view) {
+    const held = focused();
     updateAlerts(view);
     const now = view.figures.length === 0 ? [] : [section('Now', 'now', [table(view.figures.map(figureRow))])];
     root.replaceChildren(...now, cleanupSection(view.cleanup));
+    const again = held === undefined ? undefined : buttonOf(held);
+    if (again !== undefined) {
+      again.focus({ preventScroll: true });
+    }
     vscode.postMessage({ type: 'rendered', rows: view.figures.length });
+    shown = JSON.stringify(view);
   }
 
   function isObject(value) {
@@ -132,7 +155,7 @@
   }
 
   window.addEventListener('message', function (event) {
-    if (isObject(event.data) && event.data.type === 'side') {
+    if (isObject(event.data) && event.data.type === 'side' && JSON.stringify(event.data.view) !== shown) {
       render(event.data.view);
     }
   });

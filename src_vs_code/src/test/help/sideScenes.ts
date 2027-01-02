@@ -103,7 +103,7 @@ export const SIDE_FRAMES = {
     snapshot: { status: { kind: 'notInstalled', distro: 'Ubuntu' } as never, preview: undefined, doctor: undefined, checking: false },
   })], { head: sideHead(), side: true, lit: ['button[data-action="installDaemon"]'] }, 2600),
   /** The same panel a day after the installation: the numbers are small. */
-  filled: side({ totals: FIRST_DAY, machines: MACHINES.slice(0, 1), snapshot: { ...snapshot(), status: statusOutcome({ lastCleanup: null }) } }, {}, 3600),
+  filled: side({ totals: FIRST_DAY, machines: MACHINES.slice(0, 1), snapshot: { ...snapshot(), status: statusOutcome({ lastCleanup: { available: false } }) } }, {}, 3600),
 };
 
 export const SIDE_SCENES: readonly Scene[] = [

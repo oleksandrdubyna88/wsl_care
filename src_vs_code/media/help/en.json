@@ -83,7 +83,7 @@
      "act": "Press **Refresh**. If it stays, press **Check now**: some figures come only from a full check."
     },
     {
-     "see": "The title of a server button ends with `· critical` or `· warning`.",
+     "see": "The name on a machine button ends with `· critical` or `· warning`.",
      "why": "That server has a problem, and you look at another machine now.",
      "act": "Press its button, then **Open in Logs**. The section Findings says what it is."
     },
@@ -1296,7 +1296,7 @@
     {
      "see": "`scan INCOMPLETE`",
      "why": "The time or the number of files was used up. What it did not reach is unknown, and never called idle.",
-     "act": "Name fewer folders. Only an administrator can raise `worktrees.scanMaxSeconds` or `worktrees.scanMaxEntries`, in `%PROGRAMDATA%\\wsl-care\\config.json`."
+     "act": "Name fewer folders. Only an administrator can raise `worktrees.scanMaxSeconds` or `worktrees.scanMaxEntries`, in the file `config.json` of the folder `wsl-care` in `%PROGRAMDATA%`."
     },
     {
      "see": "`reclaimable: unknown`",
