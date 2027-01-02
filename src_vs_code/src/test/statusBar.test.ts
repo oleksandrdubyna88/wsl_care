@@ -23,6 +23,15 @@ function calm(): Body {
   return verdict(headBody('status'), 'host.compression', 'ok');
 }
 
+critical("what wsl-care itself costs never colours the bar (#230)", () => {
+  const body = calm() as { verdicts: { id: string }[] };
+  const ids = body.verdicts.filter((v) => v.id.startsWith('selfCost.')).map((v) => v.id);
+  assert.equal(ids.length, 4);
+  for (const id of ids) {
+    assert.equal(barView(answered('status', verdict(calm(), id, 'warn'))).level, barView(answered('status', calm())).level, id);
+  }
+});
+
 critical('a memory warning colours the bar warn, a critical memory or kernel verdict colours it critical — the worst wins', () => {
   assert.equal(barView(answered('status', verdict(calm(), 'memory.swap', 'warn'))).level, 'warn');
   assert.equal(barView(answered('status', verdict(headBody('status'), 'memory.available', 'critical'))).level, 'critical');

@@ -279,14 +279,16 @@ public sealed class DetachedRunsTests : IDisposable
 
     [Theory]
     [Critical]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_wedged_run_in_one_of_the_two_units_is_stopped_through_systemd_and_marked(bool timer)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void A_wedged_run_in_one_of_the_two_units_is_stopped_through_systemd_and_marked(bool timer, bool ownSlice)
     {
         var runId = RunId.New(Now.AddMinutes(-9), 999);
         var unit = timer ? UnitCommands.TimerService : SlotKind.ActUnit.Of(runId);
         PlantWedged(runId, pid: 999);
-        Sandbox.Write("/proc/999/cgroup", $"0::{(timer ? RunStops.TimerCgroup : RunStops.ActSlice + unit)}\n");
+        Sandbox.Write("/proc/999/cgroup", $"0::{(ownSlice ? "/system.slice/system-wslcare.slice/" + unit : timer ? RunStops.TimerCgroup : RunStops.ActSlice + unit)}\n");
 
         var (exit, stdout, stderr) = CliRun.Over(Host() with { Processes = WedgedTable(999) }, "act", "--stop", runId.Text, "--json");
 
@@ -303,6 +305,7 @@ public sealed class DetachedRunsTests : IDisposable
     [InlineData("0::/user.slice/user-1000.slice/user@1000.service/app.slice/wsl-care.service")]
     [InlineData("0::/user.slice/user-1000.slice/user@1000.service/app.slice/wsl-care-act@20261002T115100Z-999.service")]
     [InlineData("0::/system.slice/wsl-care-act@20261002T115100Z-999.service")]
+    [InlineData("0::/system-wslcare.slice/wsl-care.service")]
     [InlineData("0::/system.slice/system-wsl\\x2dcare\\x2dact.slice/wsl-care-act@20261002T115100Z-1.service")]
     public void A_wedged_run_in_a_unit_that_only_ends_in_one_of_the_names_is_never_stopped(string cgroup)
     {

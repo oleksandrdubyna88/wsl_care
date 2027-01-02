@@ -19,6 +19,7 @@ ExecStart=/opt/wsl-care/bin/wsl-care update run --timer
 Nice=19
 IOSchedulingClass=idle
 MemoryMax=1G
+Slice=system-wslcare.slice
 NoNewPrivileges=yes
 KillMode=control-group
 TimeoutStartSec=infinity

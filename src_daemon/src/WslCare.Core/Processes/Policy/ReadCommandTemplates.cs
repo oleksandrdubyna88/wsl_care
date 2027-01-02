@@ -150,6 +150,7 @@ public static class ReadCommandTemplates
             () => DockerCommands.Version, () => DockerCommands.SystemDf, () => DockerCommands.SystemDfVerbose, () => DockerCommands.DanglingVolumes,
             () => DockerCommands.VolumeList, () => DockerCommands.ContainerList, () => DockerCommands.Stats, () => DockerCommands.EngineStart,
             () => SystemdCommands.JournalDiskUsage, () => SystemdCommands.ListBoots, () => SystemdCommands.OldestEntry, () => SystemdCommands.FailedUnits, () => SystemdCommands.Version,
+            () => SystemdCommands.ShowOwnSlice,
             () => SystemdCommands.TimeSync, () => HealthCommands.WindowsClock, () => HealthCommands.SnapList,
         }.Select(CommandTemplate.Fixed),
         ClockReference,

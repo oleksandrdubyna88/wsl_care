@@ -65,6 +65,9 @@ public sealed record CollectContext(
     /// <summary>What the settle step waited before this TIMER run started (PLAN_boot_settle.md); <c>null</c> on any other run.</summary>
     public RunSettled? Settled { get; init; }
 
+    /// <summary>What reads the cost of wsl-care's own units while the run lasts (#230); <see cref="CollectRun.RunAsync"/> sets it.</summary>
+    internal SelfCostMeter? Meter { get; init; }
+
     /// <summary>Where the settle step says what it waits for, before each wait (the run's log; a test captures it).</summary>
     public Action<string> Say { get; init; } = static _ => { };
 }
@@ -108,7 +111,10 @@ public static class CollectRun
     public static async Task<CollectResult> RunAsync(CollectContext context, CancellationToken cancellationToken)
     {
         // PLAN_boot_settle.md: a timer run settles FIRST — before the lock and running.json — so its wait blocks nothing.
-        var c = await SettledAsync(context, cancellationToken).ConfigureAwait(false);
+        var settled = await SettledAsync(context, cancellationToken).ConfigureAwait(false);
+        var meter = new SelfCostMeter(settled.Paths, settled.Files, settled.Commands, settled.Clock);
+        await using var ends = meter.ConfigureAwait(false);
+        var c = settled with { Meter = meter };
         var started = c.Clock.GetUtcNow();
         var runId = c.RunId ?? RunId.New(started, c.ProcessId);
         if (c.Files.ProbeWriteAccess(c.Paths.StateDirectory) is WriteAccess.NotWritable denied)
@@ -172,7 +178,9 @@ public static class CollectRun
             var housekeeping = Housekeep(c, started) with { Running = SweepNote(sweep, owned), Requests = requests };
             var measured = await MeasuredOrRecordedAsync(c, running, owned, housekeeping, line, cancellationToken).ConfigureAwait(false);
             var (detail, engine) = await TimerPassAsync(c, measured, runId, started, cancellationToken).ConfigureAwait(false);
-            var result = Record(c, detail);
+            // After the cleanups, so their cost is in it; never cancelled, because the run must still be recorded (the question has its own ceiling).
+            var cost = await CostAsync(c, CancellationToken.None).ConfigureAwait(false);
+            var result = Record(c, detail with { SelfCost = cost.ToRecord() });
             line.Note(result.LineWritten);
             var left = result.LineWritten ? EndPass(engine) : ActionEngine.KeptForTheSweep;
             cancellationToken.ThrowIfCancellationRequested();
@@ -183,6 +191,9 @@ public static class CollectRun
             EndRunning(c, runId, owned && line.Written);
         }
     }
+
+    private static Task<SelfCost> CostAsync(CollectContext c, CancellationToken cancellationToken) =>
+        c.Meter is { } meter ? meter.ReadAsync(cancellationToken) : Task.FromResult(SelfCost.Unavailable(c.Clock.GetUtcNow(), "not read"));
 
     /// <summary>Whether THIS run wrote its terminal line — its own record, or a cut-off line — as the writer reported it (PR43 gate
     /// round #1: never learnt by reading the whole history again). Set at most to true; a run has one terminal line.</summary>
@@ -366,6 +377,7 @@ public static class CollectRun
             DryRun = d.DryRun,
             Warnings = [.. d.Thresholds.Where(v => v.Level is not Level.Ok).Select(v => new WarningRecord(v.Id, Camel(v.Level), v.Reason))],
             Metrics = Metrics(d),
+            SelfCost = d.SelfCost,
         };
 
     /// <summary>The reconcile, the retention of the run records and of the container-start files — each step guarded
@@ -421,7 +433,9 @@ public static class CollectRun
         var disk = Disk(c, health, sample, docker, newestFirst);
         var slow = new SlowParts { ContainerStats = stats, WindowsClock = health.WindowsClock, Folders = folders, Agents = agents, VirtualDisks = disk is Reading<DiskFacts>.Available { Value: var facts } ? facts.Sizes : null };
         var kind = HostKinds.Of(c.Paths, c.Files);
-        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
+        var cost = await CostAsync(c, cancellationToken).ConfigureAwait(false) with { Earlier = [.. newestFirst.Select(r => r.SelfCost).OfType<SelfCostRecord>()] };
+        var ownFiles = c.Paths is LinuxHostPaths ownPaths ? Reading.Of(SelfFiles.Read(c.Files, ownPaths, c.Clock, cancellationToken)) : Reading.Missing<SelfFiles>(HealthCollector.WindowsSide);
+        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind, SelfCost = cost, SelfFiles = ownFiles }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
         var ended = c.Clock.GetUtcNow();
         var thisRun = LastFullRun.FromRecords([new RunRecord(Core.SchemaVersion.Current, runId, c.Trigger, started, ended, RunOutcome.Completed, [], RunKind.Collect) { Slow = slow }, .. newestFirst], ended);
         var folderReport = FoldersReports.From(foldersNow, foldersBefore, folders is not null);

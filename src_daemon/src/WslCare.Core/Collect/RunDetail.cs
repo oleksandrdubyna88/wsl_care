@@ -85,6 +85,10 @@ public sealed record RunDetail(
     /// written before it.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public DiskReport? Disk { get; init; }
+
+    /// <summary>What wsl-care's own units cost up to the end of this run (#230); absent on every detail written before it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Health.SelfCostRecord? SelfCost { get; init; }
 }
 
 /// <summary>What became of the run's records: written, not written because this process may not (read-only), a

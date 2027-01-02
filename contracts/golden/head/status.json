@@ -2783,6 +2783,58 @@
       }
     },
     {
+      "id": "selfCost.cpu",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 600 s of CPU in 24 h (thresholds.selfCpuSecondsWarn)",
+      "reason": "systemctl show system-wslcare.slice --timestamp=unix --property=CPUUsageNSec,ActiveEnterTimestamp exited 98: fake systemctl: no scripted answer for: systemctl show system-wslcare.slice --timestamp=unix --property=CPUUsageNSec,ActiveEnterTimestamp",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "selfCost.memory",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 90 % of a unit's own memory limit (thresholds.selfMemoryPercentWarn)",
+      "reason": "no unit of wsl-care runs in system-wslcare.slice: the installed units are older than this version; install the daemon again",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "selfCost.state",
+      "level": "ok",
+      "value": "0 MB",
+      "limit": "warn > 500 MB (thresholds.selfStateMbWarn)",
+      "reason": "wsl-care's own records and logs, 0 MB of them in /golden-root/var/log/wsl-care",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "selfCost.calls",
+      "level": "ok",
+      "value": "1",
+      "limit": "warn > 300 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
+      "reason": "the busiest 60 minutes of the last 24 h, counted from the log files in /golden-root/var/log/wsl-care; the logs do not say if the extension, a timer or a person started a run",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
       "id": "mcp.instances",
       "level": "ok",
       "value": "2 instance(s): 2 idle, 0 busy with no log write in the activity window",

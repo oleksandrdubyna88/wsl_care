@@ -31,6 +31,12 @@ public sealed record ThresholdInputs(
     /// <summary>What the run's machine is: it decides who can set its clock (<see cref="ClockVerdicts.Writers"/>).</summary>
     public Hosting.HostKind Host { get; init; } = Hosting.HostKind.Wsl;
 
+    /// <summary>What wsl-care's own units cost (#230).</summary>
+    public SelfCost SelfCost { get; init; } = SelfCost.Unavailable(DateTimeOffset.UnixEpoch, "not read");
+
+    /// <summary>wsl-care's own records, logs and runs (#230).</summary>
+    public Reading<SelfFiles> SelfFiles { get; init; } = Reading.Missing<SelfFiles>("not read");
+
     /// <summary>The run's process table, what <see cref="RunawayVerdict"/> looks through.</summary>
     public Reading<ProcessSnapshot> Processes { get; init; } = Reading.Missing<ProcessSnapshot>("not read");
 
@@ -177,6 +183,7 @@ public static class ThresholdRules
         Above("docker.A6Unused", RowBytes(inputs.Rows, "A6Unused"), config.Int(ConfigKeys.Images.UnusedMaxGb) * Gb, Gb, "GB", "unused tagged images reclaimable (images.unusedMaxGb)"),
         Above("docker.buildCache", inputs.BuildCacheBytes, config.Int(ConfigKeys.BuildCache.MaxGb) * Gb, Gb, "GB", "build cache (buildCache.maxGb, A7's cap)"),
         Above("npm.cache", inputs.NpmCacheBytes, config.Int(ConfigKeys.Npm.MaxCacheGb) * Gb, Gb, "GB", "the npm cache, ~/.npm (npm.maxCacheGb, A8)"),
+        .. SelfCostVerdicts.Evaluate(inputs.SelfCost, inputs.SelfFiles, config),
     ];
 
     private static Verdict MemoryAvailable(Reading<MemorySnapshot> memory, EffectiveConfig config)

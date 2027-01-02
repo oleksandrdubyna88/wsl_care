@@ -24,6 +24,7 @@ ExecStart=/opt/wsl-care/bin/wsl-care watch --timer
 Nice=19
 IOSchedulingClass=idle
 MemoryMax=1G
+Slice=system-wslcare.slice
 TimeoutStartSec=10min
 SuccessExitStatus=75 130
 NoNewPrivileges=yes

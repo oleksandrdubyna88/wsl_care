@@ -97,6 +97,14 @@ public static class SystemdCommands
     public static ToolCommand ShowUnit(string unit) =>
         new(Systemctl, "systemctl-show", ["show", unit, "--timestamp=unix", $"--property={UnitProperties}"], Ceiling, Cap);
 
+    /// <summary>The slice every wsl-care service names (<c>Slice=</c>, #230). It stands below <c>system.slice</c>, so all of them together weigh there
+    /// as much as one service.</summary>
+    public const string OwnSlice = "system-wslcare.slice";
+
+    /// <summary>The CPU time of <see cref="OwnSlice"/>, units that ended included, and when its counter began.</summary>
+    public static ToolCommand ShowOwnSlice =>
+        new(Systemctl, "systemctl-show-slice", ["show", OwnSlice, "--timestamp=unix", "--property=CPUUsageNSec,ActiveEnterTimestamp"], Ceiling, Cap);
+
     /// <summary>
     /// The journal lines since <paramref name="since"/> in <paramref name="scope"/> that match <paramref name="pattern"/>
     /// (a PCRE2 pattern, <c>--grep</c>), message text only, one per line. journalctl exits 1 with nothing printed
