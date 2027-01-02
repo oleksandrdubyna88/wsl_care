@@ -178,6 +178,26 @@ public sealed class WslcRulesTests
 
     [Fact]
     [Critical]
+    public void A_last_use_never_goes_back()
+    {
+        var service = _world.Container(1, 90, "running");
+        var seen = WslcState.Empty.Observe(Only(service), WslcWorld.Ago(1), Keep);
+        var gone = new WslcEventContainer(service.Id, "example/app-90:1", WslcWorld.Ago(90), WslcWorld.Ago(90), []) { Removed = true };
+
+        seen.Observe(Only() with { Events = [gone] }, WslcWorld.Now, Keep).Containers.Single().LastUse.Should().Be(WslcWorld.Ago(1), "the last look saw it at work");
+    }
+
+    [Fact]
+    [Critical]
+    public void The_runs_of_one_day_are_one()
+    {
+        var day = WslcState.Empty with { Runs = [.. Enumerable.Range(0, 50).Select(n => new WslcRun("models", "/m", false, WslcWorld.Ago(3 + (n / 60.0)), WslcWorld.Ago(3 + (n / 60.0) - 0.01), WslcWorld.Ago(3)))] };
+
+        WslcMemory.Thinned(day, WslcMemory.MaxEntries).Runs.Should().ContainSingle().Which.Made.Should().Be(WslcWorld.Ago(3 + (49 / 60.0)));
+    }
+
+    [Fact]
+    [Critical]
     public void More_containers_than_the_state_holds_are_forgotten_openly()
     {
         var many = Enumerable.Range(1, WslcMemory.MaxEntries + 1).Select(n => _world.Container(n, n / 100.0)).ToList();

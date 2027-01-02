@@ -227,6 +227,7 @@ public sealed class WslcLongWatchTests : IDisposable
 
     [Theory]
     [Critical]
+    [InlineData("wslc-containers-changed")]
     [InlineData("wslc-containers")]
     [InlineData("wslc-events")]
     [InlineData("wslc-images")]
@@ -249,9 +250,10 @@ public sealed class WslcLongWatchTests : IDisposable
 
     [Theory]
     [Critical]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_short_run_between_two_removals_of_containers_is_not_taken_for_one_of_them(bool other)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task A_short_run_between_two_removals_of_containers_is_not_taken_for_one_of_them(bool other, bool eventsLost)
     {
         OldFile();
         _world.Container(1, 90);
@@ -262,6 +264,11 @@ public sealed class WslcLongWatchTests : IDisposable
             if (name == "wslc-container-remove" && ++removals == 2 && other)
             {
                 _world.Events.Add(new WslcEventContainer(WslcWorld.Id(9), "example/app-9:1", _world.Inside, _world.Inside, [Mounted(readOnly: true)]));
+            }
+
+            if (name == "wslc-events" && removals == 2 && eventsLost)
+            {
+                _world.Events.Clear();
             }
         };
 
