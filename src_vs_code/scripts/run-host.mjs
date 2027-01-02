@@ -17,11 +17,13 @@
  * The downloads land in `.vscode-test/` (git-ignored; CI caches it). The exit code is the whole point: a launch that
  * fails, a scenario that fails, or a suite that ran nothing is non-zero.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runTests } from '@vscode/test-electron';
+
+import { removeFolder } from './remove-folder.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SUITE = join(ROOT, 'out', 'test', 'host', 'suite.js');
@@ -67,7 +69,7 @@ async function launch(version, mode) {
     ]);
     console.log(`extension-host scenarios: VS Code ${version}, ${mode} — passed`);
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 
