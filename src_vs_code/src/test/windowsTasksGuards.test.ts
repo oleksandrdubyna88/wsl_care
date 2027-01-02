@@ -52,10 +52,19 @@ critical('every defect of the principal is refused with a sentence naming it', (
 critical('the account is the reader\'s own: the render\'s SID has the account shape and equals the read\'s; an unanswered read refuses', () => {
   const other = schedulerReadOf(exited(0, schedulerStdout({ user: 'S-1-5-21-1-2-3-1002' })));
   assert.match(problem(golden(), other), /render is for the account .*1001.*you are .*1002/);
-  assert.match(problem({ ...golden(), userSid: 'S-1-5-18' }), /not a domain or local account SID/);
-  assert.match(problem({ ...golden(), userSid: 'S-1-5-21-1-2-3' }), /not a domain or local account SID/);
+  assert.match(problem({ ...golden(), userSid: 'S-1-5-18' }), /not the SID of a domain, local or Entra ID account/);
+  assert.match(problem({ ...golden(), userSid: 'S-1-5-21-1-2-3' }), /not the SID of a domain, local or Entra ID account/);
   assert.match(problem(golden(), { kind: 'unknown', cause: 'failed', reason: 'x' }), /has not answered who you are/);
   assert.match(problem(golden(), { kind: 'unknown', cause: 'checking', reason: 'checking…' }), /has not answered who you are/);
+});
+
+critical('an Entra ID account may have the tasks, as the daemon says', () => {
+  const user = 'S-1-12-1-1000000001-1000000002-1000000003-1000000004';
+  const read = schedulerReadOf(exited(0, schedulerStdout({ user })));
+  const answer = { ...withXml((x) => x.replaceAll(USER_SID, user)), userSid: user };
+
+  assert.equal(problem(answer, read), '');
+  assert.match(problem({ ...answer, userSid: 'S-1-12-1-1-2-3' }, read), /not the SID of a domain, local or Entra ID account/);
 });
 
 critical('the action is the staged copy, named again in the XML, and the extension folder is nowhere in it', () => {
