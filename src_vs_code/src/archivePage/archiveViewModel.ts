@@ -148,11 +148,17 @@ export function monthsOf(body: Body): readonly MonthGroup[] {
 
 // ---- one entry ----
 
-/** `…/<last segment>` — or the key itself when it has no folder. */
+/** `…/<last segment>` — or the key itself when it has no folder. Of the WHOLE key: the last segment of a cut one is a folder name. */
 function shortKey(key: string): string {
   const cut = Math.max(key.lastIndexOf('/'), key.lastIndexOf('\\'));
 
   return cut < 0 ? key : `…/${key.slice(cut + 1)}`;
+}
+
+function sessionText(entry: Body, pathsShown: boolean): string {
+  const key = text(entry, 'key', Infinity);
+
+  return safeText(pathsShown ? key : shortKey(key), KEY_MAX);
 }
 
 function statusText(entry: Body): string {
@@ -178,12 +184,11 @@ function figure(value: number | undefined, spell: (n: number) => string): string
 }
 
 function entryRow(entry: Body, index: number, state: ArchiveHostState): ArchiveEntryRow {
-  const key = text(entry, 'key', KEY_MAX);
   const id = state.side === 'wsl' ? selectableId(entry) : undefined;
 
   return {
     index,
-    cells: [state.pathsShown ? key : shortKey(key), figure(count(entry, 'files'), String), figure(count(entry, 'bytes'), sizeText), statusText(entry), verifiedText(entry), localMinuteOf(text(entry, 'archivedAtUtc'), 'unknown')],
+    cells: [sessionText(entry, state.pathsShown), figure(count(entry, 'files'), String), figure(count(entry, 'bytes'), sizeText), statusText(entry), verifiedText(entry), localMinuteOf(text(entry, 'archivedAtUtc'), 'unknown')],
     selectable: id !== undefined,
     selected: id !== undefined && state.selection.has(id),
   };
