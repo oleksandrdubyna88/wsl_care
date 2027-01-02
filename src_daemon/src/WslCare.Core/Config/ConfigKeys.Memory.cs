@@ -15,5 +15,8 @@ public static partial class ConfigKeys
 
         /// <summary>sysctl vm.compact_memory. Default 120.</summary>
         public static readonly ConfigKey.IntKey CompactTimeoutSeconds = new("memory.compactTimeoutSeconds", 10, 120) { Trust = new(SafeDirection.Lower, MachineOnly: true) };
+
+        /// <summary>The five-minute watch compacts the memory after a failed allocation at most once in this time (#250). Default 30.</summary>
+        public static readonly ConfigKey.IntKey AllocationFailureCooldownMinutes = new("memory.allocationFailureCooldownMinutes", 5, 1440) { Trust = new(SafeDirection.Higher, MachineOnly: true) };
     }
 }

@@ -59,6 +59,7 @@
 "memory.syncTimeoutSeconds",
 "memory.dropCachesTimeoutSeconds",
 "memory.compactTimeoutSeconds",
+"memory.allocationFailureCooldownMinutes",
 "aptCache.cleanTimeoutSeconds",
 "snap.removeTimeoutSeconds",
 "buildServers.shutdownTimeoutSeconds",

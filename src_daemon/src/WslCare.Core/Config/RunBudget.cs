@@ -41,7 +41,8 @@ public static class RunBudget
 
     /// <summary>The keys a watch run's worst case reads (plan E14 S2b).</summary>
     public static IReadOnlyList<ConfigKey.IntKey> WatchKeys { get; } =
-        [ConfigKeys.McpServers.CpuWindowMilliseconds, ConfigKeys.McpServers.LogListMilliseconds, ConfigKeys.Processes.TermGraceSeconds, ConfigKeys.Processes.FdScanMilliseconds];
+        [ConfigKeys.McpServers.CpuWindowMilliseconds, ConfigKeys.McpServers.LogListMilliseconds, ConfigKeys.Processes.TermGraceSeconds, ConfigKeys.Processes.FdScanMilliseconds,
+            ConfigKeys.Systemd.SearchTimeoutSeconds, ConfigKeys.Memory.CompactTimeoutSeconds, ConfigKeys.Commands.DrainGraceMilliseconds];
 
     /// <summary>A watch run's WORST CASE (plan E14 S2b) — what <c>mcpWatchdog.runLimitMinutes</c> (wsl-care-watch.service's
     /// <c>TimeoutStartSec</c>) must stay above: the CPU window, the log listing of every server the watched list can hold (the catalogue's
@@ -56,9 +57,17 @@ public static class RunBudget
                 + (Tuning.Current.Milliseconds(ConfigKeys.McpServers.LogListMilliseconds) * servers)
                 + (Tuning.Current.Seconds(ConfigKeys.Processes.TermGraceSeconds) * 2)
                 + (Tuning.Current.Milliseconds(ConfigKeys.Processes.FdScanMilliseconds) * 3)
+                + MemoryWatchWorstCase()
                 + TimeSpan.FromSeconds(NumberRules.CeilingMarginSeconds);
         }
     }
+
+    /// <summary>The watch's second job (#250): the kernel log is asked by the watch and again by A2's preview, then one compaction, each
+    /// with its drains.</summary>
+    private static TimeSpan MemoryWatchWorstCase() =>
+        (Tuning.Current.Seconds(ConfigKeys.Systemd.SearchTimeoutSeconds) * 2)
+        + Tuning.Current.Seconds(ConfigKeys.Memory.CompactTimeoutSeconds)
+        + (Tuning.Current.Milliseconds(ConfigKeys.Commands.DrainGraceMilliseconds) * 6);
 
     /// <summary>The worst case of <paramref name="actions"/> alone — their templates once each at its ceiling with its drains, the
     /// budgeted and button-only ones left out: what A13 keeps free for the actions after it (plan §15r D8).</summary>

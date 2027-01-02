@@ -2565,6 +2565,19 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "memory.allocationFailureCooldownMinutes",
+      "shape": "int",
+      "min": 5,
+      "max": 1440,
+      "default": 30,
+      "safeDirection": "higher",
+      "rootEffective": true,
+      "tightenOnlyForRoot": false,
+      "machineOnly": true,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "aptCache.cleanTimeoutSeconds",
       "shape": "int",
       "min": 30,

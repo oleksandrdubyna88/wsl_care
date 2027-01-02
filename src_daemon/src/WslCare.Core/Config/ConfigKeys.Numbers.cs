@@ -113,6 +113,7 @@ public static partial class ConfigKeys
         Memory.SyncTimeoutSeconds,
         Memory.DropCachesTimeoutSeconds,
         Memory.CompactTimeoutSeconds,
+        Memory.AllocationFailureCooldownMinutes,
         AptCache.CleanTimeoutSeconds,
         Snap.RemoveTimeoutSeconds,
         BuildServers.ShutdownTimeoutSeconds,

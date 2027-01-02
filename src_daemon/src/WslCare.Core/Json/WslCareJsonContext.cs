@@ -90,6 +90,7 @@ namespace WslCare.Core.Json;
 [JsonSerializable(typeof(Archive.ArchiveChildFile))]
 [JsonSerializable(typeof(Mcp.McpCpuFile))]
 [JsonSerializable(typeof(Watch.WatchTriesFile))]
+[JsonSerializable(typeof(Watch.MemoryWatchFile))]
 [JsonSerializable(typeof(Watch.WatchReport))]
 [JsonSerializable(typeof(Scheduler.TasksRenderReport))]
 [JsonSerializable(typeof(Actions.WindowsTemp.TempPreviewReport))]

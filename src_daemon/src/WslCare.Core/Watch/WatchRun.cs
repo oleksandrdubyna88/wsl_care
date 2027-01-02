@@ -71,6 +71,9 @@ public sealed record WatchResult(WatchOutcome Outcome, string Reason, McpCpuBase
     /// <summary>The act run, when A19 ran (one) — none otherwise.</summary>
     public IReadOnlyList<ActResult> Acts { get; init; } = [];
 
+    /// <summary>What the watch did about the kernel's failed allocations (one, #250) — none when the MCP sampling did not run, and none on Windows.</summary>
+    public IReadOnlyList<MemoryWatchResult> Memory { get; init; } = [];
+
     /// <summary>The run records' retention sweep, when this watch ran one (one: the Windows watch, WR-D4) — none otherwise.</summary>
     public IReadOnlyList<RetentionReport> Swept { get; init; } = [];
 }
@@ -110,9 +113,20 @@ public static partial class WatchRun
     private static async Task<WatchResult> RunInTheDistroAsync(WatchContext c, LinuxHostPaths linux, CancellationToken cancellationToken)
     {
         var sampled = await SampleUnderLockAsync(c, linux, cancellationToken).ConfigureAwait(false);
-        return sampled.Busy.Length > 0
-            ? new WatchResult(WatchOutcome.Busy, sampled.Busy, McpCpuBaseline.NotRecorded(string.Empty, sampled.Busy), sampled.Busy)
-            : await ActAsync(c, linux, sampled, cancellationToken).ConfigureAwait(false);
+        if (sampled.Busy.Length > 0)
+        {
+            return new WatchResult(WatchOutcome.Busy, sampled.Busy, McpCpuBaseline.NotRecorded(string.Empty, sampled.Busy), sampled.Busy);
+        }
+
+        var engine = new ActionEngine(new EngineContext(c.Paths, c.Files, c.Commands, c.Clock, c.Probe, c.Loaded, c.Processes, c.ProcessId, c.Actions)
+        {
+            Signals = c.Signals,
+            InterruptCause = c.InterruptCause,
+            Wait = c.Wait,
+        });
+        // #250: first, because a refused connection can not wait for the grace that A19 gives a server.
+        var memory = await MemoryWatch.RunAsync(c, engine, cancellationToken).ConfigureAwait(false);
+        return await ActAsync(c, engine, linux, sampled, cancellationToken).ConfigureAwait(false) with { Memory = [memory] };
     }
 
     /// <summary>What the sampling under the lock produced — or why it did not run (another run held the lock).</summary>
@@ -150,7 +164,7 @@ public static partial class WatchRun
     }
 
     /// <summary>A19 from the watch, when every gate is open — the targets not tried before, written first, then the recorded act.</summary>
-    private static async Task<WatchResult> ActAsync(WatchContext c, LinuxHostPaths linux, Sampled sampled, CancellationToken cancellationToken)
+    private static async Task<WatchResult> ActAsync(WatchContext c, ActionEngine engine, LinuxHostPaths linux, Sampled sampled, CancellationToken cancellationToken)
     {
         var sampledOnly = new WatchResult(WatchOutcome.Sampled, string.Empty, sampled.Ledger, sampled.History);
         if (WhyNotAct(c) is { Length: > 0 } why)
@@ -158,12 +172,6 @@ public static partial class WatchRun
             return sampledOnly with { Reason = why };
         }
 
-        var engine = new ActionEngine(new EngineContext(c.Paths, c.Files, c.Commands, c.Clock, c.Probe, c.Loaded, c.Processes, c.ProcessId, c.Actions)
-        {
-            Signals = c.Signals,
-            InterruptCause = c.InterruptCause,
-            Wait = c.Wait,
-        });
         var acting = Enabled(c);
         var targets = await TargetsAsync(engine, acting, cancellationToken).ConfigureAwait(false);
         var boot = BootIdentity.Read(linux, c.Files);
@@ -225,7 +233,7 @@ public static partial class WatchRun
         ? "the watch tries again next time"
         : $"the tries could not be given back ({unwritten}), so the watch does not try those processes again; the full run's pass still may";
 
-    private static string NotRun(ActResult act) => act switch
+    internal static string NotRun(ActResult act) => act switch
     {
         ActResult.Busy busy => busy.Reason,
         ActResult.Wedged wedged => wedged.Reason,
@@ -234,19 +242,24 @@ public static partial class WatchRun
     };
 
     /// <summary>Why the watch does not let A19 act this time; empty when every gate is open.</summary>
-    private static string WhyNotAct(WatchContext c) => c switch
+    private static string WhyNotAct(WatchContext c) =>
+        Closed(c, "A19 and A21") is { Length: > 0 } closed ? closed
+        : Enabled(c).Count == 0 ? $"{Off(c)}so no watched action may act"
+        : string.Empty;
+
+    /// <summary>The gates of every action the watch starts; empty when they are open.</summary>
+    internal static string Closed(WatchContext c, string actions) => c switch
     {
         { Timer: false } => NoTimer,
         { Loaded.IsObserveOnly: true } => ActionEngine.ObserveOnlyReason,
-        { Loaded.UserLayerUnread: true } => $"{c.Loaded.UserLayerSkipped}; the watch lets A19 and A21 act only while every switch can be seen",
-        _ when Enabled(c).Count == 0 => $"{Off(c)}so no watched action may act",
-        _ => DryReason(c),
+        { Loaded.UserLayerUnread: true } => $"{c.Loaded.UserLayerSkipped}; the watch lets {actions} act only while every switch can be seen",
+        _ => DryReason(c, actions),
     };
 
     /// <summary>The timer's dry-run decision, the same two locks as the full run's; empty when it says real.</summary>
-    private static string DryReason(WatchContext c) =>
+    private static string DryReason(WatchContext c, string actions) =>
         DryRunWindow.Decide(RunTrigger.Timer, c.Loaded.Config, c.Paths, c.Files, c.Clock.GetUtcNow()) is { DryRun: true } dry
-            ? $"a dry run ({dry.Reason}): the watch only samples, and the full run's pass records what A19 and A21 would do"
+            ? $"a dry run ({dry.Reason}): the watch only samples, and the full run's pass records what {actions} would do"
             : string.Empty;
 
     /// <summary>The live targets of <paramref name="acting"/>, as <c>pid:start</c> (each action's keys are its own processes).</summary>
@@ -318,7 +331,8 @@ public static class WatchTries
 /// <param name="Act">The act run A19 made, as <c>act --json</c> answers it; absent when it did not act.</param>
 /// <param name="Retention">The run records' retention sweep (the Windows watch, WR-D4): lines and details removed, problems; absent
 /// when the watch swept nothing (the distro's, whose full run sweeps).</param>
-public sealed record WatchReport(int SchemaVersion, string Outcome, string Reason, bool LedgerRecorded, string? LedgerReason, string? HistoryReason, IReadOnlyList<string> Tried, ActReport? Act, RetentionReport? Retention = null)
+/// <param name="Memory">What the watch did about failed allocations of the kernel (#250); absent on Windows and when it was busy.</param>
+public sealed record WatchReport(int SchemaVersion, string Outcome, string Reason, bool LedgerRecorded, string? LedgerReason, string? HistoryReason, IReadOnlyList<string> Tried, ActReport? Act, RetentionReport? Retention = null, MemoryWatchReport? Memory = null)
 {
     public static WatchReport From(WatchResult result) => new(
         Core.SchemaVersion.Current,
@@ -334,5 +348,13 @@ public sealed record WatchReport(int SchemaVersion, string Outcome, string Reaso
         result.History.Length == 0 ? null : result.History,
         result.Tried,
         result.Acts.Count == 0 ? null : ActReport.From(result.Acts[0]),
-        result.Swept.Count == 0 ? null : result.Swept[0]);
+        result.Swept.Count == 0 ? null : result.Swept[0],
+        result.Memory.Select(MemoryWatchReport.From).FirstOrDefault());
+}
+
+/// <summary>What the watch did about the kernel's failed allocations (#250).</summary>
+/// <param name="Act">The act run of A2; absent when it did not run.</param>
+public sealed record MemoryWatchReport(string Reason, ActReport? Act)
+{
+    public static MemoryWatchReport From(MemoryWatchResult result) => new(result.Reason, result.Acts.Select(ActReport.From).FirstOrDefault());
 }

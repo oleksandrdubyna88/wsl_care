@@ -21,8 +21,8 @@ namespace WslCare.Core.Actions.Memory;
 /// </summary>
 /// <remarks>
 /// <para><b>Where the event comes from.</b> Every run that previews A2 looks: the timer's pass inside <c>collect</c> (every
-/// 4 h), a button, and <c>act A2</c> started by any timer (E4.S1's units may schedule it more often — the event is then
-/// acted on within that period). There is no watcher process of its own (E3.S3 decision).</para>
+/// 4 h), a button, and the five-minute watch, which starts <c>act A2</c> when the kernel log has a new failure (#250,
+/// <see cref="Watch.MemoryWatch"/>).</para>
 /// <para><b>Measured</b>: the free order-7 blocks read from <c>/proc/buddyinfo</c> before and after; the before / after
 /// figures are those blocks' bytes. A2 frees no disk and no memory — <see cref="ActionRun.FreedBytes"/> stays unknown.</para>
 /// </remarks>
@@ -148,11 +148,10 @@ public sealed class Compaction : ICleanupAction
         _ => string.Empty,
     };
 
-    /// <summary>The kernel log's <c>page allocation failure</c> lines since the newest recorded run (or the timer's period).</summary>
+    /// <summary>The kernel log's <c>page allocation failure</c> lines since the timer's last pass (<see cref="HealthWindow"/>).</summary>
     private static async Task<Reading<int>> AllocationFailuresAsync(ActionContext context, ActionCommands commands, CancellationToken cancellationToken)
     {
-        var history = RunHistory.Read(context.Paths, context.Files).Records;
-        var since = history.Count > 0 ? history[^1].StartedAt : context.Clock.GetUtcNow() - Collect.CollectRun.DefaultWindow;
+        var since = HealthWindow.SinceTimerPass(RunHistory.Read(context.Paths, context.Files).Records.Reverse(), context.Clock.GetUtcNow());
         var command = SystemdCommands.Search(since, new JournalScope.Kernel(), HealthCollector.AllocationFailure);
         var outcome = await commands.AsRunner().RunAsync(command.ToRequest(), cancellationToken).ConfigureAwait(false);
         return HealthParsers.SearchMatches(command, outcome).Map(lines => lines.Count);

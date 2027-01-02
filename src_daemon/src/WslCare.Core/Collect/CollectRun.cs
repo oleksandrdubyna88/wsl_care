@@ -402,7 +402,7 @@ public static class CollectRun
     private static async Task<RunDetail> MeasureAsync(CollectContext c, RunId runId, DateTimeOffset started, HousekeepingReport housekeeping, bool mayRecord, CancellationToken cancellationToken)
     {
         var newestFirst = RunHistory.Read(c.Paths, c.Files).Records.Reverse().ToList();
-        var since = newestFirst.FirstOrDefault()?.StartedAt ?? started - DefaultWindow;
+        var since = HealthWindow.Since(newestFirst, started);
         var last = LastFullRun.FromRecords(newestFirst, started);
         var sample = c.Probe.Sample(cancellationToken);
         var ledger = Mcp.McpCpuLedgerPlace.ForCollect(c.Paths, mayRecord, $"{ReadOnlyNote}: the MCP servers' CPU is measured across the window");

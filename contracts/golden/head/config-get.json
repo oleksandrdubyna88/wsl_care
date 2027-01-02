@@ -984,6 +984,11 @@
       "layer": "default"
     },
     {
+      "key": "memory.allocationFailureCooldownMinutes",
+      "value": 30,
+      "layer": "default"
+    },
+    {
       "key": "aptCache.cleanTimeoutSeconds",
       "value": 300,
       "layer": "default"

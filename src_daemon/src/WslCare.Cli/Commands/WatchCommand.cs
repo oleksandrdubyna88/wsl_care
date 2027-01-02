@@ -72,9 +72,9 @@ internal static class WatchCommand
             return (int)ExitCode.Busy;
         }
 
-        if (result.Acts.OfType<ActResult.Done>().FirstOrDefault(d => d.Recording != Recording.Recorded) is { } unrecorded)
+        if (result.Acts.Concat(result.Memory.SelectMany(m => m.Acts)).OfType<ActResult.Done>().FirstOrDefault(d => d.Recording != Recording.Recorded) is { } unrecorded)
         {
-            Output.Note(stderr, $"A19's run was not recorded: {unrecorded.Reason}");
+            Output.Note(stderr, $"an act of the watch was not recorded: {unrecorded.Reason}");
             return (int)ExitCode.RunFailed;
         }
 
@@ -84,6 +84,11 @@ internal static class WatchCommand
     private static void Log(ILogger log, WatchResult result)
     {
         log.Information("watch {Outcome}: {Reason}", result.Outcome, result.Reason);
+        foreach (var memory in result.Memory)
+        {
+            log.Information("watch, kernel memory: {Reason}", memory.Reason);
+        }
+
         if (!result.Ledger.Recorded)
         {
             log.Warning("the MCP CPU ledger was not recorded: {Reason}", result.Ledger.Reason);
@@ -117,7 +122,7 @@ internal static class WatchCommand
         var ledger = result.Ledger.Recorded ? "ledger recorded" : $"ledger not recorded ({result.Ledger.Reason})";
         var history = result.History.Length == 0 ? "history recorded" : $"history not recorded ({result.History})";
         var tried = result.Tried.Count == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"; A19 asked to stop {string.Join(", ", result.Tried)}");
-        return ShownText.Printable($"watch {result.Outcome.ToString().ToLowerInvariant()}: {result.Reason}; {ledger}; {history}{tried}{Retention(result.Swept)}");
+        return ShownText.Printable($"watch {result.Outcome.ToString().ToLowerInvariant()}: {result.Reason}; {ledger}; {history}{tried}{string.Concat(result.Memory.Select(m => $"; kernel memory: {m.Reason}"))}{Retention(result.Swept)}");
     }
 
     /// <summary>What the run records' retention sweep did, for the one line (the coai code round on WR-D4, finding 6) — nothing when
