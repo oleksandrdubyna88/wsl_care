@@ -11,7 +11,7 @@ export interface Recorded {
   /** Its runs are in the shared database, because another PC collects it. */
   readonly shared: boolean;
   readonly name: string;
-  /** When its last complete collection ended, and its oldest run, as the wall clock's milliseconds. */
+  /** When its last complete collection ended, and its oldest run, as the wall clock's milliseconds. Of a machine of another PC only the start of the collection is known. */
   readonly collected: number | undefined;
   readonly first: number | undefined;
   /** Runs that came with two different records. */
@@ -24,8 +24,8 @@ interface Source extends Recorded {
   readonly windows: boolean;
 }
 
-function sourceOf({ id, name, windows, collected }: SharedMachine): Source {
-  return { id, name, windows, collected, shared: false, first: undefined, conflicts: 0, byName: false };
+function sourceOf({ id, name, windows, since, collected }: SharedMachine): Source {
+  return { id, name, windows, collected, shared: false, first: since, conflicts: 0, byName: false };
 }
 
 function ownSources(machines: readonly StoredMachine[]): readonly Source[] {

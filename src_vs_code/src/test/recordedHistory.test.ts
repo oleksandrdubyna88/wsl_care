@@ -33,7 +33,7 @@ const FRESH: HistoryRead = { read: 'runs', from: '2027-01-01T00:00:00Z', to: '20
 const PAST: HistoryRead = { read: 'runs', from: '2026-12-30T00:00:00Z', to: '2026-12-31T00:00:00Z' };
 const RUN: HistoryRead = { read: 'runsShow', runId: '20270101T100000Z-1' };
 
-const PC2 = { id: 'pc-2', name: 'office-pc', sources: [source(7, 'far'), source(8, 'both', { collected: '2026-12-01T00:00:00Z' }), source(2, 'web')] };
+const PC2 = { id: 'pc-2', name: 'office-pc', sources: [source(7, 'far', { first: undefined, since: '2026-09-03T12:00:00Z' }), source(8, 'both', { collected: '2026-12-01T00:00:00Z' }), source(2, 'web')] };
 const PC3 = { id: 'pc-3', name: 'lab-pc', problem: 'its part is damaged', sources: [source(8, 'both')] };
 const DATABASE: JsonObject = {
   sources: [source(1, 'This WSL (Ubuntu)'), source(2, 'web', { conflicts: 2 }), source(3, 'Windows', { side: 'windows' }), source(4, 'gone')],
@@ -243,4 +243,7 @@ additional('the page: days back to the first collected run, the line of the sour
   assert.match(root.one('tr[data-run="0"]').textContent, /its details are lost/);
   page.click(root.one('button[data-action="log-database"]'));
   assert.deepEqual([page.posted.at(-1), opened], [{ type: 'openLogDatabase' }, 1]);
+
+  w.history.choose({ type: 'recorded', key: `shared:${id(7)}` });
+  assert.equal(logs.view().picker.min, '2026-09-03', 'of a machine of another PC the start of its collection is known');
 });

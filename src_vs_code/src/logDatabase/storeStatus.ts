@@ -15,11 +15,13 @@ export interface StoredMachine {
   /** Times in which it may have deleted runs before they were collected. */
   readonly gaps: number;
   readonly first: number | undefined;
+  /** From when on its runs were collected. */
+  readonly since: number | undefined;
   readonly collected: number | undefined;
 }
 
 /** A machine as the shared folder lists it. Its counts are not told there. */
-export type SharedMachine = Pick<StoredMachine, 'id' | 'name' | 'windows' | 'collected'>;
+export type SharedMachine = Pick<StoredMachine, 'id' | 'name' | 'windows' | 'since' | 'collected'>;
 
 export interface SharingPc {
   readonly name: string;
@@ -67,7 +69,7 @@ function machineOf(source: JsonObject): readonly StoredMachine[] {
 
   return id === undefined ? [] : [{
     id, name: textOf(source.name) ?? id, windows: source.side === 'windows', runs: countOf(source.runs), withoutDetail: countOf(source.withoutDetail), conflicts: countOf(source.conflicts),
-    gaps: list(source.gaps).length, first: instantOf(source.first), collected: instantOf(source.collected),
+    gaps: list(source.gaps).length, first: instantOf(source.first), since: instantOf(source.since), collected: instantOf(source.collected),
   }];
 }
 
