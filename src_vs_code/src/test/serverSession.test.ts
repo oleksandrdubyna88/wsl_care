@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { newCleanRecorder, recordingCleanUi } from '../cleanup/cleanRecorder';
 import type { RowId } from '../cleanup/rowIds';
 import type { ProcessRequest, ProcessResult, Runner } from '../process/runner';
-import { rootRequest, type RootOp } from '../root/rootCall';
+import { rootRequest, type RootOp, type RootTarget } from '../root/rootCall';
 import { ServerSessions } from '../servers/serverSessions';
 import type { ServerSession } from '../servers/serverSession';
 import { ServersHost } from '../servers/serversHost';
@@ -151,6 +151,46 @@ critical('the acting module builds only check, preview, confirm and stop for a s
     { op: 'confirm', ids: ['A7'], shown: ['a'.repeat(64)] }, { op: 'confirm', ids: ['A7'], shown: undefined, processes: ['1:1'] }, { op: 'restorePreview', entries: ['0'.repeat(16)] }, { op: 'restoreConfirm', entries: ['0'.repeat(16)] }, { op: 'rootCheck' },
   ];
   assert.deepEqual(refused.map(tail), refused.map(() => undefined));
+});
+
+critical('old build folders are looked for and cleaned on a server alone, and with another action nowhere', () => {
+  const server = { ssh: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe', distro: sshHostsOf(['web-1'])[0] ?? assert.fail() };
+  const tail = (target: RootTarget, op: unknown): string | undefined => rootRequest(target, op as RootOp)?.args.join(' ');
+  assert.match(tail(server, { op: 'preview', ids: ['A24'] }) ?? '', /wsl-care act A24 --preview --json$/);
+  assert.match(tail(server, { op: 'confirm', ids: ['A24'] }) ?? '', /wsl-care act A24 --confirm --manual --detach --json$/);
+  for (const target of [server, { wsl: 'C:\\Windows\\System32\\wsl.exe', distro: 'Ubuntu' }]) {
+    assert.deepEqual([{ op: 'preview', ids: ['A24', 'A7'] }, { op: 'confirm', ids: ['A7', 'A24'] }].map((op) => tail(target, op)), [undefined, undefined]);
+  }
+});
+
+const A24_PREVIEW = 'act A24 --preview --json';
+const AGE = json({ schemaVersion: 1, values: [{ key: 'buildOutput.olderThanDays', value: 30 }] });
+
+function oldFolders(): Body {
+  const what = 'bin and obj folders of .NET projects under ~/git, unchanged for 30 days, where every file is one a build writes again';
+
+  return { ...golden('act-a4-preview.json'), actions: [{ id: 'A24', summary: '', status: 'previewed', reason: '', preview: { what, available: true, count: 3, bytes: 2e9, basis: '', items: [] } }] };
+}
+
+critical('the old build folders of a server: the question names it, the run is its own, and a login that is not root gets the reason instead of the button', async () => {
+  const w = new World(['web-1', 'web-2']);
+  const session = await w.ready();
+  w.replies.set('config get --json', AGE);
+  w.replies.set(A24_PREVIEW, json(oldFolders()));
+  w.replies.set('act A24 --confirm --manual --detach --json', accepted());
+  await session.cleanBuildFolders(30, 'web-1');
+  assert.equal(w.recorder.modals[0]?.message, 'web-1: Clean old build folders on this server?');
+  assert.deepEqual(w.acts(), [`web-1 ${A24_PREVIEW}`, 'web-1 act A24 --confirm --manual --detach --json']);
+  assert.match(session.buildFolders()?.lines.join() ?? '', /^Cleaning on this server since /);
+  assert.match(w.of('web-2').buildFolders()?.button?.label ?? '', /^Look and clean now/);
+  w.replies.set(A24_PREVIEW, exited(77, '', 'wsl-care: this needs root'));
+  const other = w.of('web-2');
+  await other.cleanBuildFolders(30, 'web-2');
+  const { title, lines, button } = other.buildFolders() ?? assert.fail();
+  assert.deepEqual([title, button], ['Old build folders on the server web-2', undefined]);
+  assert.match(lines.join(), /Not possible with this login: cleaning needs root/);
+  other.forgetBuildFolders();
+  assert.equal(other.buildFolders()?.button?.enabled, true);
 });
 
 critical('a server that leaves the setting while the question is open: nothing more is sent there', async () => {

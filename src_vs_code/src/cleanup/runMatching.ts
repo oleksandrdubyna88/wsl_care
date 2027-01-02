@@ -30,6 +30,20 @@ export function inFlightNaming(running: RunningBlock | undefined, runId: RunId):
   return inFlight(running) && running?.runId === runId;
 }
 
+/** Queued or live, and THIS run: it has not hung, however long it takes. */
+export function aliveRun(running: RunningBlock | undefined, runId: RunId): boolean {
+  return isQueuedOrLive(running) && running?.runId === runId;
+}
+
+/** Whether the entry's own run is queued or live; one whose run id is not known yet by what it does. */
+export function aliveIn(running: RunningBlock | undefined, entry: JournalEntry): boolean {
+  if (entry.kind === 'run') {
+    return aliveRun(running, entry.runId);
+  }
+
+  return running !== undefined && isQueuedOrLive(running) && isPanelRunOf(running, entry);
+}
+
 function sameActions(a: readonly string[], b: readonly string[]): boolean {
   const sorted = [...b].sort();
 

@@ -1,3 +1,5 @@
+import { AGE_KEY } from '../cleanup/buildFolders';
+import type { BuildFoldersView } from '../cleanup/buildFoldersView';
 import { isJson, text } from '../panel/read';
 import type { ViewLevel } from '../panel/view';
 import { safeText } from '../text/safeText';
@@ -5,7 +7,7 @@ import { canWrite, type EffectiveConfig, type Entry, type Layer } from './effect
 import { AUTO_UPDATE, BASE_FOLDER, DRY_RUN, elsewhere, isMachineKey, isUnusedKey, ruleOf, shapeOf, type KeyRule } from './keyRules';
 import { CLEANING, LIMITS, UPDATES, WARNINGS, type KeyText } from './keyTexts';
 import { firstDays, shown } from './questions';
-import type { SettingControl, SettingRow, SettingsPart, SettingsView } from './settingsView';
+import type { BuildFoldersBlock, SettingControl, SettingRow, SettingsPart, SettingsView } from './settingsView';
 
 /** The Settings page from what the daemon answered. A setting that the daemon did not report is not shown. Pure. */
 
@@ -173,11 +175,35 @@ export function isEditable({ reading, busy, forbidden, unknown, server, config }
   return !held && config !== undefined && canWrite(config);
 }
 
-export function buildSettingsView(state: SettingsState): SettingsView {
+const BROKEN = 'Not possible now: a settings file has an error.';
+
+/** The button waits while the settings are read or changed, and while nothing may be cleaned at all. */
+function heldBack(view: BuildFoldersView, state: SettingsState, config: EffectiveConfig): BuildFoldersView {
+  const broken = !canWrite(config);
+  const held = [state.reading, state.busy, state.unknown, broken].includes(true);
+
+  return { ...view, lines: [...view.lines, ...when(broken, BROKEN)], button: held && view.button !== undefined ? { ...view.button, enabled: false } : view.button };
+}
+
+/** Only below an age that is shown: the person decides by it. */
+function blockOf(state: SettingsState, view: BuildFoldersView, config: EffectiveConfig): BuildFoldersBlock | undefined {
+  const age = config.entries.get(AGE_KEY);
+
+  return age === undefined ? undefined : { ...heldBack(view, state, config), key: AGE_KEY, days: String(age.value), distro: config.distro };
+}
+
+export function buildFoldersBlock(state: SettingsState, view: BuildFoldersView | undefined): BuildFoldersBlock | undefined {
+  const { config } = state;
+
+  return config === undefined || view === undefined ? undefined : blockOf(state, view, config);
+}
+
+export function buildSettingsView(state: SettingsState, folders?: BuildFoldersView): SettingsView {
   const { generation, config, notice, noticeLevel } = state;
 
   return {
     generation, notice, noticeLevel, scope: scopeOf(state), stops: stopsOf(state), editable: isEditable(state), refresh: !state.reading && !state.busy,
     ...timerOf(config), parts: config === undefined ? [] : partsOf(config, state.skips),
+    buildFolders: buildFoldersBlock(state, folders),
   };
 }

@@ -33,6 +33,7 @@ import { MachinesHost, statusOf } from './machinesPage/machinesHost';
 import { MachinesPanel } from './machinesPage/machinesPanel';
 import type { PanelActions } from './panel/panelPart';
 import { SettingsFlow } from './settingsPage/settingsFlow';
+import { chosenBuildFolders } from './settingsPage/chosenBuildFolders';
 import { SettingsPanel } from './settingsPage/settingsPanel';
 import { PanelProvider } from './side/panelProvider';
 import { Poller, type Timers } from './poll/poller';
@@ -531,6 +532,7 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
     machine: () => `${choice.key()}|${distroSettingText(distroSetting())}`,
     read: () => { const server = choice.server(); return server === undefined ? read({ read: 'configGet' }) : ssh.read(server.alias, { read: 'configGet' }); },
     skips: () => timerSkips(choice, store),
+    buildFolders: chosenBuildFolders(parts.host, parts.sessions, choice),
     flow: (bound) => new SettingsFlow({ read, bound, target: () => client.rootTarget(DEFAULT_TARGET), confirm: (modal) => ui.confirm(modal), runner: parts.runner, numbers, limits: () => limitsOf(store), wallNow: () => Date.now() }),
     extensionSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
     logDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); },
@@ -539,11 +541,13 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
 }
 
 /** The Settings page follows the chosen machine and the distribution of the setting. */
-function settingsSubscriptions(page: SettingsPanel, choice: MachineChoice, servers: ServersHost): vscode.Disposable[] {
+function settingsSubscriptions(page: SettingsPanel, choice: MachineChoice, { servers, store, host, sessions }: Parts): vscode.Disposable[] {
   const follow = (): void => { page.machineChanged(); };
+  const folders = (): void => { page.buildFoldersChanged(); };
 
   return [
     page, { dispose: choice.onChange(follow) }, { dispose: servers.onChange(follow) },
+    { dispose: store.onChange(folders) }, { dispose: host.onChange(folders) }, { dispose: sessions.onChange(folders) },
     vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('wslCare.distro')) { follow(); } }),
   ];
 }
@@ -709,8 +713,8 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     { dispose: () => { host.dispose(); parts.archive.dispose(); parts.sessions.dispose(); parts.logDatabase.dispose(); parts.servers.dispose(); } },
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
-    ...commandsOf(actions, () => pages.refresh()),
-    ...settingsSubscriptions(settingsPage, choice, parts.servers), ...logsSubscriptions(logs, pages), ...archivePageSubscriptions(archivePage, store, host),
+    ...commandsOf(actions, () => pages.refresh(), () => { settingsPage.showBuildFolders(); }),
+    ...settingsSubscriptions(settingsPage, choice, parts), ...logsSubscriptions(logs, pages), ...archivePageSubscriptions(archivePage, store, host),
     vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); parts.sessions.start(); parts.servers.look(); } }),
     ...settingsListeners(parts, panel, refreshAll),
   );

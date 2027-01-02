@@ -19,6 +19,9 @@ export const ARCHIVE_RUN = runWordsOf(['A13'])?.label ?? 'the archive run';
 /** The label a relay stop is told by (S7b.2b): never "Cleaning A21" — its row of `runWords.ts`. */
 export const RELAY_RUN = runWordsOf(['A21'])?.label ?? 'the relay stop';
 
+/** The label a run of A24 alone is told by: its row of `runWords.ts`. */
+export const BUILD_RUN = runWordsOf(['A24'])?.label ?? 'the cleaning of old build folders';
+
 export type NoticeLevel = 'info' | 'warn' | 'error';
 
 export interface Notice {

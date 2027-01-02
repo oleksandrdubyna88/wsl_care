@@ -10,6 +10,8 @@ export type SettingsMessage =
   | { readonly type: 'logDatabase' }
   | { readonly type: 'chooseArchiveFolder'; readonly generation: number }
   | { readonly type: 'set'; readonly key: string; readonly value: string; readonly generation: number }
+  /** *Look and clean now…* with the age that stands above the button. */
+  | { readonly type: 'buildFolders'; readonly days: string; readonly generation: number }
   | { readonly type: 'reset'; readonly key: string; readonly generation: number }
   | { readonly type: 'rendered'; readonly rows: number };
 
@@ -33,6 +35,7 @@ const SHAPES: { readonly [K in SettingsMessage['type']]: Readonly<Record<string,
   logDatabase: {},
   chooseArchiveFolder: { generation: isCount },
   set: { key: isShort, value: isShort, generation: isCount },
+  buildFolders: { days: isShort, generation: isCount },
   reset: { key: isShort, generation: isCount },
   rendered: { rows: isCount },
 };

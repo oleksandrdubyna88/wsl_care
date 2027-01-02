@@ -165,6 +165,37 @@ critical('§15k #4 + review B1: past 30 minutes a run in flight gets ONE record 
   assert.equal(w.timers.pending(), 0);
 });
 
+critical('a run that is alive goes on past the 30 minutes: its end is shown, never "state unknown"; the same for a run of the timer', async () => {
+  const live = { ...show('running'), body: { schemaVersion: 1, runId: RUN, state: 'running', running: running('live') } } as ReadOutcome;
+  for (const [status, record] of [[running('live'), live], [undefined, live], [undefined, show('queued')]] as const) {
+    const w = new World();
+    await ours(w, RUN_ENTRY);
+    w.status = statusWith(status);
+    w.answer = () => record;
+    w.follower.kick();
+    for (const minutes of [1, 31, 75]) {
+      w.clock.now = T0 + minutes * 60_000;
+      await poll(w);
+    }
+    assert.deepEqual([w.shown, w.journal.entries().length], [[], 1]);
+    w.status = statusWith(undefined);
+    w.answer = done;
+    await poll(w);
+    assert.deepEqual([w.shown.map(({ kind }) => kind), w.journal.entries()], [['run'], []]);
+  }
+  const timer = new World();
+  timer.storeRunning = {} as RunningBlock;
+  timer.status = statusWith(running('live', { trigger: 'timer' }));
+  for (const minutes of [1, 32]) {
+    timer.clock.now = T0 + minutes * 60_000;
+    await timer.follower.tick();
+  }
+  timer.answer = done;
+  timer.status = statusWith(undefined);
+  await timer.follower.tick();
+  assert.deepEqual(timer.shown.map(({ kind }) => kind), ['run']);
+});
+
 additional('review B4: at the grace, a matching run that is WEDGED is adopted, and one whose block is unknown / unreadable is waited on — never "never ran"', async () => {
   const cases: readonly [Record<string, unknown>, string][] = [
     [running('wedged'), 'run'],

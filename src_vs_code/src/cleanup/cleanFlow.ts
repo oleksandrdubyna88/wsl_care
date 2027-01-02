@@ -7,7 +7,7 @@ import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { safeText } from '../text/safeText';
 import type { CleanupJournal, JournalEntry, NewEntry } from './journal';
 import { firstModal, missingFromPreview, secondModal, stopModal, type Modal } from './modalText';
-import { ARCHIVE_RUN, handOffNotice, RELAY_RUN, type NoticeLevel } from './resultText';
+import { ARCHIVE_RUN, BUILD_RUN, handOffNotice, RELAY_RUN, type NoticeLevel } from './resultText';
 import type { RowId } from './rowIds';
 import type { RunFollower } from './runFollower';
 import { runWordsOf } from './runWords';
@@ -177,6 +177,14 @@ export class CleanFlow {
     return pass.retry ? this.restore(texts, target) : pass.result;
   }
 
+  /**
+   * *Look and clean now…* (A24). `confirmed` is the look and its question (`buildFolders.ts`), which has ends of its own; the slot of this
+   * window, the journal entry before the confirm and the follower are those of every cleanup.
+   */
+  async buildFolders(confirmed: () => Promise<HeldPreview | FlowOutcome>): Promise<FlowOutcome> {
+    return (await this.exclusive(async () => this.started(await confirmed(), BUILD_RUN))).result;
+  }
+
   /** *Stop* — only ever for a wedged run the host read from `status.running` (`cleanupView.ts` decides which). */
   async stop(target: StopTarget, aim: DistroTarget): Promise<FlowOutcome> {
     return (await this.exclusive(() => this.stopOnce(target, aim))).result;
@@ -201,7 +209,11 @@ export class CleanFlow {
   }
 
   private async cleanOnce(take: Take, selected: boolean, label?: string): Promise<Pass> {
-    const held = await this.confirmedPreview(take, selected);
+    return this.started(await this.confirmedPreview(take, selected), label);
+  }
+
+  /** Steps 5 and 6 for a confirmed preview; any other outcome ends the flow. */
+  private async started(held: HeldPreview | FlowOutcome, label?: string): Promise<Pass> {
     if ('kind' in held) {
       return { result: held, retry: false };
     }
@@ -255,7 +267,12 @@ export class CleanFlow {
       return DECLINED;
     }
 
-    return this.options.now() - preview.takenAtMs > this.numbers().previewExpiryMinutes * 60_000 ? 'expired' : preview;
+    return this.expired(preview) ? 'expired' : preview;
+  }
+
+  /** Whether a preview is too old to be confirmed (§15k #12). */
+  expired(preview: HeldPreview): boolean {
+    return this.options.now() - preview.takenAtMs > this.numbers().previewExpiryMinutes * 60_000;
   }
 
   private async modals(preview: HeldPreview, selected: boolean): Promise<boolean> {

@@ -63,6 +63,13 @@ export function localMinuteOf(instant: string, fallback = 'an unknown time'): st
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())} (${offsetOf(at)})`;
 }
 
+/** `11:05` with `today` before it on the day of `now`, else `2026-12-30 11:05`: in the machine's zone, without the offset, for a line beside a button. */
+export function localTimeOf(instant: string, now: number, today: string): string {
+  const [day = '', time = ''] = localMinuteOf(instant, 'an unknown time').split(' ');
+
+  return localMinuteOf(new Date(now).toISOString()).startsWith(`${day} `) ? `${today}${time}` : `${day} ${time}`;
+}
+
 /** The daemon's byte metrics that measure MEMORY (`/proc/meminfo`) — shown in GiB; every other byte metric in GB. */
 const MEMORY_METRICS: ReadonlySet<string> = new Set(['memAvailableBytes', 'pageCacheBytes', 'swapUsedBytes']);
 

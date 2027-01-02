@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import type { BuildFoldersView } from '../cleanup/buildFoldersView';
 import type { Modal } from '../cleanup/modalText';
 import type { ReadOutcome } from '../client/outcome';
 import type { ProcessResult } from '../process/runner';
@@ -31,6 +32,12 @@ class World {
   readonly modals: Modal[] = [];
   readonly writes: string[][] = [];
   readonly views: SettingsView[] = [];
+  /** The old build folders as the host of the machine gives them, and what came of the page's messages. */
+  folders: BuildFoldersView | undefined;
+  readonly cleans: [number, string][] = [];
+  readonly blocks: unknown[] = [];
+  forgotten = 0;
+  shown = 0;
   extra: Record<string, unknown> = {};
   runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T18:00:00Z', wouldFreeBytes: null }, { trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
   distro = 'Ubuntu';
@@ -48,6 +55,8 @@ class World {
       runner: (request) => { if (request.args.includes('update')) { return Promise.resolve(this.auto(request.args)); } assert.deepEqual(request.args.slice(0, 7), CONFIG); this.writes.push(request.args.slice(7)); return Promise.resolve(this.ending(request.args.slice(7))); },
       numbers: () => DEFAULT_NUMBERS, limits: () => FALLBACK_LIMITS, wallNow: () => Date.parse('2026-12-31T12:00:00Z'),
     }),
+    buildFolders: { view: () => this.folders, clean: (days, distro) => { this.cleans.push([days, distro]); return Promise.resolve(); }, forget: () => { this.forgotten += 1; } },
+    postBuildFolders: (block) => { this.blocks.push(block); }, showBuildFolders: () => { this.shown += 1; },
     post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, logDatabase: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
   });
 
@@ -330,7 +339,7 @@ critical('a server\'s settings, and those of a file with an error, are shown and
 
 critical('every cleanup has its sentence, every setting of the page is one that the daemon knows, and a new one is shown but not changed', async () => {
   const named = [...CLEANING, ...LIMITS, ...WARNINGS].map(({ key }) => key);
-  assert.deepEqual(CLEANING.map(({ key }) => key).sort(), CONTRACT.filter((key) => key.name.startsWith('auto.')).map((key) => key.name).sort());
+  assert.deepEqual(CLEANING.map(({ key }) => key).filter((key) => key.startsWith('auto.')).sort(), CONTRACT.filter((key) => key.name.startsWith('auto.')).map((key) => key.name).sort());
   assert.deepEqual(named.filter((key) => ruleOf(key) === undefined), []);
   assert.deepEqual(CONTRACT.filter((key) => !key.machineOnly && !key.daemonUnused).filter((key) => ruleOf(key.name)?.safeDirection !== key.safeDirection).map((key) => key.name), []);
   const w = await World.open((world) => { world.values.set('future.setting', 12); world.values.delete('disk.wslcWarnGib'); });
@@ -377,4 +386,76 @@ critical('the page: a number is sent only when it changed, and the focus stays o
   show(w.view());
   const all = root.one('table[data-settings="all"]').all('tr[data-row]');
   assert.deepEqual([all.some((r) => !r.hidden && r.dataset.row === 'archive.baseFolder'), all.some((r) => !r.hidden && !String(r.dataset.row).includes('archive.'))], [true, false], 'the search stays over a new view');
+});
+
+const FOLDERS: BuildFoldersView = { title: 'Old build folders', lines: ['This button uses the age above.'], level: 'none', button: { label: 'Look and clean now…', enabled: true }, holdsAge: false };
+
+critical('old build folders are cleaned only with the age that the page shows, and the age stays while it is used', async () => {
+  const w = await World.open((world) => { world.folders = FOLDERS; });
+  const press = (days: string, generation = w.view().generation): Promise<void> => w.controller.receive({ type: 'buildFolders', days, generation });
+  await press('7');
+  await press('30', w.view().generation - 1);
+  w.server = 'web-1';
+  await press('30');
+  w.server = undefined;
+  assert.deepEqual(w.cleans, [], 'another age, an older picture, and another machine that the page does not show yet');
+  await press('30');
+  assert.deepEqual(w.cleans, [[30, 'Ubuntu']]);
+  w.folders = { ...FOLDERS, button: { label: 'Look and clean now…', enabled: false }, holdsAge: true };
+  await press('30');
+  await w.set('buildOutput.olderThanDays', '60');
+  assert.deepEqual([w.cleans.length, w.writes], [1, []]);
+  assert.match(w.view().notice, /Nothing was saved\.$/);
+  w.folders = FOLDERS;
+  await w.set('buildOutput.olderThanDays', '60');
+  assert.deepEqual([w.writes, w.view().buildFolders?.days], [[['set', 'buildOutput.olderThanDays', '60']], '60']);
+  const broken = await World.open((world) => { world.folders = FOLDERS; world.extra = { observeOnly: true, configError: [{ file: 'x', line: 7, message: 'y' }] }; });
+  assert.equal(broken.view().buildFolders?.button?.enabled, false);
+  const older = await World.open((world) => { world.folders = FOLDERS; world.values.delete('buildOutput.olderThanDays'); });
+  assert.equal(older.view().buildFolders, undefined);
+});
+
+critical('the command opens the page at the old build folders and starts nothing, and a new state of them is posted alone and once', async () => {
+  const w = new World();
+  w.folders = FOLDERS;
+  w.controller.wantBuildFolders();
+  await w.controller.receive({ type: 'ready' });
+  assert.deepEqual([w.shown, w.cleans], [1, []]);
+  const views = w.views.length;
+  w.controller.buildFoldersChanged();
+  w.folders = { ...FOLDERS, lines: ['Looking…'] };
+  w.controller.buildFoldersChanged();
+  w.controller.buildFoldersChanged();
+  assert.deepEqual([w.views.length, w.blocks.length, w.forgotten], [views, 1, 0]);
+  await w.controller.receive({ type: 'refresh' });
+  assert.equal(w.forgotten, 1, 'the person reads again, so an old answer goes');
+  const older = new World();
+  older.controller.wantBuildFolders();
+  await older.controller.receive({ type: 'ready' });
+  assert.deepEqual([older.shown, /can not clean old build folders/.test(older.view().notice)], [0, true]);
+});
+
+critical('the page: the button stands below its age, waits while another age is typed, and a new state keeps what is typed', async () => {
+  const w = await World.open((world) => { world.folders = FOLDERS; });
+  const root = new Element('MAIN');
+  const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'settings.js'), 'utf8'), { settings: root });
+  const { generation, buildFolders } = w.view();
+  page.message({ type: 'settings', view: structuredClone(w.view()) });
+  const rows = root.one('table[data-settings="cleaning"]').children[0]?.children ?? assert.fail();
+  const at = rows.findIndex((row) => row.all('[data-folders]').length > 0);
+  assert.deepEqual(rows.slice(at - 3, at).map((row) => row.dataset.row), ['auto.A24', 'buildOutput.olderThanDays', 'buildOutput.minGb']);
+  const button = (): Element => root.one('button[data-folders-button]');
+  const age = root.one('input[data-control="buildOutput.olderThanDays"]');
+  page.type(age, '7');
+  page.message({ type: 'buildFolders', view: { ...buildFolders, lines: ['a new state'] } });
+  page.click(button());
+  assert.deepEqual([age.value, button().disabled, root.one('p[data-folders-draft]').hidden, root.one('p[data-folders-line]').textContent], ['7', true, false, 'a new state']);
+  assert.deepEqual(page.posted.filter((m) => (m as { type: string }).type === 'buildFolders'), []);
+  page.type(age, '30');
+  page.message({ type: 'showBuildFolders' });
+  assert.equal(page.activeElement, button());
+  page.click(button());
+  assert.deepEqual(page.posted.at(-1), { type: 'buildFolders', days: '30', generation });
+  page.message({ type: 'buildFolders' });
+  assert.deepEqual([root.all('button[data-folders-button]').length, root.one('td[data-folders]').hidden], [0, true], 'a daemon that can not clean them');
 });

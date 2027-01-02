@@ -110,3 +110,12 @@ const TERMINAL: ReadonlySet<RunShowState> = new Set<RunShowState>(['done', 'refu
 export function isTerminal(state: EnumRead<RunShowState>): boolean {
   return state.kind === 'unknown' || TERMINAL.has(state.value);
 }
+
+function isState(read: EnumRead<string> | undefined, state: string): boolean {
+  return read?.kind === 'known' && read.value === state;
+}
+
+/** Whether `runs show` says that the run goes on. `running` alone does not: the daemon says it of a wedged run too. */
+export function isAlive(show: RunShow): boolean {
+  return isState(show.state, 'queued') || (isState(show.state, 'running') && show.running !== undefined && ['queued', 'live'].some((state) => isState(show.running?.state, state)));
+}

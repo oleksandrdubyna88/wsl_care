@@ -1,6 +1,7 @@
 import type { ArchiveAction } from '../archive/archiveView';
 import type { GpuAction } from '../gpu/gpuState';
 import type { RelaysControls } from '../relays/relaysView';
+import type { SettingsMessage } from '../settingsPage/settingsMessages';
 import type { TasksAction } from '../windowsTasks/tasksView';
 import type { GuardAction } from '../windowsTime/guardState';
 import type { PageAction } from './view';
@@ -11,11 +12,13 @@ import type { PageAction } from './view';
  *
  * - `page`: a button the panel page shows, which posts `action` — the same operation the command runs.
  * - `title`: an icon in the panel view's own title bar (`contributes.menus["view/title"]` when `view == wslCare.panel`).
+ * - `settings`: a button of the Settings page, beside the settings that it uses; the command opens the page there.
  * - `opener`: the command opens the panel itself; its button is the panel's activity-bar icon.
  */
 type CommandButton =
   | { readonly where: 'page'; readonly action: PageAction | GuardAction | TasksAction | ArchiveAction | GpuAction | NonNullable<RelaysControls['button']>['id'] }
   | { readonly where: 'title' }
+  | { readonly where: 'settings'; readonly message: SettingsMessage['type'] }
   | { readonly where: 'opener' };
 
 export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
@@ -39,6 +42,7 @@ export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
   'wslCare.stopRelays': { where: 'page', action: 'stopRelays' },
   // Also the panel's *Install daemon* and *Update daemon*.
   'wslCare.installDaemon': { where: 'title' },
+  'wslCare.cleanBuildFolders': { where: 'settings', message: 'buildFolders' },
   'wslCare.openSettings': { where: 'title' },
   'wslCare.openLogs': { where: 'title' },
   'wslCare.openLogDatabase': { where: 'title' },

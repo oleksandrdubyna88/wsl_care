@@ -1,10 +1,12 @@
 import type { ReadOutcome } from '../client/outcome';
+import { AGE_KEY } from '../cleanup/buildFolders';
+import type { BuildFoldersView } from '../cleanup/buildFoldersView';
 import type { ViewLevel } from '../panel/view';
 import { configOutcome } from './effectiveConfig';
 import type { Change, ChangeOutcome, SettingsFlow } from './settingsFlow';
 import { parseSettingsMessage, type SettingsMessage } from './settingsMessages';
-import type { SettingsView } from './settingsView';
-import { buildSettingsView, isEditable, type SettingsState } from './settingsViewModel';
+import type { BuildFoldersBlock, SettingsView } from './settingsView';
+import { buildFoldersBlock, buildSettingsView, isEditable, type SettingsState } from './settingsViewModel';
 
 /**
  * The Settings page's host side. It shows the settings of the chosen machine and lets the person change those of this WSL.
@@ -26,6 +28,15 @@ export interface SettingsControllerOptions {
   /** `bound` says whether the page still shows what the change was made on. */
   readonly flow: (bound: () => boolean) => Pick<SettingsFlow, 'change'>;
   readonly post: (view: SettingsView) => void;
+  /** The old build folders of the chosen machine. Their look goes on without the page. */
+  readonly buildFolders: {
+    readonly view: () => BuildFoldersView | undefined;
+    readonly clean: (days: number, distro: string) => Promise<void>;
+    readonly forget: () => void;
+  };
+  readonly postBuildFolders: (block: BuildFoldersBlock | undefined) => void;
+  /** Takes the person to that button. */
+  readonly showBuildFolders: () => void;
   readonly extensionSettings: () => void;
   /** Opens the page "Log database". */
   readonly logDatabase: () => void;
@@ -33,9 +44,16 @@ export interface SettingsControllerOptions {
   readonly chooseArchiveFolder: (distro: string) => Promise<unknown>;
 }
 
+const AGE_IN_USE = 'The old build folders are looked for or cleaned with this age now. Change it when that has ended. Nothing was saved.';
+const NO_BUTTON = 'The daemon of this machine can not clean old build folders. Update it, or read again when it answers.';
+
 const EMPTY: SettingsState = { generation: 0, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
 
 const LEVELS: Readonly<Record<ChangeOutcome['kind'], ViewLevel>> = { saved: 'ok', noted: 'warn', nothing: 'none', refused: 'warn', readOnly: 'warn', unknown: 'critical' };
+
+function mayClean(block: BuildFoldersBlock | undefined, days: string): block is BuildFoldersBlock {
+  return block?.button?.enabled === true && block.days === days;
+}
 
 type Handlers = { readonly [K in SettingsMessage['type']]: (message: Extract<SettingsMessage, { type: K }>) => Promise<void> | void };
 
@@ -45,13 +63,18 @@ export class SettingsController {
   /** From the click to the read after the write, also when the page shows another machine meanwhile. */
   private working = false;
   private rendered: number | undefined;
+  /** The block as the page has it. */
+  private posted = '';
+  /** The page was opened for the old build folders and has not shown them yet. */
+  private wanted = false;
   private readonly handlers: Handlers = {
     ready: () => this.ready(),
-    refresh: () => this.refresh(),
+    refresh: () => { this.options.buildFolders.forget(); return this.refresh(); },
     extensionSettings: () => { this.options.extensionSettings(); },
     logDatabase: () => { this.options.logDatabase(); },
     chooseArchiveFolder: ({ generation }) => this.chooseFolder(generation),
     set: ({ key, value, generation }) => this.change({ key, raw: value }, generation),
+    buildFolders: ({ days, generation }) => this.cleanBuildFolders(days, generation),
     reset: ({ key, generation }) => this.change({ key, raw: undefined }, generation),
     rendered: ({ rows }) => { this.rendered = rows; },
   };
@@ -59,7 +82,27 @@ export class SettingsController {
   constructor(private readonly options: SettingsControllerOptions) {}
 
   view(): SettingsView {
-    return buildSettingsView(this.state);
+    return buildSettingsView(this.state, this.options.buildFolders.view());
+  }
+
+  /** The command of the palette: it opens the page at the button and starts nothing, so the age is always seen first. */
+  wantBuildFolders(): void {
+    this.wanted = true;
+  }
+
+  /** The look or the cleaning went on. Only its block is posted, and only when it changed. */
+  buildFoldersChanged(): void {
+    const block = buildFoldersBlock(this.state, this.options.buildFolders.view());
+    if (this.isNews(block)) {
+      this.options.postBuildFolders(block);
+    }
+  }
+
+  private isNews(block: BuildFoldersBlock | undefined): boolean {
+    const before = this.posted;
+    this.posted = JSON.stringify(block ?? null);
+
+    return this.posted !== before;
   }
 
   lastRendered(): number | undefined {
@@ -111,9 +154,18 @@ export class SettingsController {
     }
   }
 
+  /** Only with the age that the page shows, and only for the machine that it shows. */
+  private async cleanBuildFolders(days: string, generation: number): Promise<void> {
+    const block = this.view().buildFolders;
+    const shown = generation === this.state.generation && this.machine === this.options.machine();
+    if (shown && mayClean(block, days)) {
+      await this.options.buildFolders.clean(Number(days), block.distro);
+    }
+  }
+
   private async change(change: Change, generation: number): Promise<void> {
     const { config } = this.state;
-    if (config === undefined || !this.mayChange(generation)) {
+    if (config === undefined || !this.mayChange(generation) || this.ageInUse(change)) {
       return;
     }
     await this.alone('Changing the setting…', async () => this.ended(generation, await this.options.flow(() => this.bound(generation)).change(change, config.distro)));
@@ -151,6 +203,16 @@ export class SettingsController {
     return true;
   }
 
+  /** A look or a cleaning that goes on reads the age again, so it stays until that has ended; the person is told. */
+  private ageInUse({ key }: Change): boolean {
+    const used = key === AGE_KEY && this.options.buildFolders.view()?.holdsAge === true;
+    if (used) {
+      this.show({ ...this.state, notice: AGE_IN_USE, noticeLevel: 'warn' });
+    }
+
+    return used;
+  }
+
   private mayChange(generation: number): boolean {
     return generation === this.state.generation && isEditable(this.state);
   }
@@ -170,6 +232,20 @@ export class SettingsController {
 
   private show(state: SettingsState): void {
     this.state = state;
-    this.options.post(this.view());
+    const view = this.view();
+    this.isNews(view.buildFolders);
+    this.options.post(view);
+    if (this.wanted && !state.reading) {
+      this.wanted = false;
+      this.reached(view);
+    }
+  }
+
+  private reached({ buildFolders }: SettingsView): void {
+    if (buildFolders !== undefined) {
+      this.options.showBuildFolders();
+    } else if (this.state.config !== undefined) {
+      this.show({ ...this.state, notice: NO_BUTTON, noticeLevel: 'warn' });
+    }
   }
 }

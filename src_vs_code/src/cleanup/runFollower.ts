@@ -6,8 +6,8 @@ import { runningOf } from '../root/rootAnswers';
 import type { RunId } from '../root/rootIds';
 import type { RunningBlock } from '../root/rootOutcome';
 import { entryTarget, type CleanupJournal, type JournalEntry } from './journal';
-import { isTerminal, parseRuns, parseRunShow, type RunShow } from './runAnswers';
-import { adoptable, inFlightNaming, isQueuedOrLive, matches, mustWait, windowOf } from './runMatching';
+import { isAlive, isTerminal, parseRuns, parseRunShow, type RunShow } from './runAnswers';
+import { adoptable, aliveIn, aliveRun, inFlightNaming, isQueuedOrLive, matches, mustWait, windowOf } from './runMatching';
 import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
 import { MARGIN_S } from '../client/worstCases';
 
@@ -26,7 +26,8 @@ import { MARGIN_S } from '../client/worstCases';
  *   WAITED on while a matching run may still be in flight or the block cannot be read (review B4), and otherwise — after the
  *   request grace — resolved from `runs` over its window, both ends widened by the clock skew (review B3);
  * - it NEVER sticks, and never ends an entry on no evidence: past `FollowPoll.ceilingMs` an entry ends "state unknown" with
- *   its run id — but only once a status has answered for its distribution AND its record was read once (review B1); a record
+ *   its run id — but only once a status has answered for its distribution AND its record was read once (review B1), and never
+ *   while the status or that record shows the run queued or live; a record
  *   that cannot be read is tried `wslCare.cleanup.recordReadTries` times with a growing backoff, then ends "the record could not be read" (review C8);
  * - entries are settled concurrently, at most `wslCare.cleanup.settleAtOnce` at a time (review C13), each in its own `try` (review A5: one
  *   bad entry never stops the others); a disposed follower shows, removes and re-reads nothing (review B5).
@@ -96,6 +97,8 @@ interface Track {
   recordTried: boolean;
   /** One runs show was made since status last named the run in flight (review C16). */
   readSinceInFlight: boolean;
+  /** The last runs show that was read says the run is queued or live. */
+  alive: boolean;
   failures: number;
   nextReadAt: number;
 }
@@ -106,7 +109,7 @@ interface Observed {
   readonly distro: string;
   readonly running: RunningBlock;
   readonly track: Track;
-  /** When this window first saw it — an observed run is dropped (quietly: it is not ours) past the ceiling. */
+  /** When this window first saw it — an observed run that hangs is dropped (quietly: it is not ours) past the ceiling. */
   readonly seenAt: number;
 }
 
@@ -141,7 +144,7 @@ function unregistered(entry: JournalEntry, answer: VerbOutcome | undefined): boo
 }
 
 function newTrack(): Track {
-  return { recordTried: false, readSinceInFlight: false, failures: 0, nextReadAt: 0 };
+  return { recordTried: false, readSinceInFlight: false, alive: false, failures: 0, nextReadAt: 0 };
 }
 
 /** Why a read did not answer, in the failure's own kind (its words are the panel's to choose). */
@@ -294,7 +297,7 @@ export class RunFollower {
   private async settleSeen(entry: JournalEntry, seen: Seen): Promise<void> {
     const track = this.trackOf(entry.id);
     const ended = await this.evaluated(entry, seen.running, track);
-    if (!ended && this.mayEndOnCeiling(entry, track)) {
+    if (!ended && !aliveIn(seen.running, entry) && this.mayEndOnCeiling(entry, track)) {
       await this.end({ kind: 'ceiling', entry });
     }
   }
@@ -303,9 +306,9 @@ export class RunFollower {
     return entry.kind === 'run' ? this.settleRun(entry, running, track) : this.settleUnresolved(entry, running, track);
   }
 
-  /** B1: past the ceiling AND its record read once — never on the ceiling alone. */
+  /** B1: past the ceiling AND its record read once, which does not show it alive — never on the ceiling alone. */
   private mayEndOnCeiling(entry: JournalEntry, track: Track): boolean {
-    return this.pastCeiling(entry) && track.recordTried;
+    return this.pastCeiling(entry) && track.recordTried && !track.alive;
   }
 
   private ageOf(entry: JournalEntry): number {
@@ -351,7 +354,12 @@ export class RunFollower {
       return this.needsLastLook(entry, track) ? this.readRun(entry, track) : false;
     }
 
-    return track.readSinceInFlight ? false : this.readRun(entry, track);
+    return this.waitsForStatus(entry, track) ? false : this.readRun(entry, track);
+  }
+
+  /** Before the ceiling one record is enough until status names the run again. Past it the record alone says whether the run is alive, so it is read each time. */
+  private waitsForStatus(entry: JournalEntry, track: Track): boolean {
+    return track.readSinceInFlight && !this.pastCeiling(entry);
   }
 
   /** An entry past the ceiling whose run is still in flight gets ONE record read before the ceiling may end it (B1). */
@@ -361,10 +369,11 @@ export class RunFollower {
 
   private async readRun(entry: Extract<JournalEntry, { kind: 'run' }>, track: Track): Promise<boolean> {
     const read = await this.boundedRead(track, { read: 'runsShow', runId: entry.runId }, entryTarget(entry));
-    if (read === undefined || read.kind !== 'read') {
+    const show = showOf(read);
+    track.alive = show !== undefined && isAlive(show);
+    if (show === undefined) {
       return this.unreadable(entry, track, read);
     }
-    const show = parseRunShow(read.body);
     track.readSinceInFlight = !isTerminal(show.state);
 
     return isTerminal(show.state) ? this.end({ kind: 'run', entry, show }) : false;
@@ -506,12 +515,10 @@ export class RunFollower {
   }
 
   private async settleObserved(observed: Observed, running: RunningBlock | undefined): Promise<void> {
-    if (this.options.wallNow() - observed.seenAt > this.poll().ceilingMs) {
-      this.observed.delete(observed.runId);
-      return;
-    }
     if (!inFlightNaming(running, observed.runId)) {
       await this.readObserved(observed);
+    } else if (!aliveRun(running, observed.runId) && this.options.wallNow() - observed.seenAt > this.poll().ceilingMs) {
+      this.observed.delete(observed.runId);
     }
   }
 

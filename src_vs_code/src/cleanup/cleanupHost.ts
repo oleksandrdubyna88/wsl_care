@@ -8,13 +8,16 @@ import { runningOf } from '../root/rootAnswers';
 import { runIdOf } from '../root/rootIds';
 import type { RootFailure, RunningBlock } from '../root/rootOutcome';
 import type { OutcomeStore, Snapshot } from '../state/outcomeStore';
-import { statusBodyOf } from '../state/statusBody';
+import { offersAction, statusBodyOf } from '../state/statusBody';
+import { BuildFolders } from './buildFolders';
+import { BUILD_FOLDERS } from './buildPreview';
+import { buildFoldersView, isBuildRun, type BuildFoldersView, type LastClean } from './buildFoldersView';
 import { CleanFlow, type CleanUi, type FlowOutcome } from './cleanFlow';
 import { deriveCleanup } from './cleanupView';
 import { CleanupJournal, type DurableStore } from './journal';
 import { resultNotice, type Notice } from './resultText';
 import type { RowId } from './rowIds';
-import { DEFAULT_TARGET, type DistroTarget } from '../wsl/distroTarget';
+import { DEFAULT_TARGET, persistedNameOf, pickedTarget, type DistroTarget } from '../wsl/distroTarget';
 import { noticeText, unlinked } from '../text/safeText';
 import { RunFollower, type OneShot, type RunResult } from './runFollower';
 import { runWordsOf } from './runWords';
@@ -46,7 +49,12 @@ interface CleanupHostOptions {
   readonly log: (line: string) => void;
   /** The number settings (`settings/numbers.ts`), read at each use; the defaults when absent. */
   readonly numbers?: () => Numbers;
+  /** The server whose cleanups these are, or nothing for this WSL. */
+  readonly server?: string;
 }
+
+/** Where the last cleaning of old build folders is kept, by distribution. */
+const LAST_KEY = 'wslCare.cleanup.buildFolders.v1';
 
 /** Every cleanup surface through the ONE road (review A1): a notification's sentence sanitised and unlinked, a modal unlinked. */
 function sanitised(ui: CleanUi): CleanUi {
@@ -113,10 +121,18 @@ function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** What the run removed of old build folders, or `undefined` when it did not clean them. */
+function lastCleanOf(result: RunResult): LastClean | undefined {
+  const line = result.kind === 'run' ? result.show.line : undefined;
+
+  return line?.actions.filter((action) => action.id === BUILD_FOLDERS && action.status === 'ran').map((action) => ({ at: line.startedAt, bytes: action.freedBytes, projects: action.count }))[0];
+}
+
 export class CleanupHost {
   readonly journal: CleanupJournal;
   readonly follower: RunFollower;
   readonly flow: CleanFlow;
+  private readonly folders: BuildFolders;
   private results: readonly Notice[] = [];
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: readonly (() => void)[];
@@ -135,6 +151,10 @@ export class CleanupHost {
     this.flow = new CleanFlow({
       controller: options.controller, journal: this.journal, follower: this.follower, ui: this.ui, now: options.now, wallNow: options.wallNow,
       distro: () => this.distro(), changed: () => this.emit(), numbers,
+    });
+    this.folders = new BuildFolders({
+      preview: (target) => options.controller.preview([BUILD_FOLDERS], target), settings: (target) => options.read({ read: 'configGet' }, target), server: options.server,
+      confirm: (modal) => this.ui.confirm(modal), tell: (level, sentence) => { void this.ui.notify(level, sentence); }, expired: (preview) => this.flow.expired(preview), changed: () => this.emit(),
     });
     this.unsubscribe = [this.journal.onChange(() => this.emit()), options.outcomes.onChange(() => this.follower.kick())];
   }
@@ -188,6 +208,40 @@ export class CleanupHost {
     }
 
     return this.edge('the relay stop', () => this.flow.relays(target));
+  }
+
+  /** What the Settings page shows about old build folders, or `undefined` for a daemon that can not clean them. */
+  buildFolders(): BuildFoldersView | undefined {
+    const distro = this.distro();
+    if (distro === undefined || !offersAction(this.options.outcomes.snapshot(), BUILD_FOLDERS)) {
+      return undefined;
+    }
+
+    return buildFoldersView({
+      distro, server: this.options.server, look: this.folders.state(), running: runningInStore(this.options.outcomes), now: this.options.wallNow(),
+      entries: this.journal.entries().filter((entry) => entry.distro === distro), blocked: this.greyedWords(DEFAULT_TARGET), last: this.lastCleans()[distro],
+    });
+  }
+
+  /**
+   * *Look and clean now…* with the age and for the machine that the page shows. In this WSL the run is bound to that distribution by its
+   * name, so another choice in the settings does not move it.
+   */
+  async cleanBuildFolders(days: number, distro: string): Promise<void> {
+    if (this.buildFolders()?.button?.enabled === true) {
+      await this.folders.start({ days, distro, target: this.boundTo(distro) }, (confirmed) => this.edge('the cleaning of old build folders', () => this.flow.buildFolders(confirmed)));
+    }
+  }
+
+  private boundTo(distro: string): DistroTarget {
+    const name = this.options.server === undefined ? persistedNameOf(distro) : undefined;
+
+    return name === undefined ? DEFAULT_TARGET : pickedTarget(name);
+  }
+
+  /** The person reads the page again, so an old answer about them goes. */
+  forgetBuildFolders(): void {
+    this.folders.forget();
   }
 
   /**
@@ -283,15 +337,38 @@ export class CleanupHost {
     return aim.kind === 'picked' ? this.options.outcomes.snapshotOf(aim.distro) : this.options.outcomes.snapshot();
   }
 
-  private state(): { entries: ReturnType<CleanupJournal['entries']>; results: readonly Notice[]; flowBusy: boolean } {
-    return { entries: this.journal.entries(), results: this.results, flowBusy: this.flow.busy() };
+  private state(): { entries: ReturnType<CleanupJournal['entries']>; results: readonly Notice[]; flowBusy: boolean; looking: boolean } {
+    return { entries: this.journal.entries(), results: this.results, flowBusy: this.flow.busy(), looking: this.folders.working() };
   }
 
   private shown(result: RunResult): void {
     const notice = resultNotice(result, this.follower.poll().ceilingMs);
     this.results = [notice, ...this.results].slice(0, (this.options.numbers?.() ?? DEFAULT_NUMBERS).resultsKept);
     void this.ui.notify(notice.level, notice.sentence);
+    this.cleaned(result, notice);
     this.emit();
+  }
+
+  /** What a run did to old build folders: kept for the page, or why it did not do it. */
+  private cleaned(result: RunResult, notice: Notice): void {
+    const { distro, actions } = result.entry;
+    const last = lastCleanOf(result);
+    if (last !== undefined) {
+      this.folders.forget();
+      this.keep(distro, last);
+    } else if (isBuildRun(actions)) {
+      this.folders.ended(distro, notice.sentence);
+    }
+  }
+
+  private lastCleans(): Readonly<Record<string, LastClean>> {
+    const kept = this.options.durable.get(LAST_KEY);
+
+    return typeof kept === 'object' && kept !== null ? kept as Readonly<Record<string, LastClean>> : {};
+  }
+
+  private keep(distro: string, last: LastClean): void {
+    Promise.resolve(this.options.durable.update(LAST_KEY, { ...this.lastCleans(), [distro]: last })).then(() => this.emit(), (error: unknown) => this.faulted('remembering a cleanup', error));
   }
 
   private distro(): string | undefined {

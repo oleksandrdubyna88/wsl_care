@@ -2,7 +2,8 @@ import type { ActionId } from '../root/rootIds';
 import type { HeldPreview, PreviewedAction, PreviewItem } from '../root/rootOutcome';
 import { gb, sizeText } from '../text/format';
 import { safeText } from '../text/safeText';
-import { runWordsOf } from './runWords';
+import { buildActionOf, projects, staysLine } from './buildPreview';
+import { runWordsOf, type RunWords } from './runWords';
 
 /**
  * The words of the native confirmation modals (E6.S3, plan §7.3, §15j M8, m8). Every daemon string — a `what`, a reason,
@@ -22,6 +23,7 @@ const CLEAN_LABEL = 'Clean';
 const CLEAN_ANYWAY_LABEL = 'Clean anyway';
 const ARCHIVE_LABEL = runWordsOf(['A13'])?.confirm ?? 'Archive';
 const RESTORE_LABEL = runWordsOf(['A20'])?.confirm ?? 'Restore';
+const BUILD_CONFIRM = runWordsOf(['A24'])?.confirm ?? 'Clean';
 const STOP_RELAYS_CONFIRM = runWordsOf(['A21'])?.confirm ?? 'Stop relays';
 
 /** An attacker-settable name (a container's, an image's) is cut here; a `what` or a reason a little later. */
@@ -187,14 +189,41 @@ function restoreModal(preview: HeldPreview): Modal {
   return { message: `Restore ${sessions(count)} in "${safeText(preview.distro, 64)}"?`, detail: [...what, '', how].join('\n'), confirm: RESTORE_LABEL };
 }
 
-/** The single-action modals, by their run's id (`runWords.ts`): *Archive now*, *Restore* and the relay stop are never "Clean A13" / "Clean A20" / "Clean A21". */
-const SINGLE: { readonly [K in 'A13' | 'A20' | 'A21']: (preview: HeldPreview) => Modal } = { A13: archiveModal, A20: restoreModal, A21: relaysModal };
+/** The question before old build folders go lists at most this many projects; the daemon lists the largest first. */
+const BUILD_LISTED = 10;
 
-/** The modal every cleanup shows: what each action removes, how much, and how its targets are chosen. */
-export function firstModal(preview: HeldPreview, selected: boolean): Modal {
+function buildLines(action: PreviewedAction): string[] {
+  const listed = action.details.slice(0, BUILD_LISTED).map((item) => `  • ${safeText(item.name, NAME_MAX)} — ${sizeOrUnknown(item.bytes)}, ${safeText(item.note, TEXT_MAX)}`);
+  const more = (action.count ?? listed.length) - listed.length;
+
+  return more > 0 ? [...listed, `  … and ${more} more`] : listed;
+}
+
+/** What goes, what stays, and what the person may not expect. `buildPreview.ts` made sure that there is something to ask about. */
+function buildBlock(action: PreviewedAction): string[] {
+  return [
+    `${projects(action.count ?? 0)}, ${sizeOrUnknown(action.bytes)}, ${/unchanged for \d+ days/.exec(action.what)?.join('') ?? 'old'}. A build writes every file again.`, '', ...buildLines(action), '', staysLine(action.basis), '',
+    'Cleaning looks again. It may remove old folders that are not in this list, and it skips folders that changed.',
+    'The next build of these projects takes longer.',
+    'This removes files also while the timer only counts.',
+  ];
+}
+
+/** *Look and clean now…* of the Settings page. */
+function buildModal(preview: HeldPreview, place: string): Modal {
+  const action = buildActionOf(preview);
+
+  return { message: `Clean old build folders on ${place}?`, detail: (action === undefined ? [] : buildBlock(action)).join('\n'), confirm: BUILD_CONFIRM };
+}
+
+/** The single-action modals, by their run's id (`runWords.ts`): none of them is "Clean A13". */
+const SINGLE: { readonly [K in RunWords['id']]: (preview: HeldPreview, place: string) => Modal } = { A13: archiveModal, A20: restoreModal, A21: relaysModal, A24: buildModal };
+
+/** The modal every cleanup shows: what each action removes, how much, and how its targets are chosen. `place` names the machine where the words need it. */
+export function firstModal(preview: HeldPreview, selected: boolean, place = `this WSL (${safeText(preview.distro, 64)})`): Modal {
   const words = runWordsOf(preview.ids);
 
-  return words === undefined ? cleanModal(preview, selected) : SINGLE[words.id](preview);
+  return words === undefined ? cleanModal(preview, selected) : SINGLE[words.id](preview, place);
 }
 
 function cleanModal(preview: HeldPreview, selected: boolean): Modal {
