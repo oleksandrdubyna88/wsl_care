@@ -10,7 +10,7 @@ import type { Snapshot } from '../state/outcomeStore';
  * One reading is shown whole. Volumes of two readings are never mixed: the mix would need a level and an age that no daemon said.
  */
 
-const VOLUME_FREE = 'disk.volumeFree';
+export const VOLUME_FREE = 'disk.volumeFree';
 const LETTER = /^[A-Z]$/;
 const LEVELS: readonly string[] = ['ok', 'warn', 'critical', 'unknown'];
 const NOT_JUDGED = 'not judged';
@@ -54,7 +54,7 @@ function readingOf(outcome: VerbOutcome | undefined): VolumesReading | undefined
   return outcome?.kind === 'answered' && outcome.answer.verb === 'status' ? volumesIn(outcome.answer) : undefined;
 }
 
-interface Dated {
+export interface DatedVolumes {
   readonly reading: VolumesReading;
   /** When the volumes were read, on this extension's own clock. */
   readonly readAtMs: number;
@@ -69,7 +69,7 @@ function measured({ verdict, lettered }: VolumesReading): boolean {
  * Each side says how OLD its reading was when it answered. Windows and WSL have two clocks, and the clock of WSL can be wrong after a
  * sleep, so the instants that the daemons write are not compared.
  */
-function dated(outcome: VerbOutcome | undefined, receivedAtMs = 0): readonly Dated[] {
+function dated(outcome: VerbOutcome | undefined, receivedAtMs = 0): readonly DatedVolumes[] {
   const reading = readingOf(outcome);
 
   return reading?.ageSeconds === undefined ? [] : [{ reading, readAtMs: receivedAtMs - reading.ageSeconds * 1000 }];
@@ -86,16 +86,21 @@ function losesWarning(newer: VolumesReading, older: VolumesReading): boolean {
   return newer.verdict.level !== 'critical' && newer.lettered.some((volume) => volume.freeBytes === undefined && full.includes(volume.letter));
 }
 
-function chosen(newer: VolumesReading, older: VolumesReading): VolumesReading {
-  return losesWarning(newer, older) ? older : newer;
+function chosen(newer: DatedVolumes, older: DatedVolumes): DatedVolumes {
+  return losesWarning(newer.reading, older.reading) ? older : newer;
 }
 
-/** The reading that the views show; without a usable one what WSL said, if it said anything. Of two equally old ones Windows' own. */
-export function newestVolumes({ status, statusAtMs, windowsStatus, windowsStatusAtMs }: Snapshot): VolumesReading | undefined {
+/** The reading that the views show, with its time; nothing when no side measured a volume and said when. Of two equally old ones Windows' own. */
+export function datedVolumes({ status, statusAtMs, windowsStatus, windowsStatusAtMs }: Snapshot): DatedVolumes | undefined {
   const candidates = [...dated(windowsStatus, windowsStatusAtMs), ...dated(status, statusAtMs)].filter(({ reading }) => measured(reading));
-  const [newer, older = newer] = candidates.sort((a, b) => b.readAtMs - a.readAtMs).map(({ reading }) => reading);
+  const [newer, older = newer] = candidates.sort((a, b) => b.readAtMs - a.readAtMs);
 
-  return newer === undefined || older === undefined ? readingOf(status) : chosen(newer, older);
+  return newer === undefined || older === undefined ? undefined : chosen(newer, older);
+}
+
+/** The reading that the views show; without a usable one what WSL said, if it said anything. */
+export function newestVolumes(snapshot: Snapshot): VolumesReading | undefined {
+  return datedVolumes(snapshot)?.reading ?? readingOf(snapshot.status);
 }
 
 /** The verdicts of an answer, with the newest reading of the volumes in its place. */
