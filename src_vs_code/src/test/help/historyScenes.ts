@@ -1,7 +1,7 @@
 import { buildLogsView } from '../../logsPage/logsViewModel';
 import type { ReadState } from '../../logsPage/logsView';
 import { retainedDays, windowOf, type DayPeriod } from '../../logsPage/period';
-import { machinePost } from './sideScenes';
+import { machinePost, windowsPost } from './sideScenes';
 import { pageFrame, tabHead, type Frame, type Scene } from './stage';
 import { NOW } from './world';
 
@@ -9,7 +9,7 @@ import { NOW } from './world';
 
 interface Cleanup {
   readonly at: string;
-  readonly trigger: 'timer' | 'manual';
+  readonly trigger: 'timer' | 'manual' | 'cli';
   readonly actions: readonly (readonly [id: string, count: number, gigabytes: number])[];
 }
 
@@ -40,7 +40,7 @@ const bytes = (gigabytes: number): number => Math.round(gigabytes * 1e9);
 function logsBody(runs: readonly Cleanup[]): ReadState {
   const all = runs.flatMap((run) => run.actions);
   const withCleanup = runs.filter((run) => run.actions.length > 0).length;
-  const manual = runs.filter((run) => run.trigger === 'manual').length;
+  const [timer, manual, cli] = (['timer', 'manual', 'cli'] as const).map((trigger) => runs.filter((run) => run.trigger === trigger).length);
   const perAction = [...new Set(all.map(([id]) => id))].sort().map((id) => {
     const own = all.filter(([other]) => other === id);
     return { id, runs: own.length, count: sum(own.map(([, count]) => count)), freedBytes: bytes(sum(own.map(([, , size]) => size))), dryRuns: 0, wouldFreeBytes: 0, failed: 0 };
@@ -49,7 +49,7 @@ function logsBody(runs: readonly Cleanup[]): ReadState {
   return {
     kind: 'answered', body: {
       freedBytes: bytes(sum(all.map(([, , size]) => size))), objectsRemoved: sum(all.map(([, count]) => count)), perAction, unparseableLines: 0, detailsNotRead: withCleanup, metrics: [],
-      runs: { total: runs.length, withCleanup, withoutCleanup: runs.length - withCleanup, dryRun: 0, timer: runs.length - manual, manual, cli: 0, failed: 0, interrupted: 0, wouldFreeBytes: 0 },
+      runs: { total: runs.length, withCleanup, withoutCleanup: runs.length - withCleanup, dryRun: 0, timer, manual, cli, failed: 0, interrupted: 0, wouldFreeBytes: 0 },
     },
   };
 }
@@ -86,7 +86,7 @@ function frame(period: DayPeriod, { open, without, ms }: { readonly open?: numbe
   const runs = RUNS.filter(({ at }) => `${at}:00Z` >= window.from && `${at}:00Z` < window.to);
   const view = buildLogsView({
     period, window, retained: retainedDays(NOW), retentionDays: 90, logs: logsBody(runs), runs: runsBody(runs), show: { kind: 'idle' }, details: new Map(open === undefined ? [] : [[open, SHOWN]]),
-    thisRunReason: '', origin: 'From the machine itself.', notice: '', noticeLevel: 'none',
+    thisRunReason: '', origin: 'From the machine itself.', windows: false, notice: '', noticeLevel: 'none',
   });
 
   return pageFrame('logs', [machinePost('wsl', 'history'), { type: 'history', view }], { head: tabHead('AI OS Care — Logs'), without: [...CUT, ...(without ?? [])] }, ms);
@@ -95,6 +95,34 @@ function frame(period: DayPeriod, { open, without, ms }: { readonly open?: numbe
 const WEEK: DayPeriod = { kind: 'range', from: '2027-01-09', to: '2027-01-15' };
 const ONLY_LIST = ['section[data-block="totals"]', 'section[data-block="runs"]'];
 
+// ---- Windows ----
+
+const CLEANED: readonly Cleanup[] = [{ at: '2027-01-14T16:20', trigger: 'cli', actions: [['A23', 3, 4.1]] }];
+const FOLDERS: readonly (readonly [string, number])[] = [['stage-shop-4410', 2.6], ['mindex-shop', 1.2], ['git-commit-20270102', 0.3]];
+
+/** What the daemon recorded for the cleanup of TEMP that a person started. */
+const TEMP_RUN: ReadState = {
+  kind: 'answered', body: {
+    runId: '20270114T162000Z-5120', state: 'completed', detailState: 'present', detail: {
+      notes: [], actions: [{
+        id: 'A23', status: 'ran', reason: 'ran', run: {
+          removed: FOLDERS.map(([name, size]) => ({ kind: 'folder', name: `C:\\Users\\user\\AppData\\Local\\Temp\\${name}`, bytes: bytes(size), note: '' })), notRemoved: [], commands: [],
+        },
+      }],
+    },
+  } as never,
+};
+
+function windowsFrame(): Frame {
+  const view = buildLogsView({
+    period: WEEK, window: windowOf(WEEK, NOW), retained: retainedDays(NOW), retentionDays: 90, logs: logsBody(CLEANED), runs: runsBody(CLEANED), show: { kind: 'idle' }, details: new Map([[0, TEMP_RUN]]),
+    thisRunReason: '', origin: 'From the machine itself.', windows: true, notice: '', noticeLevel: 'none',
+  });
+
+  return pageFrame('logs', [windowsPost(), { type: 'history', view }], { head: tabHead('AI OS Care — Logs'), lit: ['button[data-machine="windows"]'], without: ['section[data-block="runs"]', 'section[data-block="extremes"]', 'section[data-block="trend"]'] });
+}
+
 export const HISTORY_SCENES: readonly Scene[] = [
+  { name: 'logs-windows', width: 900, frames: [windowsFrame()] },
   { name: 'logs-history', width: 900, frames: [frame({ kind: 'today' }, { ms: 3000 }), frame(WEEK, { ms: 3000 }), frame(WEEK, { ms: 4600, open: RUNS.findIndex(({ trigger }) => trigger === 'manual'), without: ONLY_LIST })] },
 ];

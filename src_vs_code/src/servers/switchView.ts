@@ -1,6 +1,6 @@
 import type { ViewLevel } from '../panel/view';
 import { capital } from '../text/format';
-import { machineKeyOf, recordKeyOf, type Machine, type MachineKey, type RecordKey } from './machines';
+import { machineKeyOf, recordKeyOf, WINDOWS_KEY, WINDOWS_NAME, type Machine, type MachineKey, type RecordKey } from './machines';
 
 /** The machine switch (`media/machines.js`): what the host posts to it, and the closed set of messages that it sends. Pure. */
 
@@ -13,11 +13,11 @@ interface Mark {
 }
 
 interface SwitchRow {
-  readonly key: MachineKey | RecordKey;
+  readonly key: MachineKey | RecordKey | typeof WINDOWS_KEY;
   readonly name: string;
   /** What it is: this PC, a server, or only its saved runs. */
   readonly kind: string;
-  /** Absent for a machine that only the log database has: nobody reads its state. */
+  /** Absent for a machine whose state is not on the page: Windows, and one that only the log database has. */
   readonly mark?: Mark;
   readonly selected: boolean;
 }
@@ -33,7 +33,7 @@ export interface SwitchView {
   readonly tabs: readonly { readonly id: LogsTab; readonly label: string }[];
 }
 
-export type SwitchMessage = { readonly type: 'machine'; readonly key: MachineKey } | { readonly type: 'recorded'; readonly key: RecordKey } | { readonly type: 'tab'; readonly tab: LogsTab } | { readonly type: 'openLogs' };
+export type SwitchMessage = { readonly type: 'machine'; readonly key: MachineKey } | { readonly type: 'recorded'; readonly key: RecordKey } | { readonly type: typeof WINDOWS_KEY } | { readonly type: 'tab'; readonly tab: LogsTab } | { readonly type: 'openLogs' };
 
 const TABS: readonly { readonly id: LogsTab; readonly label: string }[] = [{ id: 'now', label: 'Now' }, { id: 'history', label: 'History' }];
 
@@ -54,6 +54,20 @@ export function switchView(machines: readonly Machine[], key: MachineKey, tab?: 
   };
 }
 
+/** What a machine without *Now* has. */
+const HISTORY_ALONE = { tab: 'history', tabs: TABS.filter(({ id }) => id === 'history') } as const;
+
+const WINDOWS_ROW = { key: WINDOWS_KEY, name: WINDOWS_NAME, kind: 'this PC' } as const;
+const WINDOWS_LINE = 'What was cleaned on Windows. It has no view Now';
+
+/** With Windows after this WSL, on the Logs page alone. It is always there, also before anything was recorded, and has its history and no *Now*. */
+export function withWindows(view: SwitchView, chosen: boolean): SwitchView {
+  const listed = view.machines.map((machine) => ({ ...machine, selected: machine.selected && !chosen }));
+  const machines = [...listed.slice(0, 1), { ...WINDOWS_ROW, selected: chosen }, ...listed.slice(1)];
+
+  return chosen ? { machines, name: WINDOWS_NAME, kind: WINDOWS_ROW.kind, line: WINDOWS_LINE, ...HISTORY_ALONE } : { ...view, machines };
+}
+
 const SAVED_RUNS = 'saved runs';
 
 /** With the machines that only the log database has: the chosen one has its history and no *Now*. */
@@ -63,16 +77,23 @@ export function withRecorded(view: SwitchView, records: readonly { readonly key:
     ...records.map(({ key, name }) => ({ key, name, kind: SAVED_RUNS, selected: key === chosen?.key })),
   ];
 
-  return chosen === undefined ? { ...view, machines } : { machines, name: chosen.name, kind: SAVED_RUNS, line: capital(chosen.line), tab: 'history', tabs: TABS.filter(({ id }) => id === 'history') };
+  return chosen === undefined ? { ...view, machines } : { machines, name: chosen.name, kind: SAVED_RUNS, line: capital(chosen.line), ...HISTORY_ALONE };
 }
 
-function machineMessage(value: unknown): SwitchMessage | undefined {
-  const [listed, recorded] = [machineKeyOf(value), recordKeyOf(value)];
-  if (listed !== undefined) {
-    return { type: 'machine', key: listed };
-  }
+function recordedMessage(value: unknown): SwitchMessage | undefined {
+  const key = recordKeyOf(value);
 
-  return recorded === undefined ? undefined : { type: 'recorded', key: recorded };
+  return key === undefined ? undefined : { type: 'recorded', key };
+}
+
+/** The choice of the machine with that key. */
+export function machineMessage(value: unknown): SwitchMessage | undefined {
+  if (value === WINDOWS_KEY) {
+    return { type: WINDOWS_KEY };
+  }
+  const key = machineKeyOf(value);
+
+  return key === undefined ? recordedMessage(value) : { type: 'machine', key };
 }
 
 type Raw = Readonly<Record<string, unknown>>;

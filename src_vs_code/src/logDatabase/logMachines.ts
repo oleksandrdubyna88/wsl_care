@@ -1,11 +1,11 @@
 import type { JsonObject } from '../client/outcome';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import { isJson, list } from '../panel/read';
-import { THIS_WSL, type MachineKey } from '../servers/machines';
+import { THIS_WSL, WINDOWS_KEY, type MachineKey } from '../servers/machines';
 
 /** Which machines the log database takes runs from, and why it takes none from the others. Pure. */
 
-export type LogKey = MachineKey | 'windows';
+export type LogKey = MachineKey | typeof WINDOWS_KEY;
 
 export interface LogMachine {
   readonly key: LogKey;

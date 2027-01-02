@@ -3,7 +3,7 @@ import type { Exported } from '../client/runExport';
 import type { WindowsCareClient } from '../client/WindowsCareClient';
 import type { WslCareClient } from '../client/WslCareClient';
 import { failureText } from '../failureText';
-import { serverKey, THIS_WSL } from '../servers/machines';
+import { serverKey, THIS_WSL, WINDOWS_KEY, WINDOWS_NAME } from '../servers/machines';
 import type { SshCareClient } from '../servers/SshCareClient';
 import type { ServerState } from '../servers/serversHost';
 import { sshHostsOf } from '../servers/sshHosts';
@@ -12,8 +12,6 @@ import { DEFAULT_TARGET } from '../wsl/distroTarget';
 import type { LogKey, LogMachine } from './logMachines';
 
 /** The machines of the log database, from the `status` that the extension reads anyway, and how the runs of each are fetched. */
-
-const WINDOWS = 'windows';
 
 function wordsOf(outcome: VerbOutcome | undefined): Pick<LogMachine, 'status' | 'failure'> {
   if (outcome === undefined) {
@@ -36,7 +34,7 @@ function serverMachine({ alias, good, failure }: ServerState): LogMachine {
 }
 
 export function logMachines({ status, windowsStatus }: Snapshot, servers: readonly ServerState[]): readonly LogMachine[] {
-  return [{ key: THIS_WSL, name: wslName(status), ...wordsOf(status) }, { key: WINDOWS, name: 'Windows', ...wordsOf(windowsStatus) }, ...servers.map(serverMachine)];
+  return [{ key: THIS_WSL, name: wslName(status), ...wordsOf(status) }, { key: WINDOWS_KEY, name: WINDOWS_NAME, ...wordsOf(windowsStatus) }, ...servers.map(serverMachine)];
 }
 
 export interface ExportClients {
@@ -51,7 +49,7 @@ export function exportFrom({ wsl, windows, ssh, timeoutMs }: ExportClients): (ke
     if (key === THIS_WSL) {
       return wsl.exportRuns(request, DEFAULT_TARGET, timeoutMs());
     }
-    if (key === WINDOWS) {
+    if (key === WINDOWS_KEY) {
       return windows.exportRuns(request, timeoutMs());
     }
     const [alias] = sshHostsOf([key.slice(serverKey('').length)]);

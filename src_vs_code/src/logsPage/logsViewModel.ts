@@ -5,6 +5,7 @@ import { blockOf, extremes, pendingBlock, runCounts, totals, trend } from './log
 import type { LogsBlock, LogsState, LogsView, PeriodButton, Picker, ReadState, RunList, RunRow } from './logsView';
 import type { Period } from './period';
 import { detailBlock, RUN_HEADERS, runCells, thisRunBlocks } from './runDetail';
+import { emptyListNotes, explained } from './windowsSide';
 
 /**
  * The Logs page's view model (plan §7.4): the host's state — the period, the window it built, the answers it read — laid
@@ -58,7 +59,7 @@ function dayBlocks(state: LogsState): LogsBlock[] {
     blockOf('runs', 'Runs', state.logs, runCounts),
     blockOf('extremes', 'Max / min', state.logs, extremes),
     blockOf('trend', 'Trend', state.runs, trend),
-  ];
+  ].map((block) => explained(block, state));
 }
 
 function detailsNote(logs: ReadState): string[] {
@@ -83,7 +84,7 @@ function runListOf(state: LogsState): RunList {
     return { shown: true, state: pending.state, headers: RUN_HEADERS, rows: [], notes: pending.notes };
   }
 
-  return { shown: true, state: 'answered', headers: RUN_HEADERS, rows: rowsOf(state.runs.body, state.details), notes: [`${text(state.runs.body, 'count')} runs in the period`, ...detailsNote(state.logs)] };
+  return { shown: true, state: 'answered', headers: RUN_HEADERS, rows: rowsOf(state.runs.body, state.details), notes: [`${text(state.runs.body, 'count')} runs in the period`, ...emptyListNotes(state), ...detailsNote(state.logs)] };
 }
 
 export function buildLogsView(state: LogsState): LogsView {

@@ -824,7 +824,7 @@ Use it when the side panel or the status bar shows a warning and you want to kno
 ### How to use it
 
 - Press **Logs** in the title of the side panel, or **Open in Logs** in the panel.
-- Choose the machine in the list **Machines**: this WSL or one of your [servers](#servers). Each line has the state of the machine, for example `critical`.
+- Choose the machine in the list **Machines**: this WSL or one of your [servers](#servers). **Windows** is in the list too, but it has the view [History](#logs-view-history) alone. Each line has the state of the machine, for example `critical`.
 - Press **Now** and go down to the section you need.
 
 The sections from top to bottom:
@@ -891,9 +891,11 @@ The blocks from top to bottom:
 
 Press **Show objects** in a line of the run list. You see the removed objects with their size when it is known, the objects that were not removed with the reason, and the commands with their results. For images and build cache Docker tells only the sum. **Hide objects** closes it.
 
-The daemon keeps its runs for 90 days (`runs.historyRetentionDays`, from 7 to 366). The [log database](#log-database) on your PC collects them every 30 minutes while VS Code is open (`wslCare.logs.collectMinutes`), and keeps them longer. So you can also open the history of a server that is off, of Windows, and of a machine that you removed from the list. A line under the period says where the figures come from, for example `From the machine itself.`
+The daemon keeps its runs for 90 days (`runs.historyRetentionDays`, from 7 to 366). The [log database](#log-database) on your PC collects them every 30 minutes while VS Code is open (`wslCare.logs.collectMinutes`), and keeps them longer. So you can also open the history of a server that is off and of a machine that you removed from the list. A line under the period says where the figures come from, for example `From the machine itself.`
 
 If you chose a [shared folder](#shared-folder-nas), machines that only another PC collects are in the list too, for example `web (office-pc)`. Such a machine has a history and no view **Now**.
+
+**Windows.** Choose **Windows** in the list to see what was deleted on Windows itself. It works while WSL is stopped too, and it starts nothing. Only a cleanup is recorded there, for example the one of [the TEMP folder](#cleanup-of-the-windows-temp-folder). So the list is often empty, and that is normal. The [watch task](#windows-tasks-watch-and-archive) only measures. What the archive task moved is on the page [Archive](#page-archive-look-and-restore). Windows has no view **Now**, and its runs have no figures of memory and swap.
 
 In a terminal inside WSL, `wsl-care runs` shows the list, `wsl-care logs` the totals, and `wsl-care runs show` with the number of a run its details. They use UTC days, so a run near midnight can be on another day.
 
@@ -906,8 +908,11 @@ In a terminal inside WSL, `wsl-care runs` shows the list, `wsl-care logs` the to
   - **Why** Some of the days you chose are outside the time that is kept.
   - **What to do** Choose other days. To keep more on the machine, raise `runs.historyRetentionDays`.
 - **You see** `From the log database, collected 12 min ago. Later runs are not in it.`
-  - **Why** The machine did not answer, or it can only be read from the log database: Windows, a server that you removed, or a machine of another PC.
+  - **Why** The machine did not answer, or it can only be read from the log database: a server that you removed, or a machine of another PC.
   - **What to do** Press **Refresh** when the machine is on again. Newer runs are collected then, if the machine still keeps them.
+- **You see** The list of Windows is empty: `That is normal for Windows: only a cleanup is recorded here.`
+  - **Why** On Windows the daemon records a run only when it cleans. The watch task measures and records no run, and the archive task has a record of its own.
+  - **What to do** There is nothing to repair. See the archived sessions on the page [Archive](#page-archive-look-and-restore). If you did start [the cleanup of TEMP](#cleanup-of-the-windows-temp-folder), choose a period with that day.
 - **You see** `(its details are lost)`
   - **Why** The line of the run exists, but its file with the objects does not.
   - **What to do** The totals are still right. Press **Show objects** anyway: when the [log database](#log-database) collected the run before its details were lost, it shows them.
@@ -1697,7 +1702,7 @@ The section **Health** has one line for the copy and one for each task, for exam
 
 The tasks run as you, and only while you are logged on to Windows. The first run comes some time after you log on: 60 seconds for the watch, 20 minutes for the archive.
 
-The page [Archive](#page-archive-look-and-restore) shows the sessions that the task archived. Choose **Windows** there.
+The page [Archive](#page-archive-look-and-restore) shows the sessions that the task archived. Choose **Windows** there. The page [Logs](#logs-view-history) has **Windows** too, but these two tasks write no run there: it shows the cleanups of Windows.
 
 ### When something goes wrong
 
@@ -1766,6 +1771,8 @@ An entry goes only when all of this is true:
 The folder `claude`, folders that hold a `.git`, and links always stay.
 
 One run deletes at most 5000 entries (`temp.maxItemsPerRun`) and looks for at most 120 seconds (`temp.scanMaxSeconds`). The next run goes on with the rest. Change a limit with `& $care config set`. The page **Settings** does not read Windows, so it does not show these values.
+
+**3. See what was deleted.** Open **Logs**, choose **Windows** and press **Show objects** in the line of the run. See [the history](#logs-view-history).
 
 **A task.** `wsl-care.exe` also knows a daily task for this cleanup. That is why the preview speaks of a dry run. The extension does not install this task, so the cleanup runs only when you start it.
 
