@@ -18,7 +18,7 @@ const RUN_SHOW_STATES = ['queued', 'running', 'done', 'refused', 'interrupted', 
 type RunShowState = (typeof RUN_SHOW_STATES)[number];
 
 /** One action of a run line: what it did, what it removed, what it freed, and what it had to keep. */
-interface RunLineAction {
+export interface RunLineAction {
   readonly id: string;
   readonly status: string;
   readonly count: number;
@@ -40,6 +40,8 @@ export interface RunLine {
   readonly trigger: string;
   readonly startedAt: string;
   readonly outcome: string;
+  /** The run only counted. */
+  readonly dryRun?: boolean | undefined;
   readonly freedBytes: number | undefined;
   readonly actions: readonly RunLineAction[];
   readonly reason: string;
@@ -86,7 +88,7 @@ function lineOf(value: unknown): RunLine[] {
   }
   const actions = Array.isArray(value.actions) ? value.actions.flatMap(actionOf) : [];
 
-  return [{ runId: runIdOf(value.runId), kind: kindOf(value.kind), trigger: stringOr(value.trigger), startedAt: stringOr(value.startedAt), outcome: stringOr(value.outcome), freedBytes: optionalCount(value.freedBytes), actions, reason: stringOr(value.reason) }];
+  return [{ runId: runIdOf(value.runId), kind: kindOf(value.kind), trigger: stringOr(value.trigger), startedAt: stringOr(value.startedAt), outcome: stringOr(value.outcome), dryRun: value.dryRun === true || undefined, freedBytes: optionalCount(value.freedBytes), actions, reason: stringOr(value.reason) }];
 }
 
 /** `runs show <runId> --json`, read. */

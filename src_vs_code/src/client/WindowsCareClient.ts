@@ -3,13 +3,15 @@ import * as path from 'node:path';
 import type { ProcessResult, Runner } from '../process/runner';
 import { signed32 } from '../process/runner';
 import type { VerbOutcome } from './outcome';
+import { NUMBER_SETTINGS } from '../settings/numbers';
 import { STAGED_DIGEST_SHAPE } from '../shared/shapes';
 import { sha256OfFile } from './fileDigest';
 import { exportedOf, type Exported } from './runExport';
 import { answerExitsOf, readRefusal } from './runReadChecks';
 import { EXPORT_TAIL } from './storeVerbs';
-import { RUN_READ_TIMEOUT_MS, runReadTail, TASKS_DEFAULT_TIMEOUT_MS, TASKS_REMOVE_TAIL, TASKS_STAGE_TAIL, tasksRenderTail, VERBS, WINDOWS_READ_NAMES, type RunReadName, type TaskName, type WindowsRunRead } from './verbs';
+import { RUN_READ_TIMEOUT_MS, runReadTail, TASKS_DEFAULT_TIMEOUT_MS, TASKS_PREVIEW_TAIL, TASKS_REMOVE_TAIL, TASKS_STAGE_TAIL, tasksRenderTail, VERBS, WINDOWS_READ_NAMES, type RunReadName, type TaskName, type WindowsRunRead } from './verbs';
 import { endingReason, firstLine, readOutcomeOf, removeResultOf, renderResultOf, stagedDigest, stageResultOf, type RemoveResult, type RenderResult, type StageResult, type WindowsReadOutcome } from './windowsTasks';
+import { tempPreviewOf, type TempPreviewResult } from './tempPreview';
 import { windowsStatusOutcomeOf, windowsStatusUnavailable } from './windowsStatus';
 
 /**
@@ -89,6 +91,8 @@ interface WindowsClientOptions {
   readonly digestOf?: (file: string) => Promise<string>;
   /** How long `tasks stage` / `tasks render` may run, in milliseconds; WR-E2's `windowsTasksStageSeconds` — {@link TASKS_DEFAULT_TIMEOUT_MS} until then. */
   readonly tasksTimeoutMs?: () => number;
+  /** `wslCare.timeouts.windowsTempPreviewSeconds`, in milliseconds; its default until a setting says otherwise. */
+  readonly tempPreviewTimeoutMs?: () => number;
   /** How long a run read may run; the run reads' default ceilings until a setting says otherwise. */
   readonly readTimeoutMs?: (read: RunReadName) => number;
   /** `wslCare.timeouts.windowsStatusSeconds` (through `ceilings.ts`), in milliseconds — the Windows `status` read's own ceiling. */
@@ -267,6 +271,20 @@ export class WindowsCareClient {
     }
   }
 
+  /**
+   * `tasks preview cleanup --json` on the BUNDLED exe, like every read: it is there before anything is installed, and it is the build that a
+   * task installed now would start. It deletes and writes nothing, and takes no lock. At its ceiling its whole tree is ended.
+   */
+  async tasksPreview(): Promise<TempPreviewResult> {
+    const file = this.exe();
+    if (typeof file !== 'string') {
+      return { kind: 'unavailable', reason: file.reason };
+    }
+    const timeoutMs = this.options.tempPreviewTimeoutMs?.() ?? NUMBER_SETTINGS.windowsTempPreviewSeconds.default * 1000;
+
+    return tempPreviewOf(await this.options.runner({ file, args: TASKS_PREVIEW_TAIL, timeoutMs, killTree: true }));
+  }
+
   /** `tasks stage --remove --json` on the BUNDLED exe: every staged copy removed (one whose exe still runs is kept and named). */
   async tasksStageRemove(): Promise<RemoveResult> {
     const file = this.exe();
@@ -320,7 +338,7 @@ function receivedValue(text: string | undefined): string {
   return text === undefined ? 'none was received' : `received "${text}"`;
 }
 
-/** Why a request is not one of the five Windows reads, or why its values may not be sent. */
+/** Why a request is not one of the Windows reads, or why its values may not be sent. */
 function windowsReadRefusal(request: WindowsRunRead): string | undefined {
   return WINDOWS_READ_NAMES.includes(request.read) ? readRefusal(request) : `${request.read} is not a read of the Windows side`;
 }

@@ -53,7 +53,9 @@ additional('the run-now script names ONE folder and ONE task, reads the state be
     assert.ok(text.startsWith('$env:PSModulePath'), 'the module path is pinned first');
     precedesRun(text, "'state='", 'the state is read AFTER Run(');
     precedesRun(text, '-eq 4 -or $task.LastTaskResult -eq 267009', 'the running test comes AFTER Run(');
-    precedesRun(text, '-not $task.Enabled', 'the disabled test comes AFTER Run(');
+    precedesRun(text, 'if (-not $enabled) { exit ', 'the disabled test comes AFTER Run(');
+    const enabled = text.split(String.fromCharCode(10)).find((line) => line.startsWith('$enabled = $false; try {')) ?? '';
+    assert.match(enabled, /\$enabled = \[bool\]\$task\.Enabled \} catch \{.*exit 37 \}/, 'a task whose switch cannot be read is refused, never started');
     precedesRun(text, '$task.Definition.Principal', 'the principal is read AFTER Run(');
     precedesRun(text, 'WindowsIdentity]::GetCurrent().User.Value', 'the reader SID is read AFTER Run(');
     precedesRun(text, '[int]$p.LogonType -eq 3', 'the logon type is compared AFTER Run(');

@@ -65,3 +65,4 @@ media/settings.js
 media/side.js
 media/wsl-care.svg
 package.json
+media/windowsCleaning.js

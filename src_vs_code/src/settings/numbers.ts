@@ -23,6 +23,9 @@ function above(worstS: number): number {
   return worstS + MARGIN_S;
 }
 
+/** `temp.scanMaxSeconds` of the Windows program: how long a look at the temp folder may read. */
+const TEMP_SCAN_DEFAULT_S = 120;
+
 const TIMEOUTS = {
   statusSeconds: { key: 'timeouts.statusSeconds', default: 20, minimum: above(WORST_CASE_S.status), maximum: 600, description: 'How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds.' },
   windowsStatusSeconds: { key: 'timeouts.windowsStatusSeconds', default: 20, minimum: above(WORST_CASE_S.windowsStatus), maximum: 600, description: 'How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window, can wait for a drive that does not answer, and starts no process.' },
@@ -43,6 +46,7 @@ const TIMEOUTS = {
   windowsTimeGuardQuerySeconds: { key: 'timeouts.windowsTimeGuardQuerySeconds', default: 30, minimum: 5, maximum: 300, description: 'How long the ONE read-only Task Scheduler read may take, in seconds. It feeds both the panel\'s *Windows Time guard* line and its Windows tasks lines. At the ceiling its PowerShell and everything it started are ended, and the panel says the read timed out.' },
   windowsTasksStageSeconds: { key: 'timeouts.windowsTasksStageSeconds', default: 60, minimum: 10, maximum: 600, description: 'How long the Windows daemon\'s `tasks render` (what the panel asks of the staged copy, to compare it with each registered task) and `tasks stage` may take, in seconds. A stage copies 13.7 MB and reads it back twice; a render reads one small file and the configuration.' },
   windowsTasksSeconds: { key: 'timeouts.windowsTasksSeconds', default: 60, minimum: 10, maximum: 600, description: "How long installing, removing or starting now the Windows tasks may take, in seconds — the ONE PowerShell that runs as you (not elevated, no UAC prompt) registers, deletes or starts a scheduled task. At the ceiling it and everything it started are ended, and the panel keeps the buttons held until the deadline of twice this number." },
+  windowsTempPreviewSeconds: { key: 'timeouts.windowsTempPreviewSeconds', default: 180, minimum: above(TEMP_SCAN_DEFAULT_S), maximum: 3700, description: 'How long *Look first* on the page *Cleaning on Windows* may take, in seconds: it only reads what the cleanup of the Windows temp folder could delete. It must be longer than `temp.scanMaxSeconds` of the Windows program (120 by default), so raise both together. At this limit the look and everything it started are ended, and no result is shown.' },
   engineProbeSeconds: { key: 'timeouts.engineProbeSeconds', default: 20, minimum: 5, maximum: 120, description: 'How long the read-only check of which PowerShell runs elevated (PowerShell 7 resolved and signature-checked, else Windows PowerShell 5.1) may take, in seconds — read when the panel opens or refreshes and again right before every elevated Windows Time run (measured: 0.9–1.8 s).' },
   gpuQuerySeconds: { key: 'timeouts.gpuQuerySeconds', default: 20, minimum: 5, maximum: 120, description: 'How long the read-only query of Windows\' display adapters behind the panel\'s GPU alert may take, in seconds (measured: 0.6–1.5 s, once 6.2 s).' },
   gpuEnableSeconds: { key: 'timeouts.gpuEnableSeconds', default: 120, minimum: 30, maximum: 600, description: 'How long *Enable <GPU>* may take, in seconds — it waits for YOU at the UAC prompt, then enables one display adapter.' },

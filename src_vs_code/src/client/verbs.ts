@@ -138,22 +138,26 @@ export const RUN_READ_TIMEOUT_MS: { readonly [K in RunReadName]: number } = Obje
  * - `tasks render <task> --json` — read-only: the XML a task would be registered with, its summary and whether it may be
  *   registered; run on the STAGED exe;
  * - `tasks stage --json` — the bundled exe copies itself to the staging folder and verifies the copy;
- * - `tasks stage --remove --json` — every staged copy removed.
+ * - `tasks stage --remove --json` — every staged copy removed;
+ * - `tasks preview cleanup --json` — read-only: what the cleanup of the Windows temp folder would do; run on the bundled exe.
  *
  * `tasks run` is the task's own action (the supervisor, which spells the timer's mark): the extension never runs it, so it is not here.
  */
-export const TASK_NAMES = ['watch', 'archive'] as const;
+export const TASK_NAMES = ['watch', 'archive', 'cleanup'] as const;
 
 export type TaskName = (typeof TASK_NAMES)[number];
 
 /** The daemon tail of `tasks render <task>` — the task is a closed word, checked again at runtime (a cast cannot widen it). */
 export function tasksRenderTail(task: TaskName): readonly string[] {
   if (!TASK_NAMES.includes(task)) {
-    throw new RangeError(`"${String(task)}" is not one of the two Windows tasks`);
+    throw new RangeError(`"${String(task)}" is not one of the Windows tasks`);
   }
 
   return ['tasks', 'render', task, '--json'];
 }
+
+/** The daemon tail of `tasks preview cleanup`: what the cleanup of the Windows temp folder would do now. It only reads. */
+export const TASKS_PREVIEW_TAIL: readonly string[] = ['tasks', 'preview', 'cleanup', '--json'];
 
 /** The daemon tail of `tasks stage`. */
 export const TASKS_STAGE_TAIL: readonly string[] = ['tasks', 'stage', '--json'];
@@ -169,9 +173,9 @@ export const TASKS_REMOVE_TAIL: readonly string[] = ['tasks', 'stage', '--remove
 export const TASKS_DEFAULT_TIMEOUT_MS = 60_000;
 
 /**
- * The five run reads the Windows side asks (WR-E1 of PLAN_windows_runner.md §3.8): `runs show`, `runs`, `logs`, `archive status`,
- * `archive list`. `archive preview` and `archive check-base` are the WSL side's; the Windows client refuses them by type and at runtime.
+ * The reads the Windows side asks (WR-E1 of PLAN_windows_runner.md §3.8): `runs show`, `runs`, `logs`, `archive status`, `archive list`,
+ * and its settings. `archive preview` and `archive check-base` are the WSL side's; the Windows client refuses them by type and at runtime.
  */
-export const WINDOWS_READ_NAMES = ['runsShow', 'runs', 'logs', 'archiveStatus', 'archiveList'] as const satisfies readonly RunReadName[];
+export const WINDOWS_READ_NAMES = ['runsShow', 'runs', 'logs', 'archiveStatus', 'archiveList', 'configGet'] as const satisfies readonly RunReadName[];
 
 export type WindowsRunRead = Extract<RunRead, { readonly read: (typeof WINDOWS_READ_NAMES)[number] }>;

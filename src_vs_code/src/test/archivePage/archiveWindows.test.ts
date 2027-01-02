@@ -52,6 +52,7 @@ class Machine {
     'archive status --json': exited(0, WINDOWS_STATUS),
     'tasks render watch --json': exited(0, renderAnswer('watch from the staged copy')),
     'tasks render archive --json': exited(0, DRY),
+    'tasks render cleanup --json': exited(0, renderAnswer('cleanup from the staged copy')),
   };
   readonly requests: ProcessRequest[] = [];
   readonly views: ArchivePageView[] = [];
@@ -111,7 +112,7 @@ critical('with WSL stopped the page starts nothing in it, says so, and still ope
     assert.ok(world.calls().length > 0 && world.calls().every((call) => !/(^| )-d /.test(call)), world.calls().join('\n'));
     assert.deepEqual([m.shown.state, m.shown.side.name, m.shown.agents[0]?.agent, m.shown.lines.map((l) => l.id)], ['answered', 'Windows', 'claude-code', ['base', 'side']]);
     const asked = (of: string): string[] => m.requests.filter(({ file }) => file === of).map(({ args }) => args.join(' ')).sort();
-    assert.deepEqual([asked(BUNDLED_EXE), asked(STAGED_EXE)], [['archive list --json', 'archive status --json'], ['tasks render archive --json', 'tasks render watch --json']]);
+    assert.deepEqual([asked(BUNDLED_EXE), asked(STAGED_EXE)], [['archive list --json', 'archive status --json'], ['tasks render archive --json', 'tasks render cleanup --json', 'tasks render watch --json']]);
     assert.match(m.said, /^Dry run: the Windows archive task only previews, and nothing was moved by it/);
   } finally {
     world.dispose();

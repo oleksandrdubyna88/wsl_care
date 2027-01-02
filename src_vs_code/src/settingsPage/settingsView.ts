@@ -56,4 +56,6 @@ export interface SettingsView {
   readonly timerLine: string;
   readonly parts: readonly SettingsPart[];
   readonly buildFolders: BuildFoldersBlock | undefined;
+  /** The button of the page "Cleaning on Windows" stands on the page. */
+  readonly windowsCleaning: boolean;
 }

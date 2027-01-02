@@ -1,7 +1,7 @@
 import { firstLine } from '../client/windowsTasks';
 import { tagsOf } from '../powershell/taggedAnswer';
 import type { StagingFolder } from '../client/windowsTasks';
-import type { TaskName } from '../client/verbs';
+import { TASK_NAMES, type TaskName } from '../client/verbs';
 import { byProgram, withUnelevatedStoreNote, type Engine } from '../powershell/engineTypes';
 import type { ProcessResult } from '../process/runner';
 import { signed32 } from '../process/runner';
@@ -17,12 +17,15 @@ import { treeVerdict } from './tasksView';
  * supplied. Pure: the flow decides, this module says.
  */
 
-export type TasksOp = { readonly kind: 'install'; readonly task: TaskName } | { readonly kind: 'run'; readonly task: TaskName } | { readonly kind: 'remove' };
+export type TasksOp = { readonly kind: 'install'; readonly task: TaskName } | { readonly kind: 'run'; readonly task: TaskName } | { readonly kind: 'removeOne'; readonly task: TaskName } | { readonly kind: 'remove' };
 
 /** What a finished operation did, for its sentence. */
 export type DoneSummary =
   | { readonly op: 'install'; readonly task: TaskName; readonly what: string; readonly cadence: string }
-  | { readonly op: 'run'; readonly task: TaskName; readonly what: string }
+  /** `atUtcMs`: just before the PowerShell asked for the start. */
+  | { readonly op: 'run'; readonly task: TaskName; readonly what: string; readonly atUtcMs: number }
+  /** One task is gone; the copy and the other tasks stay. */
+  | { readonly op: 'removeOne'; readonly task: TaskName }
   | {
       readonly op: 'remove';
       /** The folder: deleted, kept because another task is in it (named), or a delete that failed. */
@@ -37,6 +40,8 @@ export type TasksOutcome =
   /** The modal was declined; an install names the staged copy it leaves behind. */
   | { readonly kind: 'declined'; readonly stagedPath?: string }
   | { readonly kind: 'busy' }
+  /** A start would do nothing now, so there was none: information with its reason. */
+  | { readonly kind: 'notNeeded'; readonly sentence: string }
   /** The task is already running (the read said so, or the script did at run time): nothing was started — information, not an error (R2). */
   | { readonly kind: 'alreadyRunning'; readonly task: TaskName }
   | { readonly kind: 'failed'; readonly sentence: string }
@@ -61,6 +66,7 @@ const SHARED_FAILURES: Readonly<Record<number, FailureWords>> = {
 const FAILURES: { readonly [K in TasksOp['kind']]: Readonly<Record<number, FailureWords>> } = {
   install: { ...SHARED_FAILURES, [OP_EXIT.registerFailed]: () => `Task Scheduler did not register the task (creating the \\${TASK_FOLDER} folder or Register-ScheduledTask failed)` },
   remove: { ...SHARED_FAILURES, [OP_EXIT.unregisterFailed]: () => 'Task Scheduler did not delete a task' },
+  removeOne: { ...SHARED_FAILURES, [OP_EXIT.unregisterFailed]: () => 'Task Scheduler did not delete the task' },
   run: {
     ...SHARED_FAILURES,
     [RUN_EXIT.notRegistered]: () => 'the task is not registered (any more) — install it first',
@@ -89,6 +95,7 @@ const PASSING: { readonly [K in TasksOp['kind']]: Readonly<Record<number, RunSte
   install: {},
   run: { [RUN_EXIT.alreadyRunning]: { step: 'alreadyRunning' } },
   remove: { [OP_EXIT.cleanupFailed]: { step: 'folderStays' } },
+  removeOne: { [OP_EXIT.cleanupFailed]: { step: 'folderStays' } },
 };
 
 function passed(op: TasksOp, code: number): RunStep | undefined {
@@ -130,6 +137,7 @@ const SUBJECT: { readonly [K in TasksOp['kind']]: (op: Extract<TasksOp, { kind: 
   install: (op) => `The install of the Windows ${op.task} task`,
   run: (op) => `The start of the Windows ${op.task} task`,
   remove: () => 'The removal of the Windows tasks',
+  removeOne: (op) => `The removal of the Windows ${op.task} task`,
 };
 
 function subject(op: TasksOp): string {
@@ -140,8 +148,11 @@ function installedSentence(done: Extract<DoneSummary, { op: 'install' }>, engine
   return `The Windows ${done.task} task is installed: Task Scheduler runs ${done.what} every ${done.cadence} while you are logged on.${byProgram(engine)}`;
 }
 
+/** Where a started task can be followed. */
+const FOLLOWED: { readonly [K in TaskName]: string } = { watch: 'The panel shows it', archive: 'The panel shows it', cleanup: 'The page Cleaning on Windows shows it' };
+
 function startedSentence(done: Extract<DoneSummary, { op: 'run' }>, engine: Engine): string {
-  return `The Windows ${done.task} task was started: Task Scheduler runs ${done.what} now, as you, not elevated. The panel shows it running until it ends.${byProgram(engine)}`;
+  return `The Windows ${done.task} task was started: Task Scheduler runs ${done.what} now, as you, not elevated. ${FOLLOWED[done.task]} running until it ends.${byProgram(engine)}`;
 }
 
 function folderWords(folder: Extract<DoneSummary, { op: 'remove' }>['folder']): string {
@@ -168,7 +179,8 @@ function untouchedWords(untouched: readonly string[]): string {
 }
 
 function removedSentence(done: Extract<DoneSummary, { op: 'remove' }>, engine: Engine): string {
-  const head = `The Windows tasks are removed — \\${TASK_FOLDER}\\watch, \\${TASK_FOLDER}\\archive, ${folderWords(done.folder)}, and ${copiesWords(done.copies)}.${byProgram(engine)}`;
+  const tasks = TASK_NAMES.map((name) => `\\${TASK_FOLDER}\\${name}`).join(', ');
+  const head = `The Windows tasks are removed — ${tasks}, ${folderWords(done.folder)}, and ${copiesWords(done.copies)}.${byProgram(engine)}`;
 
   return head + keptWords(done.kept) + untouchedWords(done.untouched);
 }
@@ -178,6 +190,7 @@ type Sentence<K extends TasksOutcome['kind']> = (o: Extract<TasksOutcome, { kind
 const DONE: { readonly [K in DoneSummary['op']]: (done: Extract<DoneSummary, { op: K }>, engine: Engine) => string } = {
   install: installedSentence,
   run: startedSentence,
+  removeOne: (done, engine) => `The Windows ${done.task} task is removed. The other Windows tasks and the copy of the program stay.${byProgram(engine)}`,
   remove: removedSentence,
 };
 
@@ -186,6 +199,7 @@ const SENTENCE: { readonly [K in TasksOutcome['kind']]: Sentence<K> } = {
   alreadyRunning: (o) => `The Windows ${o.task} task is already running (Task Scheduler reports it); nothing new was started — a second instance would be dropped by the task itself (IgnoreNew).`,
   declined: (o) => (o.stagedPath === undefined ? '' : `Nothing was registered. The staged copy stays at ${o.stagedPath}; *Remove the Windows tasks* deletes it.`),
   busy: () => 'An install, removal or start of the Windows tasks is still waiting (its PowerShell, or its stage) — nothing new was started.',
+  notNeeded: (o) => o.sentence,
   failed: (o, op, engine) => `${subject(op)} failed: ${o.sentence}.${byProgram(engine)}`,
   timedOut: (o, op, engine) => `${subject(op)} did not finish within ${Math.round(o.timeoutMs / 1000)} s (${o.setting ?? 'wslCare.timeouts.windowsTasksSeconds'}); ${treeVerdict(o.treeEnded)}. The panel shows what Task Scheduler holds.${byProgram(engine)}`,
   notStarted: (o, op, engine) => `${subject(op)} could not ${op.kind === 'run' ? 'begin' : 'start'}: ${o.engineStart === true ? withUnelevatedStoreNote(o.reason, engine) : o.reason}.`,

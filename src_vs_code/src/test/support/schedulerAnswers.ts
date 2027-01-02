@@ -9,6 +9,7 @@ export interface TaskFixture {
   /** Task Scheduler's `State`: 3 ready, 4 running, 1 disabled. */
   readonly state?: string;
   readonly lastResult?: string;
+  readonly lastRunUtc?: string;
   readonly summary?: readonly string[];
   /** The task's own read failed: `read=unreadable` and this HRESULT, and nothing else of the task. */
   readonly unreadable?: string;
@@ -31,7 +32,7 @@ function taskLines(task: TaskFixture): string[] {
     ...head,
     `enabled=${task.enabled ?? 'True'}`,
     `state=${task.state ?? '3'}`,
-    'lastRunUtc=2026-10-16T08:00:00.0000000Z',
+    `lastRunUtc=${task.lastRunUtc ?? '2026-10-16T08:00:00.0000000Z'}`,
     `lastResult=${task.lastResult ?? '0'}`,
     ...(task.summary ?? []).map((line) => `summary:${line}`),
   ];

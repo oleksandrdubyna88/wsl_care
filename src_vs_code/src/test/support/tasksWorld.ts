@@ -9,6 +9,9 @@ import { fixedEngine, PS51_READ } from './engines';
 import { MapStore } from './memento';
 import { schedulerStdout, type SchedulerFixture } from './schedulerAnswers';
 import { exited as textExited } from './recordingRunner';
+import { goldenFile } from './paths';
+import type { Body } from './body';
+import { CleanupReads } from '../../windowsTasks/cleanupReads';
 import { EXTENSION, exited, renderAnswer, stageFixture, windowsClient } from './windowsTasks';
 import type { EngineRead } from '../../powershell/engineSource';
 
@@ -31,6 +34,14 @@ export interface WorldOptions {
   readonly run?: (request: ProcessRequest) => Promise<ProcessResult>;
   readonly now?: number;
   readonly store?: MapStore;
+  /** What the Windows program answers to `config get`, the look at the temp folder, and the render of the cleanup. */
+  readonly program?: CleanupAnswers;
+}
+
+export interface CleanupAnswers {
+  readonly config?: (calls: number) => Body;
+  readonly look?: () => ProcessResult;
+  readonly render?: (calls: number) => Body;
 }
 
 export interface World {
@@ -77,10 +88,21 @@ export function tasksWorld(options: WorldOptions = {}): World {
 
       return exited(0, stageFixture('stage-remove-removed.json'));
     }
-    const task = request.args[2] === 'archive' ? 'archive' : 'watch';
+    const { config, look, render } = options.program ?? {};
+    if (argv === 'config get --json') {
+      events.push('settings');
+
+      return exited(0, config === undefined ? goldenFile('config-get.json') : config(events.filter((e) => e === 'settings').length));
+    }
+    if (argv === 'tasks preview cleanup --json') {
+      events.push('look');
+
+      return look === undefined ? exited(0, stageFixture('preview-cleanup.json')) : look();
+    }
+    const task = request.args[2] ?? '';
     events.push('render');
 
-    return exited(0, renderAnswer(`${task} from the staged copy`));
+    return exited(0, task === 'cleanup' && render !== undefined ? render(events.filter((e) => e === 'render').length) : renderAnswer(`${task} from the staged copy`));
   };
   const client = windowsClient((request) => Promise.resolve(daemon(request)));
   const [before, after] = options.engine ?? [PS51_READ, PS51_READ];
@@ -90,8 +112,10 @@ export function tasksWorld(options: WorldOptions = {}): World {
     return pending === undefined ? 'none' : pending.op === 'remove' ? 'remove' : `${pending.op}:${pending.task}`;
   };
   const ui = recordingTasksUi(recorder);
+  const reads = new CleanupReads(client, () => now);
   const deps: TasksFlowDeps = {
     client,
+    cleanup: { readSettings: () => reads.readSettings(), lookNow: () => reads.lookNow(), readTasks: () => { events.push('tasks'); return Promise.resolve(readOf(options.read)); } },
     read: () => readOf(options.read),
     engine: fixedEngine(before, after, events),
     ui: {

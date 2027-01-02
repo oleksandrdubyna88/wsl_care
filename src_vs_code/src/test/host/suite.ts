@@ -273,6 +273,19 @@ const WINDOWS_FAKE: readonly Scenario[] = [
     },
   },
   {
+    name: 'the page "Cleaning on Windows" opens from its command as one page, starts no cleanup and asks WSL nothing',
+    run: async (api) => {
+      scenario(RUNNING);
+      const pages = (): number => vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs).filter(({ label }) => label === 'AI OS Care — Cleaning on Windows').length;
+      api.resetCalls();
+      await vscode.commands.executeCommand('wslCare.openWindowsCleaning');
+      await until('the page is open', () => pages() === 1);
+      await vscode.commands.executeCommand('wslCare.openWindowsCleaning');
+      assert.equal(pages(), 1);
+      assert.deepEqual([daemonCalls(api).filter((c) => / (act|config) /.test(c)), api.tasksRecorder().requests.length], [[], 0]);
+    },
+  },
+  {
     name: 'E10.S2a: the Archive page opens from its command, asks archive list --json unprivileged ONCE, and the page renders its agent',
     run: async (api) => {
       scenario(RUNNING);

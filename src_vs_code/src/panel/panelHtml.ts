@@ -23,7 +23,7 @@ interface ShellParts {
   readonly images?: string;
 }
 
-export type Page = 'side' | 'logs' | 'archive' | 'settings' | 'machines' | 'logDatabase' | 'help';
+export type Page = 'side' | 'logs' | 'archive' | 'settings' | 'machines' | 'logDatabase' | 'windowsCleaning' | 'help';
 
 interface PageParts {
   readonly title: string;
@@ -53,6 +53,7 @@ const PAGES: { readonly [P in Page]: PageParts } = {
   settings: { title: 'AI OS Care — Settings', body: ['<main id="settings"></main>'], scripts: ['settings.js'] },
   machines: { title: 'AI OS Care — Machines', body: ['<main id="machines-page"></main>'], scripts: ['machinesPage.js'] },
   logDatabase: { title: 'AI OS Care — Log database', body: ['<main id="log-database"></main>'], scripts: ['logPage.js'] },
+  windowsCleaning: { title: 'AI OS Care — Cleaning on Windows', body: ['<main id="windows-cleaning"></main>'], scripts: ['windowsCleaning.js'] },
   help: { title: 'AI OS Care — Help', body: ['<main id="help"></main>'], scripts: ['help.js'] },
 };
 

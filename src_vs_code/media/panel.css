@@ -902,3 +902,33 @@ main#help div[data-case-row] p,
 main#help div[data-case-row] ul {
   margin: 0 0 4px;
 }
+
+/* The page "Cleaning on Windows" (media/windowsCleaning.js). */
+main#windows-cleaning {
+  max-width: 900px;
+}
+
+p[data-command] {
+  padding: 6px 9px;
+  font-family: var(--vscode-editor-font-family, monospace);
+  background: var(--vscode-textCodeBlock-background, transparent);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+button[data-group] {
+  padding: 2px 0;
+  color: var(--vscode-foreground);
+  background: transparent;
+  text-align: left;
+}
+
+ul[data-paths] {
+  margin: 2px 0 6px;
+  color: var(--vscode-descriptionForeground);
+  overflow-wrap: anywhere;
+}
+
+ul[data-paths][hidden] {
+  display: none;
+}

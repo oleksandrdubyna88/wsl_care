@@ -102,7 +102,7 @@ function config(own: Readonly<Record<string, Entry['value']>> = {}, errors: read
 const SETTINGS: SettingsState = { generation: 1, server: undefined, config: config(), reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
 
 function settings(state: Partial<SettingsState>, show: Show = {}, ms?: number, old = folders()): Frame {
-  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
+  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old, true) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
 }
 
 const only = (...kept: readonly string[]): readonly string[] => ['updates', 'cleaning', 'limits', 'warnings', 'all'].filter((id) => !kept.includes(id)).map((id) => `section[data-section="${id}"]`);
