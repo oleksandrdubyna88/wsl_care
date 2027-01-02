@@ -10,6 +10,7 @@
 - [Clean…](#clean)
 - [A cleanup does not finish](#a-cleanup-does-not-finish)
 - [All cleanups and other actions, A1 to A24](#all-cleanups-and-other-actions-a1-to-a24)
+- [Old build folders of .NET](#old-build-folders-of-net)
 - [Top holders: programs that hold memory](#top-holders-programs-that-hold-memory)
 - [Logs, view Now](#logs-view-now)
 - [Logs, view History](#logs-view-history)
@@ -580,8 +581,8 @@ wsl-care runs show 20270102T080000Z-123
   - **Why** The run was started in a terminal, or the daemon is too old for this. The message names the process number, the pid.
   - **What to do** Go to the terminal where it was started and press Ctrl+C. If it is gone, end the process with `sudo kill` and the pid.
 - **You see** `state unknown — no answer that it ended within 30 minutes`
-  - **Why** The panel stopped waiting. The run may still work.
-  - **What to do** Look at it with `wsl-care runs show` and its id. For long runs raise `wslCare.cleanup.followCeilingMinutes`.
+  - **Why** The daemon did not say that the run still works, so the panel stopped waiting.
+  - **What to do** Look at it with `wsl-care runs show` and its id.
 - **You see** `was interrupted:` and a reason
   - **Why** The run was stopped, or its process ended too early.
   - **What to do** Look at what it removed. Then press **Check now** and clean again.
@@ -632,7 +633,7 @@ Downloads and caches of tools:
 - `A12`: removes Playwright browsers that no project uses, and the download cache of NuGet. Terminal only: the timer does not start it, even with `auto.A12` on. No button.
 - `A14`: removes old server versions of VS Code, Cursor and Windsurf, and their outdated extensions. It keeps the newest 2 (`editorServers.keepNewest`) and every version in use. On. No button.
 - `A17`: lets pnpm, uv and pip trim their own caches. The timer starts when one cache is above 5 GB (`toolCaches.triggerGb`). Off. No button.
-- `A24`: removes the `bin` and `obj` folders of a .NET project in `~/git` when nothing in them changed for 30 days (`buildOutput.olderThanDays`), no program uses them, and a build writes every file again. Folders with a database, a key, a `publish` folder or an unknown file stay. The timer starts when they take more than 10 GB together (`buildOutput.minGb`). Looking can take a few minutes, and the next build of these projects takes longer. Off. No button.
+- `A24`: removes the `bin` and `obj` folders of a .NET project in `~/git` when nothing in them changed for 30 days (`buildOutput.olderThanDays`), no program uses them, and a build writes every file again. Folders with a database, a key, a `publish` folder or an unknown file stay. The timer starts when they take more than 10 GB together (`buildOutput.minGb`). Looking can take a few minutes, and the next build of these projects takes longer. Off. Button **Look and clean now…** on the page Settings, see [Old build folders](#old-build-folders-of-net).
 
 System, disk and Windows:
 
@@ -689,6 +690,56 @@ docker run --label wsl-care.keep=true my-image
 - **You see** The build cache is above its limit, but `A7` did not run
   - **Why** It waits for a calm computer: a load below 20 % of the processors for 5 minutes (`idle.cpuPercent`, `idle.minutes`) and no build. `A1` and `A15` wait in the same way.
   - **What to do** Let the computer rest. The next run of the timer tries again.
+
+## Old build folders of .NET
+
+A build of a .NET project writes its files into the folders `bin` and `obj`. They stay there when you no longer work on the project. The button **Look and clean now…** on the page **Settings** finds the old ones in `~/git` and removes them. This is the cleanup `A24`.
+
+Old means that nothing in them changed for 30 days. You choose the number of days.
+
+### Why you need it
+
+Many projects can hold many gigabytes here. A build writes the files again, so you lose only time. The next build of these projects takes longer.
+
+### How to use it
+
+Press the gear in the title of the side panel. In the part **Cleaning** find **Old build folders**. The button stands below the age and the size.
+
+- Look at **Old build folders: older than**. The button uses this age. If you type another one, press **Apply** first.
+- Press **Look and clean now…**. Nothing is removed yet. Looking can take several minutes, and you may close the page: a notification tells you when there is nothing to clean or looking did not work.
+- Read the question. It names the machine, the number of projects, their size, the largest ones and why others stay.
+- Press **Clean**. It can take half an hour or longer. VS Code may be closed.
+
+Good to know:
+
+- Cleaning looks again. It may remove old folders that were not in the list, and it skips folders that changed.
+- It removes files also while the timer only counts. The [dry run](#the-timer-only-counts) is a setting of the timer.
+- The size (`buildOutput.minGb`) is only for the timer.
+- On a server choose it in the side panel first. Your login there must be root.
+- A folder stays when a program uses it, git tracks a file in it, or it holds a database, a key, a folder `publish` or a file that a build may not write again.
+
+The timer can do it too: switch **Old build folders** on. It is off at the start.
+
+### When something goes wrong
+
+- **You see** There is no button below **Old build folders**
+  - **Why** The daemon is older than 0.12.0, or it did not answer yet.
+  - **What to do** Update the daemon, see [Updates](#updates). Then press **Read again**.
+- **You see** `Not everything was looked at: the time limit was reached.`
+  - **Why** There are many files. Looking stops after 300 seconds (`buildOutput.scanMaxSeconds`). A list of a part is never cleaned.
+  - **What to do** Press **Look again**: the second look is often faster. If it happens again, raise `buildOutput.scanMaxSeconds` in **All other settings**.
+- **You see** `Nothing to clean.` but the folders are large
+  - **Why** They are younger than the age, or something in them may not come back with a build. The line below it counts the reasons.
+  - **What to do** Lower the age, press **Apply** and look again. Delete the other folders yourself, but look inside first.
+- **You see** `Not possible with this login: cleaning needs root`
+  - **Why** A server is chosen, and you log in there as another account.
+  - **What to do** Use a login of root for this server in your SSH configuration, see [Servers](#servers). Then press **Read again**.
+- **You see** `The age is 7 days now, and the page showed 30.`
+  - **Why** The setting was changed in another window or in a terminal. Nothing was removed.
+  - **What to do** Press **Read again**, look at the age and press the button again.
+- **You see** `there is no single target user`
+  - **Why** The daemon does not know whose `~/git` it may clean.
+  - **What to do** Name the user in `/etc/wsl.conf` of that machine: the line `[user]` and below it `default=` with the name.
 
 ## Top holders: programs that hold memory
 
@@ -941,7 +992,7 @@ Look at `Virtual disks: file − guest = gap`. The gap is empty space inside the
 
 Look at Folders. The table shows `Size` and `Growth since the previous walk`: the caches of npm, apt and NuGet, your `~/.cache`, the VS Code server, the git worktrees in `~/git/_wt`, and the build output. The folders are measured about once a day.
 
-Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon removes old build output only when you switch `A24` on or start it in a terminal, see [All cleanups](#all-cleanups-and-other-actions-a1-to-a24). Or clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
+Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon removes old build output only when you switch `A24` on or press **Look and clean now…**, see [Old build folders](#old-build-folders-of-net). Or clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
 
 To make the virtual disk file smaller, first [clean](#clean). Then close your work, because the next command ends everything in WSL:
 
@@ -1415,7 +1466,7 @@ A change for the guard counts only after you install the guard again.
 **Cleanups that you start**
 
 - `wslCare.cleanup.followPollSeconds` (4): how often a running cleanup is asked for news.
-- `wslCare.cleanup.followCeilingMinutes` (30): how long it is followed. After that its state is unknown.
+- `wslCare.cleanup.followCeilingMinutes` (30): how long it is followed while the daemon does not say that it still works. After that its state is unknown.
 - `wslCare.cleanup.unknownDetachFollowSeconds` (60): how long to look for a run when its start gave no clear answer.
 - `wslCare.cleanup.requestGraceSeconds` (90): the wait before such a start is looked up in the history.
 - `wslCare.cleanup.previewExpiryMinutes` (5): an older preview is taken again before you confirm.
@@ -1854,9 +1905,6 @@ Sessions of agents on Windows have their own archive. See [Windows tasks](#windo
 - **You see** `sessions are deleted before the archive takes them at`
   - **Why** The agent deletes its sessions sooner than the archive would take them.
   - **What to do** Let the agent keep sessions longer. For Claude Code that is `cleanupPeriodDays` in its own settings. Raise `archive.agentRetentionDays` to the same number.
-- **You see** `state unknown — no answer that it ended within 30 minutes`
-  - **Why** A first archive to a slow network folder can take longer than the extension follows it.
-  - **What to do** Wait. The archive goes on, and the section shows **Archiving…** until it ends. You can raise `wslCare.cleanup.followCeilingMinutes`.
 - **You see** `Archive now is not available:`
   - **Why** No folder is set, the folder is being changed, or the daemon is too old. The reason stands after the colon.
   - **What to do** Choose a folder, wait a moment, or [update the daemon](#machines-install-and-update-the-daemon).

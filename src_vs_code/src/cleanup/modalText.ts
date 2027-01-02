@@ -202,7 +202,7 @@ function buildLines(action: PreviewedAction): string[] {
 /** What goes, what stays, and what the person may not expect. `buildPreview.ts` made sure that there is something to ask about. */
 function buildBlock(action: PreviewedAction): string[] {
   return [
-    `${projects(action.count ?? 0)}, ${sizeOrUnknown(action.bytes)}, ${/unchanged for \d+ days/.exec(action.what)?.join('') ?? 'old'}. A build writes every file again.`, '', ...buildLines(action), '', staysLine(action.basis), '',
+    `${projects(action.count ?? 0)}, ${sizeOrUnknown(action.bytes)}, ${/unchanged for \d+ days/.exec(action.what)?.join('') ?? 'old'}. A build writes every file again.`, '', ...buildLines(action), '', ...[staysLine(action.basis)].filter(Boolean).flatMap((line) => [line, '']),
     'Cleaning looks again. It may remove old folders that are not in this list, and it skips folders that changed.',
     'The next build of these projects takes longer.',
     'This removes files also while the timer only counts.',
