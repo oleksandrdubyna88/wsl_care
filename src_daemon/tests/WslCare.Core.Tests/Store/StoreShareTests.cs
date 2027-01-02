@@ -281,13 +281,21 @@ public sealed class StoreShareTests : IDisposable
 
     [Fact]
     [Critical]
-    public void A_PC_without_runs_builds_the_shared_database_too()
+    public void A_PC_without_runs_gets_the_runs_of_the_others_and_never_replaces_them_with_nothing()
     {
+        _b.Share.Set(Folder);
+        _b.Copy().Should().Match<StoreCopyReport>(copy => copy.NotReplaced == null && copy.Share.Copied == Now);
+        File.Exists(Shared).Should().BeFalse("nobody has a run yet");
+        _server.Record(Day);
+        _a.Collect(_server);
         _a.Share.Set(Folder);
+        _a.Copy();
 
-        _a.Copy().NotReplaced.Should().BeNull();
+        PcsOf(_b.Copy().Share).Should().Equal("share-a: share-server");
+        _b.Files.Away = true;
+        PcsOf(_b.Copy().Share).Should().Equal("share-a: share-server");
 
-        Machines(Shared).Should().BeEmpty();
+        Machines(Shared).Should().Equal(("share-server", 1));
     }
 
     [Fact]
