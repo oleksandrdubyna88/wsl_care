@@ -158,7 +158,7 @@ internal static partial class BeneathWrites
     {
         var buffer = new byte[Linux.StatxSize];
         var flags = name.Length == 0 ? Linux.EmptyPath : Linux.SymlinkNoFollow;
-        return Linux.Statx(folder, name, flags, Linux.StatxBasic, buffer) == 0 ? LinuxStatus.From(buffer) : LinuxStatus.None;
+        return Linux.Statx(folder, name, flags, Linux.StatxBasic | Linux.StatxMount, buffer) == 0 ? LinuxStatus.From(buffer) : LinuxStatus.None;
     }
 
     private static Native Call(int result) => result < 0 ? new Native(-1, Marshal.GetLastPInvokeError()) : new Native(result, 0);
@@ -167,11 +167,13 @@ internal static partial class BeneathWrites
         result < 0 ? new NativeOpen.Failed(Marshal.GetLastPInvokeError()) : new NativeOpen.Opened(new SafeFileHandle(result, ownsHandle: true));
 
     /// <summary>What a <c>statx</c> said; <see cref="None"/> is "it could not be read".</summary>
-    internal readonly record struct LinuxStatus(bool Known, int Type, uint Links, uint Owner, ulong Inode, uint DeviceMajor, uint DeviceMinor, long Size, DateTimeOffset LastWriteUtc, long BornNanoseconds)
+    internal readonly record struct LinuxStatus(bool Known, int Type, uint Links, uint Owner, ulong Inode, uint DeviceMajor, uint DeviceMinor, long Size, DateTimeOffset LastWriteUtc, long BornNanoseconds, ulong Mount)
     {
         public const int Regular = 0x8000;
 
-        public static LinuxStatus None { get; } = new(false, 0, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0);
+        public const int Folder = 0x4000;
+
+        public static LinuxStatus None { get; } = new(false, 0, 0, 0, 0, 0, 0, 0, DateTimeOffset.UnixEpoch, 0, 0);
 
         public bool IsRegular => Known && Type == Regular;
 
@@ -183,11 +185,14 @@ internal static partial class BeneathWrites
         /// created at once get the same inode).</summary>
         public FileIdentity Identity => new(((ulong)DeviceMajor << 32) | DeviceMinor, Inode, BornNanoseconds);
 
+        /// <summary>On the same device and, where the kernel tells it (5.8), under the same mount: a folder of the same disk may be mounted over another.</summary>
+        public bool SameMount(LinuxStatus other) => (DeviceMajor, DeviceMinor, Mount) == (other.DeviceMajor, other.DeviceMinor, other.Mount);
+
         public bool SameFile(LinuxStatus other) => Known && other.Known && Identity == other.Identity;
 
         /// <summary>The fields of the 256-byte <c>struct statx</c>: <c>stx_nlink</c> (u32 at 16), <c>stx_uid</c> (u32 at 20), <c>stx_mode</c>
         /// (u16 at 28), <c>stx_ino</c> (u64 at 32), <c>stx_size</c> (u64 at 40), <c>stx_mtime</c> (i64 + u32 at 112),
-        /// <c>stx_dev_major</c> / <c>stx_dev_minor</c> (u32 at 136 / 140), and <c>stx_btime</c> (i64 + u32 at 80) when <c>stx_mask</c>
+        /// <c>stx_dev_major</c> / <c>stx_dev_minor</c> (u32 at 136 / 140), <c>stx_mnt_id</c> (u64 at 144) when it was answered, and <c>stx_btime</c> (i64 + u32 at 80) when <c>stx_mask</c>
         /// (u32 at 0) holds <c>STATX_BTIME</c> — 0 where the file system keeps none.</summary>
         public static LinuxStatus From(byte[] statx) => new(
             true,
@@ -199,9 +204,11 @@ internal static partial class BeneathWrites
             BitConverter.ToUInt32(statx, 140),
             (long)BitConverter.ToUInt64(statx, 40),
             DateTimeOffset.FromUnixTimeSeconds(BitConverter.ToInt64(statx, 112)).AddTicks(BitConverter.ToUInt32(statx, 120) / 100),
-            (BitConverter.ToUInt32(statx, 0) & BirthTimeMask) != 0 ? (BitConverter.ToInt64(statx, 80) * NanosecondsPerSecond) + BitConverter.ToUInt32(statx, 88) : 0);
+            (BitConverter.ToUInt32(statx, 0) & BirthTimeMask) != 0 ? (BitConverter.ToInt64(statx, 80) * NanosecondsPerSecond) + BitConverter.ToUInt32(statx, 88) : 0,
+            (BitConverter.ToUInt32(statx, 0) & MountMask) != 0 ? BitConverter.ToUInt64(statx, 144) : 0);
 
         private const uint BirthTimeMask = 0x800;
+        private const uint MountMask = 0x1000;
         private const long NanosecondsPerSecond = 1_000_000_000;
     }
 
@@ -229,6 +236,7 @@ internal static partial class BeneathWrites
         public const int WriteLock = 1;
         public const int UrgentSignal = 23;
         public const uint StatxBasic = 0xFFF;
+        public const uint StatxMount = 0x1000;
         public const int StatxSize = 256;
 
         private const string Libc = "libc.so.6";

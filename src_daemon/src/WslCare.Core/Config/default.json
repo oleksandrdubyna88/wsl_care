@@ -24,7 +24,8 @@
     "A17": false,
     "A19": true,
     "A21": true,
-    "A23": true
+    "A23": true,
+    "A24": false
   },
   "volumes": {
     "anonymousMaxCount": 100,
@@ -221,6 +222,14 @@
   "editorServers": {
     "keepNewest": 2
   },
+  "buildOutput": {
+    "olderThanDays": 30,
+    "minGb": 10,
+    "maxSeconds": 900,
+    "scanMaxSeconds": 300,
+    "scanMaxEntries": 2000000,
+    "referenceFileMaxBytes": 16777216
+  },
   "events": {
     "startsRetentionDays": 14,
     "retryFirstSeconds": 5,
@@ -259,7 +268,7 @@
     "lateSlackMinutes": 60,
     "randomizedDelayMinutes": 5,
     "accuracyMinutes": 1,
-    "runLimitMinutes": 276,
+    "runLimitMinutes": 300,
     "bootDelayMinutes": 15,
     "busyWaitMinutes": 20,
     "busyCheckSeconds": 60

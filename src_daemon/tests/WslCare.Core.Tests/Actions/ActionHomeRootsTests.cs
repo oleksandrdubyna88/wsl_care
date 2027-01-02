@@ -28,6 +28,7 @@ public sealed partial class ActionHomeRootsTests : IDisposable
         ["A21"] = "it stops client-gone interop relays by pid and start; no folder is cleaned",
         ["A13"] = "its child — the target user's own process — moves sessions out of the agents' folders under the archive's own rules (the selection, the seam, the archive permits of the deletion policy); root cleans no folder",
         ["A20"] = "its child — the target user's own process — puts archived sessions back, never replacing a file; root cleans no folder",
+        ["A24"] = "its child — the target user's own process — removes bin and obj of .NET projects under ~/git, where no agent folder is accepted; the deletion policy opens nothing else there",
     };
 
     private readonly LinuxSandbox _sandbox = new("home-roots");

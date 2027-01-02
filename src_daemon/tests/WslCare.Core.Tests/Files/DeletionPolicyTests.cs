@@ -50,6 +50,24 @@ public sealed class DeletionPolicyTests
         verdict.Should().BeOfType<DeletionVerdict.Refused>().Which.Rule.Should().Be(expected);
     }
 
+    /// <summary>A24 (#241): its permit opens <c>bin</c> and <c>obj</c> directly in a project below <c>~/git</c>, and nothing else there.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("/home/me/git/repo/App/bin", "/home/me/git/repo/App", true)]
+    [InlineData("/home/me/git/repo/App/obj/Debug/App.dll", "/home/me/git/repo/App", true)]
+    [InlineData("/home/me/git/repo/App", "/home/me/git/repo", false)]
+    [InlineData("/home/me/git/repo/App/Program.cs", "/home/me/git/repo/App", false)]
+    [InlineData("/home/me/git/repo/App/src/bin", "/home/me/git/repo/App", false)]
+    [InlineData("/home/me/git/bin", "/home/me/git", false)]
+    [InlineData("/home/me/git/repo/.git/bin", "/home/me/git/repo/.git", false)]
+    [InlineData("/home/me/.claude/bin", "/home/me/.claude", false)]
+    [InlineData("/home/me/other/App/bin", "/home/me/git/repo/App", false)]
+    public void The_permit_for_old_build_output_opens_bin_and_obj_of_a_project_only(string path, string root, bool allowed)
+    {
+        LinuxPolicy().Decide(Delete(path, root, DeletionPermit.OldBuildOutput)).Should().Match<DeletionVerdict>(v => v is DeletionVerdict.Refused != allowed);
+        LinuxPolicy().Decide(Move(path, "/home/me/git/repo/App/bin", root, DeletionPermit.OldBuildOutput)).Should().BeOfType<DeletionVerdict.Refused>();
+    }
+
     [Theory]
     [Critical]
     [InlineData(@"C:\Users\me\AppData\Local\Temp\claude\x", @"C:\Users\me\AppData\Local\Temp", DeletionRule.ClaudeTemp)]

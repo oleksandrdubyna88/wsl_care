@@ -21,6 +21,10 @@ public enum DeletionPermit
     /// <summary>Plan §15r D6, E9.S2a: a restore's CREATE under an agent's folder — create-only, never a replace, a rename or a
     /// removal, never under <c>memory</c>.</summary>
     RestoreIntoAgentFolder,
+
+    /// <summary>A24 (#241): remove the <c>bin</c> or the <c>obj</c> folder directly in the scope's root, a project folder below the
+    /// repositories folder — and nothing else there: no source, no <c>.git</c>, no whole project.</summary>
+    OldBuildOutput,
 }
 
 /// <summary>

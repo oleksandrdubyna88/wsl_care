@@ -20,7 +20,7 @@ public static class RunBudget
     /// <summary>The keys the budgets read — a layer that sets one of them can break the rules that hold the budgets.</summary>
     public static IReadOnlyList<ConfigKey.IntKey> Keys { get; } =
         [.. ConfigKeys.All.OfType<ConfigKey.IntKey>().Where(k => k.Name.Contains("TimeoutSeconds", StringComparison.OrdinalIgnoreCase)),
-            ConfigKeys.Commands.DrainGraceMilliseconds, ConfigKeys.Walk.MaxSeconds, ConfigKeys.Agents.WalkBudgetSeconds, ConfigKeys.Archive.ProgressSilenceSeconds,
+            ConfigKeys.Commands.DrainGraceMilliseconds, ConfigKeys.BuildOutput.MaxSeconds, ConfigKeys.BuildOutput.ScanMaxSeconds, ConfigKeys.Walk.MaxSeconds, ConfigKeys.Agents.WalkBudgetSeconds, ConfigKeys.Archive.ProgressSilenceSeconds,
             ConfigKeys.Timer.BootDelayMinutes, ConfigKeys.Timer.BusyWaitMinutes, ConfigKeys.Timer.BusyCheckSeconds];
 
     /// <summary>Every template once at its ceiling with its drains — but a BUDGETED or button-only one (plan §15r D8: the archive
