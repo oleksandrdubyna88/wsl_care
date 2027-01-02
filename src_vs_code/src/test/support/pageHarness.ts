@@ -28,6 +28,9 @@ import { createContext, runInContext, Script, type Context } from 'node:vm';
  * for `keydown` and `input`; an element has `focus()`, recorded as the document's `activeElement` (and as `Page.activeElement`);
  * a dispatched event carries its `key` and a `preventDefault()` whose call is recorded (`Page.key`, `Page.type`, the result's
  * `defaultPrevented`). `style`, `on*`, `href`, a `change` or `focus` listener and every other member stay refused.</p>
+ *
+ * <p>One page may be given more with `Wider`: the help shows pictures, links to web pages, has a list to choose from and keeps its
+ * place with `getState` / `setState`. Every other page stays as narrow as before.</p>
  */
 
 const TIMEOUT_MS = 5000;

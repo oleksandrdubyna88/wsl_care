@@ -31,6 +31,13 @@ export function helpMarkdown(texts: HelpTexts): string {
   return ARTICLE_IDS.reduce((all, id) => all.replaceAll(`](#${id})`, `](#${anchorOf(texts.articles[id].title)})`), text);
 }
 
+/** docs/help.md: the same with a list of the articles first. */
+export function helpDocument(texts: HelpTexts): string {
+  const list = ARTICLE_IDS.map((id) => `- [${texts.articles[id].title}](#${anchorOf(texts.articles[id].title)})`).join('\n');
+
+  return `<!-- Written by src_vs_code/scripts/help-doc.mjs from src_vs_code/media/help/en.json. -->\n\n${list}\n\n${helpMarkdown(texts)}\n`;
+}
+
 /** The anchor that GitHub gives a heading. */
 function anchorOf(title: string): string {
   return title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');

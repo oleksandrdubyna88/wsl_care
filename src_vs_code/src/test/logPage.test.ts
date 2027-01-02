@@ -238,6 +238,18 @@ critical('*Show runs* is offered for a machine that the database has and for ano
   assert.deepEqual(w.started, ['runs of 1', 'runs of 2']);
 });
 
+critical('while a copy works, the card says so and how many PCs share the folder', async () => {
+  const w = new World();
+  w.put({ share: { folder: NAS, pc: ONE, pcs: [] } });
+  let end: (result: ProcessResult) => void = () => undefined;
+  w.answers.set('copy', () => new Promise((resolve) => { end = resolve; }));
+  const copying = w.press('copy');
+  await Promise.resolve();
+  assert.equal(w.page.view().share.line, 'Copying now… 1 PC in it.');
+  end(exited(0, '{"schemaVersion":1}'));
+  await copying;
+});
+
 critical('a message outside the closed set starts nothing', () => {
   for (const good of [{ type: 'move' }, { type: 'hours', hours: 6 }, { type: 'renew', key: 'ssh:web' }, { type: 'showRuns', id: ONE }]) {
     assert.deepEqual(parseLogPageMessage(good), good);
