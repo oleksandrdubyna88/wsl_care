@@ -134,6 +134,25 @@ internal static class ReadContractScenes
         Line(end, RunTrigger.Timer, [new ActionRecord("A10", 9, 9_000) { Status = ActionStatus.Ran }], new RunMetrics(35.0, 16_500_000_000, 8_000_000_000, 450_000_000, 12.3, 18_000_000_000, 1_100));
     }
 
+    /// <summary>A run of A23 as the Windows program records it (#355): more entries kept in use than the capped list names. Returns its run id.</summary>
+    public static string TempCleanup(ScenarioHome home)
+    {
+        const int KeptInUse = 23;
+        const string Temp = @"C:\Users\user\AppData\Local\Temp\";
+        var files = new PhysicalFileSystem(home.Paths);
+        var id = RunId.New(Staged, 23);
+        var outcome = new ActionOutcome("A23", "A23 summary", ActionStatus.Ran, "ran", null, new ActionRun(
+            1, 4_096, "logical bytes of the files deleted, summed as they were deleted (not disk space freed)", null, null, [new ActionItem("folder", Temp + "coai-old", 4_096, "coai")], [], string.Empty)
+        {
+            NotRemoved = [.. Enumerable.Range(1, KeptInUse).Take(ActionPreview.MaxItems).Select(i => new ActionItem("folder", $"{Temp}coai-held-{i:00}", 0, $"kept in use: 1 left ({Temp}coai-held-{i:00}\\log.txt (the file is used by another process))"))],
+            KeptInUse = KeptInUse,
+        });
+        var detail = new ActRunDetail(1, id, RunTrigger.Timer, Staged, Staged.AddMinutes(1), false, "act", RunOutcome.Completed, "windows", "the setting dryRun is off", new TargetUserReport(false, null, null, "the Windows binary has no target user"), [outcome], []);
+        RunDetailStore.Write(home.Paths, files, id, JsonSerializer.SerializeToUtf8Bytes(detail, WslCareJsonContext.Default.ActRunDetail));
+        new RunRecordWriter(home.Paths, files).Append(new RunRecord(1, id, RunTrigger.Timer, Staged, Staged.AddMinutes(1), RunOutcome.Completed, [ActionRecords.Of(outcome)], RunKind.Act) { DryRun = false, Detail = RunDetailStore.RelativePath(id) });
+        return id.Text;
+    }
+
     private static void Write(string path, byte[] bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

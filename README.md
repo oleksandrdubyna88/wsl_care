@@ -902,7 +902,10 @@ such a run's detail as `unreadable` with a `detailProblem` saying why.
 `runs show <runId>` answers one run: `done` (with its history line and its detail — every action, every object it removed
 and did not remove, every command it ran and its exit), `refused`, `interrupted` (also a run whose process died before
 anything recorded it), `running` (its `running` block), `queued`, or `unknown` (nothing names it — never existed here, or
-older than the 90-day retention). Read-only like `logs`. Exit codes: 0 answered (an empty period, an unknown run too) ·
+older than the 90-day retention). An action's `run` in the detail lists the first 20 objects it did not remove (`preview.maxItems`). The
+Windows TEMP cleanup (A23) also counts all the entries that stayed because a program holds a file in them open: `keptInUse`, in `run` and in
+the action of the history line, which `runs` answers too. Only a sharing or a lock violation counts: for "access denied" Windows does not
+say whether a program uses the file. The field is absent for other actions, for a dry run and in a record of an older daemon. Read-only like `logs`. Exit codes: 0 answered (an empty period, an unknown run too) ·
 2 a period or a run id that is none of these · 4 the history exists but cannot be read.
 
 `runs export -` is for a program that collects the runs of many machines. It reads one JSON object from stdin and answers one page:

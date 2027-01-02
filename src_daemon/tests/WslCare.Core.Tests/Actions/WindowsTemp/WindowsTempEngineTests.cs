@@ -66,10 +66,18 @@ public sealed class WindowsTempEngineTests : IDisposable
         var old = Make("coai-old", 30, ("a.txt", 30), (@"sub\b.txt", 30));
         var young = Make("coai-young", 30, ("fresh.txt", 0));
         var other = Make("sometool-old", 30, ("x.txt", 30));
+        var held = Make("coai-held", 30, ("open.txt", 30));
+        var readOnly = Make("coai-read-only", 30, ("locked.txt", 30));
+        File.SetAttributes(Path.Combine(readOnly, "locked.txt"), FileAttributes.ReadOnly);
+        using var program = new FileStream(Path.Combine(held, "open.txt"), FileMode.Open, FileAccess.Read, FileShare.Read);
 
         var done = Done(await Engine().ExecuteAsync(Run(RunTrigger.Cli), TestContext.Current.CancellationToken));
 
-        done.Detail.Actions.Should().ContainSingle().Which.Status.Should().Be(ActionStatus.Ran);
+        File.SetAttributes(Path.Combine(readOnly, "locked.txt"), FileAttributes.Normal);
+        var action = done.Detail.Actions.Should().ContainSingle().Subject;
+        action.Status.Should().Be(ActionStatus.Ran);
+        action.Run!.KeptInUse.Should().Be(1, "Windows says of coai-held that a program uses it, and of the read-only file only that access is denied");
+        Directory.Exists(held).Should().BeTrue();
         Directory.Exists(old).Should().BeFalse();
         Directory.Exists(young).Should().BeTrue("something inside it is new");
         Directory.Exists(other).Should().BeTrue("not on the allow-list");

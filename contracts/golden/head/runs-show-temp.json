@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "runId": "20000101T000000Z-1",
+  "state": "done",
+  "run": {
+    "runId": "20000101T000000Z-1",
+    "trigger": "timer",
+    "startedAt": "2000-01-01T00:00:00+00:00",
+    "endedAt": "2000-01-01T00:00:00+00:00",
+    "outcome": "completed",
+    "dryRun": false,
+    "detail": "runs/2000-01-01/20000101T000000Z-1.json",
+    "detailState": "present",
+    "freedBytes": 4096,
+    "cleanup": true,
+    "actions": [
+      {
+        "id": "A23",
+        "status": "ran",
+        "count": 1,
+        "freedBytes": 4096,
+        "keptInUse": 23
+      }
+    ],
+    "kind": "act"
+  },
+  "detailState": "present",
+  "detail": {
+    "kind": "act",
+    "dryRun": false,
+    "dryRunReason": "the setting dryRun is off",
+    "targetUser": {
+      "found": false,
+      "source": "the Windows binary has no target user"
+    },
+    "actions": [
+      {
+        "id": "A23",
+        "summary": "A23 summary",
+        "status": "ran",
+        "reason": "ran",
+        "run": {
+          "count": 1,
+          "freedBytes": 4096,
+          "freedBasis": "logical bytes of the files deleted, summed as they were deleted (not disk space freed)",
+          "removed": [
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-old",
+              "bytes": 4096,
+              "note": "coai"
+            }
+          ],
+          "commands": [],
+          "failure": "",
+          "succeeded": true,
+          "notRemoved": [
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-01",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-01\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-02",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-02\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-03",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-03\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-04",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-04\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-05",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-05\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-06",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-06\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-07",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-07\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-08",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-08\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-09",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-09\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-10",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-10\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-11",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-11\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-12",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-12\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-13",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-13\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-14",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-14\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-15",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-15\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-16",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-16\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-17",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-17\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-18",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-18\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-19",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-19\\log.txt (the file is used by another process))"
+            },
+            {
+              "kind": "folder",
+              "name": "C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-20",
+              "bytes": 0,
+              "note": "kept in use: 1 left (C:\\Users\\user\\AppData\\Local\\Temp\\coai-held-20\\log.txt (the file is used by another process))"
+            }
+          ],
+          "keptInUse": 23,
+          "notes": []
+        }
+      }
+    ],
+    "notes": []
+  }
+}

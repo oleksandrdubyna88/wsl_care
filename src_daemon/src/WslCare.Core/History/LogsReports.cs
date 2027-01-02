@@ -21,7 +21,12 @@ public sealed record PeriodReport(string Label, string From, string To)
 /// <summary>One action's line of a run, as the history keeps it.</summary>
 /// <param name="Failure">Why it failed, when it did — beside its figures, which still count (a failed action's measured
 /// deletions are real).</param>
-public sealed record RunActionLine(string Id, string? Status, int Count, long FreedBytes, long? WouldFreeBytes, string? Failure);
+public sealed record RunActionLine(string Id, string? Status, int Count, long FreedBytes, long? WouldFreeBytes, string? Failure)
+{
+    /// <summary>How many entries stayed because a program holds a file in them open (<see cref="Records.ActionRecord.KeptInUse"/>). Additive
+    /// (#355): absent where the history line has none, never 0.</summary>
+    public int? KeptInUse { get; init; }
+}
 
 /// <summary>One run of the period.</summary>
 /// <param name="DetailState"><c>present</c>, <c>lost</c> (the history names a detail that is gone, plan §15b #1) or <c>none</c>.</param>
