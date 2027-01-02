@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.15.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.14.0...extension-v0.15.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** judge the large blocks the kernel can really use, and say when failed allocations keep coming back ([#340](https://github.com/oleksandrdubyna88/wsl_care/issues/340)) ([f90b44b](https://github.com/oleksandrdubyna88/wsl_care/commit/f90b44b48c369f9908ba61eb87192f3b025f1423))
+* **daemon:** name more folders with repositories for the report of build output ([#342](https://github.com/oleksandrdubyna88/wsl_care/issues/342)) ([14d07e6](https://github.com/oleksandrdubyna88/wsl_care/commit/14d07e643130c944f324c9b7cc63d861f1b9ed95))
+* **daemon:** the Windows program notices a full volume within minutes ([#343](https://github.com/oleksandrdubyna88/wsl_care/issues/343)) ([f2044f5](https://github.com/oleksandrdubyna88/wsl_care/commit/f2044f5949821bbbd44cf23019df5c6f71294a59))
+* **extension:** clean old build folders with a button on the Settings page ([#345](https://github.com/oleksandrdubyna88/wsl_care/issues/345)) ([afc9346](https://github.com/oleksandrdubyna88/wsl_care/commit/afc93469d625eaf0a22f1f5adbd3b62714b2f937))
+* **extension:** install and bundle daemon 0.14.0, and record its installation ([#351](https://github.com/oleksandrdubyna88/wsl_care/issues/351)) ([d2f200b](https://github.com/oleksandrdubyna88/wsl_care/commit/d2f200b06c354dfba6d68d640f111d06d4345c91))
+* **extension:** the machines of the side panel are a list, and a choice moves nothing ([#346](https://github.com/oleksandrdubyna88/wsl_care/issues/346)) ([095f1bc](https://github.com/oleksandrdubyna88/wsl_care/commit/095f1bce9ee705c5b80b346082544674251d6f67))
+
+
+### Bug Fixes
+
+* **extension:** the Logs page shows no rows that wait for a later version ([#347](https://github.com/oleksandrdubyna88/wsl_care/issues/347)) ([492508c](https://github.com/oleksandrdubyna88/wsl_care/commit/492508c043dd92a23e219ce1aac4c92cbca9af6e))
+
 ## [0.14.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.13.0...extension-v0.14.0) (2027-01-02)
 
 
