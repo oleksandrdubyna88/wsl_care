@@ -104,6 +104,7 @@ export const SIDE_FRAMES = {
   missing: pageFrame('side', [{ type: 'machines', view: NOT_INSTALLED }, sidePost({
     problem: { title: 'Daemon not installed', text: 'The wsl-care daemon is not installed in "Ubuntu" (/opt/wsl-care/bin/wsl-care is missing).', level: 'critical', next: '' }, failed: true, actions: [{ id: 'installDaemon', label: 'Install daemon' }], controls: { ...BUSY, reason: 'daemon not installed' }, gpu: { alerts: [], line: '' },
     snapshot: { status: { kind: 'notInstalled', distro: 'Ubuntu' } as never, preview: undefined, doctor: undefined, checking: false },
+    totals: { day: 'notRead', week: 'notRead', month: 'notRead', lastCheck: 'notRead' },
   })], { head: sideHead(), side: true, lit: ['button[data-action="installDaemon"]'] }, 2600),
   /** The same panel a day after the installation: the numbers are small. */
   filled: side({ totals: FIRST_DAY, machines: MACHINES.slice(0, 1), snapshot: { ...snapshot(), status: statusOutcome({ lastCleanup: { available: false } }) } }, {}, 3600),

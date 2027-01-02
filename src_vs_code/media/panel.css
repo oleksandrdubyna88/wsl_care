@@ -552,8 +552,9 @@ div[data-columns] div[data-part="machines"] {
   max-height: none;
 }
 
-/* Beside the list the tables are narrower: the name or the number that a row begins with stays whole. */
-main#panel table[data-items] td:first-child {
+/* Beside the list the tables are narrower: the name or the number that a row begins with stays whole, and the words of a run. */
+main#panel table[data-items] td:first-child,
+table[data-table="runList"] > tbody > tr > td:not([colspan]) {
   overflow-wrap: break-word;
 }
 
