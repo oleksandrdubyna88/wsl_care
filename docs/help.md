@@ -9,7 +9,7 @@
 - [Check now and the timer](#check-now-and-the-timer)
 - [Clean…](#clean)
 - [A cleanup does not finish](#a-cleanup-does-not-finish)
-- [All cleanups and other actions, A1 to A23](#all-cleanups-and-other-actions-a1-to-a23)
+- [All cleanups and other actions, A1 to A24](#all-cleanups-and-other-actions-a1-to-a24)
 - [Top holders: programs that hold memory](#top-holders-programs-that-hold-memory)
 - [Logs, view Now](#logs-view-now)
 - [Logs, view History](#logs-view-history)
@@ -507,7 +507,7 @@ Containers, images and the build cache are checked again at the start, so the nu
 
 **Your button is stronger than the timer.** The timer makes the build cache smaller, down to 20 GB by default. Your button removes all of it that is not in use, so the next builds take longer. When the computer is busy or a build runs, the build cache is left out, and the result says `deferred`.
 
-**Why some cleanups have no button here.** Some other cleanups, like the one of the page cache or of idle programs, need the right moment, and the timer waits for it. All of them are in [All cleanups](#all-cleanups-and-other-actions-a1-to-a23).
+**Why some cleanups have no button here.** Some other cleanups, like the one of the page cache or of idle programs, need the right moment, and the timer waits for it. All of them are in [All cleanups](#all-cleanups-and-other-actions-a1-to-a24).
 
 ### When something goes wrong
 
@@ -595,7 +595,7 @@ wsl-care runs show 20270102T080000Z-123
   - **Why** The panel cannot say how the run ended.
   - **What to do** Look for the run on the page **Logs**, view **History**, before you clean again.
 
-## All cleanups and other actions, A1 to A23
+## All cleanups and other actions, A1 to A24
 
 The daemon is the small program `wsl-care` that works inside WSL or on a server. Everything it can do to your machine is an action with an id, such as `A4`. This article lists every action. The number 22 is not used yet.
 
@@ -632,6 +632,7 @@ Downloads and caches of tools:
 - `A12`: removes Playwright browsers that no project uses, and the download cache of NuGet. Terminal only: the timer does not start it, even with `auto.A12` on. No button.
 - `A14`: removes old server versions of VS Code, Cursor and Windsurf, and their outdated extensions. It keeps the newest 2 (`editorServers.keepNewest`) and every version in use. On. No button.
 - `A17`: lets pnpm, uv and pip trim their own caches. The timer starts when one cache is above 5 GB (`toolCaches.triggerGb`). Off. No button.
+- `A24`: removes the `bin` and `obj` folders of a .NET project in `~/git` when nothing in them changed for 30 days (`buildOutput.olderThanDays`), no program uses them, and a build writes every file again. Folders with a database, a key, a `publish` folder or an unknown file stay. The timer starts when they take more than 10 GB together (`buildOutput.minGb`). Looking can take a few minutes, and the next build of these projects takes longer. Off. No button.
 
 System, disk and Windows:
 
@@ -709,7 +710,7 @@ When WSL is slow or full, you want to know who is responsible. Development tools
 kill 12345
 ```
 
-The daemon stops some forgotten programs by itself: .NET build servers that do nothing (`A3`), test programs and language servers that nobody uses any more (`A11`), and idle MCP servers (`A19`). An MCP server is a helper program that an AI agent starts. [All cleanups](#all-cleanups-and-other-actions-a1-to-a23) has the limits.
+The daemon stops some forgotten programs by itself: .NET build servers that do nothing (`A3`), test programs and language servers that nobody uses any more (`A11`), and idle MCP servers (`A19`). An MCP server is a helper program that an AI agent starts. [All cleanups](#all-cleanups-and-other-actions-a1-to-a24) has the limits.
 
 The timer never ends an AI agent. You can end forgotten agent programs in a terminal. Look at the list first:
 
@@ -773,7 +774,7 @@ The sections from top to bottom:
 - Swap: see [Memory](#memory-and-swap).
 - Disk and Folders: see [Disk](#disk-space).
 - Containers and Container starts: see [Containers](#docker-and-its-containers).
-- Cleanup: the rows with their buttons, and **Run full check now**. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a23).
+- Cleanup: the rows with their buttons, and **Run full check now**. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a24).
 - Health: the checks with their limits. See [Health](#health-all-checks-and-their-limits).
 - AI agents: the [archive](#archive-of-ai-sessions) of sessions and the relays to Windows.
 - Last cleanup: what the newest cleanup did. **Logs** there opens this run in the history.
@@ -938,7 +939,7 @@ Look at `Virtual disks: file − guest = gap`. The gap is empty space inside the
 
 Look at Folders. The table shows `Size` and `Growth since the previous walk`: the caches of npm, apt and NuGet, your `~/.cache`, the VS Code server, the git worktrees in `~/git/_wt`, and the build output. The folders are measured about once a day.
 
-Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon deletes no build output. Clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
+Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon removes old build output only when you switch `A24` on or start it in a terminal, see [All cleanups](#all-cleanups-and-other-actions-a1-to-a24). Or clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
 
 To make the virtual disk file smaller, first [clean](#clean). Then close your work, because the next command ends everything in WSL:
 
@@ -987,7 +988,7 @@ In Containers, look at `Running now`: each running container with its memory. `D
 
 In Container starts, look at `Started in the last 24 h`. It counts the starts, and how many came from Testcontainers, a library that starts containers for tests. The table names the images that started most often. Many starts can mean that something starts again and again.
 
-In Cleanup, press the button of a row to remove what is not used. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a23) for the limits. Three rows there only inform you:
+In Cleanup, press the button of a row to remove what is not used. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a24) for the limits. Three rows there only inform you:
 
 - `Containers logging without max-size`: Docker never shortens the log of these containers, so one container can fill the disk. Set `max-size` in the `log-opts` of Docker's `daemon.json`, or in the compose file. It works for containers that are made after that.
 - `Builder garbage collection (daemon.json)`: with `absent`, the settings of Docker Desktop hold no limit for the build cache. `A7` limits it when the timer cleans.
@@ -1273,7 +1274,7 @@ wsl-care config reset dryRun
   - **What to do** Edit that file as root. See [A setting has no effect](#a-setting-has-no-effect).
 - **You see** `The timer never does it. It runs only from a terminal.`
   - **Why** This cleanup, `A12`, downloads a lot again, so only you start it. It has no button.
-  - **What to do** Run `sudo wsl-care act A12 --preview` in a terminal, and then the same with `--confirm`. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a23).
+  - **What to do** Run `sudo wsl-care act A12 --preview` in a terminal, and then the same with `--confirm`. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a24).
 - **You see** `Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.`
   - **Why** The setting is for Windows. A value in WSL changes nothing.
   - **What to do** Change it with the Windows program, see [Windows tasks](#windows-tasks-watch-and-archive).
