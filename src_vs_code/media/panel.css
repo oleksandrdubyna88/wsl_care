@@ -519,6 +519,12 @@ main#help li {
   margin: 3px 0;
 }
 
+/* A margin is lost at the top of a column, so the second one would stand higher. */
+main#help ul[data-contents] li {
+  margin: 0;
+  padding: 3px 0;
+}
+
 main#help button[data-link] {
   background: none;
   border: none;
