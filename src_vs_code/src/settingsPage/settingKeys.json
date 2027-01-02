@@ -191,6 +191,7 @@
 {"name":"temp.allowGlobs","shape":"textList","default":["coai-*","wsl-care-test-*","stage-*","mindex-*","git-commit-*","docrag-*","bge-seed-*"],"safeDirection":"none"},
 {"name":"systemd.ignoredFailedUnits","shape":"textList","default":["getty@tty1.service"],"safeDirection":"none","allowed":[]},
 {"name":"processes.runawayPrograms","shape":"textList","default":["bash","sh","dash","zsh","tail","node","python3","dotnet","testhost"],"safeDirection":"none","allowed":[]},
+{"name":"walk.repositoryFolders","shape":"textList","default":[],"safeDirection":"subset"},
 {"name":"disk.volumeFreeIgnoreLetters","shape":"textList","default":[],"safeDirection":"none","allowed":[]},
 {"name":"archive.olderThanDays","shape":"int","default":14,"safeDirection":"higher","min":1,"max":3650},
 {"name":"archive.windowsIdleDays","shape":"int","default":7,"safeDirection":"higher","min":1,"max":365},

@@ -1,8 +1,10 @@
 using FluentAssertions;
 
 using WslCare.Core.BuildOutput;
+using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Files.Deletion;
+using WslCare.Core.Folders;
 using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.BuildOutput;
@@ -68,6 +70,29 @@ public sealed class OldBuildOutputTests : IDisposable
 
         found.Old.Should().BeEmpty(what);
         found.Units.Should().ContainSingle().Which.Kept.Should().Be(Kept[what].Reason);
+    }
+
+    /// <summary>#256: <c>walk.repositoryFolders</c> is for the report only. The same old project lies in <c>~/git</c> and in the named folder.</summary>
+    [Fact]
+    [Critical]
+    public async Task A_folder_named_for_the_report_is_measured_and_never_cleaned()
+    {
+        _world.CopyRepositoryTo("/srv/git/repo");
+        _world.Write("/etc/wsl-care/config.json", """{ "walk": { "repositoryFolders": ["/srv/git"] } }""");
+        var before = Directory.GetFiles(_world.OnDisk("/srv"), "*", SearchOption.AllDirectories);
+        var config = ConfigLoader.Load(_world.Paths, _world.Files).Config;
+
+        var sample = await new FolderSizes(_world.Files, new RecordingCommandRunner(), TimeProvider.System)
+            .MeasureAsync(_world.Paths, config.TextList(ConfigKeys.Walk.RepositoryFolders), TestContext.Current.CancellationToken);
+        var found = _world.Scan().Run(CancellationToken.None);
+        var removed = Clean(_world.Scan(), _world.Files);
+
+        FolderSizes.NamedBuildOutput(sample).Should().ContainSingle().Which.Bytes.Should().BeGreaterThan(0);
+        found.Units.Should().ContainSingle().Which.Project.Folder.Should().StartWith(_world.OnDisk("/home/me/git/"));
+        removed.Files.Should().BeGreaterThan(0);
+        Directory.GetFiles(_world.OnDisk("/srv"), "*", SearchOption.AllDirectories).Should().BeEquivalentTo(before);
+        _world.Scan(paths: _world.Paths.WithProtectedHomes([_world.OnDisk("/srv")])).Run(CancellationToken.None).Old
+            .Should().ContainSingle("only its place keeps the copy: in a home it would go").Which.Project.Folder.Should().StartWith(_world.OnDisk("/srv/git/"));
     }
 
     [Fact]

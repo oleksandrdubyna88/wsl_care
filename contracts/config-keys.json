@@ -841,6 +841,20 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "walk.repositoryFolders",
+      "shape": "textList",
+      "memberShape": "linuxFolder",
+      "memberMaxLength": 1024,
+      "maxMembers": 16,
+      "default": [],
+      "safeDirection": "subset",
+      "rootEffective": true,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "update.check",
       "shape": "bool",
       "default": true,

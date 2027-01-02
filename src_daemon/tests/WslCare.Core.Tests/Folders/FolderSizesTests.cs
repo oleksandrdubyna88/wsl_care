@@ -30,7 +30,7 @@ public sealed class FolderSizesTests : IDisposable
             await File.WriteAllTextAsync(path, new string('x', bytes), TestContext.Current.CancellationToken);
         }
 
-        var sample = await new FolderSizes(new FourEntries(_sandbox.Files), new RecordingCommandRunner(), new FixedTimeProvider(Now)).MeasureAsync(_sandbox.Paths, TestContext.Current.CancellationToken);
+        var sample = await new FolderSizes(new FourEntries(_sandbox.Files), new RecordingCommandRunner(), new FixedTimeProvider(Now)).MeasureAsync(_sandbox.Paths, [], TestContext.Current.CancellationToken);
 
         sample.Find(FolderSizes.Worktrees).Should().Match<FolderSize>(f => f.Bytes == 28 && f.BuildBytes == 20, "a tool's own bin in node_modules is no build output");
         sample.Find(FolderSizes.BuildOutput).Should().Match<FolderSize>(f => f.Bytes == 1100 && f.BuildBytes == null, "only the worktrees folder itself is left out, not another one of its name");
