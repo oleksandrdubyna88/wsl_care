@@ -422,7 +422,7 @@ public static class CollectRun
         var mcp = await Mcp.McpSampling.SampleAsync(c.Paths, c.Files, c.Clock, c.Wait, ledger, sample, c.Loaded.Config, cancellationToken).ConfigureAwait(false);
         var health = await new HealthCollector(c.Commands, c.Files, c.Paths, c.Clock).CollectAsync(since, cancellationToken).ConfigureAwait(false);
         var folders = c.Paths is LinuxHostPaths linux && FolderSizes.Due(last.Folders, started)
-            ? await new FolderSizes(c.Files, c.Commands, c.Clock).MeasureAsync(linux, cancellationToken).ConfigureAwait(false)
+            ? await new FolderSizes(c.Files, c.Commands, c.Clock).MeasureAsync(linux, c.Loaded.Config.TextList(ConfigKeys.Walk.RepositoryFolders), cancellationToken).ConfigureAwait(false)
             : null;
         var agents = folders is null || c.Paths is not LinuxHostPaths agentPaths ? null : WalkAgents(c, agentPaths, cancellationToken);
         var foldersNow = folders is null ? last.Folders : Reading.Of(new AgedPart<FolderSizesSample>(folders, runId, folders.SampledAt, TimeSpan.Zero));
@@ -519,6 +519,7 @@ public static class CollectRun
             Processes = sample.Vm.Bind(vm => vm.Processes),
             Containers = sample.Vm.Bind(vm => vm.Containers),
             BuildOutput = folders.Bind(a => FolderSizes.AllBuildOutput(a.Value)),
+            NamedBuildOutput = folders.Map(a => FolderSizes.NamedBuildOutput(a.Value)).ValueOr([]),
         };
 
     private static RunMetrics Metrics(RunDetail d)

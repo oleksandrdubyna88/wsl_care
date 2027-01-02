@@ -97,6 +97,31 @@ public abstract record TextRule
             && !Hosting.PathSpelling.HasBadSegment(value);
     }
 
+    /// <summary>A Linux folder that the folder walk may measure for the report (<c>walk.repositoryFolders</c>, #256): absolute, not <c>/</c>,
+    /// no system folder and nothing in one. One <c>/</c> at the end does not count: <see cref="Named"/> is the path without it. Below
+    /// <c>/var</c> is allowed, for repositories live in <c>/var/www</c>, and some systems keep the homes in <c>/var/home</c>. No comma:
+    /// the command line and the Settings page separate the members with one.</summary>
+    public sealed record LinuxFolder : TextRule
+    {
+        private static readonly string[] SystemFolders = ["bin", "boot", "dev", "etc", "lib", "lib32", "lib64", "libx32", "proc", "run", "sbin", "sys", "usr"];
+
+        public override string Describe => $"the absolute path of a Linux folder such as /srv/repos, at most {AbsolutePathOrEmpty.MaxLength} characters, with no comma and no backslash, and not / or a system folder";
+
+        /// <summary>The folder as it is judged and walked.</summary>
+        public static string Named(string value) => value.Length > 1 && value.EndsWith('/') ? value[..^1] : value;
+
+        public override string Problem(string value) => Named(value) switch
+        {
+            var path when !path.StartsWith('/') => "it is not an absolute Linux path, which starts with /",
+            "/" => "it is the whole file system",
+            var path when path.Length > AbsolutePathOrEmpty.MaxLength => $"it is longer than {AbsolutePathOrEmpty.MaxLength} characters",
+            var path when path.Any(c => char.IsControl(c) || c is ',' or '\\') => "it holds a comma, a backslash or a control character",
+            var path when Hosting.PathSpelling.HasBadSegment(path) => $"it {Hosting.PathSpelling.Says}",
+            var path when path == "/var" || SystemFolders.Contains(path.Split('/')[1], StringComparer.Ordinal) => "it is a system folder, or it lies in one",
+            _ => string.Empty,
+        };
+    }
+
     /// <summary>Empty, or an HTTPS address under the ONE rule the command slot holds too
     /// (<see cref="Processes.Policy.HttpsUrls"/>, PLAN_windows_time_guard.md D2) — <c>clock.referenceUrl</c>. Its own record
     /// rather than <see cref="Matching"/>: a pattern key is read by no daemon code, and this one is the argv of root's curl.</summary>

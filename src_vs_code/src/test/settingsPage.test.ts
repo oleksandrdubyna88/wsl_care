@@ -184,6 +184,16 @@ critical('each change that lets more be removed is asked first, and a no writes 
   assert.deepEqual([isLooser(kept, 14, 0), isLooser(kept, 0, 14)], [false, true], 'zero days means for ever');
 });
 
+critical('folders named for the report are written as they were typed, and the question does not say that more will be removed', async () => {
+  const w = await World.open();
+
+  await w.set('walk.repositoryFolders', '/srv/repos, /srv/more');
+
+  assert.match(w.modals[0]?.detail ?? '', /only measures .* No cleanup gets a new folder/);
+  assert.doesNotMatch(w.modals[0]?.detail ?? '', /removed or stopped/);
+  assert.deepEqual(w.writes.map((argv) => argv.slice(-2)), [['walk.repositoryFolders', '/srv/repos,/srv/more']]);
+});
+
 critical('the question before the timer cleans names what is switched on and the last count, and never a count that nobody made', async () => {
   const texts: string[] = [];
   for (const runs of [undefined, { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [] } }, { kind: 'timedOut', timeoutMs: 1, read: 'runs' }] as const) {
