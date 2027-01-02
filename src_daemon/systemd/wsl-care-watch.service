@@ -5,7 +5,7 @@
 # descendant of every systemd unit, so the CLI never reads it). The run takes THE run lock without waiting — exit 75 when a full
 # run or an act holds it — records root's MCP CPU ledger and the agents' CPU history, then, with auto.A19 on and no dry run, runs
 # A19 as a recorded act on the MCP servers it has not tried before. A watch that stops nothing writes no history line. It also asks the
-# kernel log for a failed allocation since its last look and, with auto.A2 on, compacts the memory (A2, #250).
+# kernel log for a failed allocation that is not answered yet and, with auto.A2 on, compacts the memory (A2, #250).
 #
 # HARDENING: the same set as wsl-care.service (ShippedFilesTests holds them equal) — it is a root run that signals another
 # account's processes by pidfd (CAP_KILL) and writes /var/lib/wsl-care, so the same directives stay unset for the same reasons

@@ -73,7 +73,7 @@ public static class MemoryWatch
     {
         var cooldown = TimeSpan.FromMinutes(c.Loaded.Config.Int(ConfigKeys.Memory.AllocationFailureCooldownMinutes));
         return state.ReactedAt is { } reacted && reacted <= now && now - reacted < cooldown
-            ? string.Create(CultureInfo.InvariantCulture, $"; A2 ran at {reacted:HH:mm} UTC and runs again at the earliest {cooldown.TotalMinutes:0} min later ({ConfigKeys.Memory.AllocationFailureCooldownMinutes.Name})")
+            ? string.Create(CultureInfo.InvariantCulture, $"; the watch last reacted at {reacted:HH:mm} UTC and reacts again from {reacted + cooldown:HH:mm} UTC ({ConfigKeys.Memory.AllocationFailureCooldownMinutes.Name})")
             : string.Empty;
     }
 
@@ -103,7 +103,8 @@ public static class MemoryWatch
     private static MemoryWatchResult Nothing(string reason) => new(reason, []);
 }
 
-/// <summary><c>{state}/memory-watch.json</c> (#250): when the watch last started A2, and up to when it has answered the failures.</summary>
+/// <summary><c>{state}/memory-watch.json</c> (#250): when the watch last began a reaction (written before A2 runs, so
+/// A2 may not have run), and up to when it has answered the failures.</summary>
 public sealed record MemoryWatchFile(int SchemaVersion, DateTimeOffset? ReactedAt, DateTimeOffset? AnsweredTo)
 {
     public static readonly MemoryWatchFile Empty = new(Core.SchemaVersion.Current, null, null);

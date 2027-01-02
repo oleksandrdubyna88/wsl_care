@@ -553,9 +553,10 @@ holds for its seconds, instead of being lost to the next slot.
 
 The watch has a second job. The kernel can fail to get a large block of memory while much memory is free, and then it refuses, for
 example, a new connection between Windows and WSL. One WSL had 22 such failures in two days, in groups some minutes apart. So
-`watch --timer` asks the kernel log for a `page allocation failure` since its last look, and runs A2 as a recorded `act`. It does this
-at most once in `memory.allocationFailureCooldownMinutes` (30); a later failure waits and is not lost
-(`/var/lib/wsl-care/memory-watch.json`). It needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
+`watch --timer` asks the kernel log for a `page allocation failure`, and runs A2 as a recorded `act`. It asks from the later of two
+instants: the start of the timer's last completed full run, and the last failure check that A2 has answered
+(`/var/lib/wsl-care/memory-watch.json`). The watch does this at most once in `memory.allocationFailureCooldownMinutes` (30); a later
+failure waits and is not lost. The timer's full run looks for itself, so it can compact again for the same failure. It needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
 nothing runs, and `watch --json` says so in `memory.reason`.
 
 An `act`, also one of the watch, does not change since when a full run counts failed allocations, OOM kills and clock jumps: always since

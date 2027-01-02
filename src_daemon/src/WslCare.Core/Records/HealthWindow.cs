@@ -3,8 +3,9 @@ using WslCare.Core.Collect;
 namespace WslCare.Core.Records;
 
 /// <summary>
-/// Since when the kernel's signals are counted (#250): the start of the newest full run that completed. Only a full run reads them, so
-/// only a full run may move this. An <c>act</c> between two full runs must not: a failure before it would be in no verdict.
+/// Since when the kernel's signals are counted (#250): the start of the newest full run that completed. Only a
+/// completed full run moves it. An <c>act</c> between two full runs must not: a failure before it would be in no verdict. The watch and A2 read
+/// failed allocations too, and move nothing here. A run that starts in the future (the clock went back since) says nothing.
 /// </summary>
 public static class HealthWindow
 {
@@ -16,7 +17,7 @@ public static class HealthWindow
         Start(newestFirst.Where(r => r.Trigger == RunTrigger.Timer && IsFullRun(r)), now);
 
     private static DateTimeOffset Start(IEnumerable<RunRecord> newestFirst, DateTimeOffset now) =>
-        newestFirst.Select(r => (DateTimeOffset?)r.StartedAt).FirstOrDefault() ?? now - CollectRun.DefaultWindow;
+        newestFirst.Where(r => r.StartedAt <= now).Select(r => (DateTimeOffset?)r.StartedAt).FirstOrDefault() ?? now - CollectRun.DefaultWindow;
 
     private static bool IsFullRun(RunRecord record) => record.Outcome == RunOutcome.Completed && HistoryReasons.IsFullCheck(record);
 }

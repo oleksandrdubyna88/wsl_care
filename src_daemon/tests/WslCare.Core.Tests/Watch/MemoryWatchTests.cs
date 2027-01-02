@@ -193,11 +193,15 @@ public sealed class MemoryWatchTests : IDisposable
     [Critical]
     [InlineData("act")]
     [InlineData("interrupted full run")]
+    [InlineData("full run before the clock went back")]
     public async Task A_full_run_reports_a_failure_that_came_before_another_run_since_the_last_full_run(string between)
     {
         Recorded(Start, RecordedKind.Collect);
         _failures.Add(Start.AddMinutes(10));
-        Recorded(Start.AddMinutes(15), between == "act" ? RecordedKind.Act : RecordedKind.Collect, outcome: between == "act" ? RunOutcome.Completed : RunOutcome.Interrupted);
+        Recorded(
+            between.Contains("clock", StringComparison.Ordinal) ? Start.AddHours(6) : Start.AddMinutes(15),
+            between == "act" ? RecordedKind.Act : RecordedKind.Collect,
+            outcome: between.StartsWith("interrupted", StringComparison.Ordinal) ? RunOutcome.Interrupted : RunOutcome.Completed);
         _clock.Advance(TimeSpan.FromHours(4));
         var context = new CollectContext(_sandbox.Paths, _sandbox.Files, Commands(), _clock, new FakeProbe(HostSide.Wsl, _clock), ConfigLoader.Load(_sandbox.Paths, _sandbox.Files), 4242, RunTrigger.Cli);
 

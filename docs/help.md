@@ -643,7 +643,7 @@ System, disk and Windows:
 Memory and clock. These free no disk space:
 
 - `A1`: drops the page cache when available memory is below 15 % (`thresholds.memAvailableActPercent`), or when the cache is above 12 GiB (`thresholds.pageCacheActGib`) and available memory below 30 % (`thresholds.pageCacheActAvailablePercent`). On. No button.
-- `A2`: joins free memory into large blocks, after `A1`, when no large block is left, or when the kernel did not get the memory that it asked for. That last one is checked every 5 minutes, and answered at most once in 30 minutes (`memory.allocationFailureCooldownMinutes`). On. No button.
+- `A2`: joins free memory into large blocks, after `A1`, when no large block is left, or when the kernel did not get the memory that it asked for. Between two full checks, a small check looks for that last one every 5 minutes. It runs `A2` at most once in 30 minutes (`memory.allocationFailureCooldownMinutes`). On. No button.
 - `A16`: corrects the clock of WSL when it is more than 5 seconds wrong (`clock.maxDriftSeconds`) in two readings with at least 5 minutes between them, and a second clock agrees. Not on a server. On. No button.
 
 Actions that stop programs. See [Programs](#top-holders-programs-that-hold-memory):
