@@ -95,6 +95,16 @@ public sealed class WslcVolumeWordsTests : IDisposable
         (await Timer()).Skip.Should().NotContain(" on, ").And.NotContain("from 20").And.Contain("no date");
     }
 
+    [Fact]
+    [Critical]
+    public async Task No_date_is_named_where_the_uses_of_images_leave_none()
+    {
+        State(s => s with { ForgottenUntil = WslcWorld.Ago(10) });
+        _world.MountOptions = "rw,relatime - ext4 /dev/sdb rw\n31 30 8:17 / /var/lib/docker/overlay2 rw,noatime";
+
+        (await Timer()).Skip.Should().Contain("there is no date").And.NotContain("if no container");
+    }
+
     [Theory]
     [Critical]
     [InlineData(false)]

@@ -229,7 +229,7 @@ public sealed class WslcRulesTests
         var old = WslcWorld.Watched with
         {
             Runs = [new WslcRun("models", true, WslcWorld.Ago(42), WslcWorld.Ago(40), WslcWorld.Ago(40))],
-            Places = [.. new[] { "/root/.claude", "/root", "/home", "/home/me", "/tmp", "/data" }.Select(d => new WslcPlace("models", d, WslcWorld.Ago(40)))],
+            Places = [.. new[] { "/root/.claude", "/root", "/home", "/home/me", "/tmp", "/data" }.Select(d => new WslcPlace("models", d, WslcWorld.Ago(40))), new WslcPlace("models", "/young", WslcWorld.Ago(20))],
             Held = [new WslcHeldVolume("cache", WslcWorld.Ago(40)), new WslcHeldVolume("old", WslcWorld.Ago(20))],
         };
 
@@ -238,8 +238,8 @@ public sealed class WslcRulesTests
         state.Should().Match<WslcState>(s => s.Runs.Count == 0 && s.ForgottenUntil == WslcWorld.Ago(40));
         WslcRules.Reads("models", Look(state), Days, writable: false).Known.Should().Be(ReadsKnown.Yes);
         WslcRules.Reads("models", Look(state), 60, writable: false).Known.Should().Be(ReadsKnown.No);
-        WslcRules.Destinations(state, "models").Should().BeEquivalentTo("/root/.claude", "/root", "/home", "/home/me", "/tmp");
-        state.Held.Should().ContainSingle(h => h.Volume == "old");
+        WslcRules.Destinations(state, "models").Should().BeEquivalentTo("/root/.claude", "/root", "/home", "/home/me", "/tmp", "/young");
+        state.Held.Select(h => h.Volume).Should().Equal("old");
     }
 
     [Fact]
