@@ -27,6 +27,7 @@ const MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '..
 const EXTENSION_ID = `${MANIFEST.publisher}.${MANIFEST.name}`;
 const MODE = process.env.WSL_CARE_HOST_MODE ?? '';
 const SCENARIO_FILE = process.env.WSL_CARE_FAKE_SCENARIO ?? '';
+const PASSED_FILE = process.env.WSL_CARE_HOST_PASSED ?? '';
 const WINDOWS = process.platform === 'win32';
 const RAM_LINE = 'WSL RAM 33% · swap 0.0G · 10 containers';
 
@@ -455,4 +456,6 @@ export async function run(): Promise<void> {
   if (failures.length > 0) {
     throw new Error(`${failures.length} of ${list.length} extension-host scenarios failed:\n${failures.join('\n')}`);
   }
+  // The last step: `scripts/host-result.mjs` reads it when VS Code itself crashes while it closes.
+  fs.writeFileSync(PASSED_FILE, JSON.stringify({ passed: list.length }));
 }
