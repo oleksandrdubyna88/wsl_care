@@ -2,8 +2,8 @@
  * What a display adapter's `ConfigManagerErrorCode` means, and what a person does about it (PLAN_gpu_health.md D3). The
  * codes and meanings are Microsoft's documented Device Manager error codes ("Error codes in Device Manager in Windows");
  * the fix kind and the restart flag are this product's advice. ONE table: the verdict, the alert's words and the tests all
- * read it, never a copy (`common.testing`, *derive the list*). The daemon-side verdict of story G2 takes it into
- * `contracts/` with one writer.
+ * read it, never a copy (`common.testing`, *derive the list*). The daemon's own check
+ * `gpu.adapters` names the same codes: `contracts/gpu-problem-codes.json` is written from it and a test holds this table to that file.
  */
 
 /** What a person does: enable it (the one with a button), reconnect it, reinstall its driver, restart, or look it up. */
@@ -17,7 +17,7 @@ interface DeviceProblem {
 }
 
 /** The documented codes this product names. Anything else reads as `unknown`, with its number. */
-const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
+export const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
   { code: 1, meaning: 'not configured correctly', fix: 'driver' },
   { code: 3, meaning: 'its driver may be corrupted, or Windows ran low on memory', fix: 'restart' },
   { code: 10, meaning: 'it cannot start', fix: 'restart' },
@@ -28,7 +28,7 @@ const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
   { code: 21, meaning: 'Windows is removing it', fix: 'restart' },
   { code: 22, meaning: 'it is disabled', fix: 'enable' },
   { code: 24, meaning: 'it is not present, not working, or has no driver installed', fix: 'reconnect' },
-  { code: 28, meaning: 'no driver is installed for it', fix: 'driver' },
+  { code: 28, meaning: 'it has no driver', fix: 'driver' },
   { code: 29, meaning: 'the firmware did not give it the resources it needs', fix: 'restart' },
   { code: 31, meaning: 'Windows cannot load its driver', fix: 'restart' },
   { code: 32, meaning: 'its driver service is disabled', fix: 'driver' },

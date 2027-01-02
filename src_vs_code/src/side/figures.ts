@@ -63,7 +63,7 @@ function canFree(source: Source): Figure {
   return bytes === undefined ? { value: NOT_READ, level: 'unknown' } : { value: sizeText(bytes), level: 'none' };
 }
 
-const SHOWN: ReadonlySet<string> = new Set(['memory.available', 'memory.swap', 'pressure.cpu', 'disk.root', 'disk.volumeFree', 'disk.hostFree', 'disk.vhdxGap', 'kernel.oomKills']);
+const SHOWN: ReadonlySet<string> = new Set(['memory.available', 'memory.swap', 'pressure.cpu', 'disk.root', 'disk.volumeFree', 'disk.hostFree', 'disk.vhdxGap', 'kernel.oomKills', 'gpu.adapters']);
 const NAMED = 3;
 
 function others(source: Source): Figure {

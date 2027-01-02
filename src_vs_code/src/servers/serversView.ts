@@ -19,7 +19,7 @@ const RANK: Readonly<Record<Verdict['level'], number>> = { ok: 0, unknown: 1, wa
 export const WORDS: Readonly<Record<ViewLevel, string>> = { none: '', ok: 'ok', warn: 'warning', critical: 'critical', unknown: 'state not known' };
 
 /** What only a WSL distribution has. The daemon leaves these out on a server itself since 0.7.0 (`HostKinds.WslOnly`); an older one does not. */
-const WSL_ONLY = /^(wslconfig\.|host\.(commit|compression)$|clock\.(drift|timeService|reference)$|disk\.(vhdx|hostFree|volumeFree|wslc)|systemd\.wslPro$)/;
+const WSL_ONLY = /^(wslconfig\.|host\.(commit|compression)$|clock\.(drift|timeService|reference)$|disk\.(vhdx|hostFree|volumeFree|wslc|physical|events)|gpu\.adapters$|systemd\.wslPro$)/;
 
 export function ofServer(verdicts: readonly Verdict[]): readonly Verdict[] {
   return verdicts.filter((v) => !WSL_ONLY.test(v.id));

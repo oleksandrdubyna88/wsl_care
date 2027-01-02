@@ -77,6 +77,8 @@ export const WARNINGS: readonly KeyText[] = texts([
   ['disk.hostFreeWarnGib', 'Free space on the Windows system disk below', 'GiB'],
   ['disk.vhdxGapWarnGib', 'Empty space in the virtual disk above', 'GiB'],
   ['disk.wslcWarnGib', 'Disk of the WSL containers above', 'GiB'],
+  ['disk.eventsWarnDays', 'Disk errors of the last', 'days'],
+  ['disk.eventsWarnCount', 'Repeated disk errors: from', 'errors'],
   ['thresholds.hostCommitWarnPercent', 'Windows memory in use above', '%'],
   ['aiAgents.warnGb', 'Memory of the AI agents above', 'GB'],
   ['aiAgents.sessionWarnMb', 'Memory of one AI session above', 'MB'],

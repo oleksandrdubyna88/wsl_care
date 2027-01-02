@@ -935,6 +935,8 @@ Look at the row `The distribution's / file system`. It is the disk inside WSL. A
 
 Look at `Windows volumes: worst free`. It names each Windows drive with its free space. A warning comes below 30 GiB or 10 %, critical is below 10 GiB or 3 %. For drives below 100 GiB only the percentage counts, and drives below 8 GiB are not checked. To ignore a drive, put its letter into `disk.volumeFreeIgnoreLetters`.
 
+Look at the disks themselves in `Verdicts`. `disk.physical` is what Windows says about the health of each disk: `Warning` is a warning, `Unhealthy` is critical. `disk.events` counts the disk errors that Windows wrote into its log in the last 7 days (`disk.eventsWarnDays`). One bad block, one hardware error or one predicted failure is enough for a warning. Of the smaller errors it takes 3 on one disk (`disk.eventsWarnCount`). The errors of a small USB stick do not count.
+
 Look at `Virtual disks: file − guest = gap`. The gap is empty space inside the file. A warning comes above 20 GiB (`disk.vhdxGapWarnGib`). The section Health also warns when a disk file grows more than 10 GiB a day (`disk.vhdxGrowth`), and when its Windows drive has less than 100 GiB free or less than the file can still grow (`disk.hostFree`).
 
 Look at Folders. The table shows `Size` and `Growth since the previous walk`: the caches of npm, apt and NuGet, your `~/.cache`, the VS Code server, the git worktrees in `~/git/_wt`, and the build output. The folders are measured about once a day.
@@ -961,6 +963,9 @@ wslc images
 - **You see** The status bar shows the letter of a drive and `: low space`
   - **Why** This Windows drive is below the critical limit. It was measured at the last full check.
   - **What to do** Free space on the drive, then press **Check now** in the side panel.
+- **You see** `disk.physical` or `disk.events` has the level `warn` or `critical`
+  - **Why** Windows reports that a disk fails, or it wrote errors of this disk into its log. Windows can give a disk another number after a restart, so compare the model in the column `Value`.
+  - **What to do** Copy the data of this disk to another disk first. Then check the cable and the health of the disk with the tool of its maker. Replace a disk that is `Unhealthy`.
 - **You see** You cleaned many GB, and the Windows drive is as full as before
   - **Why** The space is free inside the virtual disk, but the file keeps its size.
   - **What to do** Compact the file as described above.
@@ -1548,6 +1553,8 @@ Only this one card is changed. No restart is needed.
 The alert can also tell what Ollama chose at its last start, for example `chose the CPU.` It reads this from the end of Ollama's log, `%LOCALAPPDATA%\Ollama\server.log`. Without Ollama you see nothing about it.
 
 The status bar shows `GPU off` while a card does not work. When all is well, the section [Health](#health-all-checks-and-their-limits) says so.
+
+The daemon writes the same fault into its record at each full check: `gpu.adapters` in `Verdicts`. It can be up to 4 hours old, the alert is newer.
 
 ### When something goes wrong
 

@@ -114,6 +114,8 @@ critical('the side panel stays short: ten figures at most, three periods, and Cl
   await settle();
   const view = w.pages.sideView();
   assert.equal(view.figures.length, 10);
+  const findings = (goldenFile('status.json').verdicts as { id: string; level: string }[]).filter(({ id }) => id === 'gpu.adapters').map(({ level }) => level);
+  assert.deepEqual([findings, w.figure('others')?.includes('gpu.')], [['critical'], false], 'the graphics card has its own alert, and that one is newer');
   assert.deepEqual(view.cleanup.totals[0], { period: '24 hours', runs: '3', cleanups: '2', freed: '308.0 MB' });
   const { page, elements } = script('side.js', ['alerts', 'side']);
   page.message({ type: 'side', view: structuredClone(view) });
