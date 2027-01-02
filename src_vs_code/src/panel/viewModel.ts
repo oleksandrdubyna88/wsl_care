@@ -1,7 +1,7 @@
 import type { VerbOutcome } from '../client/outcome';
 import { failureText } from '../failureText';
 import type { Snapshot } from '../state/outcomeStore';
-import { FIELD_MAP, isArriving, SECTIONS, type FieldRow, type ReadRow } from './fieldMap';
+import { FIELD_MAP, SECTIONS, type FieldRow } from './fieldMap';
 import { at, unavailableAncestor } from './jsonPath';
 import { isUnavailable, list, unavailableText, type Json } from './read';
 import { RENDERERS, type Rendered } from './rowRenderers';
@@ -20,14 +20,13 @@ import { newestVolumes, withNewest } from '../volumes/newestVolumes';
  * The panel's view, a pure function of the store's snapshot and `FIELD_MAP` — so what the page shows is exactly what
  * the table (and the document generated from it) says. For each row, in this order:
  *
- * 1. it `arrives` in a later epic → "arrives in E# — why";
- * 2. its verb was not asked yet → "checking…";
- * 3. its verb failed (stopped, not installed, a newer schema …) → that failure's short state — per verb, so an unknown
+ * 1. its verb was not asked yet → "checking…";
+ * 2. its verb failed (stopped, not installed, a newer schema …) → that failure's short state — per verb, so an unknown
  *    `preview` major blanks only the rows read from `preview` (plan §6);
- * 4. its path is absent from the answer → "update the daemon to see this" (the compatibility rule: never 0) — unless an
- *    ANCESTOR on the path was answered `available: false` (`vm`, `vm.memory`), which then reads as 5 with ITS reason;
- * 5. the figure is `available: false` → "unavailable — <reason>";
- * 6. otherwise its kind's renderer.
+ * 3. its path is absent from the answer → "update the daemon to see this" (the compatibility rule: never 0) — unless an
+ *    ANCESTOR on the path was answered `available: false` (`vm`, `vm.memory`), which then reads as 4 with ITS reason;
+ * 4. the figure is `available: false` → "unavailable — <reason>";
+ * 5. otherwise its kind's renderer.
  *
  * The Windows volumes are the exception (#239): WSL and the Windows program both read them, and the newer reading is shown, also while WSL
  * is stopped.
@@ -49,7 +48,7 @@ function absent(body: unknown, path: string): Rendered {
   return parent === undefined ? { value: MISSING, state: 'missing' } : { value: unavailableText(parent), state: 'unavailable' };
 }
 
-function fromAnswer(field: ReadRow, outcome: Extract<VerbOutcome, { kind: 'answered' }>): Rendered {
+function fromAnswer(field: FieldRow, outcome: Extract<VerbOutcome, { kind: 'answered' }>): Rendered {
   const body = 'body' in outcome.answer ? outcome.answer.body : undefined;
   const value = at(body, field.path);
   if (value === undefined) {
@@ -59,7 +58,7 @@ function fromAnswer(field: ReadRow, outcome: Extract<VerbOutcome, { kind: 'answe
   return isUnavailable(value) ? { value: unavailableText(value), state: 'unavailable' } : RENDERERS[field.kind](value);
 }
 
-function fromOutcome(field: ReadRow, outcome: VerbOutcome | undefined): Rendered {
+function fromOutcome(field: FieldRow, outcome: VerbOutcome | undefined): Rendered {
   if (outcome === undefined) {
     return { value: 'checking…', state: 'checking' };
   }
@@ -68,10 +67,6 @@ function fromOutcome(field: ReadRow, outcome: VerbOutcome | undefined): Rendered
 }
 
 function rowFor(field: FieldRow, snapshot: Snapshot): ViewRow {
-  if (isArriving(field)) {
-    return row(field, { value: `arrives in ${field.arrives} — ${field.why}`, state: 'arrives' });
-  }
-
   return row(field, fromNewest(field, snapshot) ?? fromOutcome(field, snapshot[field.verb]));
 }
 
@@ -85,7 +80,7 @@ const NEWEST: Readonly<Record<string, (newest: Json, snapshot: Snapshot) => unkn
   },
 };
 
-function fromNewest(field: ReadRow, snapshot: Snapshot): Rendered | undefined {
+function fromNewest(field: FieldRow, snapshot: Snapshot): Rendered | undefined {
   const newest = newestVolumes(snapshot);
   const value = newest && NEWEST[field.id]?.(newest.raw, snapshot);
 
@@ -186,7 +181,7 @@ const WSL_ROWS: ReadonlySet<string> = new Set(['disk.volumes', 'disk.vhdx', 'hol
 
 /** The rows that a server's `status` and `preview` answer; its `doctor` is asked on the Machines page. Their section ids are their own, so the page hangs no button of this WSL on them. */
 function serverSections(snapshot: Snapshot): ViewSection[] {
-  const rows = FIELD_MAP.filter((f) => !isArriving(f) && f.verb !== 'doctor' && !WSL_ROWS.has(f.id));
+  const rows = FIELD_MAP.filter((f) => f.verb !== 'doctor' && !WSL_ROWS.has(f.id));
 
   return SECTIONS.map(({ id, title }) => ({ id: `server-${id}`, title, rows: rows.filter((f) => f.section === id).map((f) => rowFor(f, snapshot)) })).filter((s) => s.rows.length > 0);
 }

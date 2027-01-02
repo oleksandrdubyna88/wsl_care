@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 
 import { parseAnswer, parseDaemonVersion } from '../../client/handshake';
@@ -33,6 +34,24 @@ export function answered(verb: 'status' | 'preview' | 'doctor', body: Body, dist
   }
 
   return { kind: 'answered', verb, distro, answer, daemonVersion: parseDaemonVersion('0.1.0') };
+}
+
+export type Entry = Record<string, unknown>;
+
+/** `body` with its volumes read `age` seconds before the answer. D: is set to `level`, or to "not read". */
+export function volumesRead(body: Body, age: number, level?: 'ok' | 'critical' | 'unread'): VerbOutcome {
+  const verdict = (body.verdicts as Entry[]).find((v) => v.id === 'disk.volumeFree') ?? assert.fail();
+  const d = ((body.disk as Entry).lettered as Entry[]).find((v) => v.letter === 'D') ?? assert.fail();
+  verdict.basis = { ...(verdict.basis as Entry), ageSeconds: age };
+  if (level === 'unread') {
+    Object.assign(d, { level: 'unknown', judgedBy: 'not judged: its free space was not read', freeBytes: undefined, freePercent: undefined });
+    Object.assign(verdict, { level: 'unknown', value: 'D: free not read — unknown; C: 400.0 GiB free (42.0 %) — ok' });
+  } else if (level !== undefined) {
+    d.level = level;
+    Object.assign(verdict, { level, value: `D: 9.0 GiB free (5.0 %) — ${level}; C: 400.0 GiB free (42.0 %) — ok` });
+  }
+
+  return answered('status', body);
 }
 
 /** A failure outcome of `verb`. */

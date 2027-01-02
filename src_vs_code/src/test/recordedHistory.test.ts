@@ -86,9 +86,9 @@ class World {
   }
 
   buttons(): readonly string[] {
-    const listed: readonly Machine[] = machines().filter(({ key }) => key !== 'windows').map(({ name }) => ({ key: name === 'This WSL' ? 'wsl' : serverKey(name as never), name, level: 'ok', line: '' }));
+    const listed: readonly Machine[] = machines().filter(({ key }) => key !== 'windows').map(({ name }) => ({ key: name === 'This WSL' ? 'wsl' : serverKey(name as never), name, kind: 'server', level: 'ok', line: '' }));
 
-    return this.history.machines(switchView(listed, this.choice.key(), 'now')).machines.map(({ label, selected }) => `${label}${selected ? ' *' : ''}`);
+    return this.history.machines(switchView(listed, this.choice.key(), 'now')).machines.map(({ name, selected }) => `${name}${selected ? ' *' : ''}`);
   }
 }
 
@@ -187,7 +187,7 @@ critical('machines that only the database has get a button each, with the histor
   w.history.choose({ type: 'recorded', key: `log:${id(3)}` });
   assert.ok(w.buttons().includes('Windows *') && w.buttons().includes('This WSL'));
   const { tab, tabs, line } = w.history.machines(switchView([], 'wsl', 'now'));
-  assert.deepEqual([tab, tabs.map((one) => one.id), line], ['history', ['history'], 'collected 15 min ago']);
+  assert.deepEqual([tab, tabs.map((one) => one.id), line], ['history', ['history'], 'Collected 15 min ago']);
   w.store = () => BROKEN;
   assert.deepEqual([await w.from(FRESH), w.history.status()], [['database 3 runs', 'failed'], undefined], 'this WSL is not asked for the runs of Windows');
 

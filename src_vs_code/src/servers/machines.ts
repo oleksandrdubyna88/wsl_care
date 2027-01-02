@@ -1,12 +1,10 @@
-import type { Answer, StatusAnswer, VerbOutcome } from '../client/outcome';
+import type { StatusAnswer, Verdict } from '../client/outcome';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
-import { failureText } from '../failureText';
 import type { ViewLevel } from '../panel/view';
 import { age } from '../panel/format';
-import type { Snapshot } from '../state/outcomeStore';
-import { newestVolumes, withNewest } from '../volumes/newestVolumes';
+import { withNewest, type VolumesReading } from '../volumes/newestVolumes';
 import type { ServerState } from './serversHost';
-import { figures, levelOf, WORDS } from './serversView';
+import { levelOf } from './serversView';
 
 /**
  * The machines that the side panel and the Logs page switch between: this WSL, then each server. A page names one by
@@ -20,10 +18,24 @@ export type MachineKey = typeof THIS_WSL | `ssh:${string}`;
 export interface Machine {
   readonly key: MachineKey;
   readonly name: string;
+  readonly kind: 'this PC' | 'server';
   readonly level: ViewLevel;
-  /** "warning · RAM 41% · swap 0.0G · disk 70.8 % · 2 min ago", or why there is no reading. */
+  /** What happens with it now and how old its figures are: "Read 4 min ago". */
   readonly line: string;
 }
+
+/** What is known of one machine. */
+export interface Reading {
+  /** The last `status` that it answered, and when, on the monotonic clock. */
+  readonly last: { readonly answer: StatusAnswer; readonly at: number } | undefined;
+  /** Why its newest read has no answer, in a word or two; `''` after a good one. */
+  readonly failure: string;
+  /** It is asked now. */
+  readonly reading: boolean;
+}
+
+/** Nothing is known yet. */
+export const NOT_READ: Reading = { last: undefined, failure: '', reading: false };
 
 const KEY = /^(?:wsl|ssh:[A-Za-z0-9][A-Za-z0-9._-]{0,63})$/;
 
@@ -50,49 +62,49 @@ export function serverKey(alias: string): MachineKey {
   return `ssh:${alias}`;
 }
 
-function read(answer: StatusAnswer, level: ViewLevel): string {
-  return `${WORDS[level]} · ${figures(answer)}`;
-}
-
 const WSL_NAME = 'This WSL';
 
-function silentWsl(status: Exclude<VerbOutcome, { kind: 'answered' }> | undefined): Pick<Machine, 'level' | 'line'> {
-  return status === undefined ? { level: 'none', line: 'checking…' } : { level: 'unknown', line: failureText(status).label };
+/** As `age`, where "just now" does not fit the sentence. */
+function figuresFrom(last: Reading['last'], now: number): string {
+  const seconds = last === undefined ? 0 : Math.max(0, now - last.at) / 1000;
+
+  return last === undefined ? 'No figures yet' : `Figures from ${seconds < 60 ? 'a moment ago' : age(seconds)}`;
 }
 
-function spokenWsl(answer: Answer, snapshot: Snapshot): Pick<Machine, 'level' | 'line'> {
-  if (answer.verb !== 'status') {
-    return { level: 'unknown', line: 'the answer is not a status' };
+/** What holds the figures back or renews them; `''` while the newest read is good and nothing is asked. */
+function happening({ last, failure, reading }: Reading): string {
+  if (!reading) {
+    return failure;
   }
-  const level = levelOf(withNewest(answer.verdicts ?? [], newestVolumes(snapshot)?.verdict));
 
-  return { level, line: read(answer, level) };
+  return last === undefined && failure === '' ? 'First reading now' : 'Reading now';
 }
 
-function wslMachine(snapshot: Snapshot): Machine {
-  const { status } = snapshot;
-  const words = status?.kind === 'answered' ? spokenWsl(status.answer, snapshot) : silentWsl(status);
+/** One short line, so nothing below it moves. */
+function lineOf(reading: Reading, now: number): string {
+  const words = happening(reading);
+  if (words !== '') {
+    return `${words}. ${figuresFrom(reading.last, now)}`;
+  }
 
-  return { key: THIS_WSL, name: WSL_NAME, ...words };
+  return reading.last === undefined ? 'Not read yet' : `Read ${age(Math.max(0, now - reading.last.at) / 1000)}`;
 }
 
-function goodLine(state: ServerState, good: NonNullable<ServerState['good']>, now: number): Pick<Machine, 'level' | 'line'> {
-  const when = age(Math.max(0, now - good.at) / 1000);
-  const level = levelOf(good.read.answer.verdicts ?? [], true);
-
-  return state.failure === undefined
-    ? { level, line: `${read(good.read.answer, level)} · ${when}` }
-    : { level: 'unknown', line: `not read now: ${state.failure} · last seen ${when}: ${read(good.read.answer, level)}` };
+/** The last answer is the state now only while the newest read is good; `none` is a machine that is not read. */
+function levelNow({ last, failure }: Reading, levelIn: (verdicts: readonly Verdict[]) => ViewLevel): ViewLevel {
+  return last === undefined || failure !== '' ? 'none' : levelIn(last.answer.verdicts ?? []);
 }
 
-function silentLine(state: ServerState): Pick<Machine, 'level' | 'line'> {
-  return state.failure === undefined ? { level: 'none', line: 'checking…' } : { level: 'unknown', line: state.failure };
+export function readingOf({ good, failure, reading }: ServerState): Reading {
+  return { last: good && { answer: good.read.answer, at: good.at }, failure: failure === undefined ? '' : 'No answer', reading };
 }
 
-function serverMachine(state: ServerState, now: number): Machine {
-  return { key: serverKey(state.alias), name: state.alias, ...(state.good === undefined ? silentLine(state) : goodLine(state, state.good, now)) };
-}
+/** `wsl` is what is known of this WSL (`side/lastAnswers.ts`), `volumes` the newest reading of the Windows volumes, which Windows itself can have made. */
+export function machinesOf(wsl: Reading, volumes: VolumesReading | undefined, servers: readonly ServerState[], now: number): readonly Machine[] {
+  const [ofWsl, ofAServer] = [(verdicts: readonly Verdict[]) => levelOf(withNewest(verdicts, volumes?.verdict)), (verdicts: readonly Verdict[]) => levelOf(verdicts, true)];
 
-export function machinesOf(snapshot: Snapshot, servers: readonly ServerState[], now: number): readonly Machine[] {
-  return [wslMachine(snapshot), ...servers.map((state) => serverMachine(state, now))];
+  return [
+    { key: THIS_WSL, name: WSL_NAME, kind: 'this PC', level: levelNow(wsl, ofWsl), line: lineOf(wsl, now) },
+    ...servers.map((state): Machine => ({ key: serverKey(state.alias), name: state.alias, kind: 'server', level: levelNow(readingOf(state), ofAServer), line: lineOf(readingOf(state), now) })),
+  ];
 }

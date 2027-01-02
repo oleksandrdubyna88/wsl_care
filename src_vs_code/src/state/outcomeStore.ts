@@ -24,7 +24,7 @@ export interface Snapshot {
    */
   readonly windowsStatus?: VerbOutcome | undefined;
   /** When `status` and `windowsStatus` were received, on ONE clock that no time correction moves: what tells which reading is newer (#239). */
-  readonly statusAtMs?: number;
+  readonly statusAtMs?: number | undefined;
   readonly windowsStatusAtMs?: number;
   /** A panel refresh is in flight. */
   readonly checking: boolean;
