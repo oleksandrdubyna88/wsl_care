@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.14.0...daemon-v0.15.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** the Windows TEMP cleanup counts the entries that a program still uses ([#356](https://github.com/oleksandrdubyna88/wsl_care/issues/356)) ([cc956a7](https://github.com/oleksandrdubyna88/wsl_care/commit/cc956a792bcec5413964a124725cf766908e41b6)), closes [#355](https://github.com/oleksandrdubyna88/wsl_care/issues/355)
+* **extension:** install and bundle daemon 0.14.0, and record its installation ([#351](https://github.com/oleksandrdubyna88/wsl_care/issues/351)) ([d2f200b](https://github.com/oleksandrdubyna88/wsl_care/commit/d2f200b06c354dfba6d68d640f111d06d4345c91))
+
 ## [0.14.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.13.0...daemon-v0.14.0) (2027-01-02)
 
 
