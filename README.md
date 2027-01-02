@@ -469,8 +469,12 @@ recorded no distro is mapped, and the reason says how it becomes known. Seven ve
   `ok`: the value still shows the free space, and the reason counts the files whose growth is not known.
 - `disk.wslc` (#272) warns when the disk file of a WSL containers session (`wslc`, containers without Docker) has
   `disk.wslcWarnGib` (0–10240, 200; 0 = never) GiB or more. Its value names every session's file and the memory of the container
-  machine. The daemon finds the files on the Windows drive and never starts `wslc.exe`, because a question to it can start a virtual
-  machine of several GB; so how full the disk is inside is not known here. Nothing is ever removed from it.
+  machine. The daemon finds the files on the Windows drive and does not ask `wslc.exe` for it. The file stays as large as it was when
+  something in it is removed, until it is compacted.
+- `disk.wslcInside` (#344) judges the free space INSIDE that disk: warn under `disk.wslcFreeWarnPercent` (1–90, 10) %, critical under
+  `disk.wslcFreeCriticalPercent` (1–90, 3) %. The reason names what all images hold and the three largest volumes. A question to
+  `wslc.exe` starts a virtual machine, so a full run asks only when that machine runs already; otherwise the verdict is `unknown` and shows
+  the last figure with its date, never `ok` from an old one.
 - `disk.volumeFree` (E19.S1) judges EVERY lettered Windows volume — not only the ones that hold virtual disks — from the same Windows
   disk sample, so D: running out of room is seen even when no VHDX lives there. Per volume it is an OR, critical first: **critical**
   when less than `disk.volumeFreeCriticalGib` (1–10240, 10) GiB is free or less than `disk.volumeFreeCriticalPercent` (1–90, 3) %,
@@ -755,6 +759,7 @@ otherwise only on a defect — so `Restart=always` does not cycle while Docker i
 sudo wsl-care act A4,A5 --preview --json       # what they would do, from LIVE state; nothing run but reads, nothing written
 sudo wsl-care act A5,A4 --confirm --json       # do it (in the fixed order A5 -> A4): one run at a time, recorded
 sudo wsl-care act A4 --confirm --manual --only shown.txt --json   # the panel's button: only the volumes its preview SHOWED
+sudo wsl-care act A27 --confirm --only keys.txt                    # the same for A27: only the files with these keys
 wsl-care act A10 --preview                     # as yourself: refused whole ("needs root", exit 77) - nothing read, nothing written
 ```
 
@@ -789,11 +794,39 @@ counts an object already gone as *already gone* (not a failure), and MEASURES wh
 | `A14` | deletes VS Code / Cursor / Windsurf server builds no process uses, keeping the newest 2, and `.obsolete` extensions | each folder before, counted when gone | every delete judged by the deletion policy |
 | `A17` | `pnpm store prune`, `uv cache prune`, `pip cache purge` as the target user | each cache before/after | `cargo sweep` is not run (it would delete under `~/git`); Gradle prunes its own caches |
 | `A24` | `runuser -u <you> -- /opt/wsl-care/bin/wsl-care build-output scan / clean --run-id <runId> --budget-seconds <n> --json`: the product's own binary as you, never root in your folders | the size of each file, counted when it was removed | **off by default**: the one cleanup that deletes under `~/git`. It takes the `bin` and `obj` of a .NET project together, when the newest file in both is at least `buildOutput.olderThanDays` old and **every** file is proven to be one a build writes again: named by the SDK's own record of the build and not later than the last write of that configuration, or the same bytes as a tracked source, a package or the SDK, or, in `obj`, one of the names that only the SDK gives (such as `App.AssemblyInfo.cs` or `project.assets.json`). Any other text in `bin` than the SDK's own manifests needs the same bytes. An edit by hand of a file that only a build writes is not noticed when a later build of that configuration covered it. It keeps a project when git tracks a file there, when no `.gitignore` of the repository covers the folder, when there is a database, a key, an `.env` file, a link or a `publish` folder inside, when a process of yours is seen to use it, or when a service file, one of the usual shell start-up files or an MCP setting of a known agent names it. Processes that hide their files are counted in the preview. A run judges afresh, once more right before each removal, and is not bound to the list its preview showed. Linux removes by name, so a file that another program puts in the place of an old one in that very moment is lost. Programs of other accounts and of containers are not seen. The timer: above `buildOutput.minGb`, on an idle machine. Not built for the Windows side |
+| `A25` | `wslc.exe --session <your session> container remove <64-hex>`, one at a time, never forced | the used space on the disk of WSL containers before and after | **off by default**. Containers of WSL containers (`wslc`, without Docker) that stopped, and were not used for `wslContainers.unusedDays` (7–3650, 30) days. Files that exist only inside them are lost; their volumes stay. Kept: the label `wsl-care.keep=true`, a compose project, every state but stopped and created. Each is asked about again right before |
+| `A26` | `wslc.exe --session <your session> image remove --no-prune sha256:<64-hex>`, one at a time, never forced | the same | **off by default**. Images that no container has and from which none was made for `wslContainers.unusedDays` days. Kept: an image with the label, with more than one name, with no known last use, and one that was built here (it may exist nowhere else) unless `wslContainers.removeLocalImages` is on |
+| `A27` | inside your session, one fixed `find <volume>/_data -xdev -type f -links 1 -size +… -atime +… -mtime +… -ctime +… ( -inum … -path … -o … ) -delete` | the sizes of the files that it printed as removed | **off by default**, and without work until you name a volume in `wslContainers.volumes` (none). Files of `wslContainers.minFileMb` (10–100000, 100) MB or more that were not read and not changed for `wslContainers.unreadDays` (7–3650, 30) days, at most `wslContainers.maxFiles` (1000) in one run, the largest first. See [WSL containers](#wsl-containers) |
 | `A1` | `sync`, then `sysctl -w vm.drop_caches=1` (never another value) | memory, not disk: the page cache and `MemAvailable` before/after | the timer: `MemAvailable` below `thresholds.memAvailableActPercent`, or a page cache above 12 GiB with less than 30 % available; waits for an idle machine on the timer |
 | `A2` | `sysctl -w vm.compact_memory=1` | the free 512 KiB (order-7) blocks before/after | the timer: after A1 ran, or AT ONCE — without waiting for idle — when no order-7 block is left or the kernel logged a `page allocation failure` since the timer's last full run. The five-minute watch asks the kernel log too |
 | `A3` | `dotnet build-server shutdown` as the target user | the build servers gone after (memory, not disk) | the timer: a server alive for `buildServers.idleHours` AND none used CPU for `buildServers.idleMinutes` (default 60, measured by identity over the timer's CPU history, which now records the build servers too — the command stops every server at once, so one that works, or one not measured yet, holds the timer; on the 4-hour timer the window is a floor); refused while any `dotnet build`, `test` or `run` is alive, a button too (a button is not held by idleness) |
 | `A15` | `fstrim -av` | what fstrim reports trimmed per filesystem (returned to the VHDX) | the timer: weekly, only without `discard` on `/` and with `fstrim.timer` off; waits for an idle machine |
 | `A16` | `chronyc makestep` (chronyd running) or `hwclock -s` | the clock offset before/after | skipped when time sync reports synchronised or the clock agrees — and, since 2026-10-08, unless an independent reference shows the step brings the distro CLOSER to true time: a wrong Windows clock, or no reference at all, is never stepped to; the timer: once per drift seen on two observations 5 minutes apart (`clock.maxDriftSeconds`); at most once an hour |
+
+#### WSL containers
+
+`A25`, `A26` and `A27` clean what WSL containers no longer use. They work in the session of your Windows account alone, started from the
+distro; an elevated one is refused, because it has other containers.
+
+- **Who starts the virtual machine.** Every question to `wslc.exe` starts it: about 4 seconds and 1 to 2 GB of memory, and it stops about 30
+  seconds after the last work. `status`, `preview --all`, the watch and the verdicts never start it. The timer may start it once in
+  `wslContainers.everyDays` (1–90, 7) days, and never with `wslContainers.startMachine` off; a machine that runs is looked at in every full
+  run. One race stays: when the machine stops between our look at Windows and the question, the question starts it again. Your own
+  `act … --preview` and `--confirm` start it too.
+- **The first week of each cleanup only records**, also when the first week of wsl-care is over. In `A27` each volume has a week of its own.
+- **What is known about the last use.** Docker keeps none for an image. wsl-care takes the newest of: the last read of its top layer, its
+  last name, and the last use of every container that a look saw. The looks are kept in `/var/lib/wsl-care/wsl-containers.json`.
+- **The date of a read can be wrong.** Linux writes it about once in a day, so one day is added to the limit. And **a container that mounts the
+  volume read-only (`:ro`) reads without leaving a date**. So the timer leaves a volume alone when such a mount was seen in that time, or
+  when something that nobody saw was made from an image then. `wslContainers.writableVolumes` names the volumes that you never mount
+  read-only; a mount that is seen counts more than this setting. You can still choose files yourself: the preview says what is not known.
+- **What A27 never touches:** a volume that is not named, one that a running container uses, one with a database, one that a container has as
+  the folder of an AI agent, one where reads leave no date, and files that `wslContainers.keepFiles` matches (`*` and `?`; by the name of the
+  file, of a folder above it, or by its path). Name there what you made yourself: a volume may be the only copy.
+- **A run that is not the timer's** removes only files from the list that it gets: `act A27 --preview --json` answers each file with a `key`,
+  and `act A27 --confirm --only <file>` takes the keys, one per line. A file that was read, changed or moved after the preview has another key
+  and stays.
+- When the clock in the session differs by more than 5 minutes, or one answer cannot be read, nothing is removed.
 
 As root, every per-user path — the daily folder walk, the caches above, the user configuration layer — is the
 **target user's** home (`/etc/wsl.conf` `[user] default=`, else the single login account), never root's; when the target

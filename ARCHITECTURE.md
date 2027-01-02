@@ -168,7 +168,7 @@ would do. A button is never a dry run.
 |---|---|---|
 | `/var/lib/wsl-care/history.jsonl` | one line for each run | 90 days |
 | `/var/lib/wsl-care/runs/<day>/<runId>.json` | details of the run | 90 days |
-| `/var/lib/wsl-care/*.json` | small state files (first seen volumes, CPU history, last clock fix) | as needed |
+| `/var/lib/wsl-care/*.json` | small state files (first seen volumes, CPU history, last clock fix, what was seen of WSL containers) | as needed |
 | `/var/log/wsl-care/` | log of each root run | 14 days |
 | `~/.local/state/wsl-care/logs/` | log of each user run | 14 days |
 | `%LOCALAPPDATA%\wsl-care\` | state, staged binary and logs of the Windows side | as above |
@@ -209,8 +209,11 @@ archive. Memory (A1, A2) is last.
 | A21 | on | end WSL relays whose client is gone | use SIGKILL; touch a program that is not in the list |
 | A23 | on | Windows: remove old entries of `%TEMP%` that are in an allow-list | run elevated; touch other names, links, git trees or `claude` |
 | A24 | off | remove the old `bin` and `obj` of .NET projects under `~/git`, as the user | touch any other folder there, a tracked file, or a file that nothing proves a build writes again |
+| A25 | off | remove old stopped containers of WSL containers (`wslc`) | force one; touch its volumes, a compose project, or one that runs |
+| A26 | off | remove unused images of WSL containers | remove one whose last use is not known, or one that was built here unless the setting says so |
+| A27 | off | remove large files with an old read date in the volumes that the user named | touch a volume that is not named, is in use, holds a database or an agent's folder; by the timer, one that may have been read without a date |
 
-A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6.
+A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6, and an object of WSL containers from A25, A26 and A27.
 
 ### Rules for all actions
 
@@ -219,6 +222,8 @@ A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6.
 - **Never-list.** Any shell; free PowerShell; `git worktree prune`; `docker system prune`; `docker volume prune`;
   `wsl --shutdown`, `--terminate`, `--unregister`; `rm`, `mv` and other delete commands; `sudo`, `env`, `xargs` and
   other wrappers; kill by name. The full list is in `NeverList.cs`.
+  A command inside WSL containers runs in one fixed shape, and the list judges the command inside it too. One delete command is allowed there,
+  because `IFileSystem` cannot reach those files: the `find` of A27 (`VolumeFileRemoval`), which asks every condition again for each file.
 - **`git worktree prune` is there for a reason.** From WSL it removes the registration of every worktree that was made in
   Windows.
 - **Files.** A file is deleted only through `IFileSystem`. `DeletionPolicy` judges each path after links are resolved.
@@ -228,7 +233,7 @@ A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6.
   It works on open folders, compares each file with what it judged, and stops when one is new or different.
 - **Processes.** A signal goes to a pid and its start time, through a pidfd. Idle is measured. No history means "not idle".
 - **Lists.** Where a preview shows a list, the run acts only on objects that are in the shown list and that are still
-  allowed now. One exception: A24 shows the 20 largest projects and its run judges all of them afresh. The preview says so.
+  allowed now. A27 binds the yes to the file as it was shown: its size, its dates, and what was known about its volume. One exception: A24 shows the 20 largest projects and its run judges all of them afresh. The preview says so.
 - **Limits.** Each child process has a time limit and an output limit. On a timeout its whole process tree is ended.
 
 ### Which user
@@ -371,6 +376,9 @@ before you change a rule that depends on one of them.
 | `wsl.exe -- <cmd>` expands `$`; `--exec` does not | — | 2026-10-03 | always `--exec` |
 | Virtual disk file larger than its content | 43.7 GiB | 2026-10-10 | `disk.vhdxGapWarnGib` 20 |
 | Disk file of WSL containers that no check named | 930 GiB | 2026-12-31 | `disk.wslcWarnGib` 200 |
+| The same disk from inside, named by no check | 13 of 1007 GB free, 99 % used | 2027-01-02 | `disk.wslcFreeCriticalPercent` 3, `disk.wslcFreeWarnPercent` 10 |
+| First question to WSL containers, when it starts the machine | 3.8 s | 2027-01-02 | `wslContainers.questionTimeoutSeconds` 60 |
+| Files of 100 MB or more in volumes with models | over 99 % of the bytes | 2027-01-02 | `wslContainers.minFileMb` 100 |
 | Windows commit charge / compressed memory, busy day | 68.8 % / 6.0 GiB | 2026-10-12 | `hostCommitWarnPercent` 80, `hostCompressionWarnGb` 8 |
 | Entries in one Windows `%TEMP%` | 165 579; 138 790 folders older than 7 days | 2026-10-11 | A23 limits, `temp.*` |
 | A file that is open can still be deleted on Windows | yes, with share-delete | 2026-10-11 | A23 uses age and names, not "locked" |
