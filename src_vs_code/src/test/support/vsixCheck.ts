@@ -118,7 +118,8 @@ const UNIT_TYPE_ALTERNATIVES = UNIT_TYPES.join('|');
 const EMAIL_ADDRESS = new RegExp(String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?!(?:${UNIT_TYPE_ALTERNATIVES})(?![A-Za-z0-9_-]))[A-Za-z]{2,}`);
 
 const PATH_LEAKS: readonly { readonly what: string; readonly pattern: RegExp }[] = [
-  { what: 'a drive path', pattern: /(?<![A-Za-z0-9])[A-Za-z]:[\\/]/ },
+  // A letter of any language may stand before: in JSON, "extensión:\n" is a line end after a word.
+  { what: 'a drive path', pattern: /(?<![\p{L}0-9])[A-Za-z]:[\\/]/u },
   { what: 'a /home/ path', pattern: /\/home\// },
   { what: 'a /mnt/ path', pattern: /\/mnt\// },
   { what: 'a \\\\wsl share', pattern: /\\\\wsl/i },
@@ -151,9 +152,9 @@ function escapeRegex(word: string): string {
   return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The text a denied word is looked for in: the bundle's string literals, or the whole file. */
+/** The text a denied word is looked for in: the bundle's string literals, or the whole file without `%APPDATA%`, which is the same on every PC. */
 function wordText(name: string, text: string): string {
-  return name === BUNDLE_ENTRY ? stringLiteralsOf(text, ts.ScriptKind.JS).join('\n') : text;
+  return name === BUNDLE_ENTRY ? stringLiteralsOf(text, ts.ScriptKind.JS).join('\n') : text.replaceAll('%APPDATA%', '');
 }
 
 function wordFindings(name: string, text: string, words: readonly string[]): string[] {

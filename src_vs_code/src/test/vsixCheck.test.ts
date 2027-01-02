@@ -75,6 +75,9 @@ additional('a PERSON\'s account is still refused in prose — as a path segment 
   const asPath = vsixFindings(planted('extension/changelog.md', `notes in C:${BACKSLASH}Users${BACKSLASH}jdoe${BACKSLASH}notes, the runner said`), options);
   assert.deepEqual(asPath.map((f) => f.replace(/:\d+/, '')), ['extension/changelog.md holds a drive path', 'extension/changelog.md holds denied word #1 (a user name or a denylist entry; not printed)']);
   const asWord = vsixFindings(planted('extension/readme.md', 'thanks jdoe for the runner'), options);
+  assert.deepEqual(vsixFindings(planted('extension/readme.md', 'the folder %APPDATA% of Windows'), options), [], 'a variable that is the same on every PC');
+  assert.equal(vsixFindings(planted('extension/readme.md', 'the folder AppData of Windows'), options).length, 1);
+  assert.deepEqual(vsixFindings(planted('extension/readme.md', `la extensión:${BACKSLASH}n`), options), [], 'an accented word is no drive');
   assert.deepEqual(asWord, ['extension/readme.md holds denied word #1 (a user name or a denylist entry; not printed)']);
   assert.equal(asWord.join(' ').toLowerCase().includes('jdoe'), false, 'the name itself is never printed');
   assert.equal(vsixFindings(inBundle('built by jdoe'), options).length, 1, 'and in a string literal of the bundle');

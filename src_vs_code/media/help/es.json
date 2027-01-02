@@ -1,0 +1,1670 @@
+{
+ "words": {
+  "help": "Ayuda",
+  "search": "Buscar en la ayuda…",
+  "nothing": "Sin resultados.",
+  "contents": "Volver",
+  "language": "Idioma",
+  "copy": "Copiar para una IA",
+  "copyAll": "Copiar toda la ayuda para una IA",
+  "copied": "Copiado",
+  "what": "Qué es",
+  "why": "Para qué sirve",
+  "setup": "Cómo configurarlo",
+  "use": "Cómo usarlo",
+  "cases": "Cuando algo va mal",
+  "see": "Lo que ves",
+  "cause": "Por qué",
+  "act": "Qué hacer"
+ },
+ "groups": {
+  "start": "Primeros pasos",
+  "cleaning": "Comprobar y limpiar",
+  "seeing": "Ver qué ocurre",
+  "logDatabase": "Base de datos de registros",
+  "settings": "Ajustes",
+  "windows": "Windows",
+  "agents": "Agentes de IA",
+  "more": "Más"
+ },
+ "articles": {
+  "start": {
+   "title": "Primeros pasos con AI OS Care",
+   "what": "AI OS Care vigila la memoria, el disco, Docker y tus herramientas de desarrollo dentro de WSL. Muestra los datos en VS Code y también puede limpiar.\n\nTiene dos partes. La extensión es lo que ves en VS Code. El daemon es un pequeño programa que se llama `wsl-care`: trabaja dentro de WSL, mide y hace la limpieza.\n\nTambién puede vigilar servidores Linux por SSH. Consulta [Servidores](#servers).",
+   "why": "Tras varios días de compilaciones, pruebas y agentes de IA, WSL ocupa mucha memoria y Docker ocupa mucho disco. AI OS Care te muestra qué los ocupa. Más adelante puede eliminar los restos por sí solo.",
+   "setup": "Necesitas:\n\n- Windows (64 bits, x64) con WSL 2. Una distribución de WSL 1 no funciona.\n- Ubuntu 24.04 o posterior en WSL, con systemd. systemd es la parte de Linux que inicia los servicios.\n- VS Code 1.85 o posterior.\n\nSi usas Docker, tenlo en marcha durante la instalación.",
+   "use": "Instala el daemon:\n\n- Haz clic en el icono **AI OS Care** de la barra de actividades de VS Code. El panel dice que el daemon no está instalado. Si dice `WSL stopped`, pulsa primero **Start WSL and check** (iniciar WSL y comprobar).\n- Pulsa **Install daemon** (instalar el daemon). Se abre la página [Machines](#machines).\n- Pulsa **Install** en la línea **This WSL** y después **Install** en la pregunta.\n- Se abre un terminal que muestra cada paso. En WSL no pide ninguna contraseña. En un servidor, `ssh` y `sudo` pueden pedir una. La escribes en el terminal y la extensión nunca la ve.\n- Espera hasta el final. La primera comprobación completa se hace casi al final y puede tardar varios minutos. Después, el instalador comprueba que todo funciona.\n\nEl instalador también añade las dos herramientas de Linux `sysstat` y `atop` si faltan. Registran la carga de la máquina.\n\nQué ocurre después:\n\n- El panel y la barra de estado muestran los datos. Consulta [El panel lateral y la barra de estado](#panel).\n- Un temporizador dentro de WSL inicia una comprobación completa cada 4 horas. Es el valor predeterminado. Solo funciona mientras WSL está en marcha.\n- Durante los primeros 7 días, el temporizador solo cuenta lo que podría eliminar. No elimina nada.\n- Pasada esa semana, sigue contando sin limpiar hasta que se lo permitas. Consulta [El temporizador solo cuenta](#dry-run).\n- El daemon instala por sí solo sus nuevas versiones. Consulta [Actualizaciones](#updates).\n\nNo tienes que esperar. **Check now** (comprobar ahora) mide al momento, y **Clean…** (limpiar) limpia después de preguntarte.",
+   "cases": [
+    {
+     "see": "La barra de estado muestra `AI OS Care: daemon not installed`.",
+     "why": "La extensión está instalada, pero falta el daemon en esta distribución.",
+     "act": "Pulsa **Install daemon** en el panel."
+    },
+    {
+     "see": "El terminal dice `systemd is not running here, and wsl-care needs it.`",
+     "why": "systemd está desactivado en esta distribución.",
+     "act": "Añade las dos líneas `[boot]` y `systemd=true` a `/etc/wsl.conf`. Cierra tu trabajo en WSL, ejecuta `wsl --terminate Ubuntu` en Windows con el nombre de tu distribución y repite la instalación."
+    },
+    {
+     "see": "`unsupported distro`",
+     "why": "La distribución es anterior a Ubuntu 24.04.",
+     "act": "Usa una distribución con Ubuntu 24.04 o posterior. Si ya tienes una, escribe su nombre en el ajuste `wslCare.distro`."
+    },
+    {
+     "see": "`needs WSL 2`",
+     "why": "La distribución funciona como WSL 1.",
+     "act": "Conviértela con `wsl --set-version Ubuntu 2` en Windows, o elige otra en el ajuste `wslCare.distro`."
+    },
+    {
+     "see": "El terminal dice `This did not work. The reason is above. Press Enter to close.`",
+     "why": "La instalación se detuvo en uno de los pasos.",
+     "act": "Lee las líneas que hay encima de esta antes de pulsar Enter. Corrige la causa y pulsa **Install** otra vez."
+    }
+   ],
+   "pictures": [
+    "Primero, el panel dice que el daemon no está instalado. Después, la página Machines con el botón Install. Al final, el panel muestra los datos de este WSL."
+   ]
+  },
+  "panel": {
+   "title": "El panel lateral y la barra de estado",
+   "what": "El panel lateral es la vista resumida de una máquina: este WSL o un servidor. Se abre con el icono **AI OS Care** de la barra de actividades.\n\nLa barra de estado, en la parte inferior de VS Code, muestra siempre los datos más importantes. Al hacer clic en ella se abre el panel.",
+   "why": "Ves de un vistazo si la máquina tiene un problema, y puedes comprobarla o limpiarla desde el mismo sitio. Todos los detalles están en la página Logs; consulta [Logs: Now](#logs-now).",
+   "setup": "",
+   "use": "El panel, de arriba abajo:\n\n- **Mensajes.** Primero aparece lo que requiere tu atención: una tarjeta gráfica apagada, un WSL detenido, un daemon antiguo o un temporizador que solo cuenta. Algunos mensajes tienen un botón, por ejemplo **Update daemon** (actualizar el daemon).\n- **Botones de las máquinas.** **This WSL** y después tus [servidores](#servers). La línea de debajo muestra el estado, la memoria, la swap y el disco de la máquina elegida. En un servidor muestra también la antigüedad de los datos.\n- **Open in Logs** abre la página con todos los detalles.\n- **Now.** Diez datos como máximo. La swap es espacio de disco que Linux usa cuando la memoria está llena. **A cleanup can free** (una limpieza puede liberar) es lo que contó la última ejecución en modo de prueba, o lo que se podría eliminar ahora.\n- **Cleanup.** Los botones **Check now** (comprobar ahora) y **Clean…** (limpia lo que está activado para el temporizador), la última comprobación, la última limpieza y una tabla con las ejecuciones, las limpiezas y los bytes liberados en 24 horas, 7 días y 30 días.\n\nLos iconos del título son **Refresh**, **Machines**, **Settings**, **Logs**, **Log database** y el signo de interrogación amarillo de esta ayuda. Los comandos también están en la paleta de comandos de VS Code: pulsa F1 y escribe `AI OS Care`.\n\nNormalmente, en la barra de estado se lee `WSL RAM 41% · swap 0.0G · 5 containers`. El amarillo es una advertencia: por la memoria o la carga, por un reinicio necesario o por una tarjeta gráfica que no se pudo comprobar. El rojo es crítico: la memoria, una unidad de Windows llena, una tarjeta gráfica apagada o un servidor. Pueden seguir otras marcas:\n\n- `· update daemon`: hay un daemon más reciente.\n- `· GPU off`: una tarjeta gráfica no funciona. `· GPU ?`: no se pudo comprobar. Consulta [Tarjeta gráfica](#gpu).\n- `· <drive>: low space`: una unidad de Windows está casi llena.\n- `· web: critical` o `· 2 servers: critical`: un servidor requiere tu atención.\n- `?` en lugar de un número: no se pudo leer ese dato. Deja el cursor sobre la barra para ver por qué.\n\nLos colores son los de tu tema. Si no hay datos, la barra muestra un motivo breve, por ejemplo `WSL stopped`.\n\nSolo la ventana de VS Code en la que trabajas pide datos nuevos, cada 120 segundos. Puedes cambiarlo en `wslCare.refreshSeconds`.",
+   "cases": [
+    {
+     "see": "`WSL stopped`",
+     "why": "La distribución no está en marcha. La extensión nunca inicia por su cuenta un WSL detenido.",
+     "act": "Pulsa **Start WSL and check** en el panel o abre un terminal de WSL. La instalación del daemon también inicia WSL, y antes te pregunta."
+    },
+    {
+     "see": "Un dato dice `not read`.",
+     "why": "El daemon no dio ningún valor para él. No significa cero.",
+     "act": "Pulsa **Refresh**. Si sigue igual, pulsa **Check now**: algunos datos solo salen de una comprobación completa."
+    },
+    {
+     "see": "El nombre del botón de una máquina termina en `· critical` o `· warning`.",
+     "why": "Ese servidor tiene un problema, y tú estás viendo otra máquina.",
+     "act": "Pulsa su botón y después **Open in Logs**. La sección Findings dice qué ocurre."
+    },
+    {
+     "see": "`Windows + WSL only`",
+     "why": "Este VS Code no se ejecuta en Windows.",
+     "act": "Usa la extensión en VS Code para Windows. Una ventana conectada a WSL también sirve."
+    },
+    {
+     "see": "`AI OS Care: timed out`",
+     "why": "El daemon no respondió a tiempo. Suele ocurrir cuando la máquina está muy ocupada.",
+     "act": "Espera un poco y pulsa **Refresh**. Si ocurre a menudo, aumenta `wslCare.timeouts.statusSeconds`."
+    }
+   ],
+   "pictures": [
+    "El panel lateral de este WSL. Arriba, los botones de los servidores web y build; en el centro, los datos; debajo, Check now, Clean… y los totales.",
+    "Cinco ejemplos de la barra de estado: todo normal, una advertencia, WSL detenido, una tarjeta gráfica apagada y un servidor en estado crítico."
+   ]
+  },
+  "dry-run": {
+   "title": "El temporizador solo cuenta",
+   "what": "El modo de prueba (en inglés, dry run) es una ejecución que solo cuenta. Busca todo lo que una limpieza eliminaría, anota cuánto es y no elimina nada.\n\nDespués de la instalación, el temporizador trabaja así. Dos cosas lo frenan:\n\n- Los primeros 7 días desde su primera ejecución. Ese plazo no se puede acortar. Un administrador puede alargarlo.\n- El ajuste `dryRun`. Está activado de forma predeterminada y no se desactiva solo.\n\nEl temporizador solo limpia cuando la semana ha terminado **y** `dryRun` está desactivado. Por tanto, no limpia nada hasta que lo permitas.",
+   "why": "Puedes ver qué eliminaría el temporizador en tu máquina antes de que elimine nada. Si una limpieza no te conviene, desactívala durante ese tiempo.",
+   "setup": "",
+   "use": "Mira lo que contó:\n\n- El panel dice `The newest timer run was a dry run: it cleaned nothing.` Si se conoce el dato, también dice cuánto habría liberado la última ejecución.\n- Abre la página [Logs: History](#logs-history). La columna **Dry run** dice `yes`. **Show objects** (mostrar los objetos) muestra los detalles de una ejecución.\n\nPermite que el temporizador limpie en este WSL:\n\n- Pulsa el engranaje en el título del panel. Se abre la página Settings.\n- Revisa la sección **Cleaning** y desactiva lo que no quieras.\n- Arriba, junto a **The timer:**, pulsa **Clean** (limpiar).\n- Lee la pregunta `Let the timer clean?` y pulsa **Let it clean** (permitir que limpie).\n\nO haz lo mismo en un terminal de WSL, con tu propio usuario:\n\n```\nwsl-care config set dryRun false\n```\n\nPuedes hacerlo ya el primer día. En ese caso, el temporizador empieza a limpiar cuando terminan los 7 días. **Only count** (solo contar), en la misma página, lo deja como estaba.\n\nEn un servidor, la página Settings solo muestra el valor. Inicia sesión allí como root y escribe `\"dryRun\": false` en `/etc/wsl-care/config.json`. El comando anterior no sirve allí: en un servidor, los ajustes de una cuenta normal pueden hacer que el temporizador sea más prudente, pero no menos.\n\n**Tus propios botones son distintos.** **Clean…** y los demás botones de limpieza eliminan de verdad después de que confirmes, también en la primera semana. La [actualización](#updates) automática del daemon también funciona durante ese tiempo.",
+   "cases": [
+    {
+     "see": "`The newest timer run was a dry run: it cleaned nothing.`",
+     "why": "La primera semana no ha terminado, o `dryRun` sigue activado.",
+     "act": "Abre la página Settings. Si **Only count** está activo, pulsa **Clean**. Si **Clean** ya está activo, espera a que termine la semana."
+    },
+    {
+     "see": "Cambiaste a **Clean**, y la siguiente ejecución del temporizador sigue diciendo `yes` en Dry run.",
+     "why": "Los primeros 7 días se cuentan desde la primera ejecución del temporizador, diga lo que diga el ajuste.",
+     "act": "No tienes que hacer nada. Después de esos días, el temporizador empieza a limpiar por sí solo."
+    },
+    {
+     "see": "El temporizador ya limpiaba, y ahora otra vez solo cuenta.",
+     "why": "Un archivo de configuración tenía un error y un comando lo reparó. Si en la reparación se pierde un valor, el daemon activa `dryRun` por seguridad.",
+     "act": "Revisa tus interruptores en la página Settings y pulsa **Clean** otra vez. Consulta [Un ajuste no tiene efecto](#settings-ignored)."
+    },
+    {
+     "see": "Una máquina con varias cuentas no ejecuta algunas limpiezas, aunque tiene permiso para limpiar.",
+     "why": "El daemon no puede saber para qué cuenta debe trabajar. En ese caso, un servidor solo ejecuta las limpiezas de la propia máquina. WSL no ejecuta ninguna.",
+     "act": "Indica una cuenta en `/etc/wsl.conf`: la línea `[user]` y debajo `default=` con el nombre de la cuenta."
+    },
+    {
+     "see": "El temporizador sigue sin limpiar nada, y la página Settings dice `because a settings file has an error`",
+     "why": "Si hay un error en un archivo de configuración, el daemon solo observa. No elimina nada, diga lo que diga `dryRun`.",
+     "act": "Corrige el archivo. Consulta [Un ajuste no tiene efecto](#settings-ignored)."
+    }
+   ],
+   "pictures": [
+    "La parte superior de la página Settings. El interruptor del temporizador está en Only count, y la línea de debajo dice que el temporizador no elimina nada."
+   ]
+  },
+  "machines": {
+   "title": "Machines: instalar y actualizar el daemon",
+   "what": "La página **Machines** (máquinas) muestra este WSL y tus servidores. Indica qué daemon tiene cada uno, si el daemon funciona y si se actualiza solo. Desde aquí instalas y actualizas el daemon.",
+   "why": "Cada máquina tiene su propio daemon. Aquí los ves todos juntos, y no tienes que iniciar sesión en cada máquina para encontrar uno antiguo o averiado.",
+   "setup": "La lista no necesita configuración. Contiene:\n\n- este WSL,\n- los servidores del ajuste `wslCare.sshHosts`,\n- los demás nombres `Host` de tu configuración de SSH, el archivo `%USERPROFILE%\\.ssh\\config`.\n\nNo aparecen los nombres con `*` o `?`, los servicios de Git como GitHub ni los archivos que se incorporan con `Include`. **Add another server…** (añadir otro servidor) añade un nombre que falta. El nombre debe funcionar en tu configuración de SSH.",
+   "use": "Abre la página con el icono de la nube en el título del panel. La página comprueba a la vez este WSL y todos tus servidores. No se conecta a un nombre que solo está en tu configuración de SSH hasta que instalas en él y lo confirmas.\n\nLas columnas:\n\n- **Machine**: el nombre y de dónde sale.\n- **Daemon**: la versión instalada.\n- **Works?** (¿funciona?): la respuesta de la comprobación que el daemon hace de sí mismo, por ejemplo `yes, last run completed, 0.4 h ago`.\n- **Updates itself** (se actualiza solo): `yes`, o por qué no.\n\nLos botones:\n\n- **Install** o **Update**, en una línea, actúa sobre esa máquina. Si la máquina no respondió, el botón se llama **Install or update**. No aparece cuando no hay nada que hacer.\n- **Check** vuelve a mirar una máquina; **Check all**, este WSL y los servidores de tus ajustes. Es una comprobación de la instalación. No mide como [Check now](#check).\n- **Install or update all** actúa sobre todas las máquinas que no tienen el daemon o tienen uno antiguo. Incluye los nombres que solo están en tu configuración de SSH, así que lee la lista de la pregunta.\n- **Install or update the chosen ones** actúa sobre las líneas que marcaste.\n\nAntes de instalar aparece una sola pregunta con la lista de las máquinas. Pulsa **Install**. Cada máquina tiene entonces su propio terminal. En WSL no se pide ninguna contraseña. En un servidor, `ssh` y `sudo` pueden pedir una allí.\n\nLos ajustes y el modo de prueba se quedan como están. Un servidor nuevo se añade a `wslCare.sshHosts` cuando su daemon responde.",
+   "cases": [
+    {
+     "see": "`managed by web`",
+     "why": "Este nombre lleva a la misma máquina que `web`. Una máquina tiene un solo daemon, sin importar cuántas cuentas haya. De él se encarga el nombre que inicia sesión como root. Si no hay ninguno, se encarga el primer nombre que respondió.",
+     "act": "No tienes que hacer nada. Instala y actualiza en la línea `web`."
+    },
+    {
+     "see": "`not contacted`",
+     "why": "El nombre solo está en tu configuración de SSH.",
+     "act": "Pulsa **Install** si quieres vigilar este servidor. Si no, déjalo así."
+    },
+    {
+     "see": "**Works?** empieza por `no:`",
+     "why": "El daemon encontró un problema al comprobarse a sí mismo, por ejemplo un servicio que no está en marcha.",
+     "act": "Lee el texto que sigue. Corrige el problema y pulsa **Check**. Tienes más información en [Health](#health)."
+    },
+    {
+     "see": "`web: not installed, ssh could not connect or log in. Run \"ssh web\" in a terminal to see why`",
+     "why": "SSH no llegó al servidor, o este rechazó el inicio de sesión.",
+     "act": "Ejecuta `ssh web` en un terminal de Windows y corrige lo que indique. Después pulsa **Install** otra vez."
+    },
+    {
+     "see": "`its terminal was closed before the end, so it is not known if it is installed`",
+     "why": "Cerraste el terminal mientras trabajaba.",
+     "act": "Elige esta máquina en el panel lateral y pulsa **Refresh** en el título del panel. Después mira otra vez la columna **Daemon**. Repite la instalación si la columna está vacía o muestra una versión antigua, o si la máquina todavía no está en el panel lateral. Instalar por segunda vez no causa ningún daño."
+    },
+    {
+     "see": "`the setting wslCare.sshHosts holds 10 servers already`",
+     "why": "El daemon está instalado, pero la lista de servidores está llena.",
+     "act": "Quita de `wslCare.sshHosts` un servidor que no necesites. Después usa **Add another server…**."
+    }
+   ],
+   "pictures": [
+    "La lista de máquinas: una tiene un daemon antiguo y otra no tiene ninguno. Después, la pregunta, el terminal de una instalación y la lista con todos los daemons al día."
+   ]
+  },
+  "updates": {
+   "title": "Actualizaciones",
+   "what": "El daemon de WSL o de un servidor instala por sí solo sus nuevas versiones. Después de la primera instalación no tienes que hacer nada. Funciona a partir de la versión 0.9.0.\n\nVS Code actualiza la extensión como cualquier otra. El programa de AI OS Care para Windows viene dentro de la extensión y se actualiza con ella.",
+   "why": "A un daemon antiguo le faltan correcciones y limpiezas nuevas. La actualización automática mantiene al día todas las máquinas, y recupera la versión anterior si la nueva no funciona.",
+   "setup": "No hay nada que configurar. Las actualizaciones automáticas están activadas de forma predeterminada.",
+   "use": "**Cuándo se actualiza.** Después de una ejecución completa del temporizador que terminó bien, el daemon busca una versión nueva. La instala cuando se cumple todo esto:\n\n- Los ajustes `update.auto` y `update.check` están activados, como lo están de forma predeterminada.\n- La versión se publicó hace al menos 24 horas. Es el valor predeterminado de `update.minAgeHours`.\n- Su suma de comprobación es correcta, y la prueba de GitHub dice que la compiló el propio proyecto.\n- El programa nuevo arranca en esta máquina y acepta tus ajustes.\n\n**La vuelta atrás.** La versión nueva tiene dos minutos para responder. Además, debe estar en buen estado si la anterior lo estaba. Si no, vuelven los archivos anteriores, y esa versión se intenta de nuevo a los 7 días. Si antes de eso falló una descarga o una comprobación, lo intenta de nuevo al cabo de un día. Una actualización que se cortó por un fallo de corriente se deshace cuando la máquina vuelve a arrancar. Tus ajustes nunca cambian.\n\n**Actualizar ahora.** Así no hay que esperar 24 horas, y funciona aunque las actualizaciones automáticas estén desactivadas. Abre la página [Machines](#machines) y pulsa **Update**. O ejecuta esto en un terminal de la máquina:\n\n```\nsudo wsl-care update run\n```\n\nPara ver cuál sería el próximo paso de la actualización automática, sin cambiar nada:\n\n```\nwsl-care update next\n```\n\n**Desactivarlas en este WSL.** En la página Settings, en la sección **Updates**, desactiva **Automatic updates** (actualizaciones automáticas) y confirma con **Turn off**. Solo un administrador puede cambiar el tiempo de espera, en `/etc/wsl-care/config.json`.\n\n**Desactivarlas en un servidor.** Inicia sesión allí y ejecuta:\n\n```\nsudo wsl-care update auto off\n```\n\n`sudo wsl-care update auto on` las activa de nuevo.",
+   "cases": [
+    {
+     "see": "`AI OS Care: daemon 0.8.0 is installed, 0.11.0 is available.`",
+     "why": "El daemon es anterior a la versión que conoce la extensión. Esta notificación aparece una sola vez por cada par de versiones, y solo para este WSL. Tus servidores están en la página Machines.",
+     "act": "Pulsa **Update**. Se abre la página Machines, y allí inicias la actualización. Un daemon anterior a 0.9.0 lo necesita una sola vez."
+    },
+    {
+     "see": "La columna **Updates itself** dice `yes, but 0.11.0 did not work:` y un motivo.",
+     "why": "La última actualización falló, y la versión anterior sigue en marcha.",
+     "act": "Lee el motivo. Pulsa **Update** para intentarlo ahora, o espera a que el daemon lo intente por sí solo."
+    },
+    {
+     "see": "`no, turned off there`",
+     "why": "Alguien desactivó las actualizaciones automáticas en esta máquina.",
+     "act": "Actívalas otra vez, o actualiza a mano en la página Machines."
+    },
+    {
+     "see": "`not yet: this version can not`",
+     "why": "El daemon de esta máquina no puede actualizarse solo. Esa función llegó con la versión 0.9.0.",
+     "act": "Pulsa **Update** en esta línea. A partir de ahí se actualiza solo."
+    },
+    {
+     "see": "El motivo dice `MiB are free and an update needs 512`.",
+     "why": "El disco de la máquina está casi lleno.",
+     "act": "Libera algo de espacio; consulta [Disco](#disk). Después pulsa **Update**."
+    }
+   ],
+   "pictures": [
+    "La página Machines con la columna Updates itself. Debajo, la notificación de un daemon nuevo, con el botón Update."
+   ]
+  },
+  "servers": {
+   "title": "Servidores",
+   "what": "El panel también puede mostrar servidores Linux, hasta 10. No necesitas una ventana remota para cada uno.\n\nLa extensión se conecta con el programa `ssh` de Windows y con tu propia configuración de SSH. No guarda ninguna clave ni contraseña.",
+   "why": "Si un servidor tiene el disco lleno o poca memoria, lo ves en VS Code antes de que algo se detenga. Puedes comprobar y limpiar el servidor con los mismos botones que tu WSL.",
+   "setup": "El servidor debe tener Ubuntu 24.04 o posterior, con systemd. Windows necesita su propio cliente OpenSSH, que forma parte de Windows. Además, cada servidor necesita tres cosas: el daemon, una clave que funcione sin preguntar nada y una clave de host que este PC conozca. La clave de host es lo que permite a SSH reconocer el servidor.\n\n1. Pon al servidor un nombre, un alias, en `%USERPROFILE%\\.ssh\\config`:\n\n```\nHost web\n  HostName web.example.com\n  User root\n  IdentityFile ~/.ssh/id_ed25519\n```\n\n2. Conéctate una vez en un terminal de Windows. Compara la clave de host que muestra SSH con la verdadera y acéptala:\n\n```\nssh web\n```\n\n3. Instala el daemon en la página [Machines](#machines). El servidor se añade entonces a tus ajustes. Si el daemon ya está allí, usa **Add another server…** (añadir otro servidor) o escribe tú el ajuste:\n\n```\n\"wslCare.sshHosts\": [\"web\", \"build\"]\n```\n\nUna clave con frase de contraseña solo funciona si la tiene cargada un agente SSH, porque la extensión no puede pedírtela.",
+   "use": "Pulsa el botón del servidor en la parte superior del panel. El panel, la página Logs y la página Settings muestran entonces ese servidor. Los datos se leen cada 5 minutos mientras usas VS Code (`wslCare.servers.refreshMinutes`).\n\n**Qué cuenta usar.** Para ver los datos basta cualquier cuenta que pueda ejecutar `wsl-care`. **Check now** (comprobar ahora), **Clean…** (limpiar) y **Stop run** (detener la ejecución) necesitan un alias que inicie sesión como root. La extensión nunca usa `sudo` para ellos.\n\n**Qué cambia en un servidor:**\n\n- Un volumen de Docker sin contenedor nunca se elimina, porque puede contener una base de datos. Pero, cuando se elimina un contenedor detenido, sus volúmenes sin nombre se van con él.\n- La página Logs muestra las filas sin botones. Usa los botones del panel lateral.\n- Los ajustes de un servidor se muestran, pero no se cambian. Cámbialos en el servidor.\n- No hay datos de Windows, ni archivado de sesiones de IA, ni mensaje de que el temporizador solo cuenta. Consulta [El temporizador solo cuenta](#dry-run).\n\nSi llegas al servidor a través de un host de salto, define `BatchMode yes` y `StrictHostKeyChecking yes` para ese host en tu configuración de SSH.",
+   "cases": [
+    {
+     "see": "`the host key is not known: connect one time in a terminal and check the key`",
+     "why": "Este PC nunca se ha conectado al servidor.",
+     "act": "Ejecuta `ssh web` en un terminal de Windows, comprueba la clave y acéptala. Después pulsa **Refresh**."
+    },
+    {
+     "see": "`the host key CHANGED: do not connect before you know why`",
+     "why": "El servidor muestra una clave distinta de la anterior. Puede ser una instalación nueva, u otra máquina que responde en su lugar.",
+     "act": "Pregunta a la persona que administra el servidor. Elimina la clave antigua con `ssh-keygen -R` y la dirección solo cuando sepas el motivo."
+    },
+    {
+     "see": "`authentication failed: check the alias and the key; polling can not ask for a password`",
+     "why": "El servidor rechazó la clave, o el inicio de sesión necesita una contraseña o una frase de contraseña.",
+     "act": "Pruébalo en un terminal de Windows con `ssh -o BatchMode=yes web /opt/wsl-care/bin/wsl-care status`. Debe funcionar sin preguntar nada. Usa el `ssh` de Windows, no el de Git Bash."
+    },
+    {
+     "see": "`The account of \"web\" may not clean on that server.`",
+     "why": "El alias inicia sesión con una cuenta normal.",
+     "act": "Usa para este servidor un alias con `User root`. El servidor debe permitir que root inicie sesión con una clave."
+    },
+    {
+     "see": "`the wsl-care daemon is not installed`",
+     "why": "SSH funciona, pero el daemon falta o no puede arrancar.",
+     "act": "Abre la página Machines e instálalo."
+    },
+    {
+     "see": "`not read now:` y un motivo, después `last seen` y una antigüedad",
+     "why": "La última conexión falló. Ves los datos anteriores. Después de tres fallos se consulta el servidor con menos frecuencia, pero al menos una vez por hora.",
+     "act": "Corrige la causa y pulsa **Refresh**. Así se consulta el servidor al momento, salvo que ya se haya consultado en los últimos 30 segundos."
+    },
+    {
+     "see": "`the name is not known: check the alias in your SSH configuration`, o `the server can not be reached`",
+     "why": "Windows no encuentra la dirección del servidor, o el servidor está apagado o detrás de un firewall.",
+     "act": "Ejecuta `ssh web` en un terminal de Windows y corrige lo que indique. Comprueba la línea `HostName`."
+    }
+   ],
+   "pictures": [
+    "El ajuste wslCare.sshHosts con dos servidores. Debajo, el panel con el servidor web elegido y su estado bajo los botones."
+   ]
+  },
+  "check": {
+   "title": "Check now y el temporizador",
+   "what": "Una comprobación completa mide una vez todos los datos de una máquina y los registra. La inicias tú con **Check now** (comprobar ahora), o la inicia el temporizador.\n\n**Check now** solo mide. Nunca limpia. Una ejecución del temporizador mide y después puede limpiar, si lo permitiste. Consulta [El temporizador solo cuenta](#dry-run).",
+   "why": "El panel lee la memoria y la swap todo el tiempo. Otros datos tardan más, y solo los mide una comprobación completa. Pulsa **Check now** cuando no quieras esperar al temporizador.",
+   "setup": "No hay nada que configurar. De forma predeterminada, el temporizador se ejecuta cada 4 horas: a las 00:00, 04:00, 08:00, etc. Si WSL estaba apagado a esa hora, se ejecuta una vez después del siguiente arranque. La comprobación puede empezar más tarde: el temporizador espera a que WSL lleve 15 minutos en marcha, y hasta 20 minutos más si el equipo está ocupado.\n\nPara cambiar el período, escribe esto como root en `/etc/wsl-care/config.json`. El número debe ser un divisor de 24, por ejemplo 2, 6 o 12. Conserva las demás líneas del archivo.\n\n```\n{ \"timer\": { \"periodHours\": 6 } }\n```\n\nDespués, ejecuta otra vez el instalador en WSL, porque es él quien comunica el período nuevo al sistema:\n\n```\ncurl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --distro-name \"$WSL_DISTRO_NAME\"\n```\n\nEn un servidor, omite `--distro-name \"$WSL_DISTRO_NAME\"`.",
+   "use": "Pulsa **Check now** en el panel lateral. Para este WSL, el mismo botón está también en la página **Logs**, vista **Now**, sección Cleanup. Allí se llama **Run full check now** (hacer ahora una comprobación completa). En un servidor necesitas un alias que inicie sesión como root.\n\nEl panel muestra `Checking… the full check`. Puedes seguir trabajando. Al final llega una notificación, y **Last check** (última comprobación) muestra la hora nueva.\n\nUna comprobación completa mide:\n\n- la memoria, la swap y cuánto tiempo pierden los programas esperando al procesador o al disco,\n- Docker: su uso de disco, la memoria de cada contenedor y lo que liberaría cada limpieza,\n- en WSL: el reloj, los archivos de los discos virtuales, las unidades de Windows y la memoria de Windows,\n- la salud del sistema: servicios que fallaron, mensajes del kernel y programas que se cerraron por falta de memoria,\n- una vez al día: el tamaño de las carpetas grandes, por ejemplo las cachés y las carpetas de compilación.\n\nPuede tardar varios minutos.",
+   "cases": [
+    {
+     "see": "**Check now** está en gris, y el panel dice `a run is in flight`.",
+     "why": "Hay otra ejecución en marcha, quizá del temporizador. Solo puede haber una a la vez.",
+     "act": "Espera a que termine. Si no termina, consulta [Una limpieza no termina](#clean-stuck)."
+    },
+    {
+     "see": "El resultado dice `freed 0.0 GB, 0 objects removed`.",
+     "why": "Una comprobación iniciada a mano solo mide.",
+     "act": "Es correcto. Para limpiar, usa [Clean…](#clean)."
+    },
+    {
+     "see": "**Last check** dice `none in the last 7 days`.",
+     "why": "WSL estaba apagado, o el temporizador no funciona.",
+     "act": "Pulsa **Check now**. Después abre la página Machines y lee la columna **Works?**."
+    },
+    {
+     "see": "El período de los ajustes es nuevo, pero el temporizador mantiene el anterior.",
+     "why": "El sistema todavía tiene el período anterior. En ese caso, la página Machines informa de un problema con las unidades de systemd.",
+     "act": "Ejecuta otra vez el instalador, como se explica arriba."
+    },
+    {
+     "see": "`may not clean on that server.`",
+     "why": "El nombre inicia sesión como un usuario normal. Una comprobación completa en un servidor necesita root.",
+     "act": "Añade a tu configuración de SSH un nombre que inicie sesión como root. Consulta [Servidores](#servers)."
+    }
+   ],
+   "pictures": [
+    "Primero, el botón Check now. Después, la línea Checking… the full check. Al final, los datos nuevos y la hora nueva en Last check."
+   ]
+  },
+  "clean": {
+   "title": "Clean…",
+   "what": "**Clean…** (limpiar) elimina restos de Docker y de las herramientas de paquetes. Actúa ahora, sin esperar al temporizador. Antes de eliminar algo, muestra una lista y te pregunta.\n\nSolo incluye las limpiezas que también tiene permitidas el temporizador, y solo cuando hay algo que eliminar. No espera a que se alcancen los límites del temporizador, y el [modo de prueba](#dry-run) no lo frena. Con los ajustes predeterminados son los volúmenes sin nombre, los contenedores que dejaron las pruebas, las capas de imagen sin nombre, la caché de compilación y los restos de apt y snap.",
+   "why": "Úsalo cuando el disco esté casi lleno, o cuando no quieras esperar al temporizador. Ves qué se va a eliminar y cuánto espacio recuperas.",
+   "setup": "No hay nada que configurar. Los interruptores de la página Settings, en la sección **Cleaning**, deciden qué limpiezas incluye **Clean…**. En un servidor necesitas un alias que inicie sesión como root; consulta [Servidores](#servers).",
+   "use": "- Pulsa **Clean…** en el panel lateral.\n- Lee la pregunta, por ejemplo `Clean the 3 selected rows in \"Ubuntu\"?`. Indica cada limpieza, el número de objetos y el tamaño.\n- Pulsa **Clean**. **Cancel** no cambia nada.\n- Algunas limpiezas afectan a tus propios datos u obligan a descargar cosas otra vez. Entonces aparece una segunda pregunta: `This cleanup also touches your own data or forces downloads. Clean anyway?` Pulsa **Clean anyway** (limpiar de todos modos) solo si estás de acuerdo.\n- El panel muestra `Cleaning…` y la limpieza que está en marcha.\n- Al final ves el resultado, por ejemplo `freed 4.2 GB, 12 objects removed`.\n\nLos contenedores, las imágenes y la caché de compilación se comprueban otra vez al empezar, así que los números pueden cambiar un poco.\n\n**Solo una limpieza.** Pulsa **Open in Logs** y ve a la sección Cleanup. Cada línea tiene su propio botón, por ejemplo **Clean A4**. Aquí también puedes ejecutar una limpieza que el temporizador no tiene permitida, como la de imágenes sin usar. **Select A4** marca una línea, y **Clean selected** ejecuta juntas todas las líneas marcadas. Estos botones solo existen para este WSL. En un servidor, usa **Clean…**. No incluye `A4`, los volúmenes sin contenedor. Pero, cuando se elimina un contenedor, sus volúmenes sin nombre se van con él.\n\n**Tu botón puede más que el temporizador.** El temporizador reduce la caché de compilación hasta dejarla en 20 GB, de forma predeterminada. Tu botón elimina toda la que no está en uso, así que las siguientes compilaciones tardan más. Si el equipo está ocupado o hay una compilación en marcha, la caché de compilación se deja como está, y el resultado dice `deferred`.\n\n**Por qué algunas limpiezas no tienen botón aquí.** Algunas otras limpiezas, como la de la caché de páginas o la de los programas inactivos, necesitan el momento adecuado, y el temporizador lo espera. Están todas en [Todas las limpiezas](#cleanups).",
+   "cases": [
+    {
+     "see": "`Docker has nothing to clean now. The other cleanups run by the timer.`",
+     "why": "Ninguna de las limpiezas activadas tiene ahora algo que eliminar.",
+     "act": "No tienes que hacer nada. Para ver qué ocupa el espacio, abre [Disco](#disk) o [Contenedores](#containers)."
+    },
+    {
+     "see": "`The preview was older than 5 minutes when it was confirmed, so it was taken again — check the new numbers.`",
+     "why": "Esperaste mucho antes de pulsar **Clean**.",
+     "act": "Lee la pregunta nueva y confirma otra vez."
+    },
+    {
+     "see": "`What can be cleaned was not read:` y un motivo",
+     "why": "Docker o el daemon no respondieron.",
+     "act": "Comprueba que Docker está en marcha y pulsa **Refresh**."
+    },
+    {
+     "see": "`This installation is set to observe only; it runs no cleanup.`",
+     "why": "Un archivo de configuración tiene un error, así que el daemon no elimina nada.",
+     "act": "Abre la página Settings y lee el error. Consulta [Un ajuste no tiene efecto](#settings-ignored)."
+    },
+    {
+     "see": "Se liberó espacio, pero la unidad de Windows no está más vacía.",
+     "why": "El espacio está libre dentro de WSL. El archivo del disco virtual en Windows no se reduce solo.",
+     "act": "Consulta [Disco](#disk)."
+    },
+    {
+     "see": "`The preview kept expiring before it was confirmed; nothing was started.`",
+     "why": "Tardaste más de 5 minutos en responder, varias veces. Cuando hay dos preguntas, el tiempo cuenta para las dos juntas.",
+     "act": "Pulsa **Clean…** otra vez y responde antes de 5 minutos."
+    }
+   ],
+   "pictures": [
+    "Primero, el botón Clean…. Después, la pregunta con la lista y los tamaños. Luego, la línea Cleaning… y, al final, el resultado con el espacio liberado."
+   ]
+  },
+  "clean-stuck": {
+   "title": "Una limpieza no termina",
+   "what": "Una limpieza o una comprobación es una ejecución. La hace el daemon, no VS Code. Por eso una ejecución continúa aunque cierres o recargues la ventana, y el panel la vuelve a encontrar.\n\nEl panel muestra siempre el estado que comunica el daemon. Cada ejecución tiene un id parecido a `20270102T080000Z-123`.",
+   "why": "Solo puede haber una ejecución a la vez. Mientras una no termina, **Check now** (comprobar ahora) y **Clean…** (limpiar) están en gris. Este artículo explica cuándo esperar, cuándo detenerla y qué mirar antes de intentarlo de nuevo.",
+   "setup": "",
+   "use": "Qué significa el estado:\n\n- `Queued…`: el daemon aceptó la ejecución, que empezará pronto. Espera un minuto.\n- `Cleaning…`, `Checking…`: está trabajando. Las imágenes grandes o una caché de compilación grande pueden tardar muchos minutos.\n- `Waiting for the result of…`: el panel está pidiendo el resultado. Espera.\n- `Wedged:`: la ejecución está colgada. Su proceso existe, pero no da señales de vida, o no ha avanzado ningún paso en 20 minutos. El daemon nunca la cierra por su cuenta.\n- `died; the next run records it interrupted.`: el proceso ya no existe, por ejemplo porque se apagó WSL.\n\n**Detener una ejecución colgada.** El botón **Stop run** (detener la ejecución), con el id de la ejecución, aparece solo en el estado `Wedged:`. Una ejecución que funciona con normalidad no tiene ese botón.\n\n- Pulsa **Stop run** y después **Stop** en la pregunta.\n- Espera hasta dos minutos. La ejecución queda entonces registrada como interrumpida, como muy tarde en la siguiente ejecución.\n- Lo que ya eliminó sigue eliminado.\n\n**Antes de intentarlo de nuevo.** Averigua primero qué hizo la ejecución. No inicies la misma limpieza solo porque no viste ningún resultado.\n\n- Abre la página [Logs: History](#logs-history), elige **Today** y busca la ejecución. **Show objects** muestra lo que eliminó.\n- O pregunta en un terminal de esa máquina, con el id de tu ejecución:\n\n```\nwsl-care runs show 20270102T080000Z-123\n```\n\n- `done`: la ejecución terminó. Mira el resultado de cada limpieza: alguna pudo fallar u omitirse.\n- `interrupted`: puede que una parte esté hecha. Pulsa **Check now** y después **Clean…**. Lee la lista nueva antes de confirmar.\n- `refused`: la ejecución no empezó su trabajo. El texto dice por qué.\n- `queued` o `running`: espera.\n- `unknown`: el daemon no encuentra esta ejecución. El id es incorrecto, o la ejecución es tan antigua que se borró. El texto indica el motivo.",
+   "cases": [
+    {
+     "see": "`Wedged: run <id>` y un botón **Stop run**",
+     "why": "La ejecución está colgada. A menudo es porque Docker no responde.",
+     "act": "Comprueba en un terminal si `docker ps` responde. Después pulsa **Stop run**. Si Docker también está colgado, reinícialo y vuelve a limpiar."
+    },
+    {
+     "see": "`the daemon cannot stop it from here`",
+     "why": "La ejecución se inició en un terminal, o el daemon es demasiado antiguo para detenerla. El mensaje indica el número del proceso, el pid.",
+     "act": "Ve al terminal donde se inició y pulsa Ctrl+C. Si ya no existe, termina el proceso con `sudo kill` y el pid."
+    },
+    {
+     "see": "`state unknown — no answer that it ended within 30 minutes`",
+     "why": "El panel dejó de esperar. Puede que la ejecución siga en marcha.",
+     "act": "Mírala con `wsl-care runs show` y su id. Para ejecuciones largas, aumenta `wslCare.cleanup.followCeilingMinutes`."
+    },
+    {
+     "see": "`was interrupted:` y un motivo",
+     "why": "Se detuvo la ejecución, o su proceso terminó antes de tiempo.",
+     "act": "Mira qué eliminó. Después pulsa **Check now** y vuelve a limpiar."
+    },
+    {
+     "see": "`never ran: the daemon recorded no run of it.`",
+     "why": "El panel no encontró esta ejecución en el historial del daemon. Casi siempre significa que no llegó a empezar.",
+     "act": "Mira la página **Logs**, vista **History**. Si no hay ninguna ejecución a esa hora, pulsa **Clean…** otra vez."
+    },
+    {
+     "see": "`died; the next run records it interrupted.` no desaparece del panel.",
+     "why": "No hubo ninguna ejecución posterior, así que nadie registró el final.",
+     "act": "Pulsa **Check now**. La comprobación lo registra, y la línea desaparece."
+    },
+    {
+     "see": "`the record could not be read`, o `cannot be told apart`",
+     "why": "El panel no puede saber cómo terminó la ejecución.",
+     "act": "Busca la ejecución en la página **Logs**, vista **History**, antes de volver a limpiar."
+    }
+   ],
+   "pictures": [
+    "El panel con una ejecución colgada. La línea empieza por Wedged, los demás botones están en gris, y debajo está el botón Stop run."
+   ]
+  },
+  "cleanups": {
+   "title": "Todas las limpiezas y otras acciones, de A1 a A23",
+   "what": "El daemon es el pequeño programa `wsl-care`, que trabaja dentro de WSL o en un servidor. Todo lo que puede hacer en tu máquina es una acción con un id, como `A4`. Este artículo enumera todas las acciones. El número 22 todavía no se usa.\n\nUn temporizador inicia el daemon por sí solo, cada 4 horas de forma predeterminada (`timer.periodHours`). Ejecuta una acción solo cuando el interruptor `auto.<id>` está activado y se alcanza el límite de la acción. Durante los primeros 7 días, y mientras `dryRun` esté activado, el temporizador solo cuenta y no elimina nada. Es el [modo de prueba](#dry-run) (dry run). Un botón limpia de verdad, después de una pregunta. A él no le afectan el modo de prueba ni los límites del temporizador. Las comprobaciones de seguridad sí.",
+   "why": "Encuentras estos ids en los botones, en el historial y en los ajustes. Lee aquí qué hace un id antes de pulsar su botón o activar su interruptor.",
+   "setup": "",
+   "use": "Los botones están en la página **Logs**, vista **Now**, sección Cleanup. Hay uno por fila, por ejemplo **Clean A4**. El botón **Clean…** (limpiar) del panel lateral solo incluye las filas que el temporizador también puede limpiar. Una acción sin botón se ejecuta con el temporizador, o en un terminal dentro de WSL:\n\n```\nsudo wsl-care act A10 --preview\nsudo wsl-care act A10 --confirm\n```\n\nMás abajo, «activada» y «desactivada» indican si el temporizador la ejecuta de forma predeterminada.\n\nDocker:\n\n- `A4`: elimina los volúmenes sin nombre que ningún contenedor usa. El daemon tiene que haberlos visto sin contenedor durante 1 día (`volumes.anonymousOlderThanDays`). El temporizador actúa por encima de 100 volúmenes (`volumes.anonymousMaxCount`) o 20 GB (`volumes.anonymousMaxGb`). Activada. Con botón. En un servidor no la hacen ni el temporizador ni un botón.\n- `A5`: elimina los contenedores que se detuvieron hace 7 días o más (`containers.stoppedOlderThanDays`), con sus volúmenes sin nombre. Los contenedores de un proyecto de compose se conservan. Desactivada. Con botón.\n- `A5Testcontainers`: elimina los contenedores detenidos de Testcontainers después de 2 horas (`containers.testcontainersOlderThanHours`), con sus volúmenes sin nombre. Activada. Con botón.\n- `A6`: elimina las imágenes sin nombre que ningún contenedor usa. Sin límite de antigüedad. Activada. Con botón.\n- `A6Unused`: elimina todas las imágenes que ningún contenedor usa y que se crearon hace 7 días o más (`images.unusedOlderThanDays`), también las que tienen nombre. El temporizador actúa cuando juntas superan 10 GB (`images.unusedMaxGb`). Desactivada. Con botón.\n- `A7`: elimina la caché de compilación que no está en uso. El temporizador actúa por encima de 20 GB (`buildCache.maxGb`) y limpia hasta dejarla en ese tamaño. El botón no tiene ese límite. Si el equipo está ocupado o hay una compilación en marcha, ambos la omiten, y el resultado dice `deferred`. Activada. Con botón.\n\nDescargas y cachés de herramientas:\n\n- `A8`: vacía la caché de npm. El temporizador actúa por encima de 5 GB (`npm.maxCacheGb`). Desactivada. Con botón.\n- `A9`: elimina todos los paquetes de apt descargados y las versiones de snap desactivadas. El temporizador actúa cuando los paquetes ocupan más de 200 MB (`aptCache.triggerMb`) o cuando hay una versión de snap de ese tipo. Activada. Con botón.\n- `A12`: elimina los navegadores de Playwright que ningún proyecto usa y la caché de descargas de NuGet. Solo en el terminal: el temporizador no la inicia, ni siquiera con `auto.A12` activado. Sin botón.\n- `A14`: elimina versiones antiguas del servidor de VS Code, Cursor y Windsurf, y sus extensiones obsoletas. Conserva las 2 más recientes (`editorServers.keepNewest`) y todas las versiones en uso. Activada. Sin botón.\n- `A17`: hace que pnpm, uv y pip reduzcan sus propias cachés. El temporizador actúa cuando una caché supera 5 GB (`toolCaches.triggerGb`). Desactivada. Sin botón.\n\nSistema, disco y Windows:\n\n- `A10`: elimina los archivos cerrados del registro del sistema (journal) con más de 30 días (`journal.keepDays`). El temporizador actúa cuando el journal supera 1 GB (`journal.maxGb`). Activada. Sin botón.\n- `A15`: indica al disco virtual qué bloques están libres (un trim), cada 7 días (`trim.periodDays`) y solo cuando nadie más lo hace. No borra ningún archivo. Activada. Sin botón.\n- `A23`: elimina archivos antiguos de herramientas conocidas de la carpeta temporal de Windows, después de 7 días (`temp.olderThanDays`). Su interruptor está activado, pero solo se ejecuta cuando la inicias tú en un terminal de Windows. La extensión no tiene botón para ella. Consulta [Archivos temporales de Windows](#windows-temp).\n\nMemoria y reloj. Estas no liberan espacio de disco:\n\n- `A1`: vacía la caché de páginas cuando la memoria disponible baja del 15 % (`thresholds.memAvailableActPercent`), o cuando la caché supera 12 GiB (`thresholds.pageCacheActGib`) y la memoria disponible baja del 30 % (`thresholds.pageCacheActAvailablePercent`). Activada. Sin botón.\n- `A2`: une la memoria libre en bloques grandes, después de `A1`, cuando no queda ningún bloque grande o cuando el kernel no consiguió la memoria que pidió. Activada. Sin botón.\n- `A16`: corrige el reloj de WSL cuando se desvía más de 5 segundos (`clock.maxDriftSeconds`) en dos lecturas separadas por al menos 5 minutos, y un segundo reloj lo confirma. No en un servidor. Activada. Sin botón.\n\nAcciones que detienen programas. Consulta [Programas](#programs):\n\n- `A3`: detiene juntos todos tus servidores de compilación de .NET, cuando uno de ellos se inició hace 4 horas o más (`buildServers.idleHours`) y ninguno hizo nada durante 60 minutos (`buildServers.idleMinutes`). Nunca mientras hay una compilación o una prueba de `dotnet` en marcha. Activada. Sin botón.\n- `A11`: termina programas de desarrollo olvidados, con más de 8 horas (`processes.idleOlderThanHours`), que no hacen nada. Activada. Sin botón.\n- `A18`: termina programas olvidados de agentes de IA que no hicieron nada durante 4 horas (`processes.aiAgentsIdleHours`). El temporizador nunca lo hace. Solo en el terminal.\n- `A19`: termina servidores MCP que llevan 60 minutos inactivos (`mcpWatchdog.idleMinutes`), o 10 minutos si su agente ya no existe (`mcpWatchdog.orphanIdleMinutes`), o que llevan 30 minutos ocupados sin escribir una línea en el registro (`mcpWatchdog.busyMinutes`). Para los programas que añadiste tú solo cuentan los 60 minutos, y solo mientras un agente los usa. Activada. Sin botón.\n- `A21`: termina los relays (programas intermediarios) hacia servidores MCP de Windows cuyo cliente ya no existe, después de 10 minutos de inactividad (`mcpWatchdog.orphanIdleMinutes`). Activada. Botón **Stop client-gone relays…** (detener los relays sin cliente) en la sección AI agents.\n\nAcciones que mueven tus sesiones de IA. No son limpiezas:\n\n- `A13`: mueve las sesiones de más de 14 días (`archive.olderThanDays`) a tu [carpeta de archivado](#archive). Activada, pero no ocurre nada hasta que eliges una carpeta. Botón **Archive now…** (archivar ahora).\n- `A20`: devuelve a su sitio las sesiones archivadas. Solo la inicias tú, con el botón de la página [Archive](#archive-restore).\n\nPara desactivar una acción en el temporizador, abre **Settings**, ve a **Cleaning** y pulsa su interruptor. `A12`, `A18` y `A20` no tienen interruptor, porque el temporizador nunca las hace. `A23` sigue los ajustes del programa de Windows. O escribe en un terminal dentro de WSL:\n\n```\nwsl-care config set auto.A9 false\n```\n\nPara proteger un contenedor, un volumen o una imagen, ponle la etiqueta `wsl-care.keep=true` al crearlo. La etiqueta no protege la caché de compilación.\n\n```\ndocker volume create --label wsl-care.keep=true my-data\ndocker run --label wsl-care.keep=true my-image\n```",
+   "cases": [
+    {
+     "see": "`nothing to clean` junto a una fila, y su botón está en gris",
+     "why": "Ahora no hay nada que corresponda a esta limpieza. Puede haber objetos más recientes.",
+     "act": "No tienes que hacer nada. Si quieres que se eliminen antes, reduce la antigüedad en **Settings**, apartado **When to clean**."
+    },
+    {
+     "see": "`This cleanup also touches your own data or forces downloads. Clean anyway?`",
+     "why": "Elegiste `A5`, `A6Unused` o `A8`. Eliminan tus propios contenedores detenidos, imágenes con nombre o descargas que quizá necesites otra vez.",
+     "act": "Lee la lista. Pulsa **Clean anyway** (limpiar de todos modos) solo si puedes volver a crear o descargar esas cosas."
+    },
+    {
+     "see": "`unavailable — ` y un motivo, junto a una fila",
+     "why": "El daemon no pudo leer los datos. Casi siempre es porque Docker no está en marcha.",
+     "act": "Inicia Docker y pulsa **Refresh**."
+    },
+    {
+     "see": "`Docker has nothing to clean now. The other cleanups run by the timer.`",
+     "why": "**Clean…**, en el panel lateral, solo incluye las filas de Docker y de las cachés que tienen el interruptor activado.",
+     "act": "Para una fila desactivada, como `A5`, pulsa su propio botón en la página **Logs**."
+    },
+    {
+     "see": "La caché de compilación supera su límite, pero `A7` no se ejecutó",
+     "why": "Espera a que el equipo esté tranquilo: una carga inferior al 20 % de los procesadores durante 5 minutos (`idle.cpuPercent`, `idle.minutes`) y ninguna compilación. `A1` y `A15` esperan del mismo modo.",
+     "act": "Deja descansar el equipo. La siguiente ejecución del temporizador lo intenta otra vez."
+    }
+   ],
+   "pictures": [
+    "La sección Cleanup de la página Logs, vista Now. Fíjate en una fila de la tabla: su id, lo que encuentra y su tamaño. Los botones de las filas están debajo de la tabla."
+   ]
+  },
+  "programs": {
+   "title": "Top holders: programas que ocupan memoria",
+   "what": "La sección Top holders está en la página **Logs**, vista **Now**. Muestra qué programas ocupan memoria ahora, y cuánta ocupaba cada contenedor en la última comprobación completa.\n\nTiene cuatro tablas (tres en un servidor, sin la última): los programas más grandes, los programas sumados por familia (como `dotnet-build-servers`, `ai-agents` o `vscode-server`), los contenedores por memoria y los programas que trabajan en carpetas de las unidades de Windows.",
+   "why": "Cuando WSL va lento o está lleno, quieres saber quién es el responsable. Las herramientas de desarrollo suelen dejar programas en marcha: servidores de compilación, programas de prueba, servidores de agentes de IA. Nadie los usa, pero conservan su memoria.",
+   "setup": "",
+   "use": "- Abre **Logs**, pulsa **Now** y ve a Top holders. La primera tabla muestra hasta 30 programas (`processes.topCount`).\n- Para detener un programa, cierra su ventana o su terminal. La extensión no tiene un botón para un programa concreto.\n- O usa el número de la columna `PID` en un terminal dentro de WSL:\n\n```\nkill 12345\n```\n\nEl daemon detiene por sí solo algunos programas olvidados: servidores de compilación de .NET que no hacen nada (`A3`), programas de prueba y servidores de lenguaje que ya nadie usa (`A11`) y servidores MCP inactivos (`A19`). Un servidor MCP es un programa auxiliar que inicia un agente de IA. Los límites están en [Todas las limpiezas](#cleanups).\n\nEl temporizador nunca termina un agente de IA. Puedes terminar programas de agentes olvidados en un terminal. Mira primero la lista:\n\n```\nsudo wsl-care act A18 --preview\nsudo wsl-care act A18 --confirm\n```\n\nUn segundo temporizador, la vigilancia, mira los servidores MCP cada 5 minutos (`mcpWatchdog.periodMinutes`). Termina los que llevan 60 minutos inactivos, o 10 minutos si su agente ya no existe. También termina los que usan el procesador durante 30 minutos sin escribir nada en su registro. En el [modo de prueba](#dry-run) no termina nada.\n\nLa vigilancia conoce `coai-mcp` y `playwright-mcp`. Añade otros programas por su nombre de archivo, sin ruta y sin `.exe`, separados por comas:\n\n```\nwsl-care config set mcpServers.programs my-mcp,other-mcp\n```\n\nSe rechazan nombres como `node`, `python3` o `npx`, porque con ellos se ejecutan muchos programas.\n\n**Detener relays**: un agente dentro de WSL puede usar un servidor MCP que es un programa de Windows. Un pequeño programa intermediario dentro de WSL, el relay, conecta los dos. Cuando el agente ya no existe, el relay y el programa de Windows pueden quedarse. Ve a la sección AI agents y pulsa **Stop client-gone relays…** (detener los relays sin cliente). Lee la lista y pulsa **Stop relays**. Cuando termina el relay, termina también su programa de Windows. Un relay puede ignorar la señal de cierre normal; en ese caso, el resultado lo dice. La vigilancia hace lo mismo mientras `auto.A21` está activado.",
+   "cases": [
+    {
+     "see": "Un agente de IA dice que un servidor MCP está desconectado",
+     "why": "La vigilancia terminó el servidor porque estaba inactivo.",
+     "act": "Escribe `/mcp` en la sesión del agente para conectarlo otra vez. Para que espere más, aumenta `mcpWatchdog.idleMinutes`. Para que deje de ocurrir, desactiva **Idle MCP servers** en **Settings**."
+    },
+    {
+     "see": "**Stop client-gone relays…** está en gris",
+     "why": "Hay otra limpieza en marcha, o el daemon es demasiado antiguo para esto.",
+     "act": "Espera a que termine la limpieza. Si sigue en gris, [actualiza el daemon](#updates)."
+    },
+    {
+     "see": "`mcp.cpu` tiene el nivel `warn` en la sección Health",
+     "why": "Los servidores MCP usan juntos más de un núcleo completo del procesador (`mcpServers.warnCpuPercent`).",
+     "act": "Búscalos en Top holders. Cierra la sesión del agente que los inició, o espera a la vigilancia."
+    },
+    {
+     "see": "Un programa sigue en la lista después de `kill`",
+     "why": "Ignora la señal de cierre normal, o pertenece a otro usuario.",
+     "act": "Mira otra vez el PID, el usuario y el comando con `ps -fp` y el PID. Solo si tienes la seguridad de que es el programa correcto, usa `kill -9`. El trabajo sin guardar se pierde. No toques los programas de `root` si no los conoces."
+    },
+    {
+     "see": "`No relay's client is shown gone, so nothing was stopped.`",
+     "why": "No se encontró ningún relay cuyo agente ya no exista con certeza y que lleve 10 minutos sin hacer nada.",
+     "act": "No tienes que hacer nada. Si acabas de cerrar un agente, espera 10 minutos e inténtalo de nuevo."
+    }
+   ],
+   "pictures": [
+    "La sección Top holders de la página Logs, vista Now. Fíjate en las columnas Held, Age y Family: un programa antiguo con mucha memoria es un candidato."
+   ]
+  },
+  "logs-now": {
+   "title": "Logs, vista Now",
+   "what": "La página **Logs** tiene dos vistas. **Now** (ahora) muestra con detalle el estado de una máquina. [History](#logs-history) muestra lo que hicieron las ejecuciones anteriores.\n\nEl panel lateral muestra diez datos como máximo. **Now** muestra todo lo que hay detrás de ellos.",
+   "why": "Úsala cuando el panel lateral o la barra de estado muestren una advertencia y quieras saber el motivo. También es la página que tiene un botón para cada limpieza.",
+   "setup": "",
+   "use": "- Pulsa **Logs** en el título del panel lateral, o **Open in Logs** en el panel.\n- Elige la máquina arriba: este WSL o uno de tus [servidores](#servers). Si una máquina tiene un problema, su botón lo dice, por ejemplo `web · critical`.\n- Pulsa **Now** y baja hasta la sección que necesites.\n\nLas secciones, de arriba abajo:\n\n- Memory: consulta [Memoria](#memory).\n- Top holders: los programas que ocupan memoria. Consulta [Programas](#programs).\n- Swap: consulta [Memoria](#memory).\n- Disk y Folders: consulta [Disco](#disk).\n- Containers y Container starts: consulta [Contenedores](#containers).\n- Cleanup: las filas con sus botones, y **Run full check now** (hacer ahora una comprobación completa). Consulta [Todas las limpiezas](#cleanups).\n- Health: las comprobaciones con sus límites. Consulta [Health](#health).\n- AI agents: el [archivado](#archive) de sesiones y los relays hacia Windows.\n- Last cleanup: lo que hizo la última limpieza. **Logs**, en esa sección, abre esa ejecución en el historial.\n\nLos datos tienen dos antigüedades. `this sample` significa que son actuales: el daemon los midió para esta vista. La extensión vuelve a pedirlos cada 120 segundos (`wslCare.refreshSeconds`), y solo en la ventana en la que trabajas. `the full run, 2.0 h ago` significa que el dato viene de la última comprobación completa, porque medirlo cada vez tarda demasiado. El temporizador hace una comprobación completa cada 4 horas de forma predeterminada.\n\nLas filas de limpieza y las comprobaciones del daemon solo se piden otra vez cuando abres la página o pulsas **Refresh**. **Refresh** no hace una comprobación completa. Para eso, pulsa **Run full check now**.\n\nUn servidor se consulta cada 5 minutos (`wslCare.servers.refreshMinutes`). Su página empieza por la sección Findings y no tiene botones de limpieza. Para un servidor, usa **Clean…** en el panel lateral. Funciona si el servidor está en tu lista con un alias que inicia sesión como root.",
+   "cases": [
+    {
+     "see": "`unavailable — ` y un motivo",
+     "why": "El daemon no pudo medir este dato. No significa cero. El cero se muestra como un número, por ejemplo `0.0 GiB`.",
+     "act": "Lee el motivo. A menudo Docker no está en marcha, o todavía no se ha hecho la primera comprobación completa."
+    },
+    {
+     "see": "`arrives in E6 — needs the logs / runs verbs`, u otra fila con `arrives in`",
+     "why": "Esta fila está reservada para un dato que la extensión todavía no tiene. No hay nada averiado.",
+     "act": "Ignora la fila. Ningún ajuste la activa."
+    },
+    {
+     "see": "`update the daemon to see this`",
+     "why": "El daemon de esta máquina es anterior a la extensión y no envía este dato.",
+     "act": "[Actualiza el daemon](#machines)."
+    },
+    {
+     "see": "`Not read now:` y un motivo, en la página de un servidor",
+     "why": "El servidor no respondió. Los datos de debajo son de la última vez que lo hizo.",
+     "act": "Comprueba la conexión en un terminal con `ssh` y el nombre del servidor. Después pulsa **Refresh**."
+    },
+    {
+     "see": "Cambiaste un límite, y el nivel sigue igual",
+     "why": "Este límite es para un dato que solo mide una comprobación completa.",
+     "act": "Pulsa **Run full check now**."
+    }
+   ],
+   "pictures": [
+    "La página Logs, vista Now. Fíjate en los botones de las máquinas, arriba, en las vistas Now y History, y en las primeras secciones con sus datos."
+   ]
+  },
+  "logs-history": {
+   "title": "Logs, vista History",
+   "what": "La vista **History** (historial) muestra lo que hizo el daemon: cada ejecución, lo que liberó y cada objeto que eliminó.\n\nUna ejecución es una comprobación o una limpieza que el daemon registró.",
+   "why": "Úsala para ver si las limpiezas ayudan, o para averiguar qué pasó con un contenedor, un volumen o una imagen.",
+   "setup": "",
+   "use": "Abre **Logs**, elige una máquina y pulsa **History**. Después elige un período:\n\n- **Today** (hoy) o **Yesterday** (ayer).\n- Un día: elige la fecha y pulsa **Show day**.\n- Varios días: elige dos fechas y pulsa **Show range**.\n- **This run** (esta ejecución): la última limpieza.\n\nLos días son los de tu propia zona horaria. La página recuerda el período.\n\nLos bloques, de arriba abajo:\n\n- Totals: lo que se liberó, por acción.\n- Runs: cuántas ejecuciones hubo y quién las inició.\n- Max / min: la mejor ejecución, y los valores más altos y más bajos.\n- Trend: la memoria y la swap de una ejecución a otra.\n- Run list: una línea por ejecución.\n\nPulsa **Show objects** (mostrar los objetos) en una línea de la lista de ejecuciones. Ves los objetos eliminados, con su tamaño si se conoce, los objetos que no se eliminaron, con el motivo, y los comandos con sus resultados. De las imágenes y la caché de compilación, Docker solo da la suma. **Hide objects** cierra esos detalles.\n\nEl daemon conserva sus ejecuciones 90 días (`runs.historyRetentionDays`, de 7 a 366). La [base de datos de registros](#log-database) de tu PC las recoge cada 30 minutos mientras VS Code está abierto (`wslCare.logs.collectMinutes`) y las conserva más tiempo. Por eso también puedes abrir el historial de un servidor apagado, el de Windows y el de una máquina que quitaste de la lista. Una línea bajo el período dice de dónde vienen los datos, por ejemplo `From the machine itself.`\n\nSi elegiste una [carpeta compartida](#shared-folder), las máquinas cuyos datos solo recoge otro PC también tienen botones, por ejemplo `web (office-pc)`. Esas máquinas tienen historial, pero no la vista **Now**.\n\nEn un terminal dentro de WSL, `wsl-care runs` muestra la lista, `wsl-care logs` los totales, y `wsl-care runs show`, con el número de una ejecución, sus detalles. Usan días UTC, así que una ejecución cercana a la medianoche puede aparecer en otro día.",
+   "cases": [
+    {
+     "see": "Hay ejecuciones, pero `Freed in total` es cero",
+     "why": "Nada alcanzó su límite, o las ejecuciones fueron en [modo de prueba](#dry-run). Las acciones sobre la memoria y los programas no liberan espacio de disco.",
+     "act": "Mira la columna `Dry run` en la lista de ejecuciones, y `The dry runs would have freed` en el bloque Runs."
+    },
+    {
+     "see": "`(clamped to the 90 days that are kept)`",
+     "why": "Algunos de los días que elegiste quedan fuera del tiempo que se conserva.",
+     "act": "Elige otros días. Para conservar más en la máquina, aumenta `runs.historyRetentionDays`."
+    },
+    {
+     "see": "`From the log database, collected 12 min ago. Later runs are not in it.`",
+     "why": "La máquina no respondió, o solo se puede leer desde la base de datos de registros: Windows, un servidor que quitaste o una máquina de otro PC.",
+     "act": "Pulsa **Refresh** cuando la máquina vuelva a estar encendida. Entonces se recogen las ejecuciones más recientes, si la máquina todavía las conserva."
+    },
+    {
+     "see": "`(its details are lost)`",
+     "why": "La línea de la ejecución existe, pero su archivo con los objetos no.",
+     "act": "Los totales siguen siendo correctos. Pulsa **Show objects** de todos modos: si la [base de datos de registros](#log-database) recogió la ejecución antes de que se perdieran sus detalles, los muestra."
+    },
+    {
+     "see": "**This run** está en gris",
+     "why": "Todavía no hay ninguna limpieza registrada, la máquina no respondió, o el historial viene solo de la base de datos de registros.",
+     "act": "Deja el cursor sobre el botón para leer el motivo. Elige un día en su lugar."
+    },
+    {
+     "see": "`the run history could not be read:` y un motivo",
+     "why": "El archivo con el historial de esta máquina está dañado o no se puede abrir.",
+     "act": "Compruébalo con `wsl-care doctor` en un terminal. La [base de datos de registros](#log-database) conserva lo que se recogió antes."
+    }
+   ],
+   "pictures": [
+    "Tres pasos. Primero, los totales de hoy. Después, un período de varios días. Por último, una ejecución abierta con Show objects: fíjate en los objetos eliminados y en los comandos. Algunos bloques de la página no aparecen en la imagen."
+   ]
+  },
+  "memory": {
+   "title": "Memoria y swap",
+   "what": "WSL es una máquina virtual y recibe una parte de la memoria de tu PC. Las secciones Memory y Swap muestran cómo se usa esa parte. Están en la página **Logs**, vista **Now**.\n\nLinux llena la memoria sin usar con copias de los archivos que ha leído. Es la caché de páginas. Por eso `Free` suele ser un valor pequeño, y no pasa nada. El dato importante es `Available (MemAvailable)`: lo que los programas todavía pueden obtener.",
+   "why": "Cuando se agota la memoria disponible, todo va lento, y Linux puede cerrar programas a la fuerza. Con estos datos ves pronto si la memoria la llenan los programas o solo la caché.",
+   "setup": "",
+   "use": "Lee las filas en este orden:\n\n- `VM ceiling (MemTotal)`: toda la memoria que WSL puede usar.\n- `Available (MemAvailable)` y su porcentaje. Advertencia por debajo del 25 % (`thresholds.memAvailableWarnPercent`), crítico por debajo del 15 % (`thresholds.memAvailableActPercent`).\n- `Page cache`: advertencia por encima de 15 GiB (`thresholds.pageCacheWarnGib`). Linux la devuelve a los programas, pero Windows no la recupera rápidamente.\n- `Anonymous`: la memoria que los programas ocupan con sus propios datos.\n- `Fragmentation`: la memoria libre puede estar partida en trozos pequeños, y WSL a veces necesita trozos grandes. Advertencia con menos de 32 bloques grandes, crítico si no hay ninguno.\n- `Unattributed`: memoria que no se explica por ningún programa, contenedor o caché. Puede tenerla el propio Linux, Docker Desktop u otra distribución.\n- `Swap used`: memoria trasladada al disco, que es mucho más lento. Advertencia por encima de 4 GiB (`thresholds.swapWarnGb`), o cuando quedan menos de 4 GiB de swap (`thresholds.swapFreeWarnGb`) y tienes más de 4 GiB de swap en total.\n\nHay más comprobaciones en la sección [Health](#health). `memory.pressure` advierte cuando los programas esperan memoria. `memory.inactiveAnon` advierte cuando los programas ocupan más de 15 GiB que no usan. `memory.committed` advierte cuando Linux ha prometido a los programas más del 80 % de toda la memoria. Una promesa todavía no es uso. `wslconfig.memory` es crítico cuando WSL usa más del 90 % de su máximo.\n\nLo que el daemon hace por sí solo: vacía la caché de páginas (`A1`), une bloques libres (`A2`) y detiene [programas olvidados](#programs). No puede reducir un programa en uso, y nunca cambia el límite de WSL.\n\nEse límite lo fijas tú en el archivo `.wslconfig`, en tu carpeta de usuario de Windows. El daemon solo aconseja y nunca escribe ese archivo. Este es su consejo. Elige tamaños adecuados para tu PC:\n\n```\n[wsl2]\nmemory=36GB\nswap=16GB\n[experimental]\nautoMemoryReclaim=dropcache\n```\n\n`autoMemoryReclaim=dropcache` devuelve a Windows la caché sin usar. El archivo se aplica después de `wsl --shutdown`. Este comando termina todo lo que está en marcha en WSL, así que guarda antes tu trabajo.\n\nLos programas de WSL que trabajan en carpetas de las unidades de Windows son lentos y llenan la memoria con datos de archivos. Top holders los muestra en la fila `Processes working under /mnt`. Ten tus proyectos en tu carpeta personal de Linux, `~`.",
+   "cases": [
+    {
+     "see": "`Free` es casi cero, y `Available` es alto",
+     "why": "La caché de páginas usa el resto. Los programas lo recuperan cuando lo necesitan.",
+     "act": "No tienes que hacer nada."
+    },
+    {
+     "see": "La memoria disponible es poca, y `Page cache` es pequeña",
+     "why": "La memoria la ocupan programas o contenedores.",
+     "act": "Abre Top holders. Cierra lo que no necesites, o detén un contenedor."
+    },
+    {
+     "see": "`kernel.oomKills` es mayor que 0",
+     "why": "Linux se quedó sin memoria y cerró un programa a la fuerza. `warn` significa que solo estaba lleno un grupo con límite propio, como un contenedor.",
+     "act": "Con `critical`, busca los programas grandes en Top holders y da a WSL más memoria o swap en `.wslconfig`. Con `warn`, aumenta el límite de ese contenedor o servicio. `wsl-care status --json` dice cuál es."
+    },
+    {
+     "see": "`inconsistentSample` en la fila `Unattributed`",
+     "why": "Los datos se leyeron uno tras otro, y la memoria cambió entre tanto.",
+     "act": "Pulsa **Refresh**."
+    },
+    {
+     "see": "A Windows le falta memoria, pero WSL tiene mucha disponible",
+     "why": "WSL conserva la memoria que tomó en algún momento.",
+     "act": "Define `autoMemoryReclaim=dropcache`. Para recuperarla toda de una vez, cierra tu trabajo y ejecuta `wsl --shutdown`."
+    }
+   ],
+   "pictures": [
+    "Las secciones Memory y Swap de la página Logs, vista Now. Fíjate primero en Available y su porcentaje, y después en Page cache y Swap used."
+   ]
+  },
+  "disk": {
+   "title": "Espacio en disco",
+   "what": "Las secciones Disk y Folders están en la página **Logs**, vista **Now**. Muestran el disco dentro de WSL, las unidades de Windows y las carpetas que suelen crecer.\n\nWSL guarda todo su disco en un solo archivo en una unidad de Windows, un disco virtual (`.vhdx`). El archivo crece cuando escribes. No se reduce cuando borras.",
+   "why": "Tu unidad de Windows puede estar llena aunque hayas borrado mucho dentro de WSL. Aquí ves dónde está el espacio: en WSL, en una carpeta o como espacio vacío dentro del archivo.",
+   "setup": "",
+   "use": "Mira la fila `The distribution's / file system`. Es el disco dentro de WSL. Hay una advertencia por encima del 80 % (`thresholds.rootUsedWarnPercent`).\n\nMira `Windows volumes: worst free`. Muestra cada unidad de Windows con su espacio libre. Hay una advertencia por debajo de 30 GiB o del 10 %, y es crítico por debajo de 10 GiB o del 3 %. En las unidades de menos de 100 GiB solo cuenta el porcentaje, y las de menos de 8 GiB no se comprueban. Para ignorar una unidad, pon su letra en `disk.volumeFreeIgnoreLetters`.\n\nMira `Virtual disks: file − guest = gap`. La diferencia (gap) es el espacio vacío dentro del archivo. Hay una advertencia por encima de 20 GiB (`disk.vhdxGapWarnGib`). La sección Health también advierte cuando un archivo de disco crece más de 10 GiB al día (`disk.vhdxGrowth`), y cuando su unidad de Windows tiene menos de 100 GiB libres o menos de lo que el archivo todavía puede crecer (`disk.hostFree`).\n\nMira Folders. La tabla muestra `Size` y `Growth since the previous walk`: las cachés de npm, apt y NuGet, tu `~/.cache`, el servidor de VS Code, los worktrees de git en `~/git/_wt` y los resultados de compilación. Las carpetas se miden más o menos una vez al día.\n\nLos resultados de compilación son todas las carpetas de `~/git` que se llaman `bin` u `obj`. No cuentan las carpetas dentro de `.git` y `node_modules`. Por encima de 100 GB (`thresholds.buildOutputWarnGb`), la comprobación `disk.buildOutput` advierte. El daemon no borra ningún resultado de compilación. Límpialos con tu herramienta de compilación, por ejemplo `dotnet clean`. Antes de borrar tú una carpeta `bin`, mira dentro: en algunos proyectos contiene scripts del proyecto, y ninguna compilación los vuelve a crear.\n\nPara reducir el archivo del disco virtual, primero [limpia](#clean). Después cierra tu trabajo, porque el siguiente comando termina todo lo que hay en WSL:\n\n```\nwsl --shutdown\n```\n\nA continuación, compacta el archivo como administrador de Windows. Cuando la diferencia supera su límite, su fila muestra los comandos exactos para tu archivo, con `Optimize-VHD` o con `diskpart`. El producto nunca lo hace por ti. No actives el modo disperso (sparse) de WSL para ahorrar espacio: hubo informes de datos dañados. La diferencia del disco propio de Docker Desktop es una estimación.\n\nLos contenedores WSL de Windows (`wslc`) tienen su propio archivo de disco. La sección Health lo muestra como `disk.wslc`, con una advertencia a partir de 200 GiB (`disk.wslcWarnGib`). Nunca se elimina nada de allí por ti. Mira con estos comandos en Windows antes de borrar algo, porque puede ser la única copia:\n\n```\nwslc volume list\nwslc images\n```",
+   "cases": [
+    {
+     "see": "La barra de estado muestra la letra de una unidad y `: low space`",
+     "why": "Esta unidad de Windows está por debajo del límite crítico. Se midió en la última comprobación completa.",
+     "act": "Libera espacio en la unidad y pulsa **Check now** en el panel lateral."
+    },
+    {
+     "see": "Limpiaste muchos GB, y la unidad de Windows está tan llena como antes",
+     "why": "El espacio está libre dentro del disco virtual, pero el archivo conserva su tamaño.",
+     "act": "Compacta el archivo como se explica arriba."
+    },
+    {
+     "see": "`this distro's name is not known yet`",
+     "why": "El daemon no sabe qué archivo de disco pertenece a esta distribución.",
+     "act": "Pulsa una vez **Run full check now**. Esa comprobación registra el nombre."
+    },
+    {
+     "see": "`at least ` delante del tamaño de una carpeta",
+     "why": "La carpeta tiene tantos archivos que la medición se detuvo en su límite. El tamaño real puede ser mayor.",
+     "act": "No hay ningún problema. Mira dentro de la carpeta en un terminal con `du -sh`."
+    },
+    {
+     "see": "No se muestra el crecimiento de una carpeta o de un archivo de disco",
+     "why": "El crecimiento necesita dos mediciones completas; en un archivo de disco, con al menos una hora entre ellas. Una carpeta cuyo tamaño empieza por `at least ` no tiene dato de crecimiento.",
+     "act": "Espera a la siguiente. Las carpetas se miden más o menos una vez al día."
+    }
+   ],
+   "pictures": [
+    "Las secciones Disk y Folders de la página Logs, vista Now. Fíjate en la diferencia del disco virtual y en las carpetas que más han crecido."
+   ]
+  },
+  "containers": {
+   "title": "Docker y sus contenedores",
+   "what": "La página **Logs**, vista **Now**, muestra Docker en tres secciones. Containers muestra lo que está en marcha y cuánto espacio usa Docker. Container starts muestra lo que se inició en las últimas 24 horas. Cleanup muestra lo que se puede eliminar, y algunos ajustes de Docker que lo dejan crecer.",
+   "why": "Docker lo conserva casi todo: contenedores detenidos, imágenes antiguas, volúmenes, caché de compilación y registros. Cada vez que ejecutas pruebas se añade más. Aquí ves qué crece, antes de que se llene el disco.",
+   "setup": "",
+   "use": "En Containers, mira `Running now`: cada contenedor en marcha con su memoria. `Docker totals (docker system df)` muestra el tamaño de las imágenes, los contenedores, los volúmenes y la caché de compilación, y cuánto de ello puede devolver Docker.\n\nEn Container starts, mira `Started in the last 24 h`. Cuenta los inicios, y cuántos fueron de Testcontainers, una biblioteca que inicia contenedores para las pruebas. La tabla muestra las imágenes que se iniciaron más veces. Muchos inicios pueden significar que algo se reinicia una y otra vez.\n\nEn Cleanup, pulsa el botón de una fila para eliminar lo que no se usa. Los límites están en [Todas las limpiezas](#cleanups). Tres de las filas solo informan:\n\n- `Containers logging without max-size`: Docker nunca recorta el registro de estos contenedores, así que un solo contenedor puede llenar el disco. Define `max-size` en `log-opts`, en el archivo `daemon.json` de Docker, o en el archivo de compose. Se aplica a los contenedores que se creen después.\n- `Builder garbage collection (daemon.json)`: con `absent`, los ajustes de Docker Desktop no tienen ningún límite para la caché de compilación. `A7` la limita cuando el temporizador limpia.\n- `Forgotten buildx builders`: builders que parecen olvidados después de una compilación, con su caché. El producto los encuentra por el nombre y no los elimina. Puede que alguno siga en uso, así que mira primero con `docker buildx ls`. Después elimínalo con `docker buildx rm` y su nombre.\n\nLo que se conserva siempre:\n\n- Los volúmenes con nombre. Pueden contener tus bases de datos. La fila `Kept named volumes (never cleaned)` los muestra con sus tamaños. Si tienes la seguridad de que ningún proyecto necesita uno, haz una copia de sus datos y elimínalo con `docker volume rm` y su nombre. No se puede recuperar.\n- Los contenedores detenidos de un proyecto de docker compose. `A5` nunca los elimina. Solo son una excepción los contenedores de prueba de Testcontainers: `A5Testcontainers` sí los elimina.\n- Todo lo que lleve la etiqueta `wsl-care.keep=true`. La caché de compilación no tiene esa etiqueta.\n\nLa sección Health también advierte con `containers.noMemoryLimit` cuando un contenedor sin límite de memoria ocupa más del 25 % de la memoria (`containers.noLimitWarnPercent`). La columna `anon + shmem` muestra el dato que cuenta.\n\nLos contenedores WSL de Windows (`wslc`) no están en estas listas. Solo se comprueba el tamaño de su disco. Consulta [Disco](#disk).",
+   "cases": [
+    {
+     "see": "`partial (1 gap)` junto al número de inicios",
+     "why": "Durante un tiempo nadie contó: Docker estaba detenido, o el servicio `wsl-care-events` del daemon no estaba en marcha. El número real puede ser mayor.",
+     "act": "No tienes que hacer nada. La tabla muestra la hora y el motivo del intervalo sin datos. La palabra desaparece cuando ese intervalo tiene más de 24 horas."
+    },
+    {
+     "see": "`absent — the build cache grows until it is pruned`",
+     "why": "El `daemon.json` de Docker Desktop no tiene la parte `builder.gc`.",
+     "act": "Añádela en los ajustes de Docker Desktop, o deja que `A7` haga el trabajo."
+    },
+    {
+     "see": "El tamaño del registro de un contenedor es `unavailable`",
+     "why": "El daemon no puede leer el archivo de registro. Docker Desktop, por ejemplo, guarda los registros dentro de su propia máquina virtual.",
+     "act": "Define `max-size` de todos modos. El contenedor no tiene límite."
+    },
+    {
+     "see": "Un contenedor detenido es antiguo, y **Clean A5** no lo incluye",
+     "why": "Pertenece a un proyecto de compose, tiene la etiqueta `wsl-care.keep=true` o es un contenedor de prueba, que elimina **Clean A5Testcontainers**.",
+     "act": "Elimina un solo contenedor con `docker rm` y su nombre. `docker compose down`, en el proyecto, también detiene y elimina los contenedores en marcha. Los datos de un volumen sin nombre se pueden perder, así que cópialos antes."
+    },
+    {
+     "see": "`docker system prune` liberaría más de lo que ofrece el producto",
+     "why": "El producto conserva además lo que todavía es reciente, por ejemplo una imagen que se creó ayer.",
+     "act": "Si quieres liberar más, reduce las antigüedades en **Settings**, apartado **When to clean**."
+    }
+   ],
+   "pictures": [
+    "Las secciones Containers y Container starts de la página Logs, vista Now. Fíjate en el tamaño que Docker puede recuperar, en el número de inicios y en la palabra partial cuando hubo un intervalo sin datos."
+   ]
+  },
+  "health": {
+   "title": "Health: todas las comprobaciones y sus límites",
+   "what": "La sección Health (salud) está en la página **Logs**, vista **Now**. Muestra si el propio daemon funciona, y cada comprobación de tu máquina con su límite.\n\n`Healthy` y la tabla `Checks` tratan del daemon: su configuración, sus servicios, su última ejecución. La tabla `Verdicts` tiene una línea por cada comprobación de la máquina, con su nivel, su valor y su límite.",
+   "why": "Una máquina suele estropearse poco a poco: un servicio falla, el reloj está mal, un registro se llena. Estas comprobaciones te avisan antes de que lo notes.",
+   "setup": "",
+   "use": "- Mira `Healthy`. Si dice `no`, busca en `Checks` la línea con el estado `problem`.\n- Mira los niveles en `Verdicts`. `ok` está bien. `warn` significa que conviene mirarlo pronto; `critical`, que hay que hacerlo ahora. `unknown` significa que no se pudo medir.\n- Lee las columnas `Value` y `Limit`. Muchos límites indican su ajuste.\n\nLa línea de texto que hay encima de la tabla tiene el color de la peor comprobación: el color de advertencia de tu tema de VS Code, casi siempre amarillo, o el color de error, casi siempre rojo.\n\nComprobaciones del sistema:\n\n- `systemd.failedUnits`: servicios de Linux que fallaron. Míralos con `systemctl --failed`.\n- `journal.size` y `journal.history`: el registro del sistema supera 1 GiB, o abarca menos de 7 días.\n- `host.rebootRequired`: hay actualizaciones que esperan un reinicio.\n- `kernel.oomKills` y `kernel.allocationFailures`: Linux se quedó sin memoria, o no encontró ningún bloque grande.\n- `collectors.sysstat` y `collectors.atop`: dos pequeñas herramientas que registran la carga. Llevan más de 30 minutos sin escribir nada, o no se pueden leer sus archivos.\n- `systemd.wslPro`: el servicio de Ubuntu Pro está en marcha. Sin Ubuntu Pro en Windows no hace nada útil, e intenta conectarse de nuevo cada 20 segundos.\n- `daemon.update`: existe un daemon más reciente, y esta máquina no lo instala por sí sola.\n\nComprobaciones del reloj:\n\n- `clock.drift`: WSL y Windows difirieron en más de 5 segundos dos veces, con al menos 5 minutos entre ellas.\n- `clock.reference`: un reloj de internet dice que Windows o WSL tienen mal la hora.\n- `clock.timeService`: el servicio Windows Time no está en marcha, o Windows no lo inicia automáticamente. Consulta [Windows Time](#windows-time).\n- `clock.jumps` y `clock.fight`: el reloj se corrige demasiado a menudo, o se le dio marcha atrás tantas veces que el registro del sistema se quedó corto.\n\nComprobaciones de cosas olvidadas:\n\n- `processes.runaway`: programas conocidos que ya nadie usa: sin terminal ni proceso padre, y con 1 hora de tiempo de procesador o 7 días de antigüedad.\n- `tools.oldVersions`: más de 5 versiones de un mismo programa de agente de IA o servidor de editor en una carpeta.\n- `tmp.entries`: más de 10000 entradas en `/tmp` de Linux.\n- `npm.cache` y las líneas que empiezan por `docker.`: una limpieza supera su límite.\n\nComprobaciones de carga: `pressure.cpu` y `pressure.io` dicen que los programas esperan al procesador o al disco. Las líneas que empiezan por `mcp.` tratan de los [servidores MCP](#programs). Las que empiezan por `memory.` están en [Memoria](#memory), y las de `disk.`, en [Disco](#disk). `containers.noMemoryLimit` está en [Docker](#containers). `host.commit` y `host.compression` tratan de la memoria de Windows.\n\nPara cambiar un límite, abre [Settings](#settings-page), apartado **When to warn**. Los demás límites están en **All other settings**, donde puedes buscar. Las comprobaciones en directo usan el límite nuevo al momento. Las demás lo usan después de la siguiente comprobación completa.\n\nLa tabla muestra números, no nombres. Para conocer el motivo de cada comprobación, escribe esto en un terminal dentro de WSL y lee el campo `reason`:\n\n```\nwsl-care status --json\n```\n\n`wsl-care doctor` muestra la tabla `Checks` en un terminal.",
+   "cases": [
+    {
+     "see": "`systemd.failedUnits` tiene el valor `1`",
+     "why": "Un servicio de Linux no pudo arrancar o se detuvo con un error.",
+     "act": "Ejecuta `systemctl --failed` y después `systemctl status` con el nombre. Lee el error y repara el servicio. Desactívalo solo si sabes que no lo necesitas. Para ignorar uno, añade su nombre a `systemd.ignoredFailedUnits`."
+    },
+    {
+     "see": "`host.rebootRequired` tiene el valor `yes`",
+     "why": "Linux instaló actualizaciones que solo se aplican después de un reinicio.",
+     "act": "Guarda tu trabajo y ejecuta `wsl --shutdown` en Windows. Termina todo lo que hay en WSL. En un servidor, reinicia el servidor."
+    },
+    {
+     "see": "`lastRun` tiene el estado `problem`",
+     "why": "Todavía no hay ninguna comprobación completa, la última falló, o es más antigua de lo que permite el temporizador. Quizá WSL estaba apagado.",
+     "act": "Pulsa **Run full check now** (hacer ahora una comprobación completa). Si sigue igual, mira el servicio con `systemctl status wsl-care.timer`."
+    },
+    {
+     "see": "`Configuration error` muestra `the daemon runs observe-only`",
+     "why": "Un archivo de configuración tiene un error, así que el daemon solo observa y no limpia nada.",
+     "act": "Consulta [Un ajuste no tiene efecto](#settings-ignored)."
+    },
+    {
+     "see": "`collector.sysstat` o `collector.atop` tiene el estado `problem`",
+     "why": "La herramienta no está instalada, o no registra nada.",
+     "act": "Mira con `systemctl status sysstat atop`. Si falta una herramienta o no registra nada, [instala otra vez el daemon](#machines). La instalación configura las dos."
+    },
+    {
+     "see": "`tools.oldVersions` tiene el nivel `warn`",
+     "why": "Las actualizaciones de una herramienta dejaron sus versiones antiguas.",
+     "act": "Esta comprobación no borra nada por ti. Elimina las versiones antiguas con la propia herramienta. De los servidores de editor antiguos se encarga `A14`."
+    },
+    {
+     "see": "`eventsFollower` tiene el estado `problem`",
+     "why": "El servicio que cuenta los inicios de contenedores no está en marcha, o Docker está detenido.",
+     "act": "Inicia Docker. Después mira con `systemctl status wsl-care-events`. Las limpiezas siguen funcionando; solo queda un intervalo sin datos en el número de inicios."
+    },
+    {
+     "see": "`runDetails` tiene el estado `problem`",
+     "why": "Se perdió la lista de objetos de algunas ejecuciones antiguas. Sus totales se conservan.",
+     "act": "No tienes que hacer nada. No afecta a las ejecuciones nuevas."
+    },
+    {
+     "see": "`unitConfig` tiene el estado `problem`",
+     "why": "Los ajustes de los servicios se cambiaron después de la instalación, así que Linux sigue usando los anteriores.",
+     "act": "[Instala otra vez el daemon](#machines). Tus ajustes se conservan."
+    }
+   ],
+   "pictures": [
+    "La sección Health de la página Logs, vista Now. Fíjate primero en Healthy y después en las líneas con el nivel warn o critical, con su valor y su límite."
+   ]
+  },
+  "log-database": {
+   "title": "Base de datos de registros",
+   "what": "La base de datos de registros es un archivo de este PC. Contiene las ejecuciones de todas tus máquinas: este WSL, Windows y cada servidor de `wslCare.sshHosts`. Una ejecución es una comprobación o una limpieza hecha por `wsl-care`, el pequeño programa (el daemon) que trabaja en cada máquina.\n\nLa página **Log database** (base de datos de registros) muestra dónde está el archivo, qué máquinas contiene y cuándo se recogieron por última vez los datos de cada una.",
+   "why": "Una máquina conserva sus propias ejecuciones durante 90 días de forma predeterminada. La base de datos las conserva después. También puedes leer el historial de un servidor apagado.",
+   "setup": "No hay nada que configurar. Mientras usas una ventana de VS Code, la extensión recoge los datos de una máquina tras otra. Un servidor nuevo de `wslCare.sshHosts` se incorpora solo. Cada máquina necesita el daemon 0.11.0 o posterior.\n\nDos [ajustes de VS Code](#settings-vscode) tienen que ver con ella:\n\n- `wslCare.logs.collectMinutes` (30): cada cuánto se recogen los datos de cada máquina.\n- `wslCare.logs.maxRunIndex` (9999): la posición más alta de una lista de ejecuciones que la página **Logs** todavía puede abrir.",
+   "use": "Pulsa el botón de la base de datos en el título del panel lateral. O ejecuta `AI OS Care: Log database` desde la paleta de comandos.\n\nLa tarjeta **This PC** (este PC) muestra el tamaño, el número de ejecuciones y la ruta. De forma predeterminada, el archivo es `history.db`, en la carpeta `history` dentro de `wsl-care` en `%LOCALAPPDATA%`. El daemon también conoce una ubicación para Linux (`~/.local/share/wsl-care/history`) y para macOS (`~/Library/Application Support/wsl-care/history`), pero esta página usa el archivo de Windows.\n\n- **Open folder** muestra el archivo en el Explorador.\n- **Move…** (mover) pide una carpeta nueva, copia allí la base de datos y comprueba la copia. Los archivos antiguos se quedan hasta que los elimines.\n- **Remove the old files…** (eliminar los archivos antiguos) aparece cuando quedan archivos antiguos después de mover o restaurar. Un archivo que todavía se puede leer solo se borra cuando la base de datos en uso tiene todo lo que él contiene.\n- **Restore…** (restaurar) añade las ejecuciones de una copia de seguridad. No se pierde nada de lo que ya hay.\n\nLa tabla **Machines of this PC** tiene una fila por máquina: cuándo se recogieron sus datos, sus ejecuciones y su estado. `works` significa que todo va bien. `its runs are collected soon` significa que solo tienes que esperar. **Show runs** abre el [historial](#logs-history) de esa máquina.\n\nPara tener una sola base de datos para varios PC, consulta [la carpeta compartida](#shared-folder).",
+   "cases": [
+    {
+     "see": "`its daemon is too old`",
+     "why": "Esa máquina tiene un daemon anterior a 0.11.0. No puede entregar sus ejecuciones.",
+     "act": "Pulsa **Update the daemon** en la fila. Se abre la página [Machines](#machines)."
+    },
+    {
+     "see": "`has the same id as web: it is a copy of it, and is not collected`",
+     "why": "El servidor se clonó, y la copia todavía tiene el id de la primera máquina. Sus ejecuciones se mezclarían.",
+     "act": "Pulsa **Give it a new id…** (darle un id nuevo) en la fila de la copia y después **Give a new id**. Se abre un terminal. Puede pedir la contraseña de la cuenta de ese servidor. No cambia nada más en él."
+    },
+    {
+     "see": "`the database is damaged`, `database disk image is malformed` o `file is not a database`",
+     "why": "El archivo ya no se puede leer, por ejemplo después de un error del disco.",
+     "act": "Pulsa **Restore…** y elige una copia de seguridad. El archivo dañado se queda como archivo antiguo, y una base de datos nueva empieza a partir de la copia. Si no tienes ninguna copia, cada máquina conserva todavía sus propias ejecuciones, normalmente las de 90 días."
+    },
+    {
+     "see": "`a database that is in use does not work on a network drive; the shared folder is for that`",
+     "why": "Elegiste una carpeta de red en **Move…**.",
+     "act": "Elige una carpeta en un disco de este PC. Para la carpeta de red, usa la tarjeta **Shared folder (NAS)**."
+    },
+    {
+     "see": "`a cloud program copies this folder while the database is written, and that damages it`",
+     "why": "Elegiste una carpeta que OneDrive copia.",
+     "act": "Elige una carpeta que no copie ningún programa de la nube."
+    },
+    {
+     "see": "`no longer in the list; its runs are kept`",
+     "why": "Quitaste el servidor de `wslCare.sshHosts`.",
+     "act": "Nada. Sus ejecuciones antiguas se pueden seguir leyendo con **Show runs**. Para volver a recoger sus datos, pon otra vez el servidor en el ajuste."
+    },
+    {
+     "see": "`some older runs were deleted there before they were collected`, o `runs have no details`",
+     "why": "La máquina borró sus ejecuciones más antiguas antes de que este PC las recogiera, o perdió los detalles de una ejecución.",
+     "act": "No tienes que hacer nada. Usa VS Code al menos una vez cada 90 días, o aumenta `runs.historyRetentionDays` en esa máquina."
+    },
+    {
+     "see": "`That place is on the other machine of this window.`",
+     "why": "Esta ventana de VS Code está conectada a WSL o a un servidor, así que ofrece carpetas de esa máquina.",
+     "act": "Abre una ventana sin conexión y elige la carpeta allí."
+    }
+   ],
+   "pictures": [
+    "La página Log database. Arriba, la tarjeta This PC con el tamaño y la ruta del archivo. Debajo, una fila para cada máquina: este WSL, Windows, web y build. Fíjate en las columnas Collected y State."
+   ]
+  },
+  "shared-folder": {
+   "title": "Carpeta compartida (NAS)",
+   "what": "Varios PC pueden reunir sus bases de datos de registros en una misma carpeta, por ejemplo en un NAS. Cada PC escribe allí solo su propia parte. Con todas las partes se crea una base de datos común, que sigue separada por PC.\n\nLa base de datos con la que trabaja tu PC se queda en tu propio disco. La carpeta recibe copias.",
+   "why": "Ves en este PC las máquinas de tus otros PC, también cuando están apagados. Y hay una segunda copia de tus ejecuciones.",
+   "setup": "Necesitas una carpeta en la que puedan escribir todos los PC. Después haz esto en cada PC:\n\n- Abre la página **Log database** y busca la tarjeta **Shared folder (NAS)**.\n- Pulsa **Choose…** (elegir) y selecciona la misma carpeta en todos los PC.\n- Lee la pregunta y pulsa **Share and copy now** (compartir y copiar ahora).\n\nLos archivos no están cifrados. Contienen nombres de máquinas, carpetas y programas. Elige una carpeta que solo puedan abrir las personas adecuadas.",
+   "use": "Después de `Share and copy now`, la tarjeta dice `Copying now…`. Luego muestra la antigüedad de la copia y cuántos PC hay en la carpeta.\n\nCon **Copy:** eliges cada cuánto se copia: **Only by the button** (solo con el botón), **Every 6 hours** (cada 6 horas) o **Once a day** (una vez al día). Esto escribe el ajuste `wslCare.logs.copyHours` (24 de forma predeterminada). En los ajustes de VS Code puedes escribir cualquier número de horas de 0 a 168; 0 significa solo con el botón. Las copias se hacen mientras usas una ventana de VS Code.\n\n**Copy now** copia al momento. Después de un fallo, este botón se llama **Try again** (intentar de nuevo).\n\nLa tabla **Other PCs in the shared database** muestra cada uno de los otros PC con sus máquinas. **Show runs of**, con el nombre de una máquina, abre el historial de esa máquina. Para las demás máquinas de ese PC, elige el botón con su nombre en la página **Logs**. Una ejecución que dos PC recogieron del mismo servidor aparece una sola vez.\n\nEn tu carpeta encuentras `wsl-care/parts`, con una carpeta por cada PC, y `wsl-care/history.db`, la base de datos común. No cambies estos archivos a mano.\n\n**Stop sharing** (dejar de compartir) pone fin a las copias desde este PC. Lo que hay en la carpeta se queda allí, y tus propias ejecuciones en este PC siguen como están. Los otros PC desaparecen de la tabla.",
+   "cases": [
+    {
+     "see": "`The last copy did not work:` y después `there is no folder` o `the shared folder did not answer within`",
+     "why": "El NAS está apagado, o este PC no tiene conexión con él.",
+     "act": "No se pierde nada: las ejecuciones se quedan en este PC y se siguen recogiendo. Si hay una frecuencia elegida, la extensión lo intenta otra vez a los 5 minutos, y luego con menos frecuencia, hasta una vez por hora. Con **Only by the button**, o cuando el NAS vuelva a estar disponible, pulsa **Try again**. Hasta entonces sigues viendo los otros PC como estaban en la última copia."
+    },
+    {
+     "see": "`the shared folder is too slow: the work in it was not done within`",
+     "why": "La copia no terminó en 15 minutos.",
+     "act": "Comprueba la conexión. Prueba por cable, o en un momento en que el NAS tenga menos trabajo. Después pulsa **Try again**."
+    },
+    {
+     "see": "`This PC's part is in the shared folder, but the shared database there is still the one before`",
+     "why": "Tu parte llegó, pero no se pudo sustituir el archivo común. Por ejemplo, porque otro PC u otro programa lo tenía abierto.",
+     "act": "Espera a la siguiente copia, o pulsa **Copy now**. Así se crea otra vez el archivo común."
+    },
+    {
+     "see": "El otro PC no está en la tabla",
+     "why": "Todavía no ha copiado nada, o usa otra carpeta.",
+     "act": "En ese PC, comprueba que la tarjeta muestra la misma carpeta y pulsa allí **Copy now**. Después pulsa **Copy now** en este PC."
+    },
+    {
+     "see": "`a copy to the folder is running; try again when it is done`",
+     "why": "Pulsaste un botón mientras había una copia en marcha.",
+     "act": "Espera a que la tarjeta muestre la copia nueva y pulsa otra vez."
+    },
+    {
+     "see": "**Choose…** termina con `there is no folder` o `the shared folder did not answer within`",
+     "why": "No se pudo llegar a la carpeta cuando la elegiste. Por eso no se guardó, y la extensión no lo intenta de nuevo por sí sola.",
+     "act": "Conéctate al NAS y pulsa **Choose…** otra vez."
+    }
+   ],
+   "pictures": [
+    "La tarjeta Shared folder (NAS) en tres pasos: primero no hay ninguna carpeta elegida; después hay una carpeta elegida y la copia está en marcha; por último, la copia ha terminado, y el otro PC, office-pc, está en la tabla de debajo con sus máquinas."
+   ]
+  },
+  "settings-page": {
+   "title": "Ajustes del daemon",
+   "what": "La página **Settings** (ajustes) cambia cómo trabaja `wsl-care`: qué limpia su temporizador, a partir de qué límite y cuándo recibes una advertencia. `wsl-care` es el daemon, el pequeño programa que está dentro de WSL o en un servidor. El temporizador es el reloj que lo inicia, cada 4 horas de forma predeterminada.\n\nLa página muestra la máquina elegida en el panel lateral. Su encabezado la nombra, por ejemplo `for this WSL (Ubuntu)`.\n\nLos ajustes de la propia extensión están en VS Code; consulta [Ajustes en VS Code](#settings-vscode).",
+   "why": "Tú decides qué se elimina sin preguntarte. Y para ello no necesitas ni el terminal ni un archivo JSON.",
+   "setup": "",
+   "use": "Pulsa el engranaje en el título del panel lateral. La página tiene cinco secciones: **Updates** (actualizaciones), **Cleaning** (limpieza), **When to clean** (cuándo limpiar), **When to warn** (cuándo avisar) y **All other settings** (todos los demás ajustes). Los botones de la izquierda llevan a ellas.\n\n- **The timer:** elige **Only count** (solo contar) o **Clean** (limpiar). Con **Only count** no se elimina nada; es el [modo de prueba](#dry-run) (dry run). Está activado al principio. **Clean** pregunta antes e indica las limpiezas activadas. Durante los primeros 7 días desde su primera ejecución, el temporizador solo cuenta igualmente.\n- **Un interruptor:** el botón muestra el estado actual, **On** (activado) u **Off** (desactivado). Púlsalo para cambiar el estado. Algunos cambios preguntan antes, porque después se puede eliminar más.\n- **Un número:** escríbelo y pulsa **Apply** (aplicar).\n- **Buscar:** en **All other settings**, escribe una parte del nombre del ajuste, por ejemplo `archive`.\n- **Reset:** quita tu propio valor. El botón solo aparece si definiste uno.\n\nCada valor viene de uno de estos tres sitios. Prevalece el que está más abajo en la lista, pero algunos ajustes son solo del equipo:\n\n- `default`: viene incluido en `wsl-care`.\n- `this computer's file`: `/etc/wsl-care/config.json`, para un administrador.\n- `you`: `~/.config/wsl-care/config.json`. La página solo escribe este archivo. En un servidor, este archivo puede hacer que el temporizador sea más prudente, pero no menos.\n\n**Automatic updates** (actualizaciones automáticas) es distinto. Pertenece a toda la máquina. La página pregunta y después lo escribe como root, el administrador de Linux. Consulta [Actualizaciones](#updates).\n\nEn un terminal dentro de WSL puedes hacer lo mismo:\n\n```\nwsl-care config get\nwsl-care config set dryRun true\nwsl-care config reset dryRun\n```",
+   "cases": [
+    {
+     "see": "`These are the settings of web. They can not be changed from here`",
+     "why": "Hay un servidor elegido. La página solo puede leer sus ajustes.",
+     "act": "Inicia sesión allí como root y cambia el valor en `/etc/wsl-care/config.json`. Si solo quieres que el temporizador sea más prudente, puedes escribir `wsl-care config set <key> <value>` con tu propia cuenta, sin `sudo`. Para las actualizaciones automáticas, ejecuta allí `sudo wsl-care update auto on` o `sudo wsl-care update auto off`."
+    },
+    {
+     "see": "`Only an administrator changes it, in /etc/wsl-care/config.json.`",
+     "why": "El ajuste pertenece a toda la máquina, por ejemplo `update.minAgeHours`, la antigüedad que debe tener una versión nueva antes de instalarse (24 horas de forma predeterminada).",
+     "act": "Edita ese archivo como root. Consulta [Un ajuste no tiene efecto](#settings-ignored)."
+    },
+    {
+     "see": "`The timer never does it. It runs only from a terminal.`",
+     "why": "Esta limpieza, `A12`, obliga a descargar mucho otra vez, así que solo la inicias tú. No tiene botón.",
+     "act": "Ejecuta `sudo wsl-care act A12 --preview` en un terminal, y después lo mismo con `--confirm`. Consulta [Todas las limpiezas](#cleanups)."
+    },
+    {
+     "see": "`Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.`",
+     "why": "El ajuste es para Windows. Un valor en WSL no cambia nada.",
+     "act": "Cámbialo con el programa de Windows; consulta [Tareas de Windows](#windows-tasks)."
+    },
+    {
+     "see": "`but the daemon still uses`, después de `Saved`",
+     "why": "Tu valor está en tu archivo, pero otra regla tiene más fuerza.",
+     "act": "Consulta [Un ajuste no tiene efecto](#settings-ignored)."
+    },
+    {
+     "see": "`It is not known if the last change was saved. Read the settings again before the next change.`",
+     "why": "El daemon no respondió a tiempo después de un cambio.",
+     "act": "Pulsa **Read again** (leer otra vez). Después mira el valor y, si hace falta, cámbialo de nuevo."
+    },
+    {
+     "see": "`The default user of this distribution may not change the settings.`",
+     "why": "WSL inicia esta distribución como root, y aquí root no tiene ajustes propios.",
+     "act": "Indica tu usuario en `/etc/wsl.conf`: la línea `[user]` y debajo `default=` con el nombre. Después reinicia la distribución."
+    }
+   ],
+   "pictures": [
+    "La página Settings en tres pasos: primero, el interruptor del temporizador y las secciones; después, una búsqueda en All other settings; por último, un valor cambiado. Está marcado con `you`, y a su lado está el botón Reset."
+   ]
+  },
+  "settings-ignored": {
+   "title": "Un ajuste no tiene efecto",
+   "what": "Cambiaste un ajuste de `wsl-care`, pero sigue trabajando como antes. Hay varios motivos posibles. La página **Settings** o el comando `wsl-care doctor` te dicen cuál es.\n\nEl más importante es un error en un archivo de configuración. En ese caso, `wsl-care` solo mira e informa. No limpia nada hasta que el archivo sea correcto. A esto lo llama `observe-only`.",
+   "why": "Una limpieza no debe trabajar con ajustes que solo entendió en parte. Por eso una sola línea incorrecta detiene toda la limpieza, y no solo ese ajuste.",
+   "setup": "",
+   "use": "Abre un terminal en WSL, o en el servidor, y ejecuta estos dos comandos. Solo leen.\n\n```\nwsl-care doctor\nwsl-care config get\n```\n\n`wsl-care doctor` comprueba la instalación. Su línea `config` dice `every layer is valid`, o indica el archivo, la línea y el error. `wsl-care config get` muestra todos los valores y de dónde viene cada uno: `default`, `machine` o `user`.\n\nDespués busca tu motivo:\n\n- **Un error en tu archivo.** Corrige `~/.config/wsl-care/config.json`, o define un valor tuyo con `wsl-care config set <key> <value>`. Ese comando también repara el archivo. Conserva lo que puede leer e indica lo que descartó.\n- **Un error en el archivo del equipo.** Un administrador debe corregir a mano `/etc/wsl-care/config.json`.\n- **Un ajuste que es solo del equipo.** Algunos ajustes solo cuentan en `/etc/wsl-care/config.json`. Un valor en tu archivo se ignora, y `wsl-care` lo dice.\n- **Reglas para root.** El temporizador se ejecuta como root, el administrador de Linux. Solo acepta tu archivo si es tuyo, no es un enlace, no ocupa más de 256 KiB y nadie más puede escribir en él. Si no, no limpia nada.\n- **Un ajuste del propio temporizador,** como `timer.periodHours` o `units.memoryMaxMb`. Se escribe en el sistema cuando se instala `wsl-care`. Cámbialo en `/etc/wsl-care/config.json` y ejecuta otra vez el instalador en WSL:\n\n```\ncurl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --distro-name \"$WSL_DISTRO_NAME\"\n```\n\nEn un servidor, omite `--distro-name` y el nombre que lo sigue.\n\nPor último, comprueba el [modo de prueba](#dry-run). Mientras `dryRun` esté activado, y durante los primeros 7 días, el temporizador no elimina nada. Eso no es un error.",
+   "cases": [
+    {
+     "see": "`Nothing is cleaned, whatever the switches say, because a settings file has an error. Correct the file, then read again.`",
+     "why": "El archivo que se indica debajo del mensaje tiene un error de escritura, un nombre desconocido o un valor fuera de los límites.",
+     "act": "Abre el archivo en la línea que se muestra, corrígela y pulsa **Read again** (leer otra vez)."
+    },
+    {
+     "see": "`it was moved to` … `and a valid file written in its place.`",
+     "why": "Tu archivo no era un JSON válido. `wsl-care config set` lo apartó. Su nombre nuevo empieza por `config.json.broken-`.",
+     "act": "Abre el archivo antiguo y define otra vez los valores que necesites. Normalmente, la reparación también activa el modo de prueba, para que no se elimine nada antes de que lo revises. Cuando todo esté bien: `wsl-care config set dryRun false`."
+    },
+    {
+     "see": "`is set only in the machine layer (/etc/wsl-care/config.json); the user value is ignored`",
+     "why": "Este ajuste es para todo el equipo.",
+     "act": "Defínelo en `/etc/wsl-care/config.json` como root. Quítalo de tu archivo con `wsl-care config reset <key>`."
+    },
+    {
+     "see": "`the root timer ignores this value:`",
+     "why": "En un servidor, y en un WSL que no puede iniciar programas de Windows, tu archivo puede hacer que el temporizador sea más prudente, pero no menos. Los ajustes de los archivos de registro de root funcionan siempre así.",
+     "act": "Define el valor en `/etc/wsl-care/config.json` como root."
+    },
+    {
+     "see": "`does not match the machine configuration` y `run install.sh again`, de `wsl-care doctor`",
+     "why": "Un ajuste del temporizador se cambió después de la instalación.",
+     "act": "Ejecuta otra vez el instalador con el comando de arriba."
+    },
+    {
+     "see": "`Nothing was written.` después de `sudo wsl-care config set`",
+     "why": "Tus ajustes te pertenecen a ti, no a root.",
+     "act": "Ejecuta el mismo comando sin `sudo`."
+    },
+    {
+     "see": "Tus interruptores cuentan en `wsl-care config get`, pero el temporizador no los sigue",
+     "why": "Hay varias cuentas, y el daemon no sabe de qué cuenta debe leer los ajustes. En WSL, el temporizador no limpia entonces nada.",
+     "act": "Indica una cuenta en `/etc/wsl.conf`: la línea `[user]` y debajo `default=` con el nombre. Después reinicia la distribución."
+    }
+   ],
+   "pictures": [
+    "La página Settings con un error en un archivo de configuración. Fíjate en el mensaje de arriba: indica el archivo, la línea y el error. Los interruptores de debajo están en gris hasta que el archivo sea correcto."
+   ]
+  },
+  "settings-vscode": {
+   "title": "Ajustes en VS Code",
+   "what": "Estos son los ajustes de la extensión: qué máquinas muestra, cada cuánto las consulta y cuánto espera. Sus nombres empiezan por `wslCare.`.\n\nLo que se limpia, y cuándo, no está aquí. Esos son ajustes del propio `wsl-care`, en la página [Settings](#settings-page).",
+   "why": "Los valores predeterminados son adecuados para la mayoría. Necesitas esta lista cuando añades un servidor, cuando quieres menos lecturas o cuando un mensaje nombra un ajuste.",
+   "setup": "",
+   "use": "Pulsa el engranaje en el título del panel lateral y después **Settings of the extension** (ajustes de la extensión). O abre los ajustes de VS Code y busca `wslCare`. Son ajustes de tu usuario. El archivo de ajustes de un proyecto no puede cambiarlos. El número entre paréntesis es el valor predeterminado.\n\n**Máquinas**\n\n- `wslCare.distro` (vacío): la distribución de WSL que se muestra. Vacío significa la predeterminada de WSL.\n- `wslCare.sshHosts` (vacío): tus [servidores](#servers), hasta 10 nombres `Host` de tu configuración de SSH.\n- `wslCare.refreshSeconds` (120): cada cuánto se lee este WSL mientras usas la ventana.\n- `wslCare.servers.refreshMinutes` (5): cada cuánto se leen los servidores.\n\n**Ayuda**\n\n- `wslCare.helpLanguage` (auto): el idioma de esta ayuda. `auto` toma el idioma de VS Code, o el inglés si la ayuda no está en ese idioma.\n\n**Base de datos de registros**\n\n- `wslCare.logs.collectMinutes` (30): cada cuánto se recogen las ejecuciones de cada máquina.\n- `wslCare.logs.copyHours` (24): cada cuánto se copian en la [carpeta compartida](#shared-folder). 0 significa solo con el botón.\n- `wslCare.logs.maxRunIndex` (9999): la posición más alta de una lista de ejecuciones que la página **Logs** todavía puede abrir.\n\n**Tarjeta gráfica**\n\n- `wslCare.gpu.checkMinutes` (15): cada cuánto se comprueban las tarjetas. 0 significa que no hay comprobaciones periódicas.\n- `wslCare.gpu.enableSettleSeconds` (3): la espera después de **Enable** antes de leer otra vez la tarjeta.\n- `wslCare.gpu.ollamaLogTailKiB` (256): cuánto se lee del final del registro de Ollama.\n\n**Windows Time y tareas de Windows**\n\n- `wslCare.windowsTime.setAutomaticStart` (activado): **Start Windows Time** y el guardián hacen además que el servicio se inicie con Windows.\n- `wslCare.windowsTime.guard.everyHours` (4): cada cuánto se ejecuta el [guardián](#windows-time).\n- `wslCare.windowsTime.guard.minMinutesBetweenStarts` (10): el guardián inicia el servicio como máximo una vez en este tiempo.\n- `wslCare.windowsTime.guard.delaySeconds` (60): cuánto espera el guardián después de un evento.\n- `wslCare.windowsTime.guard.timeLimitMinutes` (5): cuánto puede durar una ejecución del guardián.\n- `wslCare.windowsTasks.busyRetrySeconds` (3): la espera antes del único reintento cuando hay otra ejecución en marcha.\n\nUn cambio para el guardián solo cuenta después de instalar otra vez el guardián.\n\n**Limpiezas que inicias tú**\n\n- `wslCare.cleanup.followPollSeconds` (4): cada cuánto se pregunta cómo va una limpieza en marcha.\n- `wslCare.cleanup.followCeilingMinutes` (30): durante cuánto tiempo se sigue. Después, su estado es desconocido.\n- `wslCare.cleanup.unknownDetachFollowSeconds` (60): durante cuánto tiempo se busca una ejecución cuando su inicio no dio una respuesta clara.\n- `wslCare.cleanup.requestGraceSeconds` (90): la espera antes de buscar en el historial un inicio de ese tipo.\n- `wslCare.cleanup.previewExpiryMinutes` (5): una vista previa más antigua se hace otra vez antes de que confirmes.\n- `wslCare.cleanup.previewRounds` (3): cuántas vistas previas se hacen como máximo, contando la primera.\n- `wslCare.cleanup.journalEntries` (32): cuántas limpiezas iniciadas se siguen al mismo tiempo.\n- `wslCare.cleanup.recordReadTries` (3): cuántas veces se intenta leer el resultado de una ejecución cuando no se puede leer a la primera.\n- `wslCare.cleanup.recordReadBackoffSeconds` (8): la espera antes del segundo intento. Cada espera posterior se alarga en ese mismo tiempo.\n- `wslCare.cleanup.settleAtOnce` (4): cuántas ejecuciones terminadas se leen al mismo tiempo.\n- `wslCare.cleanup.tombstoneMinutes` (10): cuánto tiempo recuerda esta ventana que otra ventana ya terminó una limpieza.\n- `wslCare.cleanup.resultsKept` (5): cuántos resultados se muestran.\n\n**Tiempos de espera, en segundos**\n\nEs el tiempo que la extensión espera una respuesta. Aumenta uno solo cuando un mensaje lo nombre o cuando algo sea demasiado lento a menudo.\n\n- `wslCare.timeouts.statusSeconds` (20): los datos de este WSL\n- `wslCare.timeouts.windowsStatusSeconds` (20): los datos que da Windows\n- `wslCare.timeouts.serverStatusSeconds` (20): los datos de un servidor\n- `wslCare.timeouts.versionSeconds` (20): preguntar su versión a un daemon\n- `wslCare.timeouts.doctorSeconds` (120): la comprobación de una instalación\n- `wslCare.timeouts.previewSeconds` (350): lo que liberarían todas las limpiezas juntas, para el panel\n- `wslCare.timeouts.previewPerDockerRowSeconds` (350): la vista previa de una limpieza de Docker, para cada una de ellas\n- `wslCare.timeouts.archivePreviewSeconds` (630): la vista previa y la lista del archivado\n- `wslCare.timeouts.collectSeconds` (180): un paso de la recogida de ejecuciones para la base de datos de registros\n- `wslCare.timeouts.logDatabaseSeconds` (1200): mover, restaurar, compartir o copiar la base de datos de registros\n- `wslCare.timeouts.runReadSeconds` (20): leer las ejecuciones y lo archivado; auméntalo si la carpeta de archivado está en una red lenta\n- `wslCare.timeouts.detachSeconds` (690): entregar al daemon una limpieza o una comprobación completa\n- `wslCare.timeouts.stopSeconds` (150): detener una ejecución\n- `wslCare.timeouts.windowsTimeFixSeconds` (180): **Start Windows Time**\n- `wslCare.timeouts.windowsTimeGuardSeconds` (180): instalar o quitar el guardián\n- `wslCare.timeouts.windowsTimeGuardQuerySeconds` (30): preguntar por las tareas al Programador de tareas\n- `wslCare.timeouts.windowsTasksStageSeconds` (60): copiar el programa para las tareas de Windows\n- `wslCare.timeouts.windowsTasksSeconds` (60): instalar, iniciar o quitar una tarea de Windows\n- `wslCare.timeouts.engineProbeSeconds` (20): buscar PowerShell 7\n- `wslCare.timeouts.gpuQuerySeconds` (20): leer las tarjetas gráficas\n- `wslCare.timeouts.gpuEnableSeconds` (120): **Enable** para una tarjeta gráfica\n- `wslCare.timeouts.wslListSeconds` (15): obtener la lista de distribuciones de WSL",
+   "cases": [
+    {
+     "see": "`The daemon did not answer within`",
+     "why": "WSL o el disco estaban muy ocupados, o el daemon está colgado.",
+     "act": "Actualiza los datos una vez más. Si ocurre a menudo, aumenta `wslCare.timeouts.statusSeconds`."
+    },
+    {
+     "see": "`Check the wslCare.distro setting.`",
+     "why": "El ajuste nombra una distribución que WSL no tiene o que no está permitida.",
+     "act": "Corrige el nombre, o vacía el ajuste. `wsl -l`, en un terminal de Windows, muestra los nombres."
+    },
+    {
+     "see": "Escribiste un número, y se usa otro",
+     "why": "Cada número tiene un valor mínimo y uno máximo. Fuera de ellos se usa el valor permitido más cercano. Usa números enteros: con decimales, la mayoría de los ajustes toman su valor predeterminado.",
+     "act": "Escribe el número en los ajustes de VS Code. Allí aparece un error si el número es demasiado pequeño o demasiado grande. Además, la extensión aumenta algunos tiempos de espera cuando el daemon necesita más tiempo."
+    },
+    {
+     "see": "Un ajuste en el `.vscode/settings.json` de un proyecto no hace nada",
+     "why": "La extensión solo toma los ajustes de tu usuario.",
+     "act": "Ponlo en los ajustes de usuario."
+    }
+   ],
+   "pictures": [
+    "Los ajustes de AI OS Care en VS Code. Fíjate en el campo de búsqueda de arriba y en los nombres: VS Code escribe wslCare como Wsl Care."
+   ]
+  },
+  "windows-time": {
+   "title": "Windows Time",
+   "what": "Windows Time es el servicio de Windows que mantiene el reloj en hora. En muchos PC no está siempre en marcha. Entonces el reloj se puede desviar, y WSL se desvía con él, porque toma la hora de Windows.\n\nAI OS Care te avisa, inicia el servicio con un botón y puede instalar un guardián que comprueba el servicio y lo vuelve a iniciar.",
+   "why": "Con el reloj mal, fallan los inicios de sesión y las conexiones seguras, `git` y las herramientas de compilación ven horas de archivo incorrectas, y los registros son difíciles de comparar.",
+   "setup": "El guardián es opcional. Es una tarea en el Programador de tareas de Windows, y se ejecuta como SYSTEM, la cuenta del sistema.\n\n- Abre la página **Logs**, después **Now** y después la sección [Health](#health).\n- Pulsa **Install the Windows Time guard** (instalar el guardián de Windows Time). Se abre el script exacto, para que puedas leerlo.\n- Pulsa **Install it (one UAC prompt follows)** (instalarlo; después aparece un aviso de UAC) y responde a la pregunta de Windows, que pide un administrador.\n\nEl guardián se ejecuta cuando arranca Windows, cuando inicias sesión, cada 4 horas, cuando el servicio se detiene y cuando cambia su tipo de inicio. Inicia el servicio como máximo una vez cada 10 minutos. Puedes cambiar los números en [VS Code](#settings-vscode); después, instala otra vez el guardián.",
+   "use": "El botón **Start Windows Time** (iniciar Windows Time) aparece en la parte superior del panel lateral cuando la última comprobación completa encontró una de estas cosas:\n\n- El servicio no está en marcha.\n- Windows no inicia el servicio automáticamente. Puedes desactivar esta advertencia con `clock.manualStartWarns`.\n- El reloj de Windows se desvía más que el límite, normalmente 30 segundos.\n\nPúlsalo. Una pregunta muestra el script exacto. Pulsa **Run it (one UAC prompt follows)** y responde a la pregunta de Windows. El servicio se inicia, el reloj se pone en hora, y a continuación se hace una comprobación completa. A partir de ese momento, el servicio también se inicia con Windows. Si no lo quieres, desactiva `wslCare.windowsTime.setAutomaticStart` antes de pulsar el botón.\n\nCuánto se desvía el reloj, y con qué se comparó, está en **Logs**, **Now**, sección **Health**.\n\nPara comprobar el guardián, lee la línea `Windows Time guard:` en la misma sección. Dice `not installed`, o `installed` con la última ejecución y su resultado.\n\nPara quitarlo, pulsa **Remove the Windows Time guard** y después **Remove it (one UAC prompt follows)**. La tarea se borra. El servicio conserva su tipo de inicio actual.",
+   "cases": [
+    {
+     "see": "`the Windows Time service is not running, so nothing corrects Windows' clock`",
+     "why": "Windows u otro programa detuvo el servicio. En un PC que no está en la red de una empresa, Windows solo lo inicia de vez en cuando, así que esto por sí solo no es un fallo.",
+     "act": "Pulsa **Start Windows Time**. Si se detiene otra vez, instala el guardián."
+    },
+    {
+     "see": "`Nothing was changed: the UAC prompt was declined.`",
+     "why": "Respondiste No a la pregunta de Windows, o la cerraste.",
+     "act": "Pulsa el botón otra vez y responde Sí. Necesitas derechos de administrador."
+    },
+    {
+     "see": "`failed three times — it may not have found a time source yet; check again in a minute`",
+     "why": "El servicio está en marcha, pero todavía no tiene respuesta de un servidor de hora.",
+     "act": "Espera un minuto y después pulsa **Check now** en el panel lateral. Si sigue igual, comprueba la conexión a internet y el firewall."
+    },
+    {
+     "see": "`installed, but disabled in Task Scheduler — install it again to enable it`",
+     "why": "Alguien desactivó la tarea.",
+     "act": "Pulsa **Install the Windows Time guard** otra vez."
+    },
+    {
+     "see": "`installed, but not as the current settings would install it`",
+     "why": "La extensión o un ajuste cambió después de la instalación, o alguien editó la tarea.",
+     "act": "Instala otra vez el guardián. Así se sustituye la tarea antigua."
+    },
+    {
+     "see": "`Waiting for the elevated PowerShell that installs it (answer the UAC prompt, or wait for it to end)…`",
+     "why": "Windows todavía espera tu respuesta.",
+     "act": "Busca la pregunta de Windows. Puede estar detrás de otra ventana o en la barra de tareas. Después de 3 minutos la extensión deja de esperar, pero la pregunta puede seguir abierta, y si respondes Sí el trabajo se hace igualmente."
+    }
+   ],
+   "pictures": [
+    "El panel lateral después de una comprobación que detectó que Windows Time requiere tu atención. Fíjate en el botón Start Windows Time, arriba."
+   ]
+  },
+  "gpu": {
+   "title": "La tarjeta gráfica está apagada",
+   "what": "Windows o un controlador pueden apagar una tarjeta gráfica. A menudo nada te avisa. AI OS Care pregunta a Windows por las tarjetas y muestra una alerta en la parte superior del panel lateral cuando una no funciona.\n\nPara mirar no necesita derechos de administrador. Mira cuando arranca VS Code, cuando se abre el panel, cuando actualizas los datos y cada 15 minutos.",
+   "why": "Sin la tarjeta, los modelos de IA locales se ejecutan en el procesador y son muy lentos, o no arrancan. La alerta te dice la causa antes de que la busques en el modelo o en sus ajustes.",
+   "setup": "No hay nada que configurar. `wslCare.gpu.checkMinutes` cambia cada cuánto mira. Con 0 no hay comprobaciones periódicas.",
+   "use": "La alerta indica el nombre de la tarjeta y un código, por ejemplo `(code 22: it is disabled)`. Es el mismo código que muestra el Administrador de dispositivos de Windows. Debajo lees qué hacer.\n\n- **Código 22:** la tarjeta está deshabilitada. Es el único código que la extensión puede reparar.\n- **Códigos 24, 41, 45, 47:** Windows no ve la tarjeta. Comprueba que está bien colocada y que recibe corriente. Si es una tarjeta externa, comprueba el cable. Después reinicia Windows.\n- **Códigos 1, 18, 19, 28, 32, 37, 39, 40, 48, 52:** reinstala el controlador gráfico y después reinicia Windows.\n- **Otros códigos conocidos, como 31 y 43:** reinicia Windows. Si no sirve, reinstala el controlador.\n\nPara reparar el código 22:\n\n- Pulsa **Enable** (habilitar) con el nombre de la tarjeta.\n- Lee la pregunta. Muestra el script exacto.\n- Pulsa **Run it (one UAC prompt follows)** (ejecutarlo; después aparece un aviso de UAC) y responde a la pregunta de Windows, que pide un administrador.\n- La tarjeta se lee otra vez, y ves el resultado. Si usas Ollama, reinícialo para que encuentre la tarjeta.\n\nSolo cambia esa tarjeta. No hace falta reiniciar.\n\nLa alerta también puede decir qué eligió Ollama en su último arranque, por ejemplo `chose the CPU.` Lo lee del final del registro de Ollama, `%LOCALAPPDATA%\\Ollama\\server.log`. Si no tienes Ollama, no ves nada sobre él.\n\nLa barra de estado muestra `GPU off` mientras una tarjeta no funciona. Cuando todo va bien, lo dice la sección [Health](#health).",
+   "cases": [
+    {
+     "see": "`It is disabled. Enable it — no restart is needed.`",
+     "why": "Una persona, un programa o una actualización del controlador deshabilitó la tarjeta.",
+     "act": "Pulsa **Enable**."
+    },
+    {
+     "see": "`is enabled, but still not working` y un código",
+     "why": "La tarjeta se habilitó, pero ahora tiene otro problema.",
+     "act": "Reinicia Windows. Después sigue el consejo del código nuevo."
+    },
+    {
+     "see": "`GPU state could not be checked:` y `GPU ?` en la barra de estado",
+     "why": "Windows no respondió a tiempo, o no se pudo leer la respuesta. No significa que la tarjeta esté apagada.",
+     "act": "Actualiza los datos. Si ocurre a menudo, aumenta `wslCare.timeouts.gpuQuerySeconds`."
+    },
+    {
+     "see": "`Nothing was done: that device is no longer disabled.`",
+     "why": "Alguien habilitó la tarjeta entre la alerta y tu respuesta.",
+     "act": "Nada. Actualiza los datos para ver el estado actual."
+    },
+    {
+     "see": "La tarjeta funciona, pero Ollama sigue usando el procesador",
+     "why": "Ollama solo busca la tarjeta cuando arranca.",
+     "act": "Cierra Ollama por completo y vuelve a iniciarlo."
+    },
+    {
+     "see": "`Nothing was changed: the UAC prompt was declined.`",
+     "why": "Respondiste No a la pregunta de Windows, o la cerraste.",
+     "act": "Pulsa **Enable** otra vez y responde Sí. Necesitas derechos de administrador."
+    }
+   ],
+   "pictures": [
+    "La alerta en la parte superior del panel lateral: el nombre de la tarjeta, el código 22 y lo que te cuesta. Fíjate en el botón Enable, debajo."
+   ]
+  },
+  "windows-tasks": {
+   "title": "Tareas de Windows: vigilancia y archivado",
+   "what": "El `wsl-care` de WSL no limpia Windows. Para Windows, la extensión trae su propio programa, `wsl-care.exe`. Pueden iniciarlo dos tareas opcionales del Programador de tareas de Windows:\n\n- La **vigilancia** (watch) mide los servidores MCP que se ejecutan en Windows, cada 5 minutos. Mide y borra sus propios datos antiguos. No detiene ningún programa. Los servidores MCP son los programas auxiliares de los agentes de IA.\n- El **archivado** (archive) mueve sesiones antiguas de agentes de IA en Windows a tu carpeta de archivado, cada 4 horas.",
+   "why": "La vigilancia registra a lo largo del tiempo cuánto procesador usan los servidores MCP en Windows. Con mirar una vez no basta para saberlo. El archivado guarda las sesiones antiguas antes de que el agente las borre.",
+   "setup": "Abre **Logs**, **Now**, sección [Health](#health). Pulsa **Install the Windows watch task** (instalar la tarea de vigilancia) o **Install the Windows archive task** (instalar la tarea de archivado). Se abre el script, para que puedas leerlo. Después pulsa **Install it (one PowerShell, not elevated)** (instalarlo con un PowerShell sin permisos elevados). No hace falta un administrador.\n\nPrimero, el programa se copia en la carpeta `wsl-care` de `%LOCALAPPDATA%` y se comprueba. La tarea inicia esa copia, así que una actualización de la extensión no la estropea.\n\nEl archivado necesita dos ajustes del programa de Windows. No son los ajustes de WSL, y ninguna página los cambia. Usa PowerShell y pon tu propia carpeta en la segunda línea. Ya debe existir:\n\n```\n$care = (Get-ChildItem \"$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName\n& $care config set archive.baseFolder \"<your archive folder>\"\n& $care config set dryRun false\n```\n\nHasta que `dryRun` esté desactivado, y durante los 7 días siguientes a su primera ejecución, el archivado solo cuenta.",
+   "use": "La sección **Health** tiene una línea para la copia y una para cada tarea, por ejemplo `Windows watch task: installed, last run` con la hora y `succeeded`.\n\n- **Run the Windows watch now** (ejecutar ahora la vigilancia) y **Archive Windows sessions now** (archivar ahora las sesiones de Windows) inician una tarea al momento. En la pregunta, pulsa **Start it now (one PowerShell, not elevated)**.\n- Después de actualizar la extensión, pulsa otra vez el botón de instalar. La línea te dice cuándo hace falta.\n- **Remove the Windows tasks** (quitar las tareas de Windows) borra las dos tareas y las copias. Una copia que esté en marcha en ese momento se queda hasta la próxima vez. Pulsa **Remove them (one PowerShell, not elevated)**.\n\nLas tareas se ejecutan con tu usuario, y solo mientras tienes la sesión de Windows iniciada. La primera ejecución llega un tiempo después de iniciar sesión: 60 segundos en la vigilancia, 20 minutos en el archivado.\n\nLa página [Archive](#archive) muestra el archivado de WSL, no el de Windows.",
+   "cases": [
+    {
+     "see": "`installed — this version's copy is not staged, install again to update`",
+     "why": "Se actualizó la extensión. La tarea sigue iniciando la copia anterior.",
+     "act": "Pulsa otra vez el botón de instalar de esa tarea."
+    },
+    {
+     "see": "`installed, but disabled in Task Scheduler — install again to enable it`",
+     "why": "Alguien desactivó la tarea.",
+     "act": "Instálala otra vez."
+    },
+    {
+     "see": "`skipped — another run held the run lock (normal)`",
+     "why": "Dos ejecuciones querían trabajar al mismo tiempo, así que esta se omitió. La siguiente vuelve a funcionar.",
+     "act": "Nada."
+    },
+    {
+     "see": "`refused — it ran elevated, which it never may (exit 81)`",
+     "why": "La tarea se ejecutó con derechos de administrador. Ocurre cuando UAC está desactivado, o con la cuenta integrada Administrador.",
+     "act": "Activa UAC, o usa una cuenta normal."
+    },
+    {
+     "see": "La tarea de archivado dice `succeeded`, pero no se movió ninguna sesión",
+     "why": "El modo de prueba está activado, no hay ninguna carpeta de archivado definida para Windows, o ninguna sesión es lo bastante antigua.",
+     "act": "Lee la línea `Windows tasks, dry run:` debajo de las tareas. Después comprueba los dos ajustes: abre PowerShell, ejecuta la primera línea del bloque de configuración de arriba y después `& $care config get`."
+    },
+    {
+     "see": "`the configuration is in error (exit 78)`",
+     "why": "El archivo de configuración del programa de Windows tiene un error. Es `config.json` en la carpeta `wsl-care` de `%APPDATA%`, o el de todos los usuarios, en `%PROGRAMDATA%`.",
+     "act": "Abre PowerShell, ejecuta la primera línea del bloque de configuración de arriba y después `& $care config get`. Te dice cuál es el error. Corrige el archivo."
+    },
+    {
+     "see": "`ended at its deadline — its whole tree was ended (exit 84)`",
+     "why": "La ejecución tardó más de lo que se permite a una tarea, así que se detuvo.",
+     "act": "Si ocurre una vez, no tienes que hacer nada: la siguiente ejecución continúa. Si ocurre a menudo, comprueba que se puede llegar a la carpeta de archivado y que no es lenta."
+    }
+   ],
+   "pictures": [
+    "La sección Health de la página Logs. Fíjate en las líneas de la copia, de la vigilancia y del archivado, y en los botones para instalarlas, ejecutarlas y quitarlas."
+   ]
+  },
+  "windows-temp": {
+   "title": "Limpieza de la carpeta temporal de Windows",
+   "what": "El programa de Windows `wsl-care.exe` puede borrar carpetas y archivos antiguos de `%LOCALAPPDATA%\\Temp`. En el producto, esta limpieza se llama `A23`.\n\nSolo funciona en un terminal. La extensión no tiene botón para ella, y el producto no instala ninguna tarea para ella. Por tanto, allí no se borra nada hasta que lo hagas tú.",
+   "why": "Las herramientas de compilación y los agentes de IA dejan muchas carpetas en la carpeta temporal, y nadie las elimina. Esta limpieza solo incluye nombres que están en una lista, y solo los antiguos.",
+   "setup": "Abre PowerShell en Windows con tu usuario, no como administrador. Esta línea encuentra el programa que trajo la extensión:\n\n```\n$care = (Get-ChildItem \"$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName\n```",
+   "use": "**1. Primero, mira.** Esto no borra nada:\n\n```\n& $care tasks preview cleanup\n```\n\nLa vista previa cuenta lo que se puede eliminar (`eligible`), lo que es demasiado reciente (`young`) y lo que se queda por otro motivo, con el motivo.\n\n**2. Borra.** Esto borra al momento. El ajuste `dryRun` no lo frena:\n\n```\n& $care act A23 --confirm\n```\n\nUna entrada solo se elimina cuando se cumple todo esto:\n\n- Su nombre encaja en la lista `temp.allowGlobs`. De forma predeterminada: `coai-*`, `wsl-care-test-*`, `stage-*`, `mindex-*`, `git-commit-*`, `docrag-*`, `bge-seed-*`.\n- No se cambió nada en ella en los últimos 7 días (`temp.olderThanDays`).\n- Pertenece a tu cuenta.\n\nLa carpeta `claude`, las carpetas que contienen un `.git` y los enlaces se quedan siempre.\n\nUna ejecución borra como máximo 5000 entradas (`temp.maxItemsPerRun`) y busca durante 120 segundos como máximo (`temp.scanMaxSeconds`). La siguiente ejecución continúa con el resto. Cambia un límite con `& $care config set`. La página **Settings** no lee Windows, así que no muestra estos valores.\n\n**Una tarea.** `wsl-care.exe` también conoce una tarea diaria para esta limpieza. Por eso la vista previa habla de un dry run (modo de prueba). La extensión no instala esa tarea, así que la limpieza solo se ejecuta cuando la inicias tú.",
+   "cases": [
+    {
+     "see": "`would be eligible if allowed`",
+     "why": "Estas entradas son lo bastante antiguas, pero sus nombres no están en la lista.",
+     "act": "Si tienes la seguridad de que no las necesitas, añade su patrón. La lista nueva sustituye a la anterior, así que escribe también los patrones anteriores, entre comillas y separados por comas: `& $care config set temp.allowGlobs \"coai-*,wsl-care-test-*,stage-*,mindex-*,git-commit-*,docrag-*,bge-seed-*,mytool-*\"`."
+    },
+    {
+     "see": "`they name different folders, so nothing is deleted`",
+     "why": "La variable `TMP` o `TEMP` apunta a una carpeta distinta de `%LOCALAPPDATA%\\Temp`.",
+     "act": "Esta limpieza solo trabaja en la carpeta normal. Limpia a mano tu propia carpeta."
+    },
+    {
+     "see": "`a git working folder - never deleted`",
+     "why": "Puede que alguien todavía trabaje en ella.",
+     "act": "Mira qué contiene. Bórrala a mano si no la necesitas."
+    },
+    {
+     "see": "El programa se niega y termina con el código de salida 81",
+     "why": "El terminal se ejecuta como administrador.",
+     "act": "Abre un PowerShell normal e inténtalo de nuevo."
+    },
+    {
+     "see": "`deferred` tiene un número",
+     "why": "La ejecución alcanzó un límite antes de verlo todo.",
+     "act": "Ejecuta otra vez la limpieza. Continúa donde se detuvo."
+    }
+   ],
+   "pictures": [
+    "Un terminal con la vista previa de la limpieza. Fíjate en la primera línea, con la carpeta y los recuentos, y en los grupos de nombres que se pueden eliminar."
+   ]
+  },
+  "ai-agents": {
+   "title": "Agentes de IA",
+   "what": "Los agentes de IA, como Claude Code o Codex, guardan sus datos en carpetas de tu carpeta personal: ajustes, registros y un archivo por cada sesión. Esas carpetas crecen. El daemon (el pequeño programa `wsl-care` dentro de WSL) encuentra los agentes, mide sus carpetas y cuenta sus sesiones.\n\nConoce doce agentes: Claude Code, Codex, Gemini CLI, Antigravity, GitHub Copilot CLI, Rovo Dev, Ollama, Cursor agent, Qwen Code, Kiro, Aider y Windsurf. La lista solo se ve en un terminal. La extensión no tiene ninguna lista de agentes. Su sección **AI agents** solo muestra el [archivado](#archive).",
+   "why": "Mira aquí cuando tu carpeta personal crezca y no sepas por qué, o antes de activar el archivado.\n\nDe los cuatro primeros agentes, el daemon sabe además cómo se guardan las sesiones. Por eso las cuenta, y el archivado puede moverlas.",
+   "setup": "Para los doce agentes no hay nada que configurar.\n\nPara añadir un agente tuyo, pregunta primero qué ve el daemon. Ejecútalo con tu propio usuario, sin `sudo`:\n\n```\nwsl-care agents probe ~/.local/bin/mycli\n```\n\nNo inicia el programa. Busca carpetas con el mismo nombre en tu carpeta personal y dice si se pueden añadir. Después escribe un archivo `agents.json`, con rutas completas:\n\n```\n[{ \"cli\": \"<full path of the program>\", \"side\": \"wsl\", \"name\": \"mycli\",\n   \"dataFolders\": [\"<full path of your home>/.mycli\"],\n   \"sessionGlob\": \"sessions/*.jsonl\" }]\n```\n\n`sessionGlob` dice dónde están los archivos de las sesiones, dentro de la primera carpeta. Omítelo si no lo sabes. Con él, las sesiones se cuentan. Para archivarlas también, añade `manual:mycli` al ajuste `archive.agents`. Guarda la lista:\n\n```\nwsl-care config set aiAgents.extra - < agents.json\n```\n\nEl archivo sustituye toda la lista. Si se rechaza una entrada, no se escribe nada.",
+   "use": "Abre un terminal en WSL y ejecuta:\n\n```\nwsl-care agents list\n```\n\nCada línea tiene el nombre, el tamaño de las carpetas, el número de sesiones, cómo se encontró el agente y su versión, si se conoce. El temporizador mide los tamaños una vez al día. Para medir ahora, lo que puede tardar hasta un minuto:\n\n```\nwsl-care agents list --measure\n```\n\nDónde están las sesiones de los cuatro primeros:\n\n- Claude Code: `~/.claude/projects`\n- Codex: `~/.codex/sessions`\n- Gemini CLI: `~/.gemini/tmp`, en las carpetas `chats`\n- Antigravity: `~/.gemini/antigravity-cli/conversations`\n\nLo que nunca se toca:\n\n- Ninguna limpieza borra nada en la carpeta de un agente. Solo el archivado mueve sesiones antiguas, y solo después de que elijas una carpeta para él.\n- Nunca se entra en una carpeta que se llame `memory`.\n- Para encontrar los agentes no se inicia nada ni se abre ningún archivo de sesión.\n- Las carpetas de un agente que añadas tú están protegidas del mismo modo.",
+   "cases": [
+    {
+     "see": "`more catalogue agent(s) not found here`",
+     "why": "El daemon conoce estos agentes, pero esta distribución no tiene ni su programa ni su carpeta.",
+     "act": "No tienes que hacer nada. Un agente que usas en Windows no está en esta lista."
+    },
+    {
+     "see": "Una raya (`—`) en lugar de un tamaño o de un número de sesiones",
+     "why": "Todavía no se ha hecho la medición diaria, o el daemon no sabe cómo guarda sus sesiones este agente.",
+     "act": "Añade `--measure` para medir ahora. Si no se conoce dónde guarda las sesiones un agente, la raya se queda."
+    },
+    {
+     "see": "`agents probe runs as the user who owns the CLI, not as uid 0`",
+     "why": "Ejecutaste el comando con `sudo`.",
+     "act": "Ejecútalo otra vez sin `sudo`."
+    },
+    {
+     "see": "Se rechaza tu propio agente, y no se escribió nada",
+     "why": "Cada carpeta debe existir, estar dentro de tu carpeta personal y en el mismo disco. No debe solaparse con `~/git`, con la carpeta de un agente conocido ni con una carpeta en la que alguna limpieza borre archivos.",
+     "act": "Lee el motivo que aparece después del nombre de la carpeta. Corrige esa carpeta en `agents.json` y ejecuta `config set` otra vez."
+    }
+   ],
+   "pictures": [
+    "Un terminal con `wsl-care agents list`. Fíjate en el tamaño y en el número de sesiones de cada agente."
+   ]
+  },
+  "archive": {
+   "title": "Archivado de sesiones de IA",
+   "what": "El archivado mueve las sesiones antiguas de los agentes de IA desde tu carpeta personal a una carpeta que eliges tú, por ejemplo en una unidad grande o en tu NAS. Las ordena por agente, año y mes.\n\nFunciona con Claude Code, Codex, Gemini CLI y Antigravity. Está desactivado hasta que eliges una carpeta.",
+   "why": "Las sesiones se acumulan y hacen crecer tu carpeta personal. Además, algunos agentes borran ellos mismos sus sesiones antiguas. Claude Code lo hace a los 30 días de forma predeterminada. El archivado recoge una sesión antes de eso, así que puedes leerla más adelante.",
+   "setup": "- Crea primero una carpeta para el archivado. El daemon nunca la crea.\n- Abre **Logs**, **Now**, sección **AI agents**.\n- Pulsa **Choose archive folder…** (elegir la carpeta de archivado) y selecciona la carpeta.\n- Lee las advertencias de la pregunta y pulsa **Use this folder** (usar esta carpeta).\n\nDebes poder escribir en la carpeta. No puede ser tu carpeta personal, la raíz de una unidad o de un recurso de red, una carpeta temporal, ni una ubicación que esté dentro de `~/git` o de la carpeta de un agente, o que las contenga. Ninguna parte de su ruta puede ser un enlace. Una unidad de Windows debe ser visible dentro de WSL.\n\nLos archivos archivados no están cifrados. Contienen todo lo que vieron los agentes. Elige una carpeta que solo puedas leer tú.",
+   "use": "Después, el daemon trabaja con su temporizador (el programa horario de WSL que lo inicia). Mientras el temporizador solo cuenta, no mueve nada. Consulta [Modo de prueba](#dry-run). **Archive now…** (archivar ahora) también funciona durante ese tiempo.\n\n- Una sesión está lista para archivarse cuando no ha cambiado nada en ella durante 14 días (`archive.olderThanDays`).\n- Se copia, y la copia se compara con el original.\n- Al menos 24 horas después (`archive.removeAfterHours`), la copia se comprueba otra vez. Solo entonces se elimina el original de la carpeta del agente.\n- Si el propio agente borra antes, a la sesión le toca antes. La sección muestra la antigüedad que cuenta.\n\nUna sesión que está abierta se queda donde está. Las sesiones de Claude Code también se quedan mientras este trabaja en su proyecto.\n\n**Archive now…** no espera al temporizador. Muestra lo que se movería. No se mueve nada hasta que pulsas **Archive**.\n\n**Stop archiving** (dejar de archivar) solo vacía el ajuste de la carpeta. Nada de lo archivado vuelve, y no se borra nada. No detiene un archivado que esté en marcha en ese momento. Para recuperar sesiones, consulta [cómo restaurarlas](#archive-restore).\n\nSi se corta un traslado, por ejemplo porque se cerró WSL, no se pierde nada. El siguiente archivado lo termina o lo deshace. Un archivo que no se puede devolver con seguridad se guarda aparte, y el informe dice cuál es. Solo si hay un archivo en la carpeta de archivado que no aparece en ninguna lista, ejecuta esto con tu propio usuario:\n\n```\nwsl-care archive reconcile --scan\n```\n\nAñade esos archivos a la lista del archivado como recuperados. No cambia nada en las carpetas de los agentes.\n\nLas sesiones de los agentes en Windows tienen su propio archivado. Consulta [Tareas de Windows](#windows-tasks).",
+   "cases": [
+    {
+     "see": "`Archive: off — no archive folder is chosen, so aged AI sessions are not archived`",
+     "why": "No hay ninguna carpeta definida. Es lo normal al principio.",
+     "act": "Pulsa **Choose archive folder…**, o déjalo desactivado."
+    },
+    {
+     "see": "`That folder cannot hold the archive`",
+     "why": "La carpeta incumple una de las reglas. El motivo aparece en el mismo mensaje, por ejemplo que no existe o que es la raíz de una unidad.",
+     "act": "Crea la carpeta, o elige una dentro de ella, e inténtalo de nuevo. No se escribió nada."
+    },
+    {
+     "see": "`sessions are deleted before the archive takes them at`",
+     "why": "El agente borra sus sesiones antes de que el archivado las recoja.",
+     "act": "Haz que el agente conserve las sesiones más tiempo. En Claude Code es `cleanupPeriodDays`, en sus propios ajustes. Aumenta `archive.agentRetentionDays` hasta el mismo número."
+    },
+    {
+     "see": "`state unknown — no answer that it ended within 30 minutes`",
+     "why": "El primer archivado en una carpeta de red lenta puede durar más que el tiempo durante el que la extensión lo sigue.",
+     "act": "Espera. El archivado continúa, y la sección muestra **Archiving…** hasta que termina. Puedes aumentar `wslCare.cleanup.followCeilingMinutes`."
+    },
+    {
+     "see": "`Archive now is not available:`",
+     "why": "No hay ninguna carpeta definida, la carpeta se está cambiando, o el daemon es demasiado antiguo. El motivo está después de los dos puntos.",
+     "act": "Elige una carpeta, espera un momento o [actualiza el daemon](#machines)."
+    }
+   ],
+   "pictures": [
+    "La sección **AI agents** en **Logs**, **Now**. Fíjate en la línea con la carpeta de archivado y en los botones de debajo."
+   ]
+  },
+  "archive-restore": {
+   "title": "Página Archive: consultar y restaurar",
+   "what": "La página **Archive** (archivado) muestra las sesiones archivadas, por agente y por mes. Desde aquí las devuelves a la carpeta de su agente.\n\nSolo muestra lo archivado en esta distribución de WSL. No están las sesiones que se archivaron en Windows.",
+   "why": "Quieres continuar o leer una sesión antigua, y el agente ya no la muestra.",
+   "setup": "",
+   "use": "- Abre **Logs**, **Now**, sección **AI agents**, y pulsa **Open archive…** (abrir el archivado).\n- Busca el agente y el mes, y pulsa **Show entries** (mostrar las entradas).\n- Pulsa **Select** en cada sesión que quieras. **Select month** marca las más recientes de un mes que caben en una restauración.\n- Pulsa **Restore** (restaurar), lee la pregunta y pulsa allí **Restore**.\n\nLa página no tiene campo de búsqueda. Para encontrar una sesión, usa el mes y la columna **Archived**.\n\nDe cada sesión solo se ve el nombre del archivo, porque la ruta contiene el nombre de la carpeta de tu proyecto. **Show full session paths** (mostrar las rutas completas) la muestra entera. Esta opción vuelve a estar desactivada cada vez que abres la página.\n\nQué hace una restauración:\n\n- Copia los archivos a su sitio con sus nombres antiguos, con tu propio usuario.\n- Nunca sustituye un archivo. Una sesión que ya está de vuelta se omite. Si su archivo existe con otro contenido, se rechaza. Hay una excepción. Si el archivado solo pudo eliminar una parte de una sesión, vuelven los archivos que faltan, y los archivos modificados se quedan como están.\n- La copia archivada se queda.\n\nSolo puedes seleccionar una sesión si su copia está verificada y su original se eliminó, entero o en parte. Verificada significa que esta máquina puede demostrar que archivó ella misma la sesión. Las demás, por ejemplo las recuperadas, se restauran en un terminal. Busca primero el id de la sesión al principio de su línea y después restaura esa sesión:\n\n```\nwsl-care archive list\nwsl-care archive restore --entry <id> --accept-unverified\n```\n\nHazlo solo si sabes de dónde viene el archivo.\n\nPara Windows, abre PowerShell con tu usuario, no como administrador, y ejecuta:\n\n```\n$care = (Get-ChildItem \"$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName\n& $care archive list\n& $care archive restore --entry <id>\n```",
+   "cases": [
+    {
+     "see": "`Nothing is archived here yet.`",
+     "why": "El archivado está desactivado, ninguna sesión era lo bastante antigua, o el temporizador todavía solo cuenta.",
+     "act": "Mira la sección **AI agents** en **Logs**, **Now**. Consulta [Archivado](#archive)."
+    },
+    {
+     "see": "`no — restore it in a terminal with --accept-unverified`",
+     "why": "La lista del archivado tiene para esta sesión una línea que esta máquina no escribió, o el archivo apareció en una búsqueda.",
+     "act": "Comprueba que conoces la sesión. Después usa el comando de arriba con su id."
+    },
+    {
+     "see": "`archived — still at its source`",
+     "why": "La sesión se copió, y el original todavía no se ha eliminado.",
+     "act": "No hay nada que restaurar. El agente todavía la tiene."
+    },
+    {
+     "see": "`One restore takes at most`",
+     "why": "Seleccionaste todas las sesiones que permite una restauración. El número es el ajuste `archive.maxRestoreEntries`.",
+     "act": "Restaura primero estas, o pulsa **Clear selection** (borrar la selección)."
+    },
+    {
+     "see": "`The daemon could not list the archive:`",
+     "why": "Casi siempre es porque no se puede llegar a la carpeta de archivado: la unidad o el NAS están apagados. El motivo está después de los dos puntos.",
+     "act": "Haz que la carpeta esté accesible y pulsa **Refresh**."
+    },
+    {
+     "see": "Una restauración falló a la mitad",
+     "why": "No se pudo escribir un archivo, por ejemplo porque el disco está lleno. Los archivos que ya se habían copiado se quedan allí.",
+     "act": "Lee el motivo, corrígelo y restaura otra vez la misma sesión. Los archivos que ya están de vuelta se omiten."
+    }
+   ],
+   "pictures": [
+    "Primero, los meses en la página **Archive**; después, dos sesiones seleccionadas con el botón **Restore**; por último, las mismas dos con el estado `restored`."
+   ]
+  },
+  "busy": {
+   "title": "¿Está ocupada la máquina? wsl-care busy",
+   "what": "`wsl-care busy` responde a una sola pregunta: ¿está esta máquina demasiado ocupada para empezar ahora un trabajo pesado? Está pensado para scripts y agentes de IA. Lee unos pocos archivos pequeños de Linux y responde en milisegundos.\n\nLa respuesta es una línea y un número, el código de salida. La línea empieza por una sola palabra. Un script lee el número.",
+   "why": "Dos agentes que compilan y prueban al mismo tiempo se frenan el uno al otro. Un agente que pregunta antes puede esperar un momento.\n\nLa respuesta es un consejo. No bloquea nada ni detiene nada.",
+   "setup": "No hay nada que configurar. El comando solo mide durante qué porcentaje del último minuto el trabajo tuvo que esperar. Los límites son ajustes:\n\n- `thresholds.cpuPressureWarnPercent`: procesador, 20 %\n- `thresholds.ioPressureWarnPercent`: disco, 10 %\n- `thresholds.memoryPressureWarn`: memoria, 10 %",
+   "use": "Ejecútalo en WSL o en un servidor, con cualquier usuario:\n\n```\nwsl-care busy\n```\n\nQué significan las respuestas:\n\n- `calm`, código de salida 0: empieza el trabajo.\n- `busy`, código de salida 83: espera. La línea indica qué supera su límite.\n- `unknown`, código de salida 0: la máquina no lo dice. Empieza el trabajo.\n- Cualquier otro código de salida: la pregunta falló, por ejemplo porque el daemon es demasiado antiguo. Empieza el trabajo y dilo.\n\nUna buena regla para un agente: esperar unos 30, 60 y luego 120 segundos entre preguntas, pero no más de 10 minutos en total. Después, empezar de todos modos y decirlo. Haz que las esperas varíen un poco al azar, para que dos agentes no pregunten en el mismo momento. Ejemplo para bash:\n\n```\nfor wait in 30 60 120 120 120; do\n  code=0; wsl-care busy || code=$?\n  [ \"$code\" = 83 ] || break\n  sleep $((wait * (75 + RANDOM % 51) / 100))\ndone\nwsl-care busy || echo \"wsl-care busy: exit code $?, starting anyway\" >&2\nnice -n 19 npm test\n```\n\n`nice -n 19` deja pasar primero a los demás programas. Pon detrás tu propio comando.\n\nPara enseñárselo a tu agente de IA, escribe esto en su archivo de instrucciones: «Antes de una compilación o de ejecutar todas las pruebas, ejecuta `wsl-care busy`. Con el código de salida 83, espera y pregunta otra vez, durante 10 minutos como máximo.»",
+   "cases": [
+    {
+     "see": "Código de salida 83 en un script",
+     "why": "La máquina está ocupada. Es una respuesta, no un error.",
+     "act": "Espera y pregunta otra vez. Si tu script se detiene con cada error (`set -e`), escribe `code=0; wsl-care busy || code=$?`."
+    },
+    {
+     "see": "`unknown`",
+     "why": "El programa de Windows no puede verlo, porque solo Linux tiene estos números. En Linux, no se pudo leer uno de los archivos.",
+     "act": "Empieza el trabajo. Si estás en Windows, pregunta dentro de WSL."
+    },
+    {
+     "see": "Código de salida 2",
+     "why": "El daemon es demasiado antiguo y no conoce el comando.",
+     "act": "Empieza tu trabajo. Después [actualiza el daemon](#machines)."
+    },
+    {
+     "see": "La respuesta es siempre `busy`",
+     "why": "Un programa usa la máquina todo el tiempo, o un límite es demasiado bajo para ella.",
+     "act": "Mira [los programas](#programs) que más consumen. Si todo está bien, aumenta en la página **Settings** el límite que nombra la línea."
+    }
+   ],
+   "pictures": [
+    "Un terminal con `wsl-care busy`, primero con la máquina tranquila y después ocupada. Fíjate en la primera palabra y en el valor que supera su límite."
+   ]
+  },
+  "terminal": {
+   "title": "Comandos de wsl-care",
+   "what": "Casi todo lo que muestra la extensión viene de comandos del daemon, el programa `wsl-care` de WSL o de un servidor. Puedes ejecutar los mismos comandos en un terminal.\n\n`wsl-care --help` los muestra todos con sus opciones. La mayoría admite `--json` para scripts.",
+   "why": "Usa el terminal en un servidor sin VS Code, en un script, o cuando el panel no puede leer el daemon.",
+   "setup": "",
+   "use": "Estos no limpian nada. La mayoría escribe un pequeño archivo de registro de la llamada.\n\n- `wsl-care status`: memoria, programas, contenedores y disco ahora\n- `wsl-care doctor`: si la instalación funciona\n- `wsl-care preview --all`: lo que liberaría ahora cada limpieza\n- `wsl-care busy`: si la máquina está demasiado [ocupada](#busy) para un trabajo pesado\n- `wsl-care config get`: todos los ajustes y de dónde viene cada valor\n- `wsl-care logs`: lo que liberaron las limpiezas de un período\n- `wsl-care runs`: cada ejecución de un período; `wsl-care runs show <run>` abre una\n- `wsl-care agents list` y `wsl-care agents probe <path>`: [agentes de IA](#ai-agents)\n- `wsl-care archive status`, `archive list`, `archive preview`, `archive check-base <folder>`: el [archivado](#archive)\n- `wsl-care update next`: qué versión instalaría; pregunta a GitHub\n- `wsl-care --version` (y `wsl-care --help`): la versión, y la lista de comandos\n\nEstos cambian algo:\n\n- `sudo wsl-care collect`: hace y registra una comprobación completa; no limpia nada cuando lo inicias tú\n- `wsl-care config set <key> <value>` y `wsl-care config reset <key>`: un ajuste, con tu propio usuario\n- `sudo wsl-care act A7 --preview`: muestra lo que eliminaría una limpieza; con `--confirm` lo elimina; `sudo wsl-care act --stop <run>` detiene una ejecución colgada, si la inició un botón o el temporizador\n- `sudo wsl-care update run`: instala la versión más reciente; `sudo wsl-care update auto off` desactiva las actualizaciones\n- `wsl-care archive run`, `archive restore`, `archive reconcile --scan`: mover, devolver, reparar la lista\n- `sudo wsl-care source renew`: un id nuevo para un servidor que es copia de otro\n\nEstos son del programa de Windows `wsl-care.exe`, en la carpeta `bin` de la extensión:\n\n- `wsl-care.exe worktrees roots set`, `worktrees roots clear`, `worktrees scan`: el informe de [worktrees de git](#worktrees)\n- `wsl-care.exe tasks render <task>` y `tasks preview cleanup`: muestran una [tarea de Windows](#windows-tasks) y lo que haría la [limpieza de la carpeta temporal de Windows](#windows-temp); los dos solo leen\n- `wsl-care.exe store status`: la [base de datos de registros](#log-database); `store move`, `discard`, `merge`, `share` y `copy` la cambian, y la página **Log database** tiene botones para ellos\n\nA estos los llaman el temporizador, los servicios y la extensión. No los necesitas: `wsl-care watch`, `wsl-care events follow`, `wsl-care units dropin`, `wsl-care update recover`, `wsl-care act --request`, `wsl-care archive reach`, `wsl-care runs export`, `wsl-care tasks run`, `wsl-care tasks stage`, `wsl-care store request`, `wsl-care store add`, `wsl-care store read`.\n\nCódigos de salida importantes:\n\n- 0: el comando funcionó. Su texto dice qué se hizo: también es posible que una limpieza no tuviera nada que hacer\n- 1: falló, o no se pudo registrar el resultado\n- 2: el comando no está bien escrito\n- 3: una limpieza falló, las demás se ejecutaron\n- 4: no se puede leer el historial\n- 75: hay otra ejecución en marcha, inténtalo más tarde\n- 76: una ejecución está colgada, o no se puede comprobar su proceso\n- 77: necesita `sudo`\n- 78: un error en un archivo de configuración, así que no se limpia nada\n- 79: no se puede leer el estado de la limpieza en marcha\n- 81: no debe ejecutarse con `sudo`\n- 83: la máquina está ocupada\n- 84: una tarea de Windows tardó demasiado y se detuvo\n- 130: lo detuviste con Ctrl+C",
+   "cases": [
+    {
+     "see": "`unknown verb or option`",
+     "why": "El comando está mal escrito, o el daemon es anterior al comando.",
+     "act": "Ejecuta `wsl-care --help` para ver qué tiene esta versión."
+    },
+    {
+     "see": "Código de salida 75",
+     "why": "El temporizador u otra persona está ejecutando una limpieza o una comprobación.",
+     "act": "Mira `wsl-care status`, espera a que termine e inténtalo de nuevo."
+    },
+    {
+     "see": "Código de salida 77 u 81",
+     "why": "77: el comando necesita el administrador. 81: el comando es de tu propio usuario.",
+     "act": "Con 77, pon `sudo` delante. Con 81, quítalo."
+    },
+    {
+     "see": "Los días de `logs` no coinciden con tus días",
+     "why": "En el terminal, un día es un día UTC. La página **Logs** usa tus días locales.",
+     "act": "Indica horas exactas con su diferencia horaria: `wsl-care logs --from <time> --to <time>`."
+    }
+   ],
+   "pictures": [
+    "Un terminal con `wsl-care status`. Fíjate en las líneas de la memoria, el disco y los contenedores, y en la última limpieza, al final."
+   ]
+  },
+  "worktrees": {
+   "title": "Worktrees de git en Windows",
+   "what": "Un worktree de git es una segunda carpeta de trabajo del mismo repositorio. Los agentes de IA crean muchos, y cada uno puede contener gigabytes de resultados de compilación.\n\nEl programa de AI OS Care para Windows puede mirar las carpetas que le indiques e informar de qué worktrees no usa nadie. No borra nada. En la extensión no hay ningún botón ni lista para esto. Lo ejecutas en un terminal en Windows.",
+   "why": "Ves qué worktrees antiguos puedes eliminar tú, y cuánto espacio ocupan sus resultados de compilación.",
+   "setup": "El programa es `wsl-care.exe`, en la carpeta `bin` de la extensión. La extensión está en `%USERPROFILE%`, en la carpeta `.vscode\\extensions`. Su nombre empieza por `remsoftdev.ai-os-care`. Abre PowerShell en esa carpeta `bin`.\n\nIndica las carpetas que contienen tus worktrees, una por línea. Indica la carpeta superior, no cada worktree:\n\n```\n\"<drive>:\\work\", \"<drive>:\\worktrees\" | ./wsl-care.exe worktrees roots set\n```\n\nPara cada una responde `accepted`, o `refused` con el motivo. Si se rechaza una, no se guarda nada. Una lista nueva sustituye a la anterior. Se permiten 8 carpetas como máximo (`worktrees.maxRoots`).\n\nLa carpeta debe existir en una unidad local. No puede ser la raíz de una unidad, tu perfil de Windows ni una carpeta temporal.",
+   "use": "Inicia el informe:\n\n```\n./wsl-care.exe worktrees scan\n```\n\nPuede tardar hasta 15 minutos. Muestra una línea por cada carpeta que indicaste, y una suma. Guarda el informe. `./wsl-care.exe status` muestra el último, con su antigüedad.\n\nLas palabras del informe:\n\n- `idle`: no se escribió nada en el worktree durante 3 días (`worktrees.idleDays`). Los archivos de los resultados de compilación no cuentan.\n- `orphan`: el repositorio ya no conoce esta carpeta. Sus datos de git ya no existen.\n- `locked`: alguien lo protegió con `git worktree lock`.\n- `kept`: resultados de compilación que el informe no considera libres para eliminar. El motivo está al lado: por ejemplo, se usaron hace poco, git controla un archivo que hay en ellos, o contienen una base de datos o una clave.\n- `reclaimable`: resultados de compilación que el propio git ignora y que se pueden volver a crear.\n\nPara eliminar un worktree, mira primero qué contiene. Después usa `git worktree remove <folder>` en Windows, en su repositorio.\n\nNunca ejecutes `git worktree prune` dentro de WSL para un repositorio de Windows. WSL no ve las carpetas con sus nombres de Windows, así que git olvidaría worktrees que todavía existen.\n\nPara dejar de recibir los informes, ejecuta `./wsl-care.exe worktrees roots clear`.",
+   "cases": [
+    {
+     "see": "`no root configured — choose folders (wsl-care.exe worktrees roots set)`",
+     "why": "Todavía no se ha indicado ninguna carpeta.",
+     "act": "Indica las carpetas superiores como se muestra arriba."
+    },
+    {
+     "see": "`\"wsl-care worktrees\" is the Windows binary's`",
+     "why": "Ejecutaste el comando dentro de WSL. Solo el programa de Windows tiene este informe.",
+     "act": "Ejecuta `./wsl-care.exe` en PowerShell, en Windows."
+    },
+    {
+     "see": "`scan INCOMPLETE`",
+     "why": "Se agotó el tiempo o el número de archivos. Lo que no alcanzó a ver es desconocido, y nunca se da por inactivo.",
+     "act": "Indica menos carpetas, o aumenta `worktrees.scanMaxSeconds` o `worktrees.scanMaxEntries` con `./wsl-care.exe config set`."
+    },
+    {
+     "see": "`reclaimable: unknown`",
+     "why": "El programa no encontró en Windows ningún git que pueda usar. El motivo aparece a continuación.",
+     "act": "Instala Git para Windows y ejecuta otra vez el informe."
+    }
+   ],
+   "pictures": [
+    "Un terminal con el informe. Fíjate en el número de carpetas inactivas y en la línea que empieza por `scan complete`."
+   ]
+  },
+  "program-logs": {
+   "title": "Registros del propio programa",
+   "what": "AI OS Care tiene dos partes, y cada una tiene su propio registro. La extensión escribe en la ventana **Output** (salida) de VS Code. El daemon `wsl-care` escribe archivos en WSL o en el servidor.\n\nEsto no es el historial de las limpiezas. Ese está en la página [Logs](#logs-history).",
+   "why": "Necesitas estos registros cuando algo falló y el mensaje no basta, o cuando informas de un problema.",
+   "setup": "Dos ajustes del daemon deciden qué contienen sus archivos de registro. Los dos están en la página **Settings**:\n\n- `logging.minimumLevel`: cuánto se escribe. `Information` es el valor predeterminado. `Debug` escribe más.\n- `logging.retentionDays`: después de cuántos días se borra un archivo. El valor predeterminado es 14. Con 0, los archivos se quedan para siempre.",
+   "use": "El registro de la extensión:\n\n- En VS Code, abre **View**, **Output**.\n- Elige `AI OS Care` en la lista de la parte superior derecha de esa ventana.\n\nAllí solo escribe errores, así que un registro vacío es buena señal.\n\nLos archivos de registro del daemon. Crea un archivo para la mayoría de las llamadas, en una carpeta por día. Los días y las horas están en UTC:\n\n- Ejecuciones del temporizador y de las limpiezas: `/var/log/wsl-care`\n- Llamadas con tu propio usuario, también las de la extensión: `~/.local/state/wsl-care/logs`\n- El programa de Windows: la carpeta `wsl-care` de `%LOCALAPPDATA%`, y dentro `logs`\n\nPara ver qué dice el sistema sobre las últimas ejecuciones del temporizador:\n\n```\njournalctl -u wsl-care.service -n 50\n```\n\nEn un terminal, la respuesta de un comando y sus mensajes son dos flujos separados. La respuesta va a stdout; las líneas de registro y los errores van a stderr. Por eso este archivo contiene solo la respuesta:\n\n```\nwsl-care status --json > status.json\n```\n\nAñade `2> messages.txt` para conservar también los mensajes.\n\nPara informar de un problema, abre una incidencia (issue) en [GitHub](https://github.com/oleksandrdubyna88/wsl_care/issues). Envía:\n\n- el texto exacto del error y lo que pulsaste\n- la versión de la extensión y la respuesta de `wsl-care --version`\n- la respuesta de `wsl-care doctor`\n- el archivo de registro de la llamada que falló\n\nLas incidencias son públicas. Quita antes los nombres: de usuarios, máquinas, servidores, proyectos, carpetas y contenedores. El daemon oculta las contraseñas que reconoce en las líneas de comandos. Se le puede escapar alguna, así que lee el texto antes de enviarlo.",
+   "cases": [
+    {
+     "see": "`AI OS Care` no está en la lista de **Output**",
+     "why": "La extensión no arrancó en esta ventana, o está desactivada.",
+     "act": "Abre una vez el panel de AI OS Care. Si no sirve, mira la página **Extensions** de VS Code."
+    },
+    {
+     "see": "`is not writable` y `continuing with console logging only`",
+     "why": "El daemon no puede escribir en su carpeta de registros. A menudo la carpeta pertenece a otro usuario.",
+     "act": "Solo falta el registro. Lee la respuesta del comando como siempre. Si la carpeta está en tu carpeta personal, mira quién es su propietario y devuélvesela a tu usuario. No cambies el propietario de una carpeta del sistema, como `/var/log/wsl-care`."
+    },
+    {
+     "see": "No hay ningún archivo de registro de un día",
+     "why": "No hubo ninguna llamada, o el archivo es más antiguo que `logging.retentionDays`.",
+     "act": "Aumenta el número de días. Los archivos ya borrados no vuelven."
+    }
+   ],
+   "pictures": [
+    "La ventana **Output** de VS Code. Fíjate en la lista de la parte superior derecha: está elegido `AI OS Care`."
+   ]
+  },
+  "safety": {
+   "title": "Lo que nunca hace",
+   "what": "AI OS Care elimina archivos y termina programas, así que tiene límites estrictos. Este artículo los enumera.\n\nCada limpieza de la extensión muestra primero lo que eliminaría, y pregunta. El temporizador (el programa horario de WSL que inicia el daemon) solo limpia por sí solo después de los primeros días, y solo si desactivaste el [modo de prueba](#dry-run) (dry run). Modo de prueba significa que solo cuenta.",
+   "why": "Debes saber qué se puede eliminar antes de pulsar **Clean** (limpiar), y qué se queda en cualquier caso.",
+   "setup": "",
+   "use": "Nunca se borran:\n\n- los volúmenes de Docker que tienen nombre, ni los volúmenes de un contenedor que se queda. Cuando se elimina un contenedor detenido, sus volúmenes sin nombre se van con él\n- las imágenes que usa un contenedor\n- los archivos de la carpeta de un agente de IA; el [archivado](#archive) mueve sesiones antiguas, y solo a una carpeta que elegiste tú\n- los archivos de `~/git`\n\nTampoco ejecuta nunca `docker system prune`, `docker volume prune`, `git worktree prune` ni `wsl --shutdown`.\n\nAntes de una limpieza:\n\n- Ves una lista y los tamaños. Una lista de más de 5 minutos se hace otra vez antes de darse por válida.\n- Las limpiezas que afectan a tus propios datos, o que obligan a hacer descargas grandes, preguntan una segunda vez. El botón es **Clean anyway** (limpiar de todos modos).\n- Justo antes de eliminar algo, el daemon lo mira otra vez. Lo que esté en uso en ese momento se queda. Por eso se puede eliminar menos de lo que mostraba la lista.\n\nPermisos:\n\n- Una limpieza se ejecuta como root, el administrador de Linux. La extensión tiene una lista corta y fija de llamadas de ese tipo. Para ellas no toma nada de la carpeta que tienes abierta.\n- En un servidor, los botones solo limpian si el nombre SSH inicia sesión como root. El temporizador del servidor no necesita SSH. Allí nunca se eliminan los volúmenes que no pertenecen a ningún contenedor.\n- En Windows, solo tres cosas necesitan el administrador: Windows Time, su guardián y una tarjeta gráfica apagada. Primero ves el script, y Windows te pregunta.\n- Una lectura no inicia un WSL detenido. Solo lo inician **Start WSL and check** (iniciar WSL y comprobar) y una instalación.\n\nSecretos: las contraseñas y claves que el daemon reconoce en las líneas de comandos se muestran como `<redacted>`. Se le puede escapar alguna. Los archivos de la base de datos de registros no están cifrados. Contienen nombres de máquinas, carpetas y programas.\n\nQué sale a la red:\n\n- La extensión no envía datos de uso. Solo se conecta a tus propios servidores con `ssh`.\n- El daemon pregunta a GitHub si hay versiones nuevas y las descarga. `sudo wsl-care update auto off` detiene las descargas. Para detener también la pregunta a GitHub, pon `update.check` a `false` en `/etc/wsl-care/config.json`.\n- El daemon lee la hora de un servidor web para comprobar el reloj. El predeterminado es `https://www.microsoft.com`. Un administrador puede cambiar o vaciar `clock.referenceUrl`.",
+   "cases": [
+    {
+     "see": "`This cleanup also touches your own data or forces downloads. Clean anyway?`",
+     "why": "Elegiste una limpieza que elimina, por ejemplo, tus contenedores detenidos o imágenes que tendrás que descargar otra vez.",
+     "act": "Lee la línea de cada limpieza. Pulsa **Clean anyway** solo si no necesitas esas cosas. Si no, cierra la pregunta. No ocurre nada."
+    },
+    {
+     "see": "Se eliminó menos de lo que mostraba la pregunta",
+     "why": "Algo volvía a estar en uso cuando el daemon miró por segunda vez.",
+     "act": "No tienes que hacer nada. Abre la ejecución en la página **Logs** para ver qué se quedó y por qué."
+    },
+    {
+     "see": "Quieres que se quede un volumen sin nombre",
+     "why": "Un volumen sin nombre y sin contenedor se puede eliminar cuando es antiguo.",
+     "act": "Pon un nombre al volumen. O créalo con la etiqueta `wsl-care.keep=true`. El daemon no toca esos volúmenes."
+    }
+   ],
+   "pictures": [
+    "La segunda pregunta antes de una limpieza que afecta a tus propios datos. Fíjate en el motivo de cada limpieza y en el botón **Clean anyway**."
+   ]
+  },
+  "uninstall": {
+   "title": "Quitar AI OS Care",
+   "what": "De AI OS Care se instalan hasta tres cosas: las tareas de Windows, el daemon en WSL y en cada servidor, y la extensión de VS Code. Si solo quitas la extensión, las demás se quedan. El daemon seguiría con su temporizador.",
+   "why": "Sigue este orden. Los botones que quitan las partes de Windows están en la extensión, así que la extensión va al final.",
+   "setup": "Antes de empezar:\n\n- Devuelve a tus agentes las sesiones archivadas que todavía quieras tener. Consulta [cómo restaurarlas](#archive-restore). La carpeta de archivado se queda.\n- Si compartes la base de datos de registros con otro PC, pulsa **Stop sharing** (dejar de compartir) en la página **Log database**. La carpeta compartida se queda como está.",
+   "use": "Primero, las partes de Windows. Abre **Logs**, **Now**, sección **Health**. Pulsa **Remove the Windows tasks** (quitar las tareas de Windows) y **Remove the Windows Time guard** (quitar el guardián de Windows Time), si los instalaste. Para el guardián, Windows pide el administrador.\n\nSegundo, el daemon. En un terminal de WSL, y en cada servidor, ejecuta uno de estos comandos. Este conserva el historial, los registros y los ajustes de la máquina:\n\n```\ncurl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --uninstall\n```\n\nEste también los elimina. No se puede deshacer:\n\n```\ncurl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --uninstall --purge\n```\n\nAñade `--dry-run` al final para ver qué haría. En ese caso no cambia nada.\n\n`--purge` elimina `/var/lib/wsl-care`, `/var/log/wsl-care` y `/etc/wsl-care`. Los dos comandos dejan esto:\n\n- tus propios ajustes en `~/.config/wsl-care`, y tus registros en `~/.local/state/wsl-care`\n- los programas `sysstat` y `atop`, y el archivo `/etc/wsl.conf`\n- tu carpeta de archivado\n\nTercero, la extensión. En VS Code, abre **Extensions**, busca **AI OS Care** y pulsa **Uninstall** (desinstalar).\n\nPor último, lo que queda en Windows. Bórralo a mano si no lo necesitas:\n\n- la carpeta `wsl-care` de `%LOCALAPPDATA%`: los registros, y la base de datos de registros en `history`\n- la carpeta `wsl-care` de `%APPDATA%`: los ajustes del programa de Windows\n- las líneas que empiezan por `wslCare.` en los ajustes de usuario de VS Code\n\nSi moviste la base de datos de registros, está donde la pusiste. La página **Log database** muestra el lugar, así que míralo antes de quitar la extensión.",
+   "cases": [
+    {
+     "see": "`a wsl-care run holds the run lock`",
+     "why": "Todavía hay una comprobación o una limpieza en marcha. Por eso no se eliminaron los datos.",
+     "act": "Espera a que termine. Después ejecuta otra vez el mismo comando con `--uninstall --purge`."
+    },
+    {
+     "see": "`part of wsl-care is already removed; run the same uninstall again`",
+     "why": "La desinstalación se detuvo a la mitad. El motivo está encima de esta línea.",
+     "act": "Corrige la causa y ejecuta otra vez el mismo comando. Continúa con el resto."
+    },
+    {
+     "see": "`--purge goes with --uninstall`",
+     "why": "Se usó `--purge` solo.",
+     "act": "Usa las dos palabras, como en el comando de arriba."
+    },
+    {
+     "see": "El panel dice `daemon not installed` después de la desinstalación",
+     "why": "Es correcto. La extensión sigue ahí y no encuentra ningún daemon.",
+     "act": "Quita también la extensión, o instala otra vez el daemon en la página [Machines](#machines)."
+    }
+   ],
+   "pictures": [
+    "Un terminal con la desinstalación. Fíjate en las líneas con `kept:` y `never removed:`."
+   ]
+  },
+  "ask-ai": {
+   "title": "Preguntar a una IA o buscar por un error",
+   "what": "Este artículo es para un asistente de IA que te ayuda con AI OS Care. También es para ti, cuando buscas por el texto de un error. Cada caso empieza con el texto exacto del producto.\n\nPulsa **Copiar para una IA** en este artículo y pégalo en tu asistente, junto con tu pregunta. **Copiar toda la ayuda para una IA** copia todos los artículos de una vez.",
+   "why": "Un asistente que no conoce este producto hace suposiciones. Algunos consejos habituales, como `docker system prune` o `wsl --shutdown`, pueden costarte datos o el trabajo que tienes abierto.",
+   "setup": "Datos para el asistente. AI OS Care es una extensión de VS Code para Windows. Muestra lo que comunica el daemon. El daemon es el programa `wsl-care`, dentro de WSL o en un servidor Linux. Lo inicia un temporizador de systemd.\n\nDónde está cada cosa en WSL y en un servidor:\n\n- el programa: `/opt/wsl-care/bin/wsl-care`\n- los ajustes del usuario: `~/.config/wsl-care/config.json`\n- los ajustes de la máquina: `/etc/wsl-care/config.json`\n- el historial: `/var/lib/wsl-care`\n- los registros: `/var/log/wsl-care` y `~/.local/state/wsl-care/logs`\n- las unidades de systemd: `wsl-care.timer`, `wsl-care.service`, `wsl-care-watch.timer`, `wsl-care-watch.service`, `wsl-care-events.service`, `wsl-care-act@.service` para una limpieza iniciada con un botón, `wsl-care-update.service`, `wsl-care-recover.service`\n\nEn Windows:\n\n- el programa de Windows: `wsl-care.exe`, en la carpeta `bin` de la extensión\n- sus ajustes: la carpeta `wsl-care` de `%APPDATA%`\n- sus registros y la base de datos de registros: la carpeta `wsl-care` de `%LOCALAPPDATA%`\n- el registro de la extensión: VS Code, **Output**, `AI OS Care`\n\nEstos comandos no limpian nada. La mayoría solo escribe un pequeño archivo de registro de la llamada:\n\n- `wsl-care --version`, `wsl-care doctor`, `wsl-care status`, `wsl-care busy`\n- `wsl-care config get`, `wsl-care logs`, `wsl-care runs`, `wsl-care runs show <run>`\n- `wsl-care preview --all`: puede tardar minutos, porque pregunta a Docker\n- `wsl-care archive status`, `archive list`, `archive preview`: como el usuario, sin `sudo`\n- `wsl-care update next`: lo que haría la actualización automática\n\nEstos parecen inofensivos, pero escriben algo: `collect`, `watch`, `worktrees scan`, `archive reconcile`, `source renew`.\n\nPide al usuario:\n\n- el texto exacto del error, y dónde aparece: barra de estado, panel, página o terminal\n- qué máquina es: este WSL, Windows o un servidor\n- la versión de la extensión, y la respuesta de `wsl-care --version`\n- qué se hizo justo antes",
+   "use": "Orden del trabajo:\n\n- Busca el texto del error en los casos de abajo.\n- Si WSL está detenido, dilo antes de ejecutar nada en él. Cualquier comando a través de `wsl.exe` lo inicia. `wsl.exe --list --verbose` solo mira.\n- Ejecuta `wsl-care doctor`. Dice qué va mal en la instalación. Su código de salida es 0 también cuando encuentra un problema, así que lee el texto.\n- Ejecuta `wsl-care status` y después `wsl-care config get`.\n- Para una limpieza, ejecuta `wsl-care runs --period today` y después `wsl-care runs show <run>`.\n- Explica la causa en una o dos frases. Propón un solo cambio. Espera el sí del usuario.\n- Después del cambio, ejecuta otra vez el mismo comando de lectura.\n\nLo que un asistente no debe hacer sin el permiso del usuario:\n\n- limpiar algo: `wsl-care act` con `--confirm`, o `wsl-care archive run`\n- ejecutar `docker system prune`, `docker volume prune` o `docker rm`\n- ejecutar `wsl --shutdown`, o cambiar `.wslconfig` o `/etc/wsl.conf`\n- poner `dryRun` a `false`, activar una limpieza o cambiar un límite\n- borrar o mover archivos en la carpeta de un agente de IA, en `~/git` o en la carpeta temporal de Claude\n- ejecutar `git worktree prune`; dentro de WSL, nunca para un repositorio de Windows\n- instalar, actualizar o quitar el daemon, o usar `--purge`\n- restaurar con `--accept-unverified`\n- ejecutar `source renew`, `store move`, `store merge` o `store discard`\n- aceptar una clave de host nueva o cambiada de un servidor\n- terminar una ejecución colgada\n\nDos reglas más. Si no se sabe cómo terminó una limpieza, no la inicies otra vez. Mira primero `wsl-care runs`. Y no pongas nombres de usuarios, máquinas, servidores o proyectos en una incidencia pública.",
+   "cases": [
+    {
+     "see": "`WSL stopped`",
+     "why": "La distribución no está en marcha, o WSL no dijo que lo esté. La extensión nunca la inicia por su cuenta.",
+     "act": "Mira con `wsl.exe --list --verbose` en Windows. `Stopped` lo confirma. Si el usuario quiere que esté en marcha, pulsa **Start WSL and check** (iniciar WSL y comprobar) en el panel."
+    },
+    {
+     "see": "`WSL not found`",
+     "why": "Windows no tiene un `wsl.exe` que funcione, o la extensión no lo encuentra.",
+     "act": "Ejecuta `wsl.exe --status` en Windows. Si Windows no conoce el comando, WSL no está instalado. Instálalo junto con el usuario y después pulsa **Refresh**."
+    },
+    {
+     "see": "`Windows + WSL only`",
+     "why": "La extensión se ejecuta en un sistema que no es Windows. Solo funciona en Windows.",
+     "act": "Mira en qué sistema se ejecuta el propio VS Code. En Linux o en un Mac no hay nada que reparar. En un servidor Linux, usa en su lugar los comandos de `wsl-care` en un terminal."
+    },
+    {
+     "see": "`distribution refused` y `Check the wslCare.distro setting.`, o `no default distribution`",
+     "why": "El ajuste `wslCare.distro` nombra una distribución que WSL no muestra, el nombre tiene un carácter no permitido, o está vacío y WSL no tiene ninguna predeterminada.",
+     "act": "Ejecuta `wsl.exe --list --verbose`. Pon en `wslCare.distro` el nombre de la distribución correcta de esa lista."
+    },
+    {
+     "see": "`needs WSL 2`",
+     "why": "La distribución usa WSL 1. El daemon necesita WSL 2.",
+     "act": "Ejecuta `wsl.exe --list --verbose`. La columna VERSION muestra 1. El cambio lleva tiempo y necesita una copia de seguridad, así que pregunta al usuario antes de `wsl.exe --set-version <name> 2`."
+    },
+    {
+     "see": "`runs as uid 0`",
+     "why": "El usuario predeterminado de la distribución es root. La extensión solo lee con un usuario normal.",
+     "act": "Ejecuta `whoami` en la distribución. Si responde `root`, define un usuario predeterminado: `wsl.exe --manage <distribution> --set-default-user <user>`, con el nombre que da el mensaje. Después hay que reiniciar la distribución. Pregunta antes, porque eso termina el trabajo abierto."
+    },
+    {
+     "see": "`timed out` y `The daemon did not answer within`",
+     "why": "La máquina está muy ocupada, o Docker o un disco no responden.",
+     "act": "Ejecuta `wsl-care busy` y después `wsl-care status`. Si la respuesta es `busy`, espera. Si solo Docker va lento, mira `docker info`. Si la máquina va siempre lenta, aumenta el ajuste de `wslCare.timeouts` que corresponde a la llamada."
+    },
+    {
+     "see": "`daemon not installed`",
+     "why": "No hay ningún `wsl-care` en esta distribución.",
+     "act": "Ejecuta `ls /opt/wsl-care/bin`. Si falta el archivo, abre [Machines](#machines) y pulsa **Install** junto con el usuario."
+    },
+    {
+     "see": "`daemon too old`, o `this extension needs`, o `needs a newer extension`",
+     "why": "La extensión y el daemon no son compatibles: uno de los dos es demasiado antiguo.",
+     "act": "Ejecuta `wsl-care --version` y `wsl-care update next`. El segundo dice qué versión instalaría, o por qué ninguna. Si el daemon es demasiado antiguo, pulsa **Update** en la página [Machines](#machines). Si la extensión es demasiado antigua, actualízala en VS Code, en la página **Extensions**."
+    },
+    {
+     "see": "`unsupported distro`",
+     "why": "El daemon necesita Ubuntu 24.04 o posterior.",
+     "act": "Ejecuta `cat /etc/os-release`. Con una versión anterior, el daemon no puede funcionar allí. La solución es una distribución más reciente."
+    },
+    {
+     "see": "`needs root: an update replaces the installed program and its units`",
+     "why": "`wsl-care update run` se inició sin `sudo`.",
+     "act": "Ejecuta `wsl-care update next` para ver qué se instalaría. Después, si el usuario dice que sí, `sudo wsl-care update run`."
+    },
+    {
+     "see": "`The newest timer run was a dry run: it cleaned nothing.`",
+     "why": "El temporizador solo cuenta durante los 7 días siguientes a su primera ejecución. Después, el ajuste `dryRun` lo mantiene así.",
+     "act": "Ejecuta `wsl-care config get dryRun`. Si es `true` y el usuario quiere que el temporizador limpie, elige **Clean** para el temporizador en la página **Settings**. En un servidor es una línea de `/etc/wsl-care/config.json`. Consulta [Modo de prueba](#dry-run)."
+    },
+    {
+     "see": "`a run is in flight`, o `Another run holds the daemon; nothing was written.`",
+     "why": "Hay una comprobación o una limpieza en marcha. Solo puede haber una a la vez.",
+     "act": "Ejecuta `wsl-care status`. La línea sobre la ejecución en marcha dice cuál es. Espera a que termine."
+    },
+    {
+     "see": "`a run is wedged`, o `the daemon cannot stop it from here`",
+     "why": "Una ejecución está colgada, o no se puede comprobar su proceso. Bloquea las demás.",
+     "act": "Ejecuta `wsl-care status`. Indica la ejecución y el motivo. El panel muestra el botón **Stop run** (detener la ejecución) con su id. Púlsalo solo si el usuario dice que sí. Si el daemon no puede detenerla, casi siempre es porque se inició a mano en un terminal. Mírala con `ps -fp <pid>` antes de terminar nada. Consulta [Una limpieza está colgada](#clean-stuck)."
+    },
+    {
+     "see": "`state unknown — no answer that it ended within`",
+     "why": "La extensión dejó de seguir la ejecución. Puede que la ejecución siga en marcha.",
+     "act": "Ejecuta `wsl-care runs show <run>`. `running` significa que hay que esperar. Si ha terminado, la respuesta muestra el resultado. No inicies otra vez la limpieza antes de saberlo."
+    },
+    {
+     "see": "`needs systemd`",
+     "why": "La distribución funciona sin systemd. Una limpieza se ejecuta como una unidad de systemd, y no hay otra forma.",
+     "act": "Ejecuta `ps -p 1 -o comm=`. Si la respuesta no es `systemd`, `/etc/wsl.conf` necesita `systemd=true` debajo de `[boot]`, y hay que reiniciar la distribución. Pregunta antes."
+    },
+    {
+     "see": "`too many containers for a quick preview`",
+     "why": "La vista previa tardó demasiado, y había más de 100 contenedores en marcha.",
+     "act": "Ejecuta `wsl-care preview --all` en un terminal y mira cuánto tarda. Después aumenta `wslCare.timeouts.previewSeconds` por encima de ese tiempo."
+    },
+    {
+     "see": "`Nothing is cleaned, whatever the switches say, because a settings file has an error.`, `the daemon runs observe-only`, u `observe-only`",
+     "why": "Un archivo de configuración está mal. Por seguridad, el daemon solo mira y no limpia nada.",
+     "act": "Ejecuta `wsl-care config get`. Indica el archivo y el error, casi siempre con la línea. Corrige esa línea. Si el archivo no se puede leer, mira sus permisos. Consulta [Los ajustes se ignoran](#settings-ignored)."
+    },
+    {
+     "see": "`Only an administrator changes it, in /etc/wsl-care/config.json.`",
+     "why": "Este ajuste pertenece a la máquina, no al usuario.",
+     "act": "Ejecuta `wsl-care config get <key>` para ver el valor y de dónde viene. Muestra al usuario la línea para `/etc/wsl-care/config.json`. Para editar ese archivo hace falta `sudo`."
+    },
+    {
+     "see": "`The daemon does not follow this value:`",
+     "why": "El valor está guardado, pero el daemon usa otro. En algunos ajustes, un usuario solo puede elegir la dirección más segura.",
+     "act": "Ejecuta `wsl-care config get <key>`. Muestra el valor que cuenta. El motivo está después del mensaje. Un administrador puede definirlo para la máquina."
+    },
+    {
+     "see": "`It is not known if the last change was saved. Read the settings again before the next change.`",
+     "why": "El daemon no respondió después del cambio.",
+     "act": "Pulsa **Read again** (leer otra vez) en la página **Settings**, o ejecuta `wsl-care config get <key>`. Cámbialo otra vez solo si sigue el valor anterior."
+    },
+    {
+     "see": "`the host key CHANGED: do not connect before you know why`",
+     "why": "El servidor muestra una identidad distinta de la anterior. Se instaló de nuevo, o hay alguien en medio.",
+     "act": "Ejecuta `ssh -G <alias>` para ver la dirección y el puerto reales, y después `ssh-keygen -F <address>` para ver la clave que conoce este PC. Si el puerto no es el 22, es `ssh-keygen -F \"[<address>]:<port>\"`. Pregunta al usuario si el servidor se instaló de nuevo, y compara la clave nueva con la del proveedor. Nunca elimines la clave antigua sin hacer eso."
+    },
+    {
+     "see": "`the host key is not known: connect one time in a terminal and check the key`",
+     "why": "Este PC no tiene ninguna clave de confianza de este servidor.",
+     "act": "El usuario se conecta una vez con `ssh <alias>` en un terminal de Windows, compara la clave con la del proveedor y la acepta."
+    },
+    {
+     "see": "`authentication failed: check the alias and the key; polling can not ask for a password`",
+     "why": "Falta la clave, o necesita una frase de contraseña. La extensión no puede escribirla.",
+     "act": "Ejecuta `ssh -o BatchMode=yes <alias> true` en un terminal de Windows. Si falla, añade la clave al servidor, o cárgala en el agente SSH de Windows."
+    },
+    {
+     "see": "`the server can not be reached`, o `the name is not known: check the alias in your SSH configuration`",
+     "why": "El servidor está apagado, no hay red o el nombre es incorrecto.",
+     "act": "Ejecuta `ssh -G <alias>`. Muestra la dirección y el puerto, sin conectarse. Corrígelos en la configuración de SSH, o inicia la VPN o el servidor."
+    },
+    {
+     "see": "`the account may not clean`",
+     "why": "El nombre SSH inicia sesión como un usuario normal. Para limpiar un servidor hace falta root.",
+     "act": "Ejecuta `ssh <alias> id -u`. Solo se puede limpiar si la respuesta es `0`. La lectura funciona sin ello. Para limpiar, usa un nombre `Host` que inicie sesión como root."
+    },
+    {
+     "see": "`The last copy did not work:`",
+     "why": "No se pudo escribir en la carpeta compartida. No se pierde nada: las ejecuciones se quedan en este PC.",
+     "act": "Lee el motivo en la página **Log database**. Abre la carpeta en el Explorador de Windows. Si se abre, pulsa **Try again** (intentar de nuevo)."
+    },
+    {
+     "see": "`it is a copy of it, and is not collected`",
+     "why": "Dos máquinas tienen el mismo id, porque una se creó como copia de la otra.",
+     "act": "Mira la página **Log database** para ver los dos nombres. Pulsa **Give it a new id…** (darle un id nuevo) para la copia, o ejecuta allí `sudo wsl-care source renew`. Pregunta antes cuál de las dos es la copia."
+    },
+    {
+     "see": "`The database was not moved:`",
+     "why": "La carpeta nueva no es adecuada. El motivo aparece a continuación, por ejemplo que la copia un programa de la nube.",
+     "act": "Ejecuta `./wsl-care.exe store status` en la carpeta `bin` de la extensión. Muestra dónde está ahora la base de datos. La anterior sigue funcionando. Elige una carpeta en una unidad local que no copie ningún programa de la nube."
+    },
+    {
+     "see": "`the database of collected runs is in use by another window; nothing was stored, try again`",
+     "why": "Otra ventana de VS Code está escribiendo en la base de datos.",
+     "act": "No se pierde nada. Espera un minuto. Los datos se vuelven a recoger solos. Si sigue igual, cierra las demás ventanas de VS Code."
+    },
+    {
+     "see": "El botón **Start Windows Time** en el panel, o `the Windows Time service is not running`",
+     "why": "El servicio de Windows que pone el reloj en hora no está en marcha, Windows no lo inicia automáticamente, o el reloj de Windows ya está mal.",
+     "act": "Ejecuta `Get-Service w32time | Select-Object Status, StartType` en PowerShell. Si aparece `Stopped` o `Manual`, o si el reloj está mal, pulsa **Start Windows Time** (iniciar Windows Time). Windows pide el administrador. Consulta [Windows Time](#windows-time)."
+    },
+    {
+     "see": "`installed, but not as the current settings would install it`",
+     "why": "El guardián de Windows Time está instalado, pero es de otra versión, o se cambió un ajuste.",
+     "act": "Lee la línea del guardián en **Logs**, **Now**, sección **Health**. Pulsa otra vez **Install the Windows Time guard** (instalar el guardián de Windows Time)."
+    },
+    {
+     "see": "`GPU off` en la barra de estado",
+     "why": "Windows comunica que una tarjeta gráfica no funciona. Programas como Ollama usan entonces el procesador o no arrancan.",
+     "act": "Ejecuta `Get-PnpDevice -Class Display` en PowerShell y lee la alerta del panel. Con el código 22, la tarjeta está deshabilitada: pulsa **Enable** (habilitar) con el nombre de la tarjeta. Con el código 43, reinicia primero Windows y después mira el controlador. Consulta [Tarjeta gráfica](#gpu)."
+    },
+    {
+     "see": "`GPU state could not be checked:`, o `GPU ?` en la barra de estado",
+     "why": "La pregunta a Windows falló o tardó demasiado. No significa que la tarjeta esté averiada.",
+     "act": "Pulsa **Refresh**. Si sigue igual, ejecuta `Get-PnpDevice -Class Display`. Si eso va lento, aumenta `wslCare.timeouts.gpuQuerySeconds`."
+    },
+    {
+     "see": "`installed, but disabled in Task Scheduler — install again to enable it`",
+     "why": "Alguien desactivó la tarea de Windows.",
+     "act": "Ejecuta `Get-ScheduledTask -TaskPath \"*wsl-care*\"` en PowerShell. `Disabled` lo confirma. Pregunta si fue a propósito. Si no lo fue, instala otra vez la tarea en la sección **Health**."
+    },
+    {
+     "see": "`refused — it ran elevated, which it never may (exit 81)`",
+     "why": "La tarea de Windows se inició con derechos de administrador. Solo funciona con el usuario normal.",
+     "act": "Ejecuta `Get-ScheduledTask -TaskPath \"*wsl-care*\"` para ver las tareas. Pulsa **Remove the Windows tasks** (quitar las tareas de Windows) e instálalas otra vez desde la extensión."
+    },
+    {
+     "see": "`Archive: unavailable`, o `That folder cannot hold the archive`",
+     "why": "`unavailable`: la extensión no recibió del daemon ninguna respuesta útil, y el motivo aparece a continuación, por ejemplo `WSL stopped`. El otro texto: la carpeta elegida incumple una regla.",
+     "act": "Con `unavailable`, busca el motivo en este artículo. Para una carpeta, ejecuta `wsl-care archive check-base <folder>` como el usuario. Dice `accepted` o la regla que falla. Corrige la carpeta, o elige otra. Consulta [Archivado](#archive)."
+    },
+    {
+     "see": "`archive run runs as the user whose sessions the archive moves, not as uid 0`, código de salida 81",
+     "why": "El comando se inició con `sudo`.",
+     "act": "No se tocó nada. Mira con `wsl-care archive status`, sin `sudo`. El archivado en sí mueve archivos: pregunta a la persona antes de ejecutarlo, también sin `sudo`."
+    },
+    {
+     "see": "Código de salida 75, 76 o 78",
+     "why": "75: hay otra ejecución en marcha. 76: una ejecución está colgada. 78: un archivo de configuración tiene un error, así que el daemon no limpia nada.",
+     "act": "Ejecuta `wsl-care status`. Con 75, espera e inténtalo más tarde. Con 76, consulta [Una limpieza está colgada](#clean-stuck). Con 78, ejecuta `wsl-care config get` y corrige la línea que indica."
+    },
+    {
+     "see": "Código de salida 77, 81 u 83",
+     "why": "77: necesita `sudo`. 81: debe ejecutarse sin `sudo`. 83: es la respuesta de `wsl-care busy`, la máquina está ocupada.",
+     "act": "Ejecuta `id -u` para ver con qué usuario estás: `0` es root. Con 83, espera y pregunta otra vez. Consulta [los comandos](#terminal)."
+    },
+    {
+     "see": "`WSL failed`, o `wsl.exe failed:`",
+     "why": "El propio `wsl.exe` terminó con un error o no respondió.",
+     "act": "Lee el texto después de los dos puntos. Ejecuta `wsl.exe --list --verbose` en un terminal de Windows. Si también falla, el problema está en WSL y no en este producto. Reiniciar Windows suele ayudar; `wsl --shutdown` termina todo el trabajo abierto, así que pregunta antes."
+    },
+    {
+     "see": "`server not read`, o `was not read:`",
+     "why": "La extensión no recibió datos de un servidor. El motivo está después de los dos puntos.",
+     "act": "Busca ese motivo en este artículo, por ejemplo `the host key is not known` o `the server can not be reached`. Con `the wsl-care daemon is not installed`, abre [Machines](#machines)."
+    },
+    {
+     "see": "`needs root`, con `WSL could not run the daemon as root in this distribution, so cleanups are unavailable:`",
+     "why": "Una limpieza se ejecuta como root, y WSL no la inició. Los datos se siguen mostrando.",
+     "act": "Ejecuta `wsl.exe -d <distribution> -u root -- id -u` en un terminal de Windows. `0` es correcto. Si falla, lee su texto: la causa está en WSL o en `/etc/wsl.conf`."
+    },
+    {
+     "see": "`did not start`, con `The cleanup's unit would not start; nothing runs, and its request was removed.`",
+     "why": "systemd se negó a iniciar el servicio de la limpieza. No se limpió nada.",
+     "act": "Ejecuta `systemctl status \"wsl-care-act@*\"` y `journalctl -n 50`. Si faltan archivos del servicio, [instala otra vez el daemon](#machines) junto con el usuario."
+    },
+    {
+     "see": "`preview again`, `preview unreadable`, o `The preview kept expiring before it was confirmed; nothing was started.`",
+     "why": "La lista que se mostró es demasiado antigua, es de otra distribución o no se pudo leer. No se inició nada.",
+     "act": "Pulsa el botón otra vez y confirma antes de 5 minutos."
+    },
+    {
+     "see": "`a cleanup call is in flight`, o `too many requests`",
+     "why": "Una pulsación anterior de un botón todavía espera su respuesta, o el daemon ya tiene todas las peticiones que acepta.",
+     "act": "Espera un minuto y mira el panel. Ejecuta `wsl-care status` para ver qué hay en marcha."
+    },
+    {
+     "see": "`state unknown — the record could not be read`",
+     "why": "La ejecución terminó o sigue en marcha, pero no se pudo leer su resultado.",
+     "act": "Ejecuta `wsl-care runs show <run>` con el número del mensaje. No inicies otra vez la limpieza antes de saberlo."
+    },
+    {
+     "see": "`an action failed`",
+     "why": "Al menos una parte de una limpieza falló. Las demás funcionaron, fallaron o se omitieron.",
+     "act": "Ejecuta `wsl-care runs show <run>`. Muestra el motivo y, casi siempre, el comando que falló con su texto. A menudo es que Docker se detuvo a la mitad."
+    },
+    {
+     "see": "`state unreadable`, o `records unreadable`, códigos de salida 79 y 4",
+     "why": "Los archivos del daemon en `/var/lib/wsl-care` están dañados o no se pueden leer.",
+     "act": "Ejecuta `wsl-care doctor` y `ls -la /var/lib/wsl-care`. Mira el espacio libre con `df -h /`. No borres estos archivos: son el historial."
+    },
+    {
+     "see": "`unreadable answer`, `refused by the daemon`, o `daemon defect`",
+     "why": "El daemon respondió algo que la extensión no entiende, o tuvo un error propio.",
+     "act": "Ejecuta `wsl-care --version` y `wsl-care doctor`. Actualiza el daemon y la extensión. Si sigue igual, reúne el texto para un informe; consulta [los registros](#program-logs)."
+    },
+    {
+     "see": "`low space` después de la letra de una unidad, en la barra de estado",
+     "why": "Una unidad de Windows está por debajo de su límite crítico.",
+     "act": "Ejecuta `Get-Volume` en PowerShell. Busca archivos grandes junto con el usuario. Una limpieza en WSL por sí sola no deja más espacio libre en la unidad de Windows; consulta [Disco](#disk)."
+    },
+    {
+     "see": "`ended at its deadline — its whole tree was ended (exit 84)`",
+     "why": "Una tarea de Windows trabajó más tiempo del permitido.",
+     "act": "Una vez no es un problema. Si ocurre de nuevo, comprueba que se puede llegar a la carpeta de archivado. Consulta [Tareas de Windows](#windows-tasks)."
+    }
+   ],
+   "pictures": [
+    "Este artículo con sus dos botones para copiar: uno para este artículo y otro para toda la ayuda."
+   ]
+  }
+ }
+}

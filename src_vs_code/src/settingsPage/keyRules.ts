@@ -60,7 +60,7 @@ const WINDOWS_ONLY = 'Only the wsl-care program of Windows uses it, and that pro
 
 /** Settings that this page shows and does not write, with the reason: one key, or all that start with the text before the dot. */
 const ELSEWHERE: readonly (readonly [string, string])[] = [
-  ['auto.A12', 'The timer never does it. Only the button for a cleanup does.'],
+  ['auto.A12', 'The timer never does it. It runs only from a terminal.'],
   ['auto.A23', WINDOWS_ONLY], ['temp.', WINDOWS_ONLY], ['windowsTasks.', WINDOWS_ONLY],
   [BASE_FOLDER, ''], ['worktrees.roots', 'It is not changed on this page.'],
 ];
