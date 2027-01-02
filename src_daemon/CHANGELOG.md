@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.11.0...daemon-v0.12.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** clean old bin and obj folders under ~/git (A24, off by default) ([#318](https://github.com/oleksandrdubyna88/wsl_care/issues/318)) ([66874a0](https://github.com/oleksandrdubyna88/wsl_care/commit/66874a03716f675a743c9a3b58eb9a7bf3278043))
+* **extension:** install and bundle daemon 0.11.0, and record its installation ([#313](https://github.com/oleksandrdubyna88/wsl_care/issues/313)) ([d7e2504](https://github.com/oleksandrdubyna88/wsl_care/commit/d7e25043ee6fd87a63e9f6ba6213998658ebede6))
+
+
+### Bug Fixes
+
+* a copy of the log database to a NAS waits out a short refusal and never publishes an incomplete database ([#323](https://github.com/oleksandrdubyna88/wsl_care/issues/323)) ([5270085](https://github.com/oleksandrdubyna88/wsl_care/commit/5270085b697197dfddd675a75df2ab47c8314c39))
+
 ## [0.11.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.10.0...daemon-v0.11.0) (2027-01-01)
 
 
