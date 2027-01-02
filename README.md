@@ -436,7 +436,7 @@ file); `dockerDf` — Docker's data disk, by the `docker system df` the run alre
 filesystem); `none` — another distro, whose filesystem is not mounted here. This distro is found by its NAME, never by size: a
 root `collect` started through `wsl.exe` (the panel's *Run full check now*) carries `WSL_DISTRO_NAME` and records it in
 `/var/lib/wsl-care/distro-name.json`; the timer's run, a systemd unit without that variable, reads it back. Until the name is
-recorded no distro is mapped, and the reason says how it becomes known. Five verdicts (only a CRITICAL `disk.volumeFree` marks the status bar, below; the other four never colour it):
+recorded no distro is mapped, and the reason says how it becomes known. Seven verdicts (only a CRITICAL `disk.volumeFree` marks the status bar, below; the others never colour it):
 - `disk.vhdxGap` warns when a mapped file is more than `disk.vhdxGapWarnGib` (1–1024, 20) GiB larger than its guest uses. Its
   value reads "file − guest = gap"; a distro file that is not sparse gets the advice, as TEXT, of compaction with WSL stopped (`wsl --shutdown`, then `Optimize-VHD` or `diskpart compact vdisk`, as an administrator — wsl-care never compacts) and the warning that sparse VHD is NOT advised (WSL disabled it after data-corruption reports, and a sparse VHDX cannot be compacted).
 - `disk.vhdxGrowth` warns when a file grows faster than `disk.vhdxGrowthWarnGibPerDay` (1–1024, 10) GiB a day. Growth is the
@@ -464,6 +464,21 @@ recorded no distro is mapped, and the reason says how it becomes known. Five ver
   (every four hours by default), so the figure is as old as the run — the bar's tooltip says how old. **The status bar** gains a mark only
   when this verdict is critical: ` · D: low space` and the error colour, the tooltip's first line giving the volume's free space, its share
   and the reading's age; a warn stays in the panel's *Disk* section (*Windows volumes: worst free*), and a mark never lowers the bar's level.
+
+- `disk.physical` (#230) is Windows' own health of every physical disk: `Warning` warns, `Unhealthy` is critical. `Unknown` counts only on a
+  disk that holds, or may hold, a working volume: a lettered one of at least `disk.volumeFreeMinSizeGib`: a USB stick often has no health.
+- `disk.events` (#230) warns about the storage errors in Windows' System log of the last `disk.eventsWarnDays` (1–60, 7) UTC calendar days,
+  today included, on a disk that holds a working volume. One is enough of `disk` 7 (bad block), 52 (failure predicted) and 154 (hardware error); of `disk` 11, 51, 153 and
+  `stornvme` / `storahci` 129 it takes `disk.eventsWarnCount` (1–1000, 3) together on one disk. Errors of another disk are named and do not
+  warn. It is never critical, because an event names its disk by number and Windows can give a number to another disk after a restart: the value
+  shows the model of the disk that has the number TODAY. Resets (129) without a disk warn as "a controller": their two
+  drivers serve internal disks. Other errors without a disk make the verdict `unknown` when they, with those of one working disk, reach the limit.
+  When `disk.eventsSinceDays` is shorter than these days, it decides, and the limit says so. When the read was cut inside these days and nothing warns, it is `unknown`, never `ok`.
+
+Windows refuses the reliability counters without administrator rights, always, so there is no verdict of them, only the refusal in the run detail.
+`gpu.adapters` (#230), from the same script, is critical when a display adapter has a Device Manager problem code other than 0. The meanings are in
+`contracts/gpu-problem-codes.json`, which the extension's own table is tested against. The extension reads the adapters itself and more often, so its
+alert and not this verdict speaks in the side panel.
 
 The four older defaults are STARTING VALUES; only one comes from a measurement (2026-10-10): 20 GiB is under half of
 the 43.7 GiB gap measured on Ubuntu's VHDX (D2/D3), so that measured case warns; 100 GiB is about 4 % of the 2.4 TiB system

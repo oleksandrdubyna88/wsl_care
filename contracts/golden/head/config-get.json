@@ -1084,6 +1084,16 @@
       "layer": "default"
     },
     {
+      "key": "disk.eventsWarnDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "disk.eventsWarnCount",
+      "value": 3,
+      "layer": "default"
+    },
+    {
       "key": "disk.vhdxGapWarnGib",
       "value": 20,
       "layer": "default"

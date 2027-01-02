@@ -2614,6 +2614,45 @@
       }
     },
     {
+      "id": "disk.physical",
+      "level": "ok",
+      "value": "2 healthy",
+      "limit": "warn: Warning, critical: Unhealthy (Windows' own health of a disk)",
+      "reason": "the health of the physical disks, as Windows reports it",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "disk.events",
+      "level": "ok",
+      "value": "none in 7 days",
+      "limit": "warn: one bad block, hardware error or predicted failure, or 3 other errors (disk.eventsWarnCount), on one working disk in 7 days (disk.eventsWarnDays)",
+      "reason": "storage errors in Windows' System log",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "gpu.adapters",
+      "level": "critical",
+      "value": "AMD Radeon AI PRO R9700: code 22, it is disabled",
+      "limit": "critical: a problem code other than 0",
+      "reason": "a display adapter does not work, so programs may use the processor instead",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
       "id": "disk.wslc",
       "level": "unknown",
       "value": "",

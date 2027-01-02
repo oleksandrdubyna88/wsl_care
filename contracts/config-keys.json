@@ -2825,6 +2825,32 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "disk.eventsWarnDays",
+      "shape": "int",
+      "min": 1,
+      "max": 60,
+      "default": 7,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
+      "name": "disk.eventsWarnCount",
+      "shape": "int",
+      "min": 1,
+      "max": 1000,
+      "default": 3,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "disk.vhdxGapWarnGib",
       "shape": "int",
       "min": 1,
