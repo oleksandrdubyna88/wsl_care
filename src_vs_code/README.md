@@ -19,7 +19,7 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   check now**), Health, AI agents, Last cleanup. *AI agents* shows the daemon's AI-session archive: the folder it archives
   into, per agent what is old enough to be archived, and a warning when an agent's own cleanup deletes its sessions sooner
   than the archive would take them — with **Choose archive folder…**, **Stop archiving** and **Archive now…**. A figure the daemon could not read says
-  why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0. A server shows its rows without buttons.
+  why ("unavailable — reason"); nothing is shown as a made-up 0. A server shows its rows without buttons.
 - **A notification when a check becomes critical** — one message with the daemon's own text, in the window that you work in, with
   **Open panel** and **Do not show for today** (for that one check). A change is told one time, also with several windows and after a reload, and
   the same check is told again only after it was calm for an hour. It uses the answers of the regular poll and changes nothing. Servers are not included.
@@ -32,7 +32,8 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   run list — *Show objects* lists every object a run removed, and every command it ran with its exit. The archive's actions are
   named — "archive of AI sessions" (its detail per agent), "restore of archived sessions" (the sessions put back), "stop of
   client-gone relays". Shown exactly
-  as the daemon answers; the chosen period survives a reload.
+  as the daemon answers; the chosen period survives a reload. **Windows** is in the list of machines too, also while WSL is stopped: its cleanups, with every
+  object they removed. An empty list is normal there, and the page says so. Windows has no *Now*.
 - **The Settings page** (the gear in the panel's title) — the settings of the chosen machine's `wsl-care` daemon, on one page:
   whether the timer only counts or cleans, whether the daemon installs its own new versions, then every cleanup, when to clean, when to warn, and all other settings with a search.
   Each shows where its value comes from, and your own can be reset. A change that lets more be removed is asked first. A cleanup that is

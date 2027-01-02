@@ -34,9 +34,14 @@ interface LogsNow {
   readonly refresh: () => void;
   readonly page: (message: PageMessage) => void;
   readonly machine: (message: SwitchMessage) => void;
+  /** Shows the machine of the side panel, when the page had one of its own. */
+  readonly listed: () => void;
   /** Chooses the machine with these collected runs; false when there is none. */
   readonly source: (id: SourceId) => boolean;
 }
+
+/** These machines have their history alone. */
+const WITHOUT_NOW: ReadonlySet<SwitchMessage['type']> = new Set(['recorded', 'windows']);
 
 export class LogsPanel implements vscode.Disposable {
   static readonly viewType = 'wslCare.logs';
@@ -65,6 +70,13 @@ export class LogsPanel implements vscode.Disposable {
       // The selection is made before its persist awaits; the new page's `ready` reads it.
       await this.controller.choose(period);
     }
+  }
+
+  /** Opens the page on the machine of the side panel, from there or with a run of it: also when the page showed Windows or only saved runs. */
+  showListed(period?: Period): Promise<void> {
+    this.now.listed();
+
+    return this.show(period);
   }
 
   /** Opens the page on the history of the machine that the log database has under this id, its own or that of all PCs. */
@@ -144,8 +156,7 @@ export class LogsPanel implements vscode.Disposable {
       this.tab = message.tab;
       this.postNow();
     } else {
-      // A machine that only the database has is shown with its history alone.
-      this.tab = message.type === 'recorded' ? 'history' : this.tab;
+      this.tab = WITHOUT_NOW.has(message.type) ? 'history' : this.tab;
       this.now.machine(message);
       this.changed();
     }

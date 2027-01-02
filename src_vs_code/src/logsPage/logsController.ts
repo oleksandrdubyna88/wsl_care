@@ -50,6 +50,8 @@ export interface LogsControllerOptions {
   readonly openLogDatabase?: () => void;
   /** Which machine is chosen; this WSL when the option is left out. */
   readonly machine?: () => string;
+  /** Whether the page shows that machine again after a reload; yes when the option is left out. Only then *This run*, a run of that machine, is kept. */
+  readonly lasting?: () => boolean;
   /** The newest `status` outcome of that machine: *This run*'s id and the daemon's capabilities. */
   readonly status: () => VerbOutcome | undefined;
   readonly post: (view: LogsView) => void;
@@ -58,7 +60,7 @@ export interface LogsControllerOptions {
   readonly numbers?: () => Numbers;
 }
 
-const NOT_RECORDED: RecordedState = { known: false, only: false, days: 0 };
+const NOT_RECORDED: RecordedState = { known: false, only: false, days: 0, windows: false };
 const TODAY: Period = { kind: 'today' };
 const IDLE: ReadState = { kind: 'idle' };
 const READING: ReadState = { kind: 'reading' };
@@ -272,28 +274,45 @@ export class LogsController {
    * the selection (a later one may have begun while it was written).
    */
   async choose(period: Period): Promise<boolean> {
+    this.leaveFormerMachine();
     const refusal = this.refusalFor(period);
     if (refusal !== '') {
       await this.tell(refusal);
       return false;
     }
     const generation = this.begin(period);
-    await this.options.durable.update(LOGS_PERIOD_KEY, period);
+    if (this.isKept(period)) {
+      await this.options.durable.update(LOGS_PERIOD_KEY, period);
+    }
 
     return generation === this.generation;
   }
 
+  /** A run of a machine that the page does not show after a reload would be asked of another one. */
+  private isKept(period: Period): boolean {
+    return period.kind !== 'thisRun' || (this.options.lasting?.() ?? true);
+  }
+
+  /** The figures of the former machine are dropped also when nothing is read of the new one. */
+  private leaveFormerMachine(): void {
+    if (!this.isSameMachine()) {
+      this.begin(this.current.kind === 'thisRun' ? TODAY : this.current);
+    }
+  }
+
   /** A new selection: refused with its reason, or PERSISTED first and then read. */
   private async select(period: Period): Promise<void> {
+    const moved = !this.isSameMachine();
     if (await this.choose(period)) {
       await this.readPeriod(period);
+    } else if (moved) {
+      // Refused, and the figures of the former machine are dropped: the page shows the period that it had, of the new one.
+      await this.refresh();
     }
   }
 
   private refresh(): Promise<void> {
-    if (!this.isSameMachine()) {
-      this.begin(this.current.kind === 'thisRun' ? TODAY : this.current);
-    }
+    this.leaveFormerMachine();
     const refusal = this.refusalFor(this.current);
 
     return refusal === '' ? this.readPeriod(this.current) : this.tell(refusal);
@@ -403,6 +422,7 @@ export class LogsController {
       details: new Map(this.details),
       thisRunReason: this.recorded().only ? ONLY_RECORDED : thisRunReason(this.current, this.options.status()),
       origin: this.origin(),
+      windows: this.recorded().windows,
       notice: this.notice,
       noticeLevel: this.notice === '' ? 'none' : this.noticeLevel,
     };

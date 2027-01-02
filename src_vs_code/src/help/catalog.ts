@@ -70,7 +70,7 @@ export type Language = keyof typeof LANGUAGES;
 export const PICTURES: Readonly<Record<ArticleId, readonly string[]>> = {
   start: ['start.gif'], panel: ['panel.png', 'status-bar.png'], 'dry-run': ['dry-run.png'], machines: ['machines.gif'], updates: ['updates.png'], servers: ['servers.png'],
   check: ['check.gif'], clean: ['clean.gif'], 'clean-stuck': ['clean-stuck.png'], cleanups: ['cleanups.png'], 'build-folders': ['build-folders.gif'], programs: ['programs.png'],
-  'logs-now': ['logs-now.png'], 'logs-history': ['logs-history.gif'], memory: ['memory.png'], disk: ['disk.png'], containers: ['containers.png'], health: ['health.png'],
+  'logs-now': ['logs-now.png'], 'logs-history': ['logs-history.gif', 'logs-windows.png'], memory: ['memory.png'], disk: ['disk.png'], containers: ['containers.png'], health: ['health.png'],
   'log-database': ['log-database.png'], 'shared-folder': ['shared-folder.gif'],
   'settings-page': ['settings-page.gif'], 'settings-ignored': ['settings-ignored.png'], 'settings-vscode': ['settings-vscode.png'],
   'windows-time': ['windows-time.png'], gpu: ['gpu.png'], 'windows-tasks': ['windows-tasks.png'], 'windows-temp': ['windows-temp.png'],

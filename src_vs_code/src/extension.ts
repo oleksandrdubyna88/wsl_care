@@ -30,6 +30,7 @@ import { logDatabasePage } from './logPage/logPageWiring';
 import { lastCleanupPeriod } from './logsPage/logsController';
 import { RecordedHistory } from './logsPage/recordedHistory';
 import { LogsPanel } from './logsPage/logsPanel';
+import { windowsHistoryOf } from './logsPage/windowsSide';
 import { MachinesHost, statusOf } from './machinesPage/machinesHost';
 import { MachinesPanel } from './machinesPage/machinesPanel';
 import type { PanelActions } from './panel/panelPart';
@@ -47,6 +48,7 @@ import { ServersHost } from './servers/serversHost';
 import { ServerSessions } from './servers/serverSessions';
 import { MachineChoice } from './servers/machineChoice';
 import { serversMark } from './servers/serversView';
+import type { SwitchMessage } from './servers/switchView';
 import { SshCareClient } from './servers/SshCareClient';
 import { sshHostsOf } from './servers/sshHosts';
 import { Pages } from './side/pages';
@@ -505,14 +507,15 @@ function logsPanel(context: vscode.ExtensionContext, parts: Parts, pages: () => 
   const wallNow = (): number => Date.now();
   const history = new RecordedHistory({
     collected: () => collector.view(), store, choice, readMachine: (request) => pages().read(request), status: () => pages().status(), wallNow,
+    windows: windowsHistoryOf(parts.windowsClient, () => parts.store.snapshot().windowsStatus),
   });
 
   const logs = new LogsPanel(context.extensionUri, {
     durable: context.globalState, read: (request) => history.read(request), round: (requests) => history.round(requests), recorded: () => history.state(),
-    openLogDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); }, machine: () => history.key(), status: () => history.status(), wallNow, numbers,
+    openLogDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); }, machine: () => history.key(), lasting: () => history.isListed(), status: () => history.status(), wallNow, numbers,
   }, {
     view: () => pages().nowView(), machines: (tab) => history.machines(pages().machines(tab)), refresh: () => pages().refresh(), page: (message) => pages().page(message),
-    machine: (message) => { history.choose(message); }, source: (id) => history.chooseSource(id),
+    machine: (message) => { history.choose(message); }, listed: () => { history.showListed(); }, source: (id) => history.chooseSource(id),
   }, (line) => log.error(line));
   context.subscriptions.push({ dispose: collector.onChange(() => { logs.changed(); }) });
 
@@ -559,10 +562,14 @@ function settingsSubscriptions(page: SettingsPanel, choice: MachineChoice, { ser
 }
 
 /** The side panel: the short view of the chosen machine, and the switch. */
-function sidePanel(context: vscode.ExtensionContext, pages: Pages, choice: MachineChoice): PanelProvider {
+function sidePanel(context: vscode.ExtensionContext, pages: Pages, choice: MachineChoice, logs: LogsPanel): PanelProvider {
+  const handlers: { readonly [K in SwitchMessage['type']]?: (message: Extract<SwitchMessage, { type: K }>) => void } = {
+    machine: ({ key }) => { choice.choose(key); }, openLogs: () => { void logs.showListed(); },
+  };
+
   return new PanelProvider(context.extensionUri, {
     view: () => pages.sideView(), machines: () => pages.machines(), onChange: (listener) => pages.onChange(listener), refresh: () => pages.refresh(), page: (message) => pages.page(message),
-    machine: (message) => { if (message.type === 'machine') { choice.choose(message.key); } else { void vscode.commands.executeCommand('wslCare.openLogs'); } },
+    machine: (message) => { (handlers[message.type] as ((m: SwitchMessage) => void) | undefined)?.(message); },
   });
 }
 
@@ -677,12 +684,12 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const { page: machines, machinesHost } = machinesPanel(context, parts, refreshAll);
   logDatabasePage(context, { ...parts, machinesHost, openMachines: install, showRuns: (id) => { void logs.showRunsOf(id); }, numbers, settings });
   helpPage(context, { settings, version: buildVersion(), log: (line) => { parts.log.error(line); } });
-  const actions = panelActions(parts, { refresh: refreshAll, install, openSettings: () => settingsPage.show(), openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
+  const actions = panelActions(parts, { refresh: refreshAll, install, openSettings: () => settingsPage.show(), openRunLogs: () => { void logs.showListed(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
     store, actions, choice, servers: parts.servers, sessions: parts.sessions, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),
     visible: () => panel.isVisible(), now: () => performance.now(), every: REAL_TIMERS.every, wallNow: () => Date.now(), log: (line) => parts.log.error(line),
   });
-  const panel: PanelProvider = sidePanel(context, pages, choice);
+  const panel: PanelProvider = sidePanel(context, pages, choice, logs);
   context.subscriptions.push(
     bar,
     panel,

@@ -2,7 +2,7 @@ import type { CleanupControls, GpuView } from '../../panel/view';
 import { gpuView, withEngineLine } from '../../gpu/gpuState';
 import { firstModal } from '../../cleanup/modalText';
 import type { HeldPreview } from '../../root/rootOutcome';
-import { switchView, type LogsTab, type SwitchView } from '../../servers/switchView';
+import { switchView, withWindows, type LogsTab, type SwitchView } from '../../servers/switchView';
 import type { Machine } from '../../servers/machines';
 import { buildSideView, type SideInput } from '../../side/sideViewModel';
 import type { Totals } from '../../side/totalsHost';
@@ -24,7 +24,14 @@ export const MACHINES: readonly Machine[] = [
 const NOT_INSTALLED: SwitchView = switchView([{ key: key('wsl'), name: 'This WSL', kind: 'this PC', level: 'none', line: 'Daemon not installed. No figures yet' }], key('wsl'));
 
 export function machinePost(chosen: string, tab?: LogsTab, machines = MACHINES): { readonly type: 'machines'; readonly view: SwitchView } {
-  return { type: 'machines', view: switchView(machines, key(chosen), tab) };
+  const view = switchView(machines, key(chosen), tab);
+
+  return { type: 'machines', view: tab === undefined ? view : withWindows(view, false) };
+}
+
+/** The page Logs with Windows chosen: it has the view History alone. */
+export function windowsPost(): { readonly type: 'machines'; readonly view: SwitchView } {
+  return { type: 'machines', view: withWindows(switchView(MACHINES, key('wsl'), 'history'), true) };
 }
 
 export const NO_GPU: GpuView = { alerts: [], line: 'GPU: Example Graphics 700 — working (checked 10:12)' };
