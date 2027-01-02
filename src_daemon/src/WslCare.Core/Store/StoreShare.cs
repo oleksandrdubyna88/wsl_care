@@ -115,7 +115,7 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
                 notReplaced = Offer(built, folder, state.Pc);
             }
 
-            // Only now: a copy that did not replace the shared database stays due, for every window of the extension.
+            // Only now: when the shared database could not be written, the copy stays due, for every window of the extension.
             state = Change((share, _) => notReplaced is null ? share with { Copied = now } : share);
             return new StoreCopyReport(Core.SchemaVersion.Current, Shared(folder), notReplaced, Report(state));
         }
@@ -227,15 +227,22 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
     }
 
     /// <summary>The newest part of every PC. A network folder that is away for a moment lists nothing, or less than it has, and gives no error;
-    /// a database from such a list would lose runs. What this PC published is known, so a list without it is not used.</summary>
-    /// <returns>Nothing when this PC has no runs and no other PC is listed: then nothing may be replaced.</returns>
+    /// a database from such a list would lose runs. So a part that is known to be there, this PC's own if it has one, must still be listed
+    /// after everything else was.</summary>
+    /// <returns>Nothing when no PC has a run yet.</returns>
     private IReadOnlyList<(string Pc, string Part)> Listed(string root, StoreShareState state)
     {
         var parts = files.ListDirectories(Rules.Join(root, "parts")).Select(path => Path.GetFileName(path)).Where(id => Guid.TryParseExact(id, "D", out _))
-            .Select(pc => (Pc: pc, Parts: Parts(root, pc))).Where(listed => listed.Parts.Count > 0).ToList();
-        return state.Part is null || parts.Any(listed => listed.Pc == state.Pc && listed.Parts.Contains(state.Part))
-            ? [.. parts.Select(listed => (listed.Pc, listed.Parts[^1]))]
-            : throw new IOException("the shared folder did not list the part that this PC put there, so its list is not whole");
+            .Select(pc => (Pc: pc, Parts: Parts(root, pc))).Where(listed => listed.Parts.Count > 0).Select(listed => (listed.Pc, Part: listed.Parts[^1])).ToList();
+        if (parts.Count == 0 && state is { Part: null, Database: null })
+        {
+            return parts;
+        }
+
+        var there = state.Part is { } own ? (state.Pc, Part: own) : parts.FirstOrDefault();
+        return there.Pc is not null && parts.Any(listed => listed.Pc == there.Pc) && Parts(root, there.Pc).Contains(there.Part)
+            ? parts
+            : throw new IOException("the shared folder did not list a part that is there, so its list is not whole");
     }
 
     /// <summary>The shared database, new from all parts. A part that cannot be used leaves its PC in the list with the reason; a folder that

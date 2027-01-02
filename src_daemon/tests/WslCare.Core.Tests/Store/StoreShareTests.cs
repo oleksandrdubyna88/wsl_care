@@ -314,7 +314,8 @@ public sealed class StoreShareTests : IDisposable
 
         PcsOf(_b.Copy().Share).Should().Equal("share-a: share-server");
         _b.Files.Away = true;
-        PcsOf(_b.Copy().Share).Should().Equal("share-a: share-server");
+        _b.Invoking(b => b.Copy()).Should().Throw<IOException>().WithMessage("*not whole*");
+        PcsOf(_b.Status()).Should().Equal("share-a: share-server");
 
         Machines(Shared).Should().Equal(("share-server", 1));
     }

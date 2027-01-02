@@ -123,7 +123,7 @@ export class Copier {
   /** A copy can end well and still not replace the shared database. Its time then stays the one before, so it is due again after the rest. */
   private arrived(notReplaced: unknown): void {
     if (typeof notReplaced === 'string') {
-      this.tries.failedWith(COPY, COPY, `the shared database in the folder is still the one before: ${notReplaced}`);
+      this.tries.failedWith(COPY, COPY, `the shared database could not be written to the folder: ${notReplaced}`);
     } else {
       this.tries.worked(COPY);
     }

@@ -29,7 +29,7 @@ internal sealed class DatabaseFiles(PathRules rules, IFileSystem files)
             Done(files.CopyFile(from + part, copy + part, new DeletionScope(rules.Parent(copy), Action)));
         }
 
-        if (!files.FileExists(from))
+        if (!files.FileExists(copy) || !files.FileExists(from))
         {
             // Not "empty": a network folder that stops answering must not look like a database without runs.
             throw new IOException($"{from} is not there, or its folder stopped answering");
