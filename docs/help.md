@@ -946,6 +946,14 @@ Look at Folders. The table shows `Size` and `Growth since the previous walk`: th
 
 Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon removes old build output only when you switch `A24` on or start it in a terminal, see [All cleanups](#all-cleanups-and-other-actions-a1-to-a24). Or clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
 
+Your repositories are not in `~/git`, or not all of them? Name their folders in `walk.repositoryFolders`, for example `/srv/repos`. The daily measurement then includes them, and Folders shows a row for each. On the page **Settings** the setting is in the part **All other settings**. On a server root writes it into `/etc/wsl-care/config.json`:
+
+```
+{ "walk": { "repositoryFolders": ["/srv/repos"] } }
+```
+
+You see the new figure after the next daily measurement. When a folder does not exist or can not be read, the check `disk.buildOutput` is `unknown` and its reason names the folder. Only when the other folders are above the limit already, it warns, with `at least` before the size. The setting is for the measurement only. It gives no cleanup a new folder.
+
 To make the virtual disk file smaller, first [clean](#clean). Then close your work, because the next command ends everything in WSL:
 
 ```

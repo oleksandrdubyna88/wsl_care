@@ -1,12 +1,20 @@
 namespace WslCare.Core.Config;
 
-/// <summary>The <c>walk.*</c> number keys (E7.S2c), in their own file: one file per key group, split from
-/// <c>ConfigKeys.Numbers.cs</c> (the doctrine caps a file at 800 lines). They join <c>NumberKeys()</c> like every other
-/// number key.</summary>
+/// <summary>The <c>walk.*</c> keys (E7.S2c), in their own file: one file per key group, split from
+/// <c>ConfigKeys.Numbers.cs</c> (the doctrine caps a file at 800 lines). The numbers join <c>NumberKeys()</c> like
+/// every other number key.</summary>
 public static partial class ConfigKeys
 {
     public static class Walk
     {
+        /// <summary>At most this many members of <see cref="RepositoryFolders"/> — a schema limit, part of the contract.</summary>
+        public const int MaxRepositoryFolders = 16;
+
+        /// <summary>More folders with repositories, beside <c>~/git</c>, whose build output the daily walk measures (#256): the REPORT only.
+        /// The collecting run is its one reader (a test holds that), so no cleanup, protected root or archive rule can see it. Root walks
+        /// these folders, so a user layer that root does not trust can name none that the machine layer does not.</summary>
+        public static readonly ConfigKey.TextListKey RepositoryFolders = new("walk.repositoryFolders", [], new TextRule.LinuxFolder(), MaxRepositoryFolders) { Trust = new(SafeDirection.Subset) };
+
         /// <summary>The folders are walked again when the newest walk is older than this. Default 20.</summary>
         public static readonly ConfigKey.IntKey IntervalHours = new("walk.intervalHours", 4, 168) { Trust = KeyTrust.Higher };
 

@@ -372,7 +372,7 @@ allocation failures and OOM kills since the last run, time sync, `wsl-pro.servic
 sysstat and atop still collect, whether the system asks for a restart, programs somebody forgot), the `.wslconfig` audit, once a day the folder sizes (`~/.npm`, `/var/cache/apt`,
 disabled snap revisions, `~/git/_wt`, `~/.nuget/packages`, `~/.cache`, `~/.vscode-server`, `bin/` + `obj/` under
 `~/git` — links never followed, a ceiling per folder; the build output in `~/git/_wt` is a part of that folder's row and not of
-`~/git`'s, and a walk that was cut at its ceiling shows "at least" and no growth), and the container starts of the last 24 h. Every threshold of
+`~/git`'s, and a walk that was cut at its ceiling shows "at least" and no growth; `walk.repositoryFolders` adds folders), and the container starts of the last 24 h. Every threshold of
 plan §4 is judged over it: `ok`, `warn`, `critical`, or `unknown` when the figure could not be read. The VM's memory
 ceiling is shown against the recommendation `memory=36GB` in `.wslconfig` and is red above 90 % — the recommendation is
 shown, `.wslconfig` is never written. The run detail's `health.wslConfig.advice` lists each line the file does not already
@@ -394,6 +394,18 @@ Eight of those verdicts report what a person otherwise finds by hand; none of th
 - `disk.buildOutput` warns when the daily folder walk found more than `thresholds.buildOutputWarnGb` (1–100000, 100) GB in `bin` and
   `obj` under `~/git`; a walk that reached its ceiling below the limit is `unknown`.
   Without a folder `~/git` nothing is measured, and the value says so.
+  `walk.repositoryFolders` names up to 16 more folders with repositories (none by default), for a server that keeps them outside the
+  homes: `{ "walk": { "repositoryFolders": ["/srv/repos"] } }` in `/etc/wsl-care/config.json`. Without WSL interop root takes them
+  only from that file. They are for this REPORT only: the setting gives no cleanup,
+  `A24` included, a new folder.
+  - Each has a row of its own, and the verdict judges all of them together with `~/git`. A folder named twice is
+    counted once. One inside another folder that is measured is counted there, and its row says so. A bind mount of such a folder is counted for itself.
+  - A folder that is missing, a link, unreadable, or not read to its end makes the verdict `unknown` and is named, unless the rest
+    is above the limit already. Links in it are not followed.
+  - They share the time limit of `~/git` (`walk.maxSeconds`), so a run may take no longer than before; the
+    order of the list decides who gets the time first. A change shows after the next daily walk.
+  - `/`, `/var` itself, and the system folders (`/etc`, `/usr`, `/proc`, `/run` and the like) with all in them are refused, and so is
+    a relative path.
 - `memory.swap`, when it warns, names up to three processes outside the containers that hold the most swap.
 - `containers.noMemoryLimit` warns when a container without a memory limit holds more than `containers.noLimitWarnPercent` (1–100, 25)
   percent of the machine's memory. A small one without a limit is only counted in the reason.
