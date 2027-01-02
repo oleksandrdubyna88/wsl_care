@@ -57,12 +57,9 @@ export type TempPreviewResult =
   | { readonly kind: 'wrongSide'; readonly reason: string }
   | NotAnswered;
 
-function groupOf(fields: Fields): TempGroup[] {
-  const verdict = fields.string('verdict');
-  const known = VERDICTS.find((v) => v === verdict);
-  const group = { pattern: fields.sentence('pattern'), count: fields.integer('count'), bytes: fields.integer('bytes'), paths: fields.strings('paths'), more: fields.integer('more') };
-
-  return known === undefined ? [] : [{ verdict: known, ...group }];
+/** A group of an unknown kind fails the whole look: a list without it would say less than a run deletes. */
+function groupOf(fields: Fields): TempGroup {
+  return { verdict: fields.oneOf('verdict', VERDICTS), pattern: fields.sentence('pattern'), count: fields.integer('count'), bytes: fields.integer('bytes'), paths: fields.strings('paths'), more: fields.integer('more') };
 }
 
 function countsOf(c: Fields): TempCounts {
@@ -81,7 +78,7 @@ function previewOf(body: JsonObject): TempPreview | string {
     counts: fields.object('counts', countsOf),
     bytes: fields.integer('eligibleBytes'),
     excluded: fields.list('excludedByReason', (e) => ({ reason: e.sentence('reason'), count: e.integer('count') })),
-    groups: fields.list('groups', groupOf).flat(),
+    groups: fields.list('groups', groupOf),
     notShown: fields.object('groupsNotShown', (n) => ({ eligible: n.integer('eligible'), wouldBeEligible: n.integer('wouldBeEligible') })),
     limited: fields.boolean('wouldBeEligibleLimited'),
   };

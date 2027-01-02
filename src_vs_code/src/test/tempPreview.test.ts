@@ -23,7 +23,7 @@ critical('a look without a whole answer is never "nothing was found"', () => {
   const timedOut = tempPreviewOf({ kind: 'timedOut', timeoutMs: 180_000, stdout: Buffer.from(''), stderr: Buffer.from('') } as never);
   assert.deepEqual(timedOut, { kind: 'timedOut', timeoutMs: 180_000 });
   assert.equal(tempPreviewOf(exited(81, '', 'elevated')).kind, 'elevated');
-  for (const broken of [{ ...LOOKED(), counts: undefined }, { ...LOOKED(), eligibleBytes: 'many' }, { ...LOOKED(), task: 'watch' }, { ...LOOKED(), groups: [{ verdict: 'eligible' }] }, { ...LOOKED(), root: undefined }]) {
+  for (const broken of [{ ...LOOKED(), counts: undefined }, { ...LOOKED(), eligibleBytes: 'many' }, { ...LOOKED(), task: 'watch' }, { ...LOOKED(), groups: [{ verdict: 'eligible' }] }, { ...LOOKED(), groups: [{ verdict: 'another', pattern: 'x-*', count: 1, bytes: 1, paths: [], more: 1 }] }, { ...LOOKED(), root: undefined }]) {
     assert.equal(tempPreviewOf(exited(0, broken)).kind, 'failed', JSON.stringify(broken).slice(0, 80));
   }
   assert.equal(tempPreviewOf(exited(0, 'no json')).kind, 'failed');

@@ -1696,7 +1696,7 @@ $care = (Get-ChildItem "$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl
 
 Until `dryRun` is off, and in the 7 days after its first run, the archive only counts.
 
-`dryRun` is one setting for the whole Windows program. When it is off, [the cleanup of the temp folder](#cleanup-of-the-windows-temp-folder) also deletes after its own first 7 days, if its task is installed.
+`dryRun` is one setting for the whole Windows program. When it is off, [the cleanup of the temp folder](#cleanup-of-the-windows-temp-folder) also deletes after its own first 7 days, if its task is installed and its switch `auto.A23` is on (it is on by default).
 
 ### How to use it
 
@@ -1752,7 +1752,7 @@ Open **Settings** and press **Cleaning on Windows…**. The button is there whil
 
 **2. Install the task.** Press **Install the daily task…**, read the question and press **Install it (one PowerShell, not elevated)**. No administrator is needed.
 
-**3. Let it delete.** In the 7 days after its first run the task only counts. After them it deletes only when the setting `dryRun` of the Windows program is off, and at the start it is on. The page shows the command that switches it off. Type it in PowerShell yourself. The same setting holds back the archive of [the Windows tasks](#windows-tasks-watch-and-archive).
+**3. Let it delete.** In the 7 days after its first run the task only counts. After them it deletes only when the setting `dryRun` of the Windows program is off, and at the start it is on. The page shows the command that switches it off. Type it in PowerShell yourself. If the switch of this cleanup, `auto.A23`, is off in the Windows program, a run does nothing. Then the page says so and shows the command that switches it on. The same setting holds back the archive of [the Windows tasks](#windows-tasks-watch-and-archive).
 
 ### How to use it
 

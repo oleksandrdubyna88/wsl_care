@@ -223,6 +223,13 @@ export class Fields {
     return typeof value === 'string' ? value : undefined;
   }
 
+  /** One word of a closed set; any other word is a problem, so that an answer of a newer daemon is never half understood. */
+  oneOf<T extends string>(key: string, words: readonly [T, ...T[]]): T {
+    const value = this.member(key);
+
+    return words.find((word) => word === value) ?? this.missing(key, words.join(' or '), words[0]);
+  }
+
   boolean(key: string): boolean {
     const value = this.member(key);
     return typeof value === 'boolean' ? value : this.missing(key, 'true or false', false);

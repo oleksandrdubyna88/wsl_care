@@ -301,6 +301,7 @@ critical('the page draws every line, sends only the name of the button, and keep
   const first = groups()[0] ?? assert.fail();
   page.focus(first);
   page.click(first);
+  root.children.splice = (): never => assert.fail('the live part left the page: a screen reader would say nothing of the new lines');
   assert.equal(first.attributes['aria-expanded'], 'true');
   post({ ...view, held: true } as CleaningView);
   assert.deepEqual(paths(), [false, true, true, true, true]);
