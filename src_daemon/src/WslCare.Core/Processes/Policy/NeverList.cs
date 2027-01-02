@@ -8,8 +8,8 @@ public sealed record NeverRule(string Id, string Description, Func<IReadOnlyList
 
 /// <summary>
 /// The never-list as CODE: every rule is asked of every argv before any template is (deny wins), of the argv as given
-/// and — for the one wrapper the product uses, <c>runuser</c> — of the command it wraps. No template, catalogue or
-/// caller can switch a rule off.
+/// and — for the two wrappers the product uses, <c>runuser</c> and a command inside a session of WSL containers
+/// (<see cref="WslContainers.WslcArgv"/>) — of the command it wraps. No template, catalogue or caller can switch a rule off.
 /// </summary>
 /// <remarks>
 /// <para>Deliberately BROADER than the plan's list where breadth costs nothing: no action deletes a file by a command
@@ -18,9 +18,11 @@ public sealed record NeverRule(string Id, string Description, Func<IReadOnlyList
 /// form; a command that runs another command (<c>sudo</c>, <c>env</c>, <c>xargs</c>, <c>nohup</c>, …) would hide its
 /// payload from these rules, so it is never run either, except <c>runuser</c> in its one fixed shape, whose payload is
 /// judged here too.</para>
+/// <para>One deletion by a command passes: <see cref="WslContainers.VolumeFileRemoval"/>, token by token, and only inside such a session.
+/// <c>IFileSystem</c> cannot reach the files there.</para>
 /// <para>PowerShell is the one interpreter the product starts, and only as a CLOSED set
 /// (<see cref="Health.HealthCommands.FixedScripts"/>): the Windows clock probe (E2.S3) and the Windows disk script (E15.S1,
-/// PLAN_disk_health.md §3.1), each a fixed script with no slot — and since E15.S1b the same disk script under the bare
+/// PLAN_disk_health.md §3.1) and the look at the caller of WSL containers, each a fixed script with no slot — and since E15.S1b the same disk script under the bare
 /// <c>pwsh.exe</c> (the MSI PowerShell 7), never the clock probe under it. An argv naming PowerShell (<c>powershell</c> or <c>pwsh</c>,
 /// any path or extension) is refused unless it is EXACTLY one of them — the program as the product spells it AND every
 /// argument, under the configuration in force — so a third script, a variant of one of them, <c>-File</c>,
@@ -36,11 +38,13 @@ public static class NeverList
     /// agent added there is protected here too; Claude's roaming <c>Claude</c> folder is the adjacency rule below.</summary>
     private static readonly IReadOnlyList<string> AgentFolders = Agents.AgentCatalogue.NeverListNames;
 
+    private const string DeleteByCommand = "delete-by-command";
+
     public static IReadOnlyList<NeverRule> Rules { get; } =
     [
         new("control-characters", "an argument holding a control character (a newline, a NUL, an escape)", argv => argv.Any(a => a.Any(char.IsControl))),
         new("shell", "a shell in any form - sh -c, bash -c, bash -ic, cmd /c, or a script (plan §15c #3: no shell anywhere)", IsShellCommandString),
-        new("powershell", "PowerShell with anything but an exact member of its closed set of fixed scripts - the Windows clock probe, and the Windows disk script under powershell.exe or the bare pwsh.exe (the MSI PowerShell 7) - never the clock probe under pwsh.exe (no -File, no other script, no variant)", IsForeignPowerShell),
+        new("powershell", "PowerShell with anything but an exact member of its closed set of fixed scripts - the Windows clock probe, the look at the caller of WSL containers, and the Windows disk script under powershell.exe or the bare pwsh.exe (the MSI PowerShell 7) - never the clock probe under pwsh.exe (no -File, no other script, no variant)", IsForeignPowerShell),
         new("inline-code", "an interpreter given inline code: python -c, perl -e, node -e, ruby -e, php -r, awk", IsInlineCode),
         new("git-worktree-prune", "git worktree prune - it unregisters every worktree created from Windows (plan §3, §5)", IsGitWorktreePrune),
         new("docker-system-prune", "docker system prune, in any form (plan §5: never -a; no action needs any form)", argv => IsDocker(argv, "system", "prune")),
@@ -48,16 +52,24 @@ public static class NeverList
         new("drop-caches-not-1", "vm.drop_caches with any value but 1, or any write to /proc/sys/vm/drop_caches (plan §5 A1)", IsDropCachesNotOne),
         new("sysctl-from-file", "sysctl loading settings from a file (-p, --load, --system): its values are not in the argv", IsSysctlFromFile),
         new("wsl-shutdown", "wsl --shutdown (or --terminate, --unregister) from inside the VM (plan §5)", IsWslShutdown),
-        new("delete-by-command", "a command that deletes or moves files (rm, rmdir, unlink, shred, mv, find -delete, rsync --delete): files go only through IFileSystem and its DeletionPolicy", IsDeleteByCommand),
+        new(DeleteByCommand, "a command that deletes or moves files (rm, rmdir, unlink, shred, mv, find -delete, rsync --delete): files go only through IFileSystem and its DeletionPolicy", IsDeleteByCommand),
         new("protected-path", "a path under ~/git, an AI agent's folder or Claude's temp folder as an argument, to any command (plan §5)", argv => argv.Skip(1).Any(IsProtectedPath)),
         new("sparse-vhd", "enabling sparseVhd (--set-sparse, sparseVhd=) - it corrupted disks and blocks compaction (plan §3 0.1)", argv => argv.Any(a => Has(a, "sparsevhd") || Has(a, "--set-sparse"))),
         new("auto-memory-reclaim-gradual", "autoMemoryReclaim=gradual - it hangs with systemd + Docker Desktop (plan §3 0.1)", argv => argv.Any(a => Has(a, "automemoryreclaim")) && argv.Any(a => Has(a, "gradual"))),
         new("command-wrapper", "a command that runs another command (sudo, su, env, xargs, nohup, timeout, ...); runuser only in its one fixed shape", IsWrapper),
+        new("wslc-removal", "wslc with a prune, a forced removal, the removal of a volume, or the end of a session: only one container or image by its id, unforced", IsWslcRemoval),
+        new("wslc-session", "a command inside a session of WSL containers in any but its one fixed shape, with a time limit inside", IsForeignWslcSession),
         new("kill-by-name", "killing processes by name (pkill, killall, taskkill /IM): only a pid the product identified", argv => NameKillers.Contains(Exe(argv))),
     ];
 
     /// <summary>The first rule <paramref name="argv"/> breaks, or <c>null</c> when it breaks none.</summary>
-    public static NeverRule? FirstBroken(IReadOnlyList<string> argv) => argv.Count == 0 ? null : Rules.FirstOrDefault(r => r.Matches(argv));
+    public static NeverRule? FirstBroken(IReadOnlyList<string> argv) => argv.Count == 0 ? null : Rules.FirstOrDefault(r => r.Matches(argv)) ?? FirstBrokenInside(argv);
+
+    /// <summary>The first rule broken by the command that <paramref name="argv"/> runs inside a session of WSL containers.</summary>
+    private static NeverRule? FirstBrokenInside(IReadOnlyList<string> argv) =>
+        WslContainers.WslcArgv.Payload(argv) is not { } payload ? null
+        : WslContainers.VolumeFileRemoval.HasTheOneShape(payload) ? Rules.FirstOrDefault(r => r.Id != DeleteByCommand && r.Matches(payload))
+        : Rules.FirstOrDefault(r => r.Matches(payload));
 
     /// <summary>The executable's bare name, lowercased, without a directory or a Windows program extension.</summary>
     public static string Exe(IReadOnlyList<string> argv)
@@ -155,6 +167,25 @@ public static class NeverList
         var exe = Exe(argv);
         var rest = argv.Skip(1).Select(a => a.ToLowerInvariant()).ToList();
         return Deleters.Contains(exe) || DeletingForms.Any(form => form.Exe == exe && form.Deletes(rest));
+    }
+
+    private static bool IsWslc(IReadOnlyList<string> argv) => Exe(argv) == "wslc";
+
+    private static readonly string[] WslcRemovals = ["remove", "rm", "delete"];
+
+    /// <summary>The words of wslc itself: those of a command inside a session are asked about on their own.</summary>
+    private static bool IsWslcRemoval(IReadOnlyList<string> argv)
+    {
+        var own = argv.Skip(1).Select(a => a.ToLowerInvariant()).TakeWhile(a => a != "run").ToList();
+        return IsWslc(argv)
+            && (own.Any(a => a is "prune" or "terminate") || (own.Any(WslcRemovals.Contains) && own.Any(a => a is "volume" or "--force" || IsShortFlagBundleWith(a, 'f'))));
+    }
+
+    private static bool IsForeignWslcSession(IReadOnlyList<string> argv)
+    {
+        var lower = argv.Skip(1).Select(a => a.ToLowerInvariant()).ToList();
+        var at = lower.IndexOf("session");
+        return IsWslc(argv) && at >= 0 && at + 1 < lower.Count && !lower[at + 1].Equals("list", StringComparison.Ordinal) && WslContainers.WslcArgv.Payload(argv) is null;
     }
 
     private static bool IsRsyncDelete(string argument) =>

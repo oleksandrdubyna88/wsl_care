@@ -41,12 +41,13 @@
 #   Slice=               one group for all wsl-care services, below system.slice: it keeps the CPU time of the runs that ended,
 #                         so selfCost.cpu (#230) can tell what a day cost, and together they weigh there as much as one service
 #   Nice / IOSchedulingClass — plan §8, resource limits for a background job
-#   TimeoutStartSec=300min (E7.S2b/S2c review C-H2, which REVERSED E7.S2c's infinity, N-4): the timer.runLimitMinutes default,
+#   TimeoutStartSec=360min (E7.S2b/S2c review C-H2, which REVERSED E7.S2c's infinity, N-4): the timer.runLimitMinutes default,
 #                         the backstop that ends a timer run as a whole — kept above the derived worst case of a timer run
 #                         (every command template once at its ceiling with its drains, the two walks, 10 min: 220 min with
 #                         the defaults; a coupled rule refuses less). PLAN_boot_settle.md adds the settle step's waits
 #                         (15 + 20 + 1 min) and raised 240 to 276 by exactly them, so the archive's slack (D8) is unchanged;
-#                         A24 (#241) raised 276 to 300 in the same way: its scan (6 min), its cleaning (16 min) and git's questions. The old 10min could kill a long A7 prune mid-run; with
+#                         A24 (#241) raised 276 to 300 in the same way: its scan (6 min), its cleaning (16 min) and git's questions;
+#                         WSL containers (A25 to A27) raised 300 to 360: 13 questions of 80 s at most, one listing and three removals. The old 10min could kill a long A7 prune mid-run; with
 #                         no limit at all a hung read kept the run "live" forever, because the heartbeat beats on a timer —
 #                         so a run that makes no step for running.noProgressMinutes (20) now reads WEDGED and act --stop
 #                         ends it long before this limit
@@ -79,7 +80,7 @@ Nice=19
 IOSchedulingClass=idle
 MemoryMax=1G
 Slice=system-wslcare.slice
-TimeoutStartSec=300min
+TimeoutStartSec=360min
 SuccessExitStatus=75 130
 NoNewPrivileges=yes
 KillMode=control-group

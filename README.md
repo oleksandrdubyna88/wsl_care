@@ -65,7 +65,7 @@ folder (no `..`, no link) stops it with nothing installed.
 | Path / thing | What |
 |---|---|
 | `/opt/wsl-care/bin/wsl-care` (0755), linked from `/usr/local/bin/wsl-care` | the binary; root and the units always use the absolute path |
-| `/etc/systemd/system/wsl-care.service` | the timer's full run, `wsl-care collect --timer` (oneshot, `Nice=19`, idle I/O, `MemoryMax=1G` for the run and every tool it starts, `NoNewPrivileges=yes`; a run ends at `timer.runLimitMinutes` (4 h, above its derived worst case), and one that makes no step for 20 min reads wedged, so *Stop* can end it) |
+| `/etc/systemd/system/wsl-care.service` | the timer's full run, `wsl-care collect --timer` (oneshot, `Nice=19`, idle I/O, `MemoryMax=1G` for the run and every tool it starts, `NoNewPrivileges=yes`; a run ends at `timer.runLimitMinutes` (6 h, above its derived worst case), and one that makes no step for 20 min reads wedged, so *Stop* can end it) |
 | `/etc/systemd/system/wsl-care.timer` | every 4 hours on the clock (00:00, 04:00, …), catching up ONCE after a night the VM was off; enabled and started |
 | `/etc/systemd/system/wsl-care-events.service` | the container-start follower, `wsl-care events follow`, `Restart=always` after 30 s; enabled and started |
 | `/etc/systemd/system/wsl-care-watch.service`, `wsl-care-watch.timer` | the watch (E14 S2b): `wsl-care watch --timer` every `mcpWatchdog.periodMinutes` (5) after the timer starts (at boot, or at install) and after each run — the full run's hardening, ended at `mcpWatchdog.runLimitMinutes` (10); enabled and started. Installed only when the release ships them; installing a release from before the watch over one that has it stops and removes them |

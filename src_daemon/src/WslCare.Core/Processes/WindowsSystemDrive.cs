@@ -81,15 +81,17 @@ public static class WindowsSystemDrive
         // clock probe verifies the file's signature there before the daemon asks for it (PwshEngine). Never the Store package's
         // folder, never the alias under a user's profile.
         [HealthCommands.Pwsh] = PwshEngine.MsiFolderOnTheDrive,
+        // Where WSL installs the program of WSL containers (%ProgramFiles%\WSL), administrator-only.
+        [WslContainers.WslcArgv.Program] = "Program Files/WSL",
     };
 
     /// <summary>
     /// The programs that come ONLY from their fixed folder in <see cref="Programs"/> — never from PATH (E15.S1b): the MSI
-    /// <c>pwsh.exe</c>, which the clock probe verified at that folder. On PATH a <c>pwsh.exe</c> is the Store package's alias
+    /// <c>pwsh.exe</c>, which the clock probe verified at that folder, and <c>wslc.exe</c>. On PATH a <c>pwsh.exe</c> is the Store package's alias
     /// in the user's <c>WindowsApps</c> as often as not; the daemon never starts it. <c>powershell.exe</c> keeps PATH first. Compared
     /// without case (code round): the drive's 9p share is case-insensitive, so <c>Pwsh.exe</c> is the same Windows file.
     /// </summary>
-    public static IReadOnlyList<string> FixedFolderOnly { get; } = [HealthCommands.Pwsh];
+    public static IReadOnlyList<string> FixedFolderOnly { get; } = [HealthCommands.Pwsh, WslContainers.WslcArgv.Program];
 
     /// <summary>The system drive's letter — <see cref="Drive"/>'s first character.</summary>
     private static readonly char DriveLetter = Drive[0];

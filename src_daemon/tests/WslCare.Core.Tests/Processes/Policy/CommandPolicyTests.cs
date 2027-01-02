@@ -36,6 +36,8 @@ public sealed partial class CommandPolicyTests
         ["auto-memory-reclaim-gradual"] = ["wslconfig-writer", "autoMemoryReclaim=gradual"],
         ["command-wrapper"] = ["sudo", "journalctl", "--disk-usage"],
         ["kill-by-name"] = ["pkill", "dotnet"],
+        ["wslc-removal"] = ["wslc.exe", "--session", "wslc-cli-me", "image", "prune"],
+        ["wslc-session"] = ["wslc.exe", "system", "session", "run", "df"],
     };
 
     public static TheoryData<string> RuleIds => [.. NeverList.Rules.Select(r => r.Id)];

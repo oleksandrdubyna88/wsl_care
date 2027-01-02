@@ -46,6 +46,14 @@ public static partial class ConfigKeys
         /// 200 — a STARTING VALUE: under a quarter of the 930 GiB file that nothing reported (#272).</summary>
         public static readonly ConfigKey.IntKey WslcWarnGib = new("disk.wslcWarnGib", 0, 10240) { Trust = KeyTrust.Display };
 
+        /// <summary><c>disk.wslcInside</c> (#344) warns when less than this share is free INSIDE the disk of WSL containers. Default 10 — a
+        /// STARTING VALUE, the same as <see cref="VolumeFreeWarnPercent"/>: the disk that led to it was 99 % full.</summary>
+        public static readonly ConfigKey.IntKey WslcFreeWarnPercent = new("disk.wslcFreeWarnPercent", 1, 90) { Trust = KeyTrust.Display };
+
+        /// <summary><c>disk.wslcInside</c> is critical below this share. Default 3 — a STARTING VALUE, not measured. Held below the warn share
+        /// by <see cref="NumberRules"/>.</summary>
+        public static readonly ConfigKey.IntKey WslcFreeCriticalPercent = new("disk.wslcFreeCriticalPercent", 1, 90) { Trust = KeyTrust.Display };
+
         /// <summary>E15.S2: a growth per day is computed only from two sizes at least this many hours apart; closer, it is
         /// unavailable ("too close to the previous measurement"). Default 1 — a STARTING VALUE, not measured: it keeps the
         /// extrapolation factor at 24 or below.</summary>

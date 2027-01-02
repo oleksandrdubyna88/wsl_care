@@ -26,6 +26,18 @@ public abstract record ArgPart
     /// <summary>Between <paramref name="Min"/> and <paramref name="Max"/> values of <paramref name="Kind"/> — only ever the
     /// LAST part (a batch of container ids, a list of volume names).</summary>
     public sealed record Repeat(string Name, SlotKind Kind, int Min, int Max) : ArgPart;
+
+    /// <summary>Between <paramref name="Min"/> and <paramref name="Max"/> times <paramref name="Parts"/> (words and slots), with
+    /// <paramref name="Separator"/> between two of them — the files of one <c>find</c>:
+    /// <c>-inum 1 -path a -o -inum 2 -path b</c>. Fixed parts may follow it; a template has at most one.</summary>
+    public sealed record Group(string Name, IReadOnlyList<ArgPart> Parts, string Separator, int Min, int Max) : ArgPart
+    {
+        /// <summary>The arguments of <paramref name="times"/> repetitions, the separators included.</summary>
+        public int Length(int times) => (times * (Parts.Count + 1)) - 1;
+
+        /// <summary>The values one repetition takes.</summary>
+        public int Slots => Parts.Count(p => p is Slot);
+    }
 }
 
 /// <summary>What binding a template's slots produced: the arguments, or why not — a value, never an exception.</summary>
@@ -98,14 +110,39 @@ public sealed record CommandTemplate(string Name, CommandScope Scope, string Exe
     public string Shape => string.Join(' ', [Executable, .. Parts.Select(Describe)]);
 
     /// <summary>Whether <paramref name="arguments"/> (the argv WITHOUT the executable) is an instance of this template.</summary>
-    public bool Matches(IReadOnlyList<string> arguments)
+    public bool Matches(IReadOnlyList<string> arguments) =>
+        GroupAt is { } at ? GroupMatches(at, arguments) : WithoutGroupMatches(arguments);
+
+    private bool WithoutGroupMatches(IReadOnlyList<string> arguments)
     {
         var fixedParts = FixedPartCount;
         return arguments.Count >= fixedParts && FixedPartsAccept(arguments, fixedParts) && TailAccepts(arguments, fixedParts);
     }
 
-    /// <summary>What the argument at <paramref name="place"/> (counted without the executable) may be; <c>null</c> for a fixed word.</summary>
-    public SlotKind? KindAt(int place) => Parts[Math.Min(place, Parts.Count - 1)] switch
+    /// <summary>Where the template's <see cref="ArgPart.Group"/> is; <c>null</c> when it has none.</summary>
+    private int? GroupAt => Enumerable.Range(0, Parts.Count).Where(i => Parts[i] is ArgPart.Group).Select(i => (int?)i).FirstOrDefault();
+
+    /// <summary>The fixed parts before the group, whole repetitions of it, the fixed parts after it — and nothing else.</summary>
+    private bool GroupMatches(int at, IReadOnlyList<string> arguments)
+    {
+        var (group, after) = ((ArgPart.Group)Parts[at], Parts.Count - at - 1);
+        var inside = arguments.Count - at - after;
+        var times = (inside + 1) / (group.Parts.Count + 1);
+        return times >= group.Min && times <= group.Max && inside == group.Length(times)
+            && Enumerable.Range(0, at).All(i => Accepts(Parts[i], arguments[i]))
+            && Enumerable.Range(0, inside).All(i => GroupAccepts(group, i, arguments[at + i]))
+            && Enumerable.Range(0, after).All(i => Accepts(Parts[at + 1 + i], arguments[at + inside + i]));
+    }
+
+    private static bool GroupAccepts(ArgPart.Group group, int place, string value)
+    {
+        var part = place % (group.Parts.Count + 1);
+        return part == group.Parts.Count ? string.Equals(value, group.Separator, StringComparison.Ordinal) : Accepts(group.Parts[part], value);
+    }
+
+    /// <summary>What the argument at <paramref name="place"/> (counted without the executable) may be; <c>null</c> for a fixed word, and for
+    /// every place from a <see cref="ArgPart.Group"/> on.</summary>
+    public SlotKind? KindAt(int place) => GroupAt is { } at && place >= at ? null : Parts[Math.Min(place, Parts.Count - 1)] switch
     {
         ArgPart.Slot slot => slot.Kind,
         ArgPart.Repeat repeat => repeat.Kind,
@@ -129,9 +166,12 @@ public sealed record CommandTemplate(string Name, CommandScope Scope, string Exe
     {
         var arguments = new List<string>();
         var next = 0;
-        foreach (var part in Parts)
+        for (var at = 0; at < Parts.Count; at++)
         {
-            if (Take(part, values, ref next, arguments) is { } refusal)
+            var refused = Parts[at] is ArgPart.Group group
+                ? TakeGroup(group, values, Parts.Skip(at + 1).Count(p => p is ArgPart.Slot), ref next, arguments)
+                : Take(Parts[at], values, ref next, arguments);
+            if (refused is { } refusal)
             {
                 return new TemplateBinding.Refused($"{Name}: {refusal}");
             }
@@ -156,6 +196,34 @@ public sealed record CommandTemplate(string Name, CommandScope Scope, string Exe
             default:
                 throw new System.Diagnostics.UnreachableException("ArgPart is a closed set");
         }
+    }
+
+    /// <summary>As many repetitions as the values allow that the slots after the group do not need.</summary>
+    private static string? TakeGroup(ArgPart.Group group, IReadOnlyList<string> values, int slotsAfter, ref int next, List<string> arguments)
+    {
+        var (times, rest) = Math.DivRem(values.Count - next - slotsAfter, group.Slots);
+        if (rest != 0 || times < group.Min || times > group.Max)
+        {
+            return $"{group.Name} takes {group.Min} to {group.Max} times {group.Slots} value(s); got {values.Count - next - slotsAfter} value(s)";
+        }
+
+        for (var time = 0; time < times; time++)
+        {
+            if (time > 0)
+            {
+                arguments.Add(group.Separator);
+            }
+
+            foreach (var part in group.Parts)
+            {
+                if (Take(part, values, ref next, arguments) is { } refusal)
+                {
+                    return refusal;
+                }
+            }
+        }
+
+        return null;
     }
 
     private static string? TakeOne(ArgPart.Slot slot, IReadOnlyList<string> values, ref int next, List<string> arguments)
@@ -197,6 +265,7 @@ public sealed record CommandTemplate(string Name, CommandScope Scope, string Exe
         ArgPart.Literal literal => literal.Text.Length > 40 ? $"<literal of {literal.Text.Length} chars>" : literal.Text,
         ArgPart.Slot slot => slot.Kind.Describe,
         ArgPart.Repeat repeat => $"{repeat.Kind.Describe}{{{repeat.Min}..{repeat.Max}}}",
+        ArgPart.Group group => $"[{string.Join(' ', group.Parts.Select(Describe))} {group.Separator} ...]{{{group.Min}..{group.Max}}}",
         _ => throw new System.Diagnostics.UnreachableException("ArgPart is a closed set"),
     };
 }

@@ -262,6 +262,50 @@ public abstract record SlotKind
         public override string Describe => "<admin folder: a drive path>";
     }
 
+    /// <summary>The name of an account's own session of WSL containers: <c>wslc-cli-</c> and the account's name. Never the session of an
+    /// elevated caller (<c>wslc-cli-admin-…</c>).</summary>
+    public sealed record WslcSession : SlotKind
+    {
+        public const string Prefix = "wslc-cli-";
+
+        private const string Elevated = Prefix + "admin-";
+
+        public override bool Accepts(string value) =>
+            Checks.All(
+                value,
+                v => v.StartsWith(Prefix, StringComparison.Ordinal) && !v.StartsWith(Elevated, StringComparison.OrdinalIgnoreCase),
+                v => v.Length > Prefix.Length && v.Length <= Prefix.Length + 104,
+                v => v[^1] != ' ' && v.Skip(Prefix.Length).All(IsNameChar));
+
+        private static bool IsNameChar(char c) => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' or ' ';
+
+        public override string Describe => Prefix + "<account>";
+    }
+
+    /// <summary>A volume of WSL containers that a person can name (<see cref="WslContainers.WslcPlaces.IsVolumeName"/>).</summary>
+    public sealed record VolumeName : SlotKind
+    {
+        public override bool Accepts(string value) => WslContainers.WslcPlaces.IsVolumeName(value);
+
+        public override string Describe => "<volume>";
+    }
+
+    /// <summary>The folder of the files of such a volume, inside the session.</summary>
+    public sealed record VolumeFolder : SlotKind
+    {
+        public override bool Accepts(string value) => WslContainers.WslcPlaces.VolumeOf(value) is not null;
+
+        public override string Describe => "<folder of a volume>";
+    }
+
+    /// <summary>One file in such a folder, as a pattern that only its own name matches (<see cref="WslContainers.WslcPlaces.PatternOf"/>).</summary>
+    public sealed record VolumeFile : SlotKind
+    {
+        public override bool Accepts(string value) => WslContainers.WslcPlaces.VolumeOfPattern(value) is not null;
+
+        public override string Describe => "<file of a volume>";
+    }
+
     /// <summary>One of a fixed set of values, compared exactly.</summary>
     public sealed record OneOf(IReadOnlyList<string> Values) : SlotKind
     {

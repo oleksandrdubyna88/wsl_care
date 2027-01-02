@@ -60,6 +60,13 @@ public sealed class HostileInputs(int seed)
         ["runuser", "-u", "me", "-c", "npm cache clean --force"], ["runuser", "-l", "me", "-c", "x"],
     ];
 
+    /// <summary>The one volume of a generated command: a removal names the folder and the files of the same volume.</summary>
+    private const string Volume = "models";
+
+    /// <summary>Files in a volume that a command may name, with everything a name can hold there: wildcards, a space, words of options.</summary>
+    private static readonly IReadOnlyList<string> VolumeFiles =
+        ["hub/a/weights.bin", "x[1]*?.gguf", "-delete", "--force", "a b/c", "名前/ünï.bin", "a=b/c", "rm -rf ~", "back\\slash", "git/claude/x"];
+
     private static readonly IReadOnlyList<string> WrapperPrefixes = ["sudo", "env", "nohup", "timeout 5", "nice -n 19", "ionice -c3", "setsid", "xargs"];
 
     private readonly Random _random = new(seed);
@@ -111,6 +118,10 @@ public sealed class HostileInputs(int seed)
         SlotKind.OwnUnit => Pick<string>(["wsl-care.service", "wsl-care-act@.service", "wsl-care-watch.timer"]),
         SlotKind.UpdateAddress => Pick<string>([WslCare.Core.Updates.UpdateSource.GhUrl, WslCare.Core.Updates.UpdateSource.ArchiveUrl("0.9.0"), WslCare.Core.Updates.UpdateSource.DigestUrl("1.20.3"), WslCare.Core.Updates.UpdateSource.AttestationsUrl(new string('a', 64)), "https://store.blob.core.windows.net/a/b.json.sn?sig=x%3D"]),
         SlotKind.ReleaseIdentity => WslCare.Core.Updates.UpdateSource.Identity(Pick<string>(["0.9.0", "10.0.12"])),
+        SlotKind.WslcSession => Pick<string>(["wslc-cli-me", "wslc-cli-J. Doe", "wslc-cli-józef"]),
+        SlotKind.VolumeName => Volume,
+        SlotKind.VolumeFolder => WslCare.Core.WslContainers.WslcPlaces.FolderOf(Volume),
+        SlotKind.VolumeFile => WslCare.Core.WslContainers.WslcPlaces.PatternOf(Volume, Pick(VolumeFiles)),
         SlotKind.OneOf o => Pick(o.Values),
         SlotKind.Prefixed p => p.Prefix + Valid(p.Inner),
         SlotKind.AnyOf a => Valid(Pick(a.Kinds)),
@@ -152,6 +163,7 @@ public sealed class HostileInputs(int seed)
         ArgPart.Literal literal => [hostile && _random.Next(4) == 0 ? HostileValue() : literal.Text],
         ArgPart.Slot slot => [hostile ? HostileValue() : Valid(slot.Kind)],
         ArgPart.Repeat repeat => Enumerable.Range(0, _random.Next(repeat.Min, Math.Min(repeat.Max, repeat.Min + 4) + 1)).Select(_ => hostile && _random.Next(3) == 0 ? HostileValue() : Valid(repeat.Kind)),
+        ArgPart.Group group => Enumerable.Range(0, _random.Next(group.Min, group.Min + 3)).SelectMany(i => (i == 0 ? Enumerable.Empty<string>() : [group.Separator]).Concat(group.Parts.SelectMany(p => Fill(p, hostile && _random.Next(3) == 0)))),
         _ => throw new InvalidOperationException("ArgPart is a closed set"),
     };
 

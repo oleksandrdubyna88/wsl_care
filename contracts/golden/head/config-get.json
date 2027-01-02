@@ -544,6 +544,16 @@
       "layer": "default"
     },
     {
+      "key": "wslContainers.questionTimeoutSeconds",
+      "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.outputCapBytes",
+      "value": 33554432,
+      "layer": "default"
+    },
+    {
       "key": "processes.cpuWindowSeconds",
       "value": 5,
       "layer": "default"
@@ -870,7 +880,7 @@
     },
     {
       "key": "timer.runLimitMinutes",
-      "value": 300,
+      "value": 360,
       "layer": "default"
     },
     {
@@ -1141,6 +1151,16 @@
     {
       "key": "disk.wslcWarnGib",
       "value": 200,
+      "layer": "default"
+    },
+    {
+      "key": "disk.wslcFreeWarnPercent",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "disk.wslcFreeCriticalPercent",
+      "value": 3,
       "layer": "default"
     },
     {

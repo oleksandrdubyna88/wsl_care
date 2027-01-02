@@ -56,6 +56,17 @@ public abstract record CommandLimits
         public override int OutputCapChars => Tuning.Current.Int(OutputCapBytes);
     }
 
+    /// <summary>A command inside a session of WSL containers: its own <c>timeout</c> there ends it after <paramref name="TimeoutSeconds"/>, and
+    /// this ceiling leaves it the time to end and the session's machine the time to start (3.8 s, measured 2027-01-02).</summary>
+    public sealed record InsideASession(ConfigKey.IntKey TimeoutSeconds, ConfigKey.IntKey OutputCapBytes) : CommandLimits
+    {
+        private static readonly TimeSpan Grace = TimeSpan.FromSeconds(20);
+
+        public override TimeSpan Ceiling => Tuning.Current.Seconds(TimeoutSeconds) + Grace;
+
+        public override int OutputCapChars => Tuning.Current.Int(OutputCapBytes);
+    }
+
     /// <summary>A button-only action's child (A20, the restore): <paramref name="LimitMinutes"/> and the margin a ceiling keeps
     /// (the session in flight finishes); never part of a timer run.</summary>
     public sealed record ButtonOnly(ConfigKey.IntKey LimitMinutes, ConfigKey.IntKey OutputCapBytes) : CommandLimits

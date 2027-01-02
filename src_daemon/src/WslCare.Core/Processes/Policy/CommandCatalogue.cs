@@ -14,12 +14,24 @@ public sealed class CommandCatalogue
             throw new ArgumentException($"template {misplaced.Name}: a repeated slot may only be the last part", nameof(templates));
         }
 
+        if (templates.FirstOrDefault(t => !HasWellFormedGroup(t)) is { } grouped)
+        {
+            throw new ArgumentException($"template {grouped.Name}: at most one repeated group, of words and at least one slot, and no repeated slot beside it", nameof(templates));
+        }
+
         if (templates.FirstOrDefault(t => t.Executable.Length == 0 || t.Executable.IndexOfAny(['/', '\\']) >= 0) is { } pathed)
         {
             throw new ArgumentException($"template {pathed.Name}: the executable must be a bare name, never a path", nameof(templates));
         }
 
         Templates = templates;
+    }
+
+    private static bool HasWellFormedGroup(CommandTemplate template)
+    {
+        var groups = template.Parts.OfType<ArgPart.Group>().ToList();
+        return groups.Count == 0
+            || (groups.Count == 1 && groups[0] is { Min: >= 1, Slots: >= 1 } group && group.Parts.All(p => p is ArgPart.Literal or ArgPart.Slot) && !template.Parts.Any(p => p is ArgPart.Repeat));
     }
 
     /// <summary>No template at all: a policy over it refuses everything (deny by default).</summary>

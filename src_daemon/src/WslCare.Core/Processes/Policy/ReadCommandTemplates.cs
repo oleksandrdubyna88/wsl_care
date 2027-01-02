@@ -178,6 +178,7 @@ public static class ReadCommandTemplates
         GitCheckIgnore,
         GitCheckIgnoreOrphan,
         .. LinuxGitProgram.All,
+        .. WslContainers.WslcCommands.Reads,
     ];
 
     private static CommandTemplate Machine(string name, string executable, IReadOnlyList<ArgPart> parts, ConfigKey.IntKey timeoutSeconds) =>

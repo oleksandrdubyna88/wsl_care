@@ -236,6 +236,10 @@
     "scanMaxEntries": 2000000,
     "referenceFileMaxBytes": 16777216
   },
+  "wslContainers": {
+    "questionTimeoutSeconds": 60,
+    "outputCapBytes": 33554432
+  },
   "events": {
     "startsRetentionDays": 14,
     "retryFirstSeconds": 5,
@@ -274,7 +278,7 @@
     "lateSlackMinutes": 60,
     "randomizedDelayMinutes": 5,
     "accuracyMinutes": 1,
-    "runLimitMinutes": 300,
+    "runLimitMinutes": 360,
     "bootDelayMinutes": 15,
     "busyWaitMinutes": 20,
     "busyCheckSeconds": 60
@@ -340,6 +344,8 @@
     "vhdxGrowthWarnGibPerDay": 10,
     "hostFreeWarnGib": 100,
     "wslcWarnGib": 200,
+    "wslcFreeWarnPercent": 10,
+    "wslcFreeCriticalPercent": 3,
     "growthMinHours": 1,
     "volumeFreeWarnGib": 30,
     "volumeFreeCriticalGib": 10,
