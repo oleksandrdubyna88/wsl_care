@@ -306,7 +306,8 @@
   "memory": {
     "syncTimeoutSeconds": 120,
     "dropCachesTimeoutSeconds": 30,
-    "compactTimeoutSeconds": 120
+    "compactTimeoutSeconds": 120,
+    "allocationFailureCooldownMinutes": 30
   },
   "snap": {
     "removeTimeoutSeconds": 300

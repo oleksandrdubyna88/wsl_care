@@ -39,4 +39,12 @@ public static class HistoryReasons
     /// <summary>Whether <paramref name="reason"/> begins with one of <see cref="NotAFullCheckWithoutKind"/>.</summary>
     public static bool MarksNotAFullCheck(string reason) =>
         NotAFullCheckWithoutKind.Any(p => reason.StartsWith(p.Prefix, StringComparison.Ordinal));
+
+    /// <summary>Whether this line is a full check (<c>kind: collect</c>) — never an <c>act</c>, whose frequent
+    /// lines would hide a timer that stopped, nor a kind this build does not know (PR #16 retro round, consultation 0d924598). A
+    /// line WITHOUT a kind is a full check only when its reason starts with none of the contract's prefixes — the follower's rule
+    /// (<see cref="NotAFullCheckWithoutKind"/>, PR #44 gate round): an unusable request's or a reconciled orphan's
+    /// line is not one.</summary>
+    public static bool IsFullCheck(RunRecord line) =>
+        line.Kind == RecordedKind.Collect || line.Kind.IsAbsent && !MarksNotAFullCheck(line.Reason ?? string.Empty);
 }
