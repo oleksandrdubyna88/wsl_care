@@ -18,6 +18,7 @@ public sealed class BuildOutputCommandTests : IDisposable
     [Critical]
     public void Root_never_looks_or_cleans_and_a_cleaning_needs_the_run_it_belongs_to()
     {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the two verbs work inside Linux only, with its own system calls; the Windows binary refuses them");
         var host = new CliHost(_sandbox.Paths, _sandbox.Files, new FixedTimeProvider(), new RecordingCommandRunner());
         var root = host with { Privilege = new ProcessPrivilege(true, "a test says so") };
 
