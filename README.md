@@ -228,7 +228,7 @@ that its CPU ledger has no baseline of —
 and starts no process: it reads `/proc` and the cgroup tree (inside
 the distro) or asks Windows for its counters (`wsl-care.exe`), and nothing else. Inside the distro it
 reports VM memory (`MemAvailable`, page cache, anonymous and inactive anonymous memory, shared memory,
-swap), free high-order blocks in zone Normal (order 4 and 7), pressure (PSI) for memory, I/O and CPU, the
+swap), free high-order blocks (order 4 and 7) in the zones an ordinary kernel request can use, pressure (PSI) for memory, I/O and CPU, the
 top 30 processes by `RssAnon` + `RssShmem` with their family, owner, age, CPU time, working directory and
 command line (ONE redaction rule on both binaries: a secret flag's value, a `NAME=value` with a secret word, a URL's userinfo and
 secret query values, a creds-shaped token — GitHub, OpenAI / Anthropic, Stripe, Slack, AWS, Google, GitLab, npm, PyPI, DigitalOcean,
@@ -581,8 +581,12 @@ example, a new connection between Windows and WSL. One WSL had 22 such failures 
 `watch --timer` asks the kernel log for a `page allocation failure`, and runs A2 as a recorded `act`. It asks from the later of two
 instants: the start of the timer's last completed full run, and the last failure check that A2 has answered
 (`/var/lib/wsl-care/memory-watch.json`). The watch does this at most once in `memory.allocationFailureCooldownMinutes` (30); a later
-failure waits and is not lost. The timer's full run looks for itself, so it can compact again for the same failure. It needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
+failure waits and is not lost. The timer's full run looks from the same instant, so it does not compact again for a failure that A2 has answered. When A2 fails, the failure is not answered, and the watch tries again after that time. The watch needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
 nothing runs, and `watch --json` says so in `memory.reason`.
+
+Compaction is not always enough. When failures come three times in 24 hours, `kernel.allocationFailuresRecurring` warns and names the next
+step for this machine: let the timer run A2, or `autoMemoryReclaim=dropCache` in `.wslconfig`, or more memory. It counts the watch's
+compactions and the full runs that found failures, and takes the larger number, because both can speak of one failure.
 
 An `act`, also one of the watch, does not change since when a full run counts failed allocations, OOM kills and clock jumps: always since
 the last completed full run.

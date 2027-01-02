@@ -27,4 +27,22 @@ public sealed class ProcfsParserTests
         odd.Should().Be(new ProcStat(0, 10, 999));
         ProcStat.Parse("42 (short) S 1", "42").IsAvailable.Should().BeFalse();
     }
+
+    /// <summary>#250: at 15 refused connections DMA32 and Normal TOGETHER held 0 to 2 large blocks; Normal alone is often empty in normal work, and
+    /// beside DMA32 the DMA zone is not for everyone.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("DMA32:426 Normal:0", "DMA32+Normal", 426)]
+    [InlineData("DMA:3 DMA32:0 Normal:2", "DMA32+Normal", 2)]
+    [InlineData("DMA:40 Normal:2", "DMA+Normal", 42)]
+    [InlineData("DMA32:7", "DMA32", 7)]
+    [InlineData("Movable:9", "", 0)]
+    public void The_free_large_blocks_are_those_of_the_zones_an_ordinary_request_can_use(string zones, string summed, long blocks)
+    {
+        var listed = zones.Split(' ').Select(z => z.Split(':')).Select(z => $"Node 0, zone {z[0],8} 5 5 5 5 1 0 0 0 {z[1]} 0 0");
+
+        var usable = Fragmentation.Usable(BuddyInfo.Parse(string.Join('\n', listed)), 4096);
+
+        usable.Map(f => (f.Zone, f.BlocksOrder7Plus)).ValueOr((string.Empty, 0)).Should().Be((summed, blocks));
+    }
 }
