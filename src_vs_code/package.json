@@ -181,6 +181,15 @@
         "title": "Logs",
         "category": "AI OS Care",
         "icon": "$(output)"
+      },
+      {
+        "command": "wslCare.openHelp",
+        "title": "Help",
+        "category": "AI OS Care",
+        "icon": {
+          "light": "media/help-yellow-light.svg",
+          "dark": "media/help-yellow.svg"
+        }
       }
     ],
     "menus": {
@@ -209,6 +218,11 @@
           "command": "wslCare.openLogDatabase",
           "when": "view == wslCare.panel",
           "group": "navigation@5"
+        },
+        {
+          "command": "wslCare.openHelp",
+          "when": "view == wslCare.panel",
+          "group": "navigation@6"
         }
       ]
     },
@@ -235,6 +249,14 @@
           },
           "scope": "application",
           "markdownDescription": "Linux servers to show in the panel beside WSL: up to 10 `Host` aliases of your own OpenSSH configuration. The extension runs `wsl-care status --json` there with Windows' `ssh.exe`, and `logs`, `runs`, `runs show` and `preview` for the server you chose. *Check now* and *Clean…* act on a server only when you press them, and need an alias that logs in as root. The daemon must be installed on the server, the key must work without a question, and the host key must be known already. Application-wide: a workspace's `.vscode/settings.json` cannot change it."
+        },
+        "wslCare.helpLanguage": {
+          "type": "string",
+          "default": "auto",
+          "enum": ["auto", "en", "ru", "uk", "de", "es"],
+          "enumDescriptions": ["The language of VS Code, or English when the help does not have it", "English", "Русский", "Українська", "Deutsch", "Español"],
+          "scope": "application",
+          "description": "The language of the Help page. The list at the top of that page writes the same setting."
         },
         "wslCare.refreshSeconds": {
           "type": "integer",

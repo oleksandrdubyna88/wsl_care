@@ -11,7 +11,9 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   the daemon reports; "WSL stopped" when the distribution is not running. A click opens the panel.
 - **The panel** (the *AI OS Care* icon in the activity bar) — short: buttons for this WSL and each server, at most ten figures
   of the chosen one, **Check now** and **Clean…**, the last check and cleanup, and the runs, cleanups and bytes freed of
-  24 hours, 7 and 30 days. The icons in its title are **Refresh**, **Settings** and **Logs**.
+  24 hours, 7 and 30 days. The icons in its title are **Refresh**, **Machines**, **Settings**, **Logs**, **Log database** and the yellow **Help**.
+- **The Help** (the yellow question mark in the panel's title) — every page, cleanup and command with a picture, what each error means
+  and what to do, in English, Russian, Ukrainian, German and Spanish. Search it by the text of an error, or copy an article for your AI assistant.
 - **The Logs page, Now** — everything about the chosen machine: Memory, Top holders, Swap, Disk, Folders, Containers,
   Container starts, Cleanup (what each cleanup would free, with **Clean**, **Select**, **Clean selected** and **Run full
   check now**), Health, AI agents, Last cleanup. *AI agents* shows the daemon's AI-session archive: the folder it archives
@@ -165,6 +167,7 @@ All are user settings only (`"scope": "application"`), so a repository's `.vscod
 | `wslCare.distro` | empty | The distribution to show. Empty means WSL's default distribution. A name `wsl.exe --list` does not report is refused before anything starts. |
 | `wslCare.sshHosts` | empty | Up to 10 `Host` aliases of your own OpenSSH configuration: Linux servers to show beside WSL. See *Servers*. |
 | `wslCare.refreshSeconds` | 120 | How often the focused window asks for `status`, in seconds (at least 30). |
+| `wslCare.helpLanguage` | auto | The language of the Help page: `auto` (the language of VS Code, else English), `en`, `ru`, `uk`, `de` or `es`. |
 
 `wslCare.timeouts.windowsTasksSeconds` (60, 10–600) bounds the ONE PowerShell of an install or removal of the Windows tasks, and `wslCare.windowsTasks.busyRetrySeconds` (3, 1–60) is the wait before the ONE retry when the daemon's run lock is busy.
 
