@@ -484,11 +484,6 @@
      "act": "Lee el motivo. A menudo Docker no está en marcha, o todavía no se ha hecho la primera comprobación completa."
     },
     {
-     "see": "`arrives in E6 — needs the logs / runs verbs`, u otra fila con `arrives in`",
-     "why": "Esta fila está reservada para un dato que la extensión todavía no tiene. No hay nada averiado.",
-     "act": "Ignora la fila. Ningún ajuste la activa."
-    },
-    {
      "see": "`update the daemon to see this`",
      "why": "El daemon de esta máquina es anterior a la extensión y no envía este dato.",
      "act": "[Actualiza el daemon](#machines)."

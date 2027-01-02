@@ -484,11 +484,6 @@
      "act": "Lesen Sie den Grund. Oft läuft Docker nicht, oder die erste vollständige Prüfung ist noch nicht fertig."
     },
     {
-     "see": "`arrives in E6 — needs the logs / runs verbs` oder eine andere Zeile mit `arrives in`",
-     "why": "Diese Zeile ist für einen Wert reserviert, den die Erweiterung noch nicht hat. Es ist nichts kaputt.",
-     "act": "Ignorieren Sie die Zeile. Keine Einstellung schaltet sie ein."
-    },
-    {
      "see": "`update the daemon to see this`",
      "why": "Der Daemon auf dieser Maschine ist älter als die Erweiterung und liefert diesen Wert nicht.",
      "act": "[Aktualisieren Sie den Daemon](#machines)."

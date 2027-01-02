@@ -103,9 +103,6 @@ const METRIC_LABELS: Readonly<Record<string, string>> = {
   containerStarts24h: 'Container starts (24 h)',
 };
 
-/** §15j M7: `vmmemWSL` is measured on the Windows side, by `wsl-care.exe` — not in the daemon's records. */
-const VMMEM_ARRIVES = 'arrives in E7.S3 / E11';
-
 function extremeRun(body: Json, key: string): string {
   const run = body[key];
 
@@ -130,11 +127,9 @@ function metricRow(metric: Json): string[] {
 }
 
 export function extremes(body: Json): Omit<LogsBlock, 'id' | 'title' | 'state'> {
-  const rows = [...list(body, 'metrics').map(metricRow), ['vmmemWSL (Windows)', VMMEM_ARRIVES, '—', VMMEM_ARRIVES, '—', '—']];
-
   return {
     lines: [line('mostFreed', 'Freed the most', extremeRun(body, 'mostFreed')), line('leastFreed', 'Freed the least (not zero)', extremeRun(body, 'leastFreed'))],
-    tables: [table('metrics', 'Per figure', ['Figure', 'Max', 'At', 'Min', 'At', 'Samples'], rows)],
+    tables: [table('metrics', 'Per figure', ['Figure', 'Max', 'At', 'Min', 'At', 'Samples'], list(body, 'metrics').map(metricRow))],
     notes: [],
   };
 }
@@ -157,6 +152,6 @@ export function trend(body: Json): Omit<LogsBlock, 'id' | 'title' | 'state'> {
   return {
     lines: [],
     tables: [table('trend', 'MemAvailable and swap, run by run', ['Time', 'MemAvailable', 'Swap used'], points.map(trendRow))],
-    notes: ['Each full run records these figures (RunLine.metrics); a run that recorded none (an act, a swept run) is not a point. Drawn as a table — no sparkline is drawn.'],
+    notes: ['Each full run records these figures. A run that recorded none, such as a cleanup started by a button, has no line here.'],
   };
 }
