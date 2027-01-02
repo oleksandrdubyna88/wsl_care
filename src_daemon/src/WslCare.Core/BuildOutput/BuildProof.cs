@@ -172,7 +172,7 @@ public static partial class BuildProof
         {
             var (folder, name) = (FolderOf(path), NameOf(path));
             bool After(string[] endings, Func<string, string> stem) => unit.ProjectFiles.Any(file => endings.Any(e => name == stem(file) + e));
-            return folder.Length == 0 ? Restored.Contains(name) || After(RestoredAfterFile, file => file)
+            return folder.Length == 0 ? Restored.Contains(name) || After([.. RestoredAfterFile, RecordSuffix], file => file)
                 : Unrecorded.Contains(name) || After(UnrecordedAfterProject, file => Path.GetFileNameWithoutExtension(file)) || After(UnrecordedAfterFile, file => file)
                     || TargetFramework().IsMatch(name)
                     || (name is "apphost" or "apphost.exe" or "singlefilehost" or "singlefilehost.exe" && _builds.Contains(folder));

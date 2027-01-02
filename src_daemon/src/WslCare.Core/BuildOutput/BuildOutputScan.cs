@@ -59,7 +59,9 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     {
         using var time = new CancellationTokenSource(settings.ScanTime);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(time.Token, cancellationToken);
-        var (units, around) = (new List<JudgedUnit>(), LookAround(cancellationToken));
+
+        // Until the projects are found no process is looked at, and that lets nothing go.
+        var (units, around) = (new List<JudgedUnit>(), new Surroundings(StartReferences.Read(paths, files, settings.ReferenceFileMaxBytes), new FolderUse([], false, 0)));
         try
         {
             var projects = paths.GitRoots.Where(files.DirectoryExists).SelectMany(root => Projects(root, string.Empty, stop.Token)).ToList();
@@ -159,7 +161,7 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
         return tracked.Answer.Problem.Length > 0 ? tracked.Answer.Problem
             : names.Any(tracked.Above.Contains) ? KeepReasons.Tracked
             : !names.All(tracked.Answer.Ignored.Contains) ? KeepReasons.NotIgnored
-            : BuildProof.Problem(unit, Recorded(unit), settings.Skew, new ProofQuestions(folders.IsElf, (path, entry, withSources) => HasCopy(unit.Place.Tree, tracked, path, entry, withSources, cancellationToken)));
+            : BuildProof.Problem(unit, Recorded(unit, cancellationToken), settings.Skew, new ProofQuestions(folders.IsElf, (path, entry, withSources) => HasCopy(unit.Place.Tree, tracked, path, entry, withSources, cancellationToken)));
     }
 
     /// <summary>git's answer about a working tree, ordered for the two questions about it.</summary>
@@ -193,11 +195,12 @@ public sealed class BuildOutputScan(LinuxHostPaths paths, IFileSystem files, IBu
     }
 
     /// <summary>The paths that the SDK's records in <c>obj</c> name, as this process sees them, with the last write of the configuration that the record is of.</summary>
-    private Dictionary<string, BuildTime> Recorded(BuildUnit unit)
+    private Dictionary<string, BuildTime> Recorded(BuildUnit unit, CancellationToken cancellationToken)
     {
         var (obj, recorded) = ((unit.Obj?.Entries ?? []).Where(e => !e.IsFolder).ToList(), new Dictionary<string, BuildTime>(StringComparer.Ordinal));
         foreach (var record in unit.Records)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var built = obj.Where(e => e.Path.StartsWith(BuildProof.FolderOf(record.Path), StringComparison.Ordinal)).Select(e => new BuildTime(e.LastWriteUtc, e.NewestUtc)).Aggregate((a, b) => a.Later(b));
             foreach (var path in Lines(unit.Project + "/obj/" + record.Path))
             {

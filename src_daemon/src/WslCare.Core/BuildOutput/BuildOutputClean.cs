@@ -7,7 +7,7 @@ namespace WslCare.Core.BuildOutput;
 /// One cleaning run (A24, #241), as the account itself: it judges everything afresh, then takes the largest first. Right before a project's
 /// folders go, the project is judged once more, git and the copies included, and must be exactly what was judged; then the processes are looked at again if
 /// that took long. <c>bin</c> goes before
-/// <c>obj</c>, and in <c>obj</c> the record of a build goes last: a run that is cut can go on the next time, and at worst leaves empty folders.
+/// <c>obj</c>, and in <c>obj</c> the record of a build goes last: what a cut leaves still has its proof, so the next run goes on. Without the record only empty folders are left.
 /// </summary>
 public sealed class BuildOutputClean(BuildOutputScan scan, IBuildFolderFiles folders, TimeProvider clock, CancellationToken cancellationToken)
 {
