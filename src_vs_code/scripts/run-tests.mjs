@@ -12,9 +12,11 @@
  * spawn a `wsl` / `wsl.exe` throw inside the test process, so no test can reach the real WSL.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import { removeFolder } from './remove-folder.mjs';
 
 const SUITES = ['critical', 'additional'];
 const TEST_DIR = join('out', 'test');
@@ -98,7 +100,7 @@ const result = spawnSync(process.execPath, [
   ...files,
 ], { stdio: 'inherit', env: { ...process.env, WSL_CARE_SUITE: suite } });
 const { executed, skipped } = existsSync(counts) ? JSON.parse(readFileSync(counts, 'utf8') || '{}') : {};
-rmSync(folder, { recursive: true, force: true });
+removeFolder(folder);
 
 console.log(`run-tests: suite ${suite}, ${executed ?? 0} test(s) executed, ${skipped ?? 0} skipped on this machine`);
 if (!executed) {
