@@ -17,8 +17,11 @@ import { safeText } from '../text/safeText';
  * run level is in the definition, and nothing of the extension folder.
  */
 
-/** A domain or local account — S-1-5-21-<three sub-authorities>-<RID>; the built-in SYSTEM / LOCAL SERVICE / NETWORK SERVICE are not. */
-const ACCOUNT_SID = /^S-1-5-21-\d+-\d+-\d+-\d+$/;
+/**
+ * The account of a person, as the daemon's `TasksRender` judges it: a domain or local account (S-1-5-21-<three sub-authorities>-<RID>)
+ * or an Entra ID one (S-1-12-1-<four numbers>). The built-in SYSTEM / LOCAL SERVICE / NETWORK SERVICE are not.
+ */
+const ACCOUNT_SID = /^(?:S-1-5-21|S-1-12-1)(?:-\d{1,10}){4}$/;
 
 /** The service accounts' SIDs, as a word: `S-1-5-18` must not match inside a longer number. */
 const SERVICE_SIDS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -56,7 +59,7 @@ function accountProblem(answer: RenderAnswer, read: SchedulerRead): string {
     return 'Task Scheduler has not answered who you are; refresh the panel and try again';
   }
   if (!ACCOUNT_SID.test(answer.userSid)) {
-    return `the render's userSid ${shown(answer.userSid)} is not a domain or local account SID`;
+    return `the render's userSid ${shown(answer.userSid)} is not the SID of a domain, local or Entra ID account`;
   }
 
   return answer.userSid === read.user ? '' : `the render is for the account ${shown(answer.userSid)}, but Task Scheduler says you are ${shown(read.user)}`;
