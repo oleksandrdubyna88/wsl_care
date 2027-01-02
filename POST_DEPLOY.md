@@ -7,7 +7,24 @@ and 10 (item 6 reads the extension's version from the Marketplace and the newest
 from the repository root INSIDE WSL `Ubuntu` (`node .github/scripts/post-deploy-check.mjs --target 0.1.0
 --timeout 180000`): the commands are POSIX sh, and `wsl.exe` reaches the distro through interop.
 VSCE_PAT expires: none — OIDC (Trusted Publishing, no stored credential; docs/repo-settings.md, step 9).
-Last verified: 2027-01-01 · the owner's two Linux servers (Ubuntu, over ssh) · daemon 0.11.0
+Last verified: 2027-01-02 · the owner's two Linux servers (Ubuntu, over ssh) · daemon 0.12.0
+— the release, then items 1, 2, 5, 7, 8 and 11 on both servers, against the `daemon-v0.12.0` install of 2027-01-02, made by the daemon
+itself: `wsl-care update run` over 0.11.0, started by hand over ssh. The WSL installation still has 0.10.0 and waits for its timer
+(`update.minAgeHours` is 24); items 3, 4, 6, 10 and 12 were not run for this release.
+- **The release:** #317; `release.yml` run `53243187923` succeeded; published, not a draft.
+- **Item 8, the assets:** `verify-release-assets.sh 0.12.0` passed; `sha256sum -c` passed ×3; `gh attestation verify` passed ×3 with the
+  identity `release.yml@refs/tags/daemon-v0.12.0` and `--deny-self-hosted-runners`.
+- **The update:** it downloaded, checked who built it, installed and checked the health in 13 s and 12 s; `update.last.outcome` is
+  `installed`. The machines' `config.json` was not touched.
+- **Items 1, 2, 7:** the timer, the events follower and the watch timer active; `--version`
+  `0.12.0+0ce4d557166fa4212528b92794c271e6631cb8b2`; `KillMode=control-group`, `MemoryMax=1073741824`, `TimeoutStopUSec=1min 30s`,
+  `CollectMode=inactive-or-failed` on `wsl-care-act@`. Each server has 1 failed unit, which is not one of the daemon's and was failed before.
+- **Item 5:** `doctor`, as root, said `healthy`, with no check in the state `problem`.
+- **Item 11:** no oom-kill, memory.max or snap-confine line in two days, in the journal of `wsl-care.service` (its runs were those of 0.11.0).
+- **New in 0.12.0, A24 (old build folders):** `auto.A24` is off by default on both. `act A24 --preview` looked at nothing: each server has
+  two login accounts and no account is named as the target. A24 was not seen removing anything on a real machine yet.
+
+Earlier record — daemon 0.11.0 (2027-01-01, the owner's two Linux servers):
 — the release, then items 1, 2, 5, 7, 8 and 11 on both servers, against the `daemon-v0.11.0` install of 2027-01-01, made by the daemon
 itself: `wsl-care update run` over 0.10.0, started by hand over ssh. The WSL installation still has 0.10.0 and waits for its timer
 (`update.minAgeHours` is 24); items 3, 4, 6, 10 and 12 were not run for this release.
