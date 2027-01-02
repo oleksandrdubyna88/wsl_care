@@ -11,7 +11,7 @@ export interface Recorded {
   /** Its runs are in the shared database, because another PC collects it. */
   readonly shared: boolean;
   readonly name: string;
-  /** When its last complete collection ended, and its oldest run, as the wall clock's milliseconds. */
+  /** When its last complete collection ended, and its oldest run, as the wall clock's milliseconds. Of a machine of another PC only the start of the collection is known. */
   readonly collected: number | undefined;
   readonly first: number | undefined;
   /** Runs that came with two different records. */
@@ -24,8 +24,8 @@ interface Source extends Recorded {
   readonly windows: boolean;
 }
 
-function sourceOf({ id, name, windows, collected }: SharedMachine): Source {
-  return { id, name, windows, collected, shared: false, first: undefined, conflicts: 0, byName: false };
+function sourceOf({ id, name, windows, since, collected }: SharedMachine): Source {
+  return { id, name, windows, collected, shared: false, first: since, conflicts: 0, byName: false };
 }
 
 function ownSources(machines: readonly StoredMachine[]): readonly Source[] {
@@ -81,14 +81,23 @@ export function listedFor(id: SourceId, view: CollectorView): MachineKey | undef
   return machineKeyOf(links(view).find(({ source }) => source?.id === id)?.log.machine.key);
 }
 
+/** The shared database has the runs of a machine from every PC that collected it, so the one that began first says how far back they go. */
+function firstOf(id: SourceId, sources: readonly Source[]): number | undefined {
+  const known = sources.filter((source) => source.id === id).flatMap(({ first }) => first ?? []);
+
+  return known.length === 0 ? undefined : Math.min(...known);
+}
+
 /** The machines of the other PCs; one that several of them collect is named after the PC that reads well and collected it last. */
 function sharedSources(others: readonly SharingPc[]): readonly Source[] {
   const all = others.flatMap(({ name, problem, machines }) => machines.map((machine) => ({
     damaged: problem === undefined ? 0 : 1, source: { ...sourceOf(machine), shared: true, name: `${machine.name} (${name})` },
   }))).sort((a, b) => a.damaged - b.damaged || newestFirst(a.source, b.source));
 
+  const sources = all.map(({ source }) => source);
+
   // The last one of an id stays in a Map, so the best goes in last.
-  return [...new Map(all.reverse().map(({ source }) => [source.id, source])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...new Map([...sources].reverse().map((source) => [source.id, { ...source, first: firstOf(source.id, sources) }])).values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** What only the database has: Windows, machines that left the setting, and the machines of other PCs that this PC has no runs of. */
