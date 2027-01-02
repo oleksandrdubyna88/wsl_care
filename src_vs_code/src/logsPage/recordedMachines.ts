@@ -97,7 +97,7 @@ function sharedSources(others: readonly SharingPc[]): readonly Source[] {
   const sources = all.map(({ source }) => source);
 
   // The last one of an id stays in a Map, so the best goes in last.
-  return [...new Map(sources.toReversed().map((source) => [source.id, { ...source, first: firstOf(source.id, sources) }])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...new Map([...sources].reverse().map((source) => [source.id, { ...source, first: firstOf(source.id, sources) }])).values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** What only the database has: Windows, machines that left the setting, and the machines of other PCs that this PC has no runs of. */
