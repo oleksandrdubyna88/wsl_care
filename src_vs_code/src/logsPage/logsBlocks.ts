@@ -152,6 +152,6 @@ export function trend(body: Json): Omit<LogsBlock, 'id' | 'title' | 'state'> {
   return {
     lines: [],
     tables: [table('trend', 'MemAvailable and swap, run by run', ['Time', 'MemAvailable', 'Swap used'], points.map(trendRow))],
-    notes: ['Each full run records these figures (RunLine.metrics); a run that recorded none (an act, a swept run) is not a point. Drawn as a table — no sparkline is drawn.'],
+    notes: ['Each full run records these figures. A run that recorded none, such as a cleanup started by a button, has no line here.'],
   };
 }
