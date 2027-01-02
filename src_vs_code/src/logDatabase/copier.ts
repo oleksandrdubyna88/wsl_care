@@ -93,14 +93,9 @@ export class Copier {
   }
 
   private isDue(): boolean {
-    const copyMs = this.options.copyMs();
+    const [share, copyMs] = [this.options.share(), this.options.copyMs()];
 
-    return copyMs > 0 && this.isBehind(this.options.share(), copyMs);
-  }
-
-  /** After a failure the time of the last copy says nothing: the part may have arrived and the shared database not. */
-  private isBehind(share: SharedFolder | undefined, copyMs: number): boolean {
-    return share !== undefined && (this.tries.failureOf(COPY) !== undefined || this.isOld(this.options.wallNow() - (share.copied ?? Infinity), copyMs));
+    return share !== undefined && copyMs > 0 && this.isOld(this.options.wallNow() - (share.copied ?? Infinity), copyMs);
   }
 
   /** An age below zero says that the clock was set back: then it is not known. Without a copy there is none. */
@@ -125,7 +120,7 @@ export class Copier {
     }
   }
 
-  /** This PC's part is in the folder; the database that other programs read there can still be the one before. */
+  /** A copy can end well and still not replace the shared database. Its time then stays the one before, so it is due again after the rest. */
   private arrived(notReplaced: unknown): void {
     if (typeof notReplaced === 'string') {
       this.tries.failedWith(COPY, COPY, `the shared database in the folder is still the one before: ${notReplaced}`);

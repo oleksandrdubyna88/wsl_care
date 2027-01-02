@@ -265,18 +265,39 @@ public sealed class StoreShareTests : IDisposable
     [Critical]
     public void A_folder_that_is_away_for_a_moment_ends_the_copy_and_the_database_with_the_runs_stays()
     {
+        // It goes before the parts are listed, or between the list and the reading.
         _server.Record(Day);
         _a.Collect(_server);
         _a.Share.Set(Folder);
         _a.Copy();
         _a.Files.Away = true;
 
-        _a.Invoking(a => a.Copy()).Should().Throw<IOException>().WithMessage("*stopped answering*");
+        _a.Invoking(a => a.Copy()).Should().Throw<IOException>().WithMessage("*not whole*");
 
         PcsOf(_a.Status()).Should().Equal("share-a: share-server");
         Machines(Shared).Should().Equal(("share-server", 1));
         _a.Files.Away = false;
+        _a.Files.Gone = true;
+        _a.Invoking(a => a.Copy()).Should().Throw<IOException>().WithMessage("*stopped answering*");
+        PcsOf(_a.Status()).Should().Equal("share-a: share-server");
+        Machines(Shared).Should().Equal(("share-server", 1));
+        _a.Files.Gone = false;
         _a.Copy().NotReplaced.Should().BeNull();
+    }
+
+    [Fact]
+    [Critical]
+    public void A_copy_that_could_not_replace_the_shared_database_says_so_and_stays_due()
+    {
+        _server.Record(Day);
+        _a.Collect(_server);
+        _a.Share.Set(Folder);
+        Directory.CreateDirectory(Shared);
+
+        _a.Copy().Should().Match<StoreCopyReport>(copy => copy.NotReplaced != null && copy.Share.Copied == null);
+
+        Directory.Delete(Shared);
+        _a.Copy().Share.Copied.Should().Be(Now);
     }
 
     [Fact]
@@ -393,6 +414,11 @@ public sealed class StoreShareTests : IDisposable
 
         /// <summary>The folder lists nothing and gives no error, as a network folder that does not answer.</summary>
         public bool Away { get; set; }
+
+        /// <summary>The parts are listed and cannot be found a moment later.</summary>
+        public bool Gone { get; set; }
+
+        public override bool FileExists(string path) => !(Gone && path.Contains("parts", StringComparison.Ordinal)) && base.FileExists(path);
 
         public override IReadOnlyList<string> ListDirectories(string path) => Away ? [] : base.ListDirectories(path);
 

@@ -133,7 +133,6 @@ critical('a copy that could not replace the shared database is told as a failure
   w.put({ share: { folder: NAS, copied: new Date(START - 25 * HOUR).toISOString(), pcs: [] } });
   w.answers.set('copy', exited(0, '{"schemaVersion":1,"notReplaced":"denied"}'));
   await w.copier.look();
-  w.put({ share: { folder: NAS, copied: new Date(START).toISOString(), pcs: [] } });
   assert.match(w.page.view().share.line, /^The last copy did not work: the shared database in the folder is still the one before: denied\. Nothing is lost/);
 
   w.answers.clear();

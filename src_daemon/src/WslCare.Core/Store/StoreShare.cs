@@ -101,19 +101,23 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         {
             state = Publish(Root(folder), real, OwnOrNew(Root(folder), state), name);
             var before = state.Database;
-            if (Build(Root(folder), state, now) is not { } built)
+            var parts = Listed(Root(folder), state);
+            string? notReplaced = null;
+            if (parts.Count > 0)
             {
-                // The time counts all the same, or the extension would ask again every few minutes.
-                return new StoreCopyReport(Core.SchemaVersion.Current, Shared(folder), null, Report(Change((share, _) => share with { Copied = now })));
+                var built = Build(Root(folder), state, parts, now);
+                Change((share, _) => share with { Database = built });
+                if (before is not null)
+                {
+                    _databases.DeleteLater(before);
+                }
+
+                notReplaced = Offer(built, folder, state.Pc);
             }
 
-            state = Change((share, _) => share with { Database = built, Copied = now });
-            if (before is not null)
-            {
-                _databases.DeleteLater(before);
-            }
-
-            return new StoreCopyReport(Core.SchemaVersion.Current, Shared(folder), Offer(built, folder, state.Pc), Report(state));
+            // Only now: a copy that did not replace the shared database stays due, for every window of the extension.
+            state = Change((share, _) => notReplaced is null ? share with { Copied = now } : share);
+            return new StoreCopyReport(Core.SchemaVersion.Current, Shared(folder), notReplaced, Report(state));
         }
         finally
         {
@@ -222,11 +226,21 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         return Change((share, _) => share with { Part = part, Pending = null });
     }
 
+    /// <summary>The newest part of every PC. A network folder that is away for a moment lists nothing, or less than it has, and gives no error;
+    /// a database from such a list would lose runs. What this PC published is known, so a list without it is not used.</summary>
+    /// <returns>Nothing when this PC has no runs and no other PC is listed: then nothing may be replaced.</returns>
+    private IReadOnlyList<(string Pc, string Part)> Listed(string root, StoreShareState state)
+    {
+        var parts = files.ListDirectories(Rules.Join(root, "parts")).Select(path => Path.GetFileName(path)).Where(id => Guid.TryParseExact(id, "D", out _))
+            .Select(pc => (Pc: pc, Parts: Parts(root, pc))).Where(listed => listed.Parts.Count > 0).ToList();
+        return state.Part is null || parts.Any(listed => listed.Pc == state.Pc && listed.Parts.Contains(state.Part))
+            ? [.. parts.Select(listed => (listed.Pc, listed.Parts[^1]))]
+            : throw new IOException("the shared folder did not list the part that this PC put there, so its list is not whole");
+    }
+
     /// <summary>The shared database, new from all parts. A part that cannot be used leaves its PC in the list with the reason; a folder that
     /// stops answering ends the copy, and the database before stays.</summary>
-    /// <returns><c>null</c> when this PC has no runs and the folder lists no part: there is nothing to share, and a folder that is away for a
-    /// moment looks the same, so nothing is replaced.</returns>
-    private string? Build(string root, StoreShareState state, DateTimeOffset now)
+    private string Build(string root, StoreShareState state, IReadOnlyList<(string Pc, string Part)> parts, DateTimeOffset now)
     {
         // Two names take turns, so a build that was stopped leaves nothing that stays. The folder of the database is the person's: another
         // file could have such a name there.
@@ -235,15 +249,8 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         var known = Report(state).Pcs.ToDictionary(pc => pc.Id, pc => pc.Name);
         _databases.DeleteAll(built);
         using var shared = HistoryStore.Open(built);
-        var found = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var pc in files.ListDirectories(Rules.Join(root, "parts")).Select(path => Path.GetFileName(path)).Where(id => Guid.TryParseExact(id, "D", out _)))
+        foreach (var (pc, newest) in parts)
         {
-            if (Parts(root, pc) is not [.., var newest])
-            {
-                continue;
-            }
-
-            found.Add(pc);
             try
             {
                 _databases.CopyIn(Rules.Join(root, "parts", pc, newest), Staging);
@@ -256,11 +263,7 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
             }
         }
 
-        // A network folder that is away for a moment lists nothing and gives no error. This PC's part went there just now, so without it the
-        // list is not whole, and the database would lose the runs of everybody.
-        return state.Part is null || found.Contains(state.Pc)
-            ? found.Count > 0 ? built : null
-            : throw new IOException("the shared folder stopped answering while its parts were read");
+        return built;
     }
 
     /// <summary>Puts one plain file into the folder, for any program that reads SQLite.</summary>
