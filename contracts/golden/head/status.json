@@ -2825,7 +2825,7 @@
       "id": "selfCost.calls",
       "level": "ok",
       "value": "1",
-      "limit": "warn > 120 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
+      "limit": "warn > 300 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
       "reason": "the busiest 60 minutes of the last 24 h, counted from the log files in /golden-root/var/log/wsl-care; the logs do not say if the extension, a timer or a person started a run",
       "basis": {
         "source": "fullRun",

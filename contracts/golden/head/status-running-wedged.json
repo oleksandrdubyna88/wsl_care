@@ -596,7 +596,7 @@
       "id": "selfCost.calls",
       "level": "unknown",
       "value": "",
-      "limit": "warn > 120 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
+      "limit": "warn > 300 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
       "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
       "basis": {
         "source": "fullRun"

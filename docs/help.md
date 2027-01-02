@@ -1074,7 +1074,7 @@ Checks of wsl-care itself. They never colour the status bar:
 - `selfCost.cpu`: its services used more than 600 seconds of processor time in 24 hours.
 - `selfCost.memory`: one of its services held more than 90 percent of its memory limit.
 - `selfCost.state`: its records and logs are larger than 500 MB.
-- `selfCost.calls`: one account started it more than 120 times within one hour.
+- `selfCost.calls`: one account started it more than 300 times within one hour.
 
 Checks of load: `pressure.cpu` and `pressure.io` say that programs wait for the processor or the disk. The lines that start with `mcp.` are about [MCP servers](#top-holders-programs-that-hold-memory). The lines that start with `memory.` are in [Memory](#memory-and-swap), those with `disk.` in [Disk](#disk-space). `containers.noMemoryLimit` is in [Docker](#docker-and-its-containers). `host.commit` and `host.compression` are about the memory of Windows.
 

@@ -675,7 +675,7 @@
     },
     {
       "key": "thresholds.selfCallsPerHourWarn",
-      "value": 120,
+      "value": 300,
       "layer": "default"
     },
     {

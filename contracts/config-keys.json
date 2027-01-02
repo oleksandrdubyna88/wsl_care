@@ -1763,7 +1763,7 @@
       "shape": "int",
       "min": 1,
       "max": 100000,
-      "default": 120,
+      "default": 300,
       "safeDirection": "none",
       "rootEffective": false,
       "tightenOnlyForRoot": false,

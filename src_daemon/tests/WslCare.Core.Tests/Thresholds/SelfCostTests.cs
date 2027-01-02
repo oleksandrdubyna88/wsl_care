@@ -146,19 +146,19 @@ public sealed class SelfCostTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsLinux(), "the folders are those of a Linux home");
         var own = Path.Combine(Linux.Home, ".local", "state", "wsl-care", "logs");
-        Enumerable.Range(0, 61).ToList().ForEach(i => Run(own, Now.AddMinutes(-31).AddSeconds(-i), i));
-        Enumerable.Range(0, 60).ToList().ForEach(i => Run(own, Now.AddMinutes(-20).AddSeconds(i), 100 + i));
-        Enumerable.Range(0, 300).ToList().ForEach(i => Run(own, Now.AddHours(-24.3).AddSeconds(i), 1000 + i));
+        Enumerable.Range(0, 151).ToList().ForEach(i => Run(own, Now.AddMinutes(-31).AddSeconds(-i), i));
+        Enumerable.Range(0, 150).ToList().ForEach(i => Run(own, Now.AddMinutes(-20).AddSeconds(i), 200 + i));
+        Enumerable.Range(0, 400).ToList().ForEach(i => Run(own, Now.AddHours(-24.3).AddSeconds(i), 1000 + i));
         Run(Linux.LogDirectory, Now.AddMinutes(-20), 1);
         File.WriteAllText(Path.Combine(own, "2027-01-02", "notes.log"), "x");
         Verdict Calls(SelfFiles f) => Of(SelfCostVerdicts.Calls, SelfCost.Unavailable(Now, "-"), f);
 
         var files = Files();
-        files.Busiest.Should().Be(new BusiestHour(121, own), "the runs of both days, without those older than a day and without the other account's");
-        Calls(files).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "121");
-        Calls(files with { Busiest = new(120, own) }).Level.Should().Be(Level.Ok);
-        Calls(files with { Busiest = new(120, own), RunsNotRead = ["stopped"] }).Level.Should().Be(Level.Unknown);
-        Calls(files with { RunsNotRead = ["stopped"] }).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 121");
+        files.Busiest.Should().Be(new BusiestHour(301, own), "the runs of both days, without those older than a day and without the other account's");
+        Calls(files).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "301");
+        Calls(files with { Busiest = new(300, own) }).Level.Should().Be(Level.Ok);
+        Calls(files with { Busiest = new(300, own), RunsNotRead = ["stopped"] }).Level.Should().Be(Level.Unknown);
+        Calls(files with { RunsNotRead = ["stopped"] }).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 301");
         Files(new Unlistable(_sandbox.Files)).RunsNotRead.Should().NotBeEmpty();
     }
 

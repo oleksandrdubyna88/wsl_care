@@ -112,7 +112,7 @@
     "selfCpuSecondsWarn": 600,
     "selfMemoryPercentWarn": 90,
     "selfStateMbWarn": 500,
-    "selfCallsPerHourWarn": 120,
+    "selfCallsPerHourWarn": 300,
     "journalHistoryWarnDays": 7,
     "clockJumpsWarnPer4h": 100,
     "clockJumpsStepperFloorPer4h": 600,
