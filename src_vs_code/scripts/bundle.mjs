@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Bundles the extension into dist/extension.js — the one file the .vsix runs (plan §15g M8). esbuild's own JavaScript
+ * Bundles the extension into dist/extension.js — the one file the .vsix runs (plan §15g M8) — and the parts of the webview kit
+ * that the pages load into dist/kit/. esbuild's own JavaScript
  * API with the options the CLI step used to carry, plus ONE addition: the build stamp. `WSL_CARE_BUILD_STAMP` is
  * replaced with "wsl-care-build <the version in package.json>" (src/buildStamp.ts), so the bundle records the version it
  * was built for and scripts/check-vsix.mjs refuses a .vsix whose bundle was built for another — the family's
@@ -63,7 +64,7 @@ function minDaemons() {
   };
 }
 
-// ONE list of bundles (scripts/bundle-entries.json: the extension host's), looped over here.
+// ONE list of bundles (scripts/bundle-entries.json: the extension host's, and the webview kit's script and styles), looped over here.
 // Only the host's bundle is stamped with the version it was built for.
 const ENTRIES = JSON.parse(readFileSync(join(ROOT, 'scripts', 'bundle-entries.json'), 'utf8'));
 const DEFINES = { host: { WSL_CARE_BUILD_STAMP: JSON.stringify(`wsl-care-build ${version}`) } };

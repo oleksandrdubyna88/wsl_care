@@ -1,7 +1,6 @@
 import { failureText } from '../failureText';
 import type { StatusAnswer, VerbOutcome, Verdict } from '../client/outcome';
 import { age, safeText } from '../panel/format';
-import { at } from '../panel/jsonPath';
 import type { PanelView, ViewLevel, ViewRow, ViewSection } from '../panel/view';
 import { buildServerPage } from '../panel/viewModel';
 import { EMPTY } from '../state/outcomeStore';
@@ -16,8 +15,6 @@ import type { ServerRead } from './sshStatus';
 const HEADERS: readonly string[] = ['Check', 'State', 'Value', 'Why'];
 const RANK: Readonly<Record<Verdict['level'], number>> = { ok: 0, unknown: 1, warn: 2, critical: 3 };
 
-export const WORDS: Readonly<Record<ViewLevel, string>> = { none: '', ok: 'ok', warn: 'warning', critical: 'critical', unknown: 'state not known' };
-
 /** What only a WSL distribution has. The daemon leaves these out on a server itself since 0.7.0 (`HostKinds.WslOnly`); an older one does not. */
 const WSL_ONLY = /^(wslconfig\.|host\.(commit|compression)$|clock\.(drift|timeService|reference)$|disk\.(vhdx|hostFree|volumeFree|wslc|physical|events)|gpu\.adapters$|systemd\.wslPro$)/;
 
@@ -30,21 +27,6 @@ export function levelOf(verdicts: readonly Verdict[], server = false): ViewLevel
   const levels = (server ? ofServer(verdicts) : verdicts).map((v) => v.level).filter((level) => level !== 'unknown');
 
   return levels.length === 0 ? 'unknown' : levels.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
-}
-
-function figure(body: unknown, path: string, field: string, show: (n: number) => string): string {
-  const n = at(at(body, path), field);
-
-  return typeof n === 'number' ? show(n) : '?';
-}
-
-/** "RAM 41% · swap 0.0G · disk 70.8 %". */
-export function figures(answer: StatusAnswer): string {
-  const used = figure(answer.body, 'vm.memory.availablePercent', 'value', (v) => String(Math.round(100 - v)));
-  const swap = figure(answer.body, 'vm.memory.swapUsed', 'bytes', (b) => (b / 1024 ** 3).toFixed(1));
-  const disk = (answer.verdicts ?? []).find((v) => v.id === 'disk.root')?.value ?? '?';
-
-  return `RAM ${used}% · swap ${swap}G · disk ${safeText(disk)}`;
 }
 
 /** The verdicts that ask for attention, the worst first. */

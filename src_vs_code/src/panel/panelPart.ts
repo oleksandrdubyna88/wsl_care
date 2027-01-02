@@ -86,8 +86,11 @@ export function onPanelChange(store: OutcomeStore, actions: PanelActions, listen
   return () => { stops.forEach((stop) => stop()); };
 }
 
-/** What reaches the actions of this WSL and this computer while a SERVER is chosen; check, clean and stop go to the server's session (`side/pages.ts`). */
-const ON_A_SERVER: ReadonlySet<PageMessage['type']> = new Set(['refresh', 'openSettings', 'openRunLogs', 'installDaemon']);
+/**
+ * What reaches the actions of this WSL and this computer while a SERVER is chosen; check, clean and stop go to the server's session
+ * (`side/pages.ts`). The alert of this PC's graphics card stands above every machine, so its button works there too.
+ */
+const ON_A_SERVER: ReadonlySet<PageMessage['type']> = new Set(['refresh', 'openSettings', 'openRunLogs', 'installDaemon', 'enableGpu']);
 
 export function allowedOn(message: PageMessage, serverChosen: boolean): boolean {
   return !serverChosen || ON_A_SERVER.has(message.type);

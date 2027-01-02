@@ -225,36 +225,250 @@ p[data-gpu-ok] {
   margin: 2px 0;
 }
 
-/* The machine switch and the short side panel (media/machines.js, media/side.js). */
-div[data-part="machines"],
-div[data-part="tabs"],
-div[data-part="repairs"] {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin: 6px 0;
+/* The list of machines and the chosen one (media/machines.js). Everything above the figures has a fixed height, so a choice moves
+   nothing under the pointer: a text that has no room is cut, and its title has all of it. */
+nav#machines h2 {
+  margin-top: 8px;
 }
 
-button[data-machine],
-button[data-tab],
+div[data-part="machines"] {
+  border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, transparent));
+  background: var(--vscode-editor-background);
+  /* Five rows and a half, so a longer list shows that it goes on. */
+  max-height: 12.65em;
+  overflow-y: auto;
+}
+
+button[data-machine] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 2.3em;
+  padding: 0 8px;
+  border: none;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+}
+
+button[data-machine]:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+button[data-machine]:focus-visible {
+  outline-offset: -1px;
+}
+
+button[data-machine][aria-pressed="true"] {
+  outline: none;
+  border-left-color: var(--vscode-focusBorder);
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+}
+
+button[data-machine][aria-pressed="true"]:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+body.vscode-high-contrast button[data-machine] {
+  border: none;
+  border-left: 3px solid transparent;
+}
+
+body.vscode-high-contrast button[data-machine][aria-pressed="true"] {
+  border-left-color: var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+}
+
+button[data-machine] strong,
+strong[data-machine-name] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+span[data-kind] {
+  flex: 1;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+
+button[data-machine][aria-pressed="true"] span[data-kind],
+button[data-machine][aria-pressed="true"] .kit-mark__word {
+  color: inherit;
+}
+
+button[data-machine] .kit-mark {
+  margin-left: 0;
+  white-space: nowrap;
+}
+
+p[data-part="chosen"] {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 1.7em;
+  margin: 10px 0 0;
+}
+
+strong[data-machine-name] {
+  font-size: 1.15em;
+}
+
+button[data-open-logs],
+button[data-alert-line] {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+}
+
 button[data-open-logs] {
+  white-space: nowrap;
+  color: var(--vscode-textLink-foreground);
+}
+
+button[data-open-logs]:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+button[data-open-logs][hidden] {
+  display: none;
+}
+
+p[data-machine-line],
+p[data-cleanup-line] {
+  height: 1.4em;
+  line-height: 1.4;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+
+/* The short side panel (media/side.js). */
+nav#machines h2,
+main#side h2 {
+  border-bottom: none;
+  font-size: 0.85em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+nav#machines h2 {
+  color: var(--vscode-charts-blue, var(--vscode-foreground));
+}
+
+main#side h2 {
+  margin: 12px 0 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--vscode-panel-border, transparent);
+  color: var(--vscode-charts-purple, var(--vscode-foreground));
+}
+
+main#side section[data-section="now"] h2 {
+  color: var(--vscode-charts-orange, var(--vscode-foreground));
+}
+
+main#side section[data-section="cleanup"] h2 {
+  color: var(--vscode-charts-green, var(--vscode-foreground));
+}
+
+div[data-alert] {
+  margin: 6px 0 0;
+  padding: 3px 8px;
+  border-left: 3px solid var(--vscode-inputValidation-errorBorder, var(--vscode-editorError-foreground));
+  background: var(--vscode-inputValidation-errorBackground, transparent);
+}
+
+div[data-alert][data-level="unknown"] {
+  border-left-color: var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  background: var(--vscode-inputValidation-warningBackground, transparent);
+}
+
+div[data-part="strip"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 2em;
+}
+
+button[data-alert-line] {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-foreground);
+  font-size: 0.92em;
+  text-align: left;
+}
+
+button[data-alert-line]:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+div[data-details][hidden],
+div[data-problem][hidden] {
+  display: none;
+}
+
+div[data-details] p {
+  margin: 4px 0;
+}
+
+main#side div[data-part="actions"] {
+  flex-wrap: nowrap;
+  margin: 8px 0 3px;
+}
+
+main#side div[data-part="actions"] button {
+  flex: 1;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+main#side button[data-stop] {
   color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
   background: var(--vscode-button-secondaryBackground, transparent);
 }
 
-button[data-machine][aria-pressed="true"],
-button[data-tab][aria-pressed="true"] {
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
-}
-
-p[data-machine-line] {
+p[data-note][data-level],
+p[data-result][data-level] {
   margin: 4px 0;
-  overflow-wrap: anywhere;
 }
 
-p[data-machine-line] span {
-  color: var(--vscode-descriptionForeground);
+div[data-problem] {
+  margin: 6px 0;
+  padding: 6px 9px;
+  border-left: 3px solid var(--vscode-editorWarning-foreground);
+  background: var(--vscode-inputValidation-warningBackground, transparent);
+}
+
+div[data-problem][data-level="critical"] {
+  border-left-color: var(--vscode-editorError-foreground);
+  background: var(--vscode-inputValidation-errorBackground, transparent);
+}
+
+div[data-problem] p {
+  margin: 0;
+}
+
+div[data-problem] strong {
+  display: block;
+}
+
+div[data-part="repairs"] {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 p[data-reminder] {
@@ -262,13 +476,82 @@ p[data-reminder] {
   margin: 2px 0;
 }
 
-p[data-clean-note] {
+table[data-figures] {
+  table-layout: fixed;
+}
+
+table[data-figures] th,
+table[data-figures] td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+table[data-figures] th[data-label] {
+  width: 58%;
+}
+
+table[data-figures="past"] th[data-label] {
+  width: 34%;
+}
+
+table[data-sums] th,
+table[data-sums] td {
+  font-weight: normal;
+  text-align: right;
+  white-space: nowrap;
+}
+
+table[data-sums] th {
   color: var(--vscode-descriptionForeground);
 }
 
-/* The Logs page shows one of its two halves; the switch carries which one. */
-nav[data-tab="now"] ~ #logs,
-nav[data-tab="history"] ~ #panel {
+table[data-sums] th[scope="row"] {
+  text-align: left;
+}
+
+/* Figures of an earlier moment: the line under the machine's name says when. Most reads take less than a second, and the figures
+   do not get paler for them. */
+table[data-old="failed"] {
+  opacity: 0.8;
+}
+
+table[data-old="reading"] {
+  animation: old-figures 0.2s 1s forwards;
+}
+
+@keyframes old-figures {
+  to {
+    opacity: 0.8;
+  }
+}
+
+/* The Logs page: the machines at the side, and the chosen one with its tabs (the kit's). */
+div[data-columns] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+div[data-columns] > nav#machines {
+  flex: 1 1 230px;
+  max-width: 320px;
+}
+
+div[data-columns] > div[data-chosen] {
+  flex: 1000 1 420px;
+  min-width: 0;
+}
+
+div[data-columns] div[data-part="machines"] {
+  max-height: none;
+}
+
+button.kit-tab:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.kit-tabs__panel[hidden] {
   display: none;
 }
 

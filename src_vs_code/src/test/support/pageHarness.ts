@@ -29,6 +29,8 @@ import { createContext, runInContext, Script, type Context } from 'node:vm';
  * a dispatched event carries its `key` and a `preventDefault()` whose call is recorded (`Page.key`, `Page.type`, the result's
  * `defaultPrevented`). `style`, `on*`, `href`, a `change` or `focus` listener and every other member stay refused.</p>
  *
+ * <p>`scrollIntoView()` does nothing here: the list of machines brings the chosen row in sight.</p>
+ *
  * <p>One page may be given more with `Wider`: the help shows pictures, links to web pages, has a list to choose from and keeps its
  * place with `getState` / `setState`. Every other page stays as narrow as before.</p>
  */
@@ -342,6 +344,7 @@ function elementMembers(element: Element, membrane: Membrane): Members {
     value: { get: () => element.value, set: (v) => { element.value = stringOnly(v, 'value'); } },
     dataset: { get: () => datasetView(element) },
     classList: { get: () => classListView(element) },
+    scrollIntoView: { get: () => () => undefined },
     focus: { get: () => (options?: { readonly preventScroll?: boolean }) => { membrane.scrolls += options?.preventScroll === true ? 0 : 1; membrane.focus(element); } },
     setAttribute: { get: () => (name: unknown, value: unknown) => setAttribute(element, name, value, membrane.wider) },
     getAttribute: { get: () => (name: unknown) => element.attributes[stringOnly(name, 'getAttribute')] ?? null },

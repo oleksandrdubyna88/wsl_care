@@ -1,4 +1,4 @@
-import type { CleanupControls, GpuView, PanelView } from '../../panel/view';
+import type { CleanupControls, GpuView } from '../../panel/view';
 import { gpuView, withEngineLine } from '../../gpu/gpuState';
 import { firstModal } from '../../cleanup/modalText';
 import type { HeldPreview } from '../../root/rootOutcome';
@@ -15,12 +15,12 @@ import { CLEAN_ROWS, key, memoryOf, NOW, snapshot, statusOutcome, VERDICTS } fro
 const GB = 1e9;
 
 export const MACHINES: readonly Machine[] = [
-  { key: key('wsl'), name: 'This WSL', level: 'warn', line: 'warning · RAM 59% · swap 5.1G · disk 62.0 %' },
-  { key: key('ssh:web'), name: 'web', level: 'warn', line: 'warning · RAM 78% · swap 1.2G · disk 71.3 % · 2 min ago' },
-  { key: key('ssh:build'), name: 'build', level: 'ok', line: 'ok · RAM 34% · swap 0.0G · disk 48.0 % · 2 min ago' },
+  { key: key('wsl'), name: 'This WSL', kind: 'this PC', level: 'warn', line: 'Read just now' },
+  { key: key('ssh:web'), name: 'web', kind: 'server', level: 'warn', line: 'Read 2 min ago' },
+  { key: key('ssh:build'), name: 'build', kind: 'server', level: 'ok', line: 'Read 2 min ago' },
 ];
 
-const NOT_INSTALLED: SwitchView = switchView([{ key: key('wsl'), name: 'This WSL', level: 'unknown', line: 'daemon not installed' }], key('wsl'));
+const NOT_INSTALLED: SwitchView = switchView([{ key: key('wsl'), name: 'This WSL', kind: 'this PC', level: 'none', line: 'Daemon not installed. No figures yet' }], key('wsl'));
 
 export function machinePost(chosen: string, tab?: LogsTab, machines = MACHINES): { readonly type: 'machines'; readonly view: SwitchView } {
   return { type: 'machines', view: switchView(machines, key(chosen), tab) };
@@ -38,11 +38,14 @@ const TOTALS: Totals = {
   lastCheck: { startedAt: '2027-01-15T09:00:00Z', trigger: 'timer', outcome: 'completed' }, wouldFreeBytes: undefined,
 };
 
-type Parts = Partial<Pick<PanelView, 'notice' | 'noticeLevel' | 'reminders' | 'actions'>> & { readonly controls?: Partial<CleanupControls>; readonly totals?: Partial<Totals>; readonly gpu?: GpuView; readonly snapshot?: Snapshot; readonly server?: boolean; readonly machines?: readonly Machine[] };
+type Parts = Partial<Omit<SideInput, 'controls' | 'totals'>> & { readonly controls?: Partial<CleanupControls>; readonly totals?: Partial<Totals>; readonly machines?: readonly Machine[] };
+
+const NO_PROBLEM = { title: '', text: '', level: 'none', next: '' } as const;
 
 function sidePost({ controls, totals, machines: _machines, ...parts }: Parts): unknown {
+  const answers = parts.snapshot ?? snapshot();
   const input: SideInput = {
-    notice: '', noticeLevel: 'none', reminders: [], actions: [], gpu: NO_GPU, server: false, snapshot: snapshot(), wallNow: NOW,
+    problem: NO_PROBLEM, failed: false, old: 'no', reminders: [], actions: [], gpu: NO_GPU, server: false, snapshot: answers, shown: answers, wallNow: NOW,
     ...parts, controls: { ...CONTROLS, ...controls }, totals: { ...TOTALS, ...totals },
   };
 
@@ -99,7 +102,7 @@ const FIRST_DAY: Partial<Totals> = { day: FEW, week: FEW, month: FEW, lastCheck:
 
 export const SIDE_FRAMES = {
   missing: pageFrame('side', [{ type: 'machines', view: NOT_INSTALLED }, sidePost({
-    notice: 'The wsl-care daemon is not installed in "Ubuntu" (/opt/wsl-care/bin/wsl-care is missing).', noticeLevel: 'critical', actions: [{ id: 'installDaemon', label: 'Install daemon' }], controls: { ...BUSY, reason: 'daemon not installed' }, gpu: { alerts: [], line: '' },
+    problem: { title: 'Daemon not installed', text: 'The wsl-care daemon is not installed in "Ubuntu" (/opt/wsl-care/bin/wsl-care is missing).', level: 'critical', next: '' }, failed: true, actions: [{ id: 'installDaemon', label: 'Install daemon' }], controls: { ...BUSY, reason: 'daemon not installed' }, gpu: { alerts: [], line: '' },
     snapshot: { status: { kind: 'notInstalled', distro: 'Ubuntu' } as never, preview: undefined, doctor: undefined, checking: false },
   })], { head: sideHead(), side: true, lit: ['button[data-action="installDaemon"]'] }, 2600),
   /** The same panel a day after the installation: the numbers are small. */
@@ -112,7 +115,7 @@ export const SIDE_SCENES: readonly Scene[] = [
     name: 'check', width: 430, frames: [
       side({}, { lit: ['button[data-full-check]'] }, 2000),
       side({ controls: { ...BUSY, state: 'Checking… the full check' } }, {}, 2200),
-      side({ machines: [{ ...MACHINES[0], line: 'warning · RAM 53% · swap 5.1G · disk 62.0 %' } as Machine, ...MACHINES.slice(1)], snapshot: measured(), totals: { lastCheck: { startedAt: '2027-01-15T09:11:30Z', trigger: 'manual', outcome: 'completed' }, day: { runs: 8, cleanups: 2, freedBytes: 3.9 * GB } } }, { lit: ['tr[data-row="lastCheck"]'] }, 3600),
+      side({ snapshot: measured(), totals: { lastCheck: { startedAt: '2027-01-15T09:11:30Z', trigger: 'manual', outcome: 'completed' }, day: { runs: 8, cleanups: 2, freedBytes: 3.9 * GB } } }, { lit: ['tr[data-row="lastCheck"]'] }, 3600),
     ],
   },
   {
@@ -127,7 +130,7 @@ export const SIDE_SCENES: readonly Scene[] = [
     ],
   },
   { name: 'clean-stuck', width: 430, frames: [side({ totals: { lastCheck: { startedAt: '2027-01-15T08:00:00Z', trigger: 'timer', outcome: 'completed' } }, controls: { ...BUSY, reason: 'a run is wedged', state: 'Wedged: run 20270115T083000Z-3050 (A7) — run 20270115T083000Z-3050 is wedged: pid 3050 is alive and beating but made no step for 24 min (A7); nothing was killed - stop it (act --stop), then run again', stateLevel: 'critical', stop: { index: 0, label: 'Stop run 20270115T083000Z-3050' } } }, { lit: ['button[data-stop]'] })] },
-  { name: 'gpu', width: 430, frames: [side({ gpu: GPU_OFF }, { lit: ['button[data-gpu-action]'], without: ['#side > section:last-of-type'] })] },
-  { name: 'windows-time', width: 430, frames: [side({ snapshot: CLOCK_STOPPED, actions: [{ id: 'startWindowsTime', label: 'Start Windows Time' }] }, { lit: ['button[data-action="startWindowsTime"]'], without: ['#side > section:last-of-type'] })] },
+  { name: 'gpu', width: 430, frames: [side({ gpu: GPU_OFF }, { lit: ['button[data-gpu-action]'], without: ['section[data-section="cleanup"]', 'section[data-section="thisPc"]'] })] },
+  { name: 'windows-time', width: 430, frames: [side({ snapshot: CLOCK_STOPPED, actions: [{ id: 'startWindowsTime', label: 'Start Windows Time' }] }, { lit: ['button[data-action="startWindowsTime"]'], without: ['section[data-section="cleanup"]', 'section[data-section="thisPc"]'] })] },
   { name: 'servers', width: 430, frames: [side(WEB, { head: `${SSH_SETTING}<div style="height:18px"></div>${sideHead()}`, lit: ['button[data-machine="ssh:web"]'] }, undefined, 'ssh:web')] },
 ];

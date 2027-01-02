@@ -68,6 +68,11 @@ export class ServersHost {
     return () => { this.listeners.delete(listener); };
   }
 
+  /** How long until a server is asked again without the person; 0 when it is due. Nothing is asked while the window has no focus. */
+  nextTryMs({ startedAt, failures }: ServerState): number {
+    return startedAt === undefined ? 0 : Math.max(0, startedAt + waitMs(this.options.refreshMs(), failures) - this.options.now());
+  }
+
   /** Reads each server that is due, and tells the listeners when a shown age went on; nothing while the window has no focus. */
   look(): void {
     if (!this.disposed && this.options.focused() && !this.ask((state) => waitMs(this.options.refreshMs(), state.failures))) {

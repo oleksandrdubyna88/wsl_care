@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 
 import type { SourceId } from '../client/storeVerbs';
 import { parsePageMessage, type PageMessage } from '../panel/messages';
+import { JoinedPosts } from '../panel/joinedPosts';
 import { newNonce, panelOptions, panelShell } from '../panel/panelHtml';
 import { PanelSlot } from '../panel/panelSlot';
 import type { PanelView } from '../panel/view';
@@ -18,6 +19,7 @@ import type { Period } from './period';
  *   nonce-only CSP, scripts on, command URIs OFF, resources only from `media/` (§7.2's rules, one implementation) — and
  *   the panel's ONE stylesheet, `media/panel.css`;
  * - what the page sends goes to the controller's closed set; what the controller builds is posted back as `{type: 'history'}`, and the *Now* half as `{type: 'view'}`;
+ *   what changes at one time goes in one message (`panel/joinedPosts.ts`);
  * - exactly ONE panel receives the views (`panel/panelSlot.ts`, review K3; shared with the Archive page since E10.S2a): it is created or revealed synchronously, before any
  *   await, and a panel VS Code restores while one is open is disposed;
  * - a page open when the window reloads is restored by `registerWebviewPanelSerializer` (the manifest's
@@ -43,16 +45,16 @@ export class LogsPanel implements vscode.Disposable {
   private readonly slot = new PanelSlot<vscode.WebviewPanel>();
   private tab: LogsTab = 'now';
   private rendered: number | undefined;
+  private readonly posts = new JoinedPosts((message) => { void this.slot.current()?.webview.postMessage(message); });
 
   constructor(private readonly extensionUri: vscode.Uri, options: Omit<LogsControllerOptions, 'post'>, private readonly now: LogsNow, private readonly log: (line: string) => void) {
-    this.controller = new LogsController({ ...options, post: (view) => this.send({ type: 'history', view }) });
+    this.controller = new LogsController({ ...options, post: (view) => this.posts.put('history', () => view) });
   }
 
   /** Opens (or reveals) the page: on the *History* of `period` when given, else as it was. */
   async show(period?: Period): Promise<void> {
     this.tab = period === undefined ? this.tab : 'history';
-    const media = vscode.Uri.joinPath(this.extensionUri, 'media');
-    const { panel, created } = this.slot.open(() => vscode.window.createWebviewPanel(LogsPanel.viewType, 'AI OS Care — Logs', vscode.ViewColumn.Active, panelOptions(media)));
+    const { panel, created } = this.slot.open(() => vscode.window.createWebviewPanel(LogsPanel.viewType, 'AI OS Care — Logs', vscode.ViewColumn.Active, panelOptions(...this.roots())));
     if (!created) {
       this.postNow();
       await this.controller.open(period);
@@ -90,6 +92,11 @@ export class LogsPanel implements vscode.Disposable {
     }
   }
 
+  /** Only the age of the figures changed. */
+  aged(): void {
+    this.posts.put('machines', () => this.now.machines(this.tab));
+  }
+
   isOpen(): boolean {
     return this.slot.current() !== undefined;
   }
@@ -100,13 +107,20 @@ export class LogsPanel implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.posts.dispose();
     this.slot.dispose();
   }
 
+  /** Where the page's files are: `media/` and the kit. */
+  private roots(): readonly [vscode.Uri, vscode.Uri] {
+    return [vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, 'dist', 'kit')];
+  }
+
   private wire(panel: vscode.WebviewPanel): void {
-    const media = vscode.Uri.joinPath(this.extensionUri, 'media');
-    panel.webview.options = panelOptions(media);
-    panel.webview.html = panelShell({ nonce: newNonce(), media: (file) => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, file)).toString(), page: 'logs' });
+    const [media, kit] = this.roots();
+    const uriIn = (folder: vscode.Uri) => (file: string): string => panel.webview.asWebviewUri(vscode.Uri.joinPath(folder, file)).toString();
+    panel.webview.options = panelOptions(media, kit);
+    panel.webview.html = panelShell({ nonce: newNonce(), media: uriIn(media), kit: uriIn(kit), page: 'logs' });
     panel.webview.onDidReceiveMessage((raw: unknown) => this.receive(raw));
     this.now.refresh();
   }
@@ -146,12 +160,8 @@ export class LogsPanel implements vscode.Disposable {
   }
 
   private postNow(): void {
-    this.send({ type: 'machines', view: this.now.machines(this.tab) });
-    this.send({ type: 'view', view: this.now.view() });
-  }
-
-  private send(message: { readonly type: string; readonly view: unknown }): void {
-    void this.slot.current()?.webview.postMessage(message);
+    this.posts.put('machines', () => this.now.machines(this.tab));
+    this.posts.put('view', () => this.now.view());
   }
 
   /** The detached edge (as cleanupHost's): a fault is written to the extension's log, never an unhandled rejection. */

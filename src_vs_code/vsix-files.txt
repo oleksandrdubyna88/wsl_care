@@ -3,6 +3,8 @@ LICENSE
 README.md
 bin/wsl-care.exe
 dist/extension.js
+dist/kit/kit.css
+dist/kit/kit.js
 media/archive.js
 media/help-yellow-light.svg
 media/help-yellow.svg

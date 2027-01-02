@@ -1,0 +1,89 @@
+import type { StatusAnswer, VerbOutcome } from '../client/outcome';
+import { failureText } from '../failureText';
+import type { Reading } from '../servers/machines';
+import type { Snapshot } from '../state/outcomeStore';
+import { capital } from '../text/format';
+
+/**
+ * The last `status` and `preview` that this WSL answered, kept while it does not answer: the side panel shows a machine's OWN old
+ * figures then, and never those of another distribution. (The state of a server keeps its last answer itself: `ServerState.good`.)
+ */
+
+type Answered = Extract<VerbOutcome, { kind: 'answered' }>;
+
+interface Kept {
+  readonly answer: Answered & { readonly answer: StatusAnswer };
+  readonly at: number;
+}
+
+/** The distribution is another one now, or the store forgot the former one. */
+function isOther({ answer }: Kept, status: VerbOutcome | undefined): boolean {
+  return status === undefined || ('distro' in status && status.distro !== answer.distro);
+}
+
+function isStatus(outcome: VerbOutcome | undefined): outcome is Kept['answer'] {
+  return outcome?.kind === 'answered' && outcome.answer.verb === 'status';
+}
+
+/** Why the newest read has no answer, in a word or two. */
+function failureOf(status: VerbOutcome | undefined): string {
+  return status === undefined || status.kind === 'answered' ? '' : capital(failureText(status).label);
+}
+
+export class LastAnswers {
+  private kept: Kept | undefined;
+  private preview: VerbOutcome | undefined;
+  private newest: VerbOutcome | undefined;
+  /** The status that was there when the round began: until another one comes, the round still asks. */
+  private asking: { readonly before: VerbOutcome | undefined } | undefined;
+
+  constructor(snapshot: Snapshot, now: number) {
+    this.take(snapshot, now);
+  }
+
+  /** A change of the store; true when what was known is of another distribution, and nothing of it may be shown any more. */
+  take({ status, preview, checking }: Snapshot, now: number): boolean {
+    const other = this.forget(status);
+    this.takeStatus(status, now);
+    this.takePreview(preview);
+    this.takeRound(checking);
+
+    return other;
+  }
+
+  /** The last answers in place of the failures. */
+  shown(): Pick<Snapshot, 'status' | 'preview'> {
+    return { status: this.kept?.answer, preview: this.preview };
+  }
+
+  reading(): Reading {
+    const { kept, newest, asking } = this;
+
+    return { last: kept && { answer: kept.answer.answer, at: kept.at }, failure: failureOf(newest), reading: asking !== undefined && asking.before === newest };
+  }
+
+  private forget(status: VerbOutcome | undefined): boolean {
+    const other = this.kept !== undefined && isOther(this.kept, status);
+    if (other) {
+      this.kept = undefined;
+      this.preview = undefined;
+    }
+
+    return other;
+  }
+
+  private takeStatus(status: VerbOutcome | undefined, now: number): void {
+    if (status !== this.newest && isStatus(status)) {
+      this.kept = { answer: status, at: now };
+    }
+    this.newest = status;
+  }
+
+  private takePreview(preview: VerbOutcome | undefined): void {
+    this.preview = preview?.kind === 'answered' ? preview : this.preview;
+  }
+
+  private takeRound(checking: boolean): void {
+    this.asking = checking ? this.asking ?? { before: this.newest } : undefined;
+  }
+}

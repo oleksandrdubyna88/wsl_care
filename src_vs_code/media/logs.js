@@ -217,6 +217,11 @@
     return value !== null && typeof value === 'object';
   }
 
+  /** One message of the host's: what changed at one time comes together (src/panel/joinedPosts.ts). */
+  function postsIn(data) {
+    return isObject(data) && data.type === 'together' && Array.isArray(data.posts) ? data.posts : [data];
+  }
+
   /** Only a view message is rendered; anything else is ignored. */
   function isView(data) {
     return isObject(data) && data.type === 'history' && isLogsView(data.view);
@@ -236,9 +241,7 @@
   }
 
   window.addEventListener('message', function (event) {
-    if (isView(event.data)) {
-      render(event.data.view);
-    }
+    postsIn(event.data).filter(isView).forEach(function (post) { render(post.view); });
   });
 
   vscode.postMessage({ type: 'historyReady' });

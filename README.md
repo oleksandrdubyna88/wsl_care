@@ -1100,11 +1100,13 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   or kernel verdict the daemon reports; "WSL stopped" when the distribution is not running; "daemon not installed",
   "unsupported distro" or "needs a newer extension" when that is the answer. A daemon too old to report verdicts leaves
   it uncoloured and says so in the tooltip. A click opens the panel.
-- **The panel** (the *AI OS Care* icon in the activity bar) is short: buttons that choose the machine (this WSL, or a server
-  of `wslCare.sshHosts`), at most ten figures of it, *Check now*, *Clean…*, the last check, the last cleanup, and the runs, the
-  cleanups and the bytes freed of 24 hours, 7 and 30 days. *Clean…* takes only what the timer may clean too. Its title bar has
-  *Refresh*, *Machines*, *Settings*, *Logs*, *Log database* and *Help*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
-  its button. A figure that could not be read says so; nothing is ever shown as a made-up 0.
+- **The panel** (the *AI OS Care* icon in the activity bar) is short: the list *Machines* (this WSL and each server of
+  `wslCare.sshHosts`, with its state), and for the chosen one *Check now*, *Clean…*, at most ten figures, the last check, the last cleanup,
+  and the runs, the cleanups and the bytes freed of 24 hours, 7 and 30 days. A choice moves no row and no button: every line above the
+  figures is always there. A line under the name says how old the figures are, and a machine that does not answer keeps its own last ones, paler.
+  *Clean…* takes only what the timer may clean too. Its title bar has *Refresh*, *Machines*, *Settings*, *Logs*, *Log database* and *Help*. An alert of this PC's
+  graphics card stands above the list for every machine. What needs you (an old daemon, dry run left on, a stopped distribution) shows
+  below the buttons, with its own. A figure that could not be read says so; nothing is ever shown as a made-up 0.
 - **The full view** is on the Logs page, *Now*: Memory, Top holders, Swap, Disk, Folders, Containers, Container starts, Cleanup,
   Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons (*Check now* and *Clean…* are in the side panel). *Start WSL and check* and
   the terminal of an installation are the only two things in the extension that start WSL.
@@ -1244,7 +1246,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   `wsl.exe --list` does not report is refused — and `wslCare.refreshSeconds` (default 120, at least 30).
 
 The extension's one dependency from outside the public registry is the webview kit, `@oleksandrdubyna88/vscode-webview-kit`
-(pinned to `0.2.0`; no code uses it any more, and a later change removes it), published to **GitHub
+(pinned to `0.2.0`; `npm run bundle` puts its tabs and its styles into `dist/kit/` for the side panel and the Logs page), published to **GitHub
 Packages**. `src_vs_code/.npmrc` points the scope there and reads the token from the environment — it holds no secret. To install
 it you need a **classic personal access token with the `read:packages` scope in `NODE_AUTH_TOKEN`** (a `gh` login without that
 scope is refused: GitHub Packages answers 401, 403 or 404 for a package you may not read). **Install with the token present and
@@ -1262,7 +1264,7 @@ npm ci --ignore-scripts               # the kit is fetched here, and no install 
 unset NODE_AUTH_TOKEN                 # PowerShell: Remove-Item Env:NODE_AUTH_TOKEN
 npm rebuild                           # the install scripts the build needs (esbuild, vsce-sign), without the token
 npm run typecheck && npm run lint
-npm test        # compile, bundle (dist/extension.js), then both suites — no test can start the real wsl.exe
+npm test        # compile, bundle (dist/extension.js and dist/kit/), then both suites — no test can start the real wsl.exe
 npm run test:critical     # one suite; npm run test:additional is the other
 npm run test:host   # the extension in a real VS Code 1.85.0 and stable (downloads into .vscode-test/; xvfb-run on Linux)
 npm run fetch:windows-daemon   # bin/wsl-care.exe: the attested daemon-v<bundledDaemon> member (gh signed in)

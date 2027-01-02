@@ -1,17 +1,21 @@
-import type { StatusAnswer, Verdict } from '../client/outcome';
+import type { StatusAnswer, VerbOutcome, Verdict } from '../client/outcome';
 import { at } from '../panel/jsonPath';
 import { safeText } from '../panel/format';
 import { list, num } from '../panel/read';
-import { previewBody } from '../panel/timerRows';
+import { bodyOfPreview } from '../panel/timerRows';
 import { findingsOf, ofServer } from '../servers/serversView';
-import type { Snapshot } from '../state/outcomeStore';
 import { sizeText } from '../text/format';
 import type { SideFigure } from './sideView';
 import type { Totals } from './totalsHost';
 
-/** The figures of the side panel, ten at most, from the chosen machine's newest `status`. A figure that was not answered says so. Pure. */
+/**
+ * The figures of the side panel, ten at most, from the last `status` of the chosen machine. Every machine has the same eight in the
+ * same order; what only this PC has stands apart, in the last section. A figure that was not answered says so. Pure.
+ */
 
 const NOT_READ = 'not read';
+/** Nobody knows it yet, and it is asked. */
+export const ASKING = '…';
 
 type Figure = Omit<SideFigure, 'id' | 'label'>;
 
@@ -32,7 +36,7 @@ function verdict(source: Source, id: string, show: (value: string) => string = (
 function waiting(value: string): string {
   const share = /avg60 (\d+(?:\.\d+)?)/.exec(value)?.[1];
 
-  return share === undefined ? value : `${Number(share).toFixed(1)} % of the last minute`;
+  return share === undefined ? value : `${Number(share).toFixed(1)} %, last minute`;
 }
 
 /** All the Windows volumes in ONE figure: those that are not ok, else the system volume's free space. */
@@ -77,8 +81,6 @@ function others(source: Source): Figure {
 interface FigureRow {
   readonly id: string;
   readonly label: string;
-  /** The label on a server; `''` for a figure that only a WSL distribution has. */
-  readonly server?: string;
   readonly of: (source: Source) => Figure;
 }
 
@@ -86,25 +88,45 @@ const FIGURES: readonly FigureRow[] = [
   { id: 'memory', label: 'Memory available', of: (s) => verdict(s, 'memory.available') },
   { id: 'swap', label: 'Swap used', of: (s) => verdict(s, 'memory.swap') },
   { id: 'cpu', label: 'Waiting for CPU', of: (s) => verdict(s, 'pressure.cpu', waiting) },
-  { id: 'disk', label: 'WSL disk used', server: 'Disk used', of: (s) => verdict(s, 'disk.root') },
-  { id: 'volumes', label: 'Windows disks', server: '', of: volumes },
-  { id: 'vhdx', label: 'Empty space in the virtual disk', server: '', of: (s) => verdict(s, 'disk.vhdxGap', (value) => value.replace(/^.* = /, '')) },
+  { id: 'disk', label: 'Disk used', of: (s) => verdict(s, 'disk.root') },
   { id: 'oom', label: 'Programs killed for memory', of: (s) => verdict(s, 'kernel.oomKills') },
   { id: 'containers', label: 'Containers running', of: containers },
   { id: 'canFree', label: 'A cleanup can free', of: canFree },
   { id: 'others', label: 'Other findings', of: others },
 ];
 
-function labelled(server: boolean): readonly FigureRow[] {
-  return server ? FIGURES.map((row) => ({ ...row, label: row.server ?? row.label })).filter((row) => row.label !== '') : FIGURES;
+const OF_THIS_PC: readonly FigureRow[] = [
+  { id: 'volumes', label: 'Windows disks', of: volumes },
+  { id: 'vhdx', label: 'Empty space in the virtual disk', of: (s) => verdict(s, 'disk.vhdxGap', (value) => value.replace(/^.* = /, '')) },
+];
+
+/** What the figures are read from: the last answers of the chosen machine, and why there is none. */
+export interface FigureInput {
+  readonly server: boolean;
+  readonly status: StatusAnswer | undefined;
+  readonly preview: VerbOutcome | undefined;
+  readonly totals: Totals;
+  /** The newest read failed: a figure that nobody has is not on its way. */
+  readonly failed: boolean;
 }
 
-export function figuresOf(answer: StatusAnswer | undefined, snapshot: Snapshot, totals: Totals, server: boolean): readonly SideFigure[] {
-  if (answer === undefined) {
-    return [];
+/** The rows are always there, also before the first answer, so nothing below them moves when it comes. */
+function rowsOf(rows: readonly FigureRow[], input: FigureInput): readonly SideFigure[] {
+  const { server, status, preview, totals, failed } = input;
+  if (status === undefined) {
+    return rows.map(({ id, label }) => ({ id, label, value: failed ? NOT_READ : ASKING, level: 'unknown' }));
   }
-  const verdicts = answer.verdicts ?? [];
-  const source: Source = { verdicts: server ? ofServer(verdicts) : verdicts, body: answer.body, preview: previewBody(snapshot), totals };
+  const verdicts = status.verdicts ?? [];
+  const source: Source = { verdicts: server ? ofServer(verdicts) : verdicts, body: status.body, preview: bodyOfPreview(preview), totals };
 
-  return labelled(server).map(({ id, label, of }) => ({ id, label, ...of(source) }));
+  return rows.map(({ id, label, of }) => ({ id, label, ...of(source) }));
+}
+
+export function figuresOf(input: FigureInput): readonly SideFigure[] {
+  return rowsOf(FIGURES, input);
+}
+
+/** What only this PC has; none for a server. */
+export function figuresOfThisPc(input: FigureInput): readonly SideFigure[] {
+  return input.server ? [] : rowsOf(OF_THIS_PC, input);
 }
