@@ -45,7 +45,11 @@ const PAGES: { readonly [P in Page]: PageParts } = {
     body: ['<div data-columns>', MACHINES, '<div data-chosen>', CHOSEN, '<div id="tabs"><main id="panel"></main><main id="logs"></main></div>', '</div>', '</div>'],
     kit: ['kit.css', 'kit.js'], scripts: ['machines.js', 'panel.js', 'logs.js'],
   },
-  archive: { title: 'AI OS Care — Archive', body: ['<main id="archive"></main>'], scripts: ['archive.js'] },
+  // The same columns as the Logs page, filled by the page's own script: its list has the two sides, not the machines.
+  archive: {
+    title: 'AI OS Care — Archive', body: ['<div data-columns>', '<nav id="machines" aria-label="Archive of"></nav>', '<div data-chosen>', CHOSEN, '<main id="archive"></main>', '</div>', '</div>'],
+    scripts: ['archive.js'],
+  },
   settings: { title: 'AI OS Care — Settings', body: ['<main id="settings"></main>'], scripts: ['settings.js'] },
   machines: { title: 'AI OS Care — Machines', body: ['<main id="machines-page"></main>'], scripts: ['machinesPage.js'] },
   logDatabase: { title: 'AI OS Care — Log database', body: ['<main id="log-database"></main>'], scripts: ['logPage.js'] },

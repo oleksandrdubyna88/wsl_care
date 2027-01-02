@@ -3,7 +3,8 @@ import type { ViewLevel } from '../panel/view';
 import { localMinuteOf, sizeText } from '../text/format';
 import { safeText } from '../text/safeText';
 import { isRestorableStatus, listEntries, selectableId } from './archiveSelection';
-import type { ArchiveAgent, ArchiveEntryRow, ArchiveLine, ArchiveMonth, ArchivePageState, ArchivePageView, ArchiveSelectionView } from './archiveView';
+import { configurationBroken, emptySideNote, noBaseNote, RESTORE_ELSEWHERE, sideParts, statusBodyOf, statusNotes, taskNote, type WindowsFacts } from './archiveSides';
+import type { ArchiveAgent, ArchiveEntryRow, ArchiveLine, ArchiveMonth, ArchivePageState, ArchivePageView, ArchiveSelectionView, ArchiveSideId } from './archiveView';
 
 /**
  * The Archive page's view model (plan §15s D6, D9, E10.S2a): the host's state — the `archive list --json` answer it read, the
@@ -18,6 +19,9 @@ import type { ArchiveAgent, ArchiveEntryRow, ArchiveLine, ArchiveMonth, ArchiveP
  * <p>E10.S2b: each row says whether it may be selected for a restore and whether it is (`archiveSelection.ts` decides), each month
  * whether *Select month* may be pressed, and the selection bar what is selected, the ceiling, and the restore line — so the page
  * still computes nothing.</p>
+ *
+ * <p>The page shows ONE side at a time (`archiveSides.ts`): this distribution, or Windows, which has no restore here and says beside
+ * its list what the Windows archive does now.</p>
  */
 
 type Body = Readonly<Record<string, unknown>>;
@@ -26,7 +30,8 @@ type Body = Readonly<Record<string, unknown>>;
 export type ListState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'reading' }
-  | { readonly kind: 'read'; readonly distro: string; readonly body: Body }
+  /** `distro` only on the WSL side. */
+  | { readonly kind: 'read'; readonly distro?: string; readonly body: Body }
   | { readonly kind: 'failed'; readonly sentence: string }
   /** The daemon does not advertise `archive.list`: it is not asked. */
   | { readonly kind: 'unsupported'; readonly reason: string };
@@ -43,6 +48,9 @@ export interface RestoreFacts {
 
 /** Everything the view is built from — the host's state, nothing the page holds. */
 export interface ArchiveHostState {
+  /** The side on the page; everything below is that side's, and only `windows` is about Windows alone. */
+  readonly side: ArchiveSideId;
+  readonly windows: WindowsFacts;
   readonly list: ListState;
   /** The generation of the held list — what the page's index messages must carry back (E10.S2b). */
   readonly generation: number;
@@ -69,11 +77,10 @@ export interface MonthGroup {
   readonly start: number;
 }
 
-/** D9: the page shows this distribution's archive only. */
-const ARCHIVE_SCOPE = "This distribution's archive only — the Windows archive is shown by a later version.";
-
-/** The entry table's columns: the six cells of a row, then its *Select* toggle (E10.S2b — a row that cannot be restored has none). */
-const HEADERS: readonly string[] = ['Session', 'Files', 'Size', 'Status', 'Verified', 'Archived', 'Restore'];
+/** The entry table's columns: the six cells of a row. */
+const HEADERS: readonly string[] = ['Session', 'Files', 'Size', 'Status', 'Verified', 'Archived'];
+/** With the column of the *Select* toggle (E10.S2b — a row that cannot be restored has none), on the side that has a restore. */
+const RESTORE_HEADERS: readonly string[] = [...HEADERS, 'Restore'];
 
 const TEXT_MAX = 300;
 const KEY_MAX = 400;
@@ -177,7 +184,7 @@ function figure(value: number | undefined, spell: (n: number) => string): string
 }
 
 function entryRow(entry: Body, index: number, state: ArchiveHostState): ArchiveEntryRow {
-  const id = selectableId(entry);
+  const id = state.side === 'wsl' ? selectableId(entry) : undefined;
 
   return {
     index,
@@ -291,7 +298,7 @@ function restoreFree(state: ArchiveHostState): boolean {
  * code round's #0: building the whole tree for every status or run update scaled with the archive).
  */
 export function buildSelectionView(state: ArchiveHostState): ArchiveSelectionView {
-  if (state.list.kind !== 'read') {
+  if (state.side !== 'wsl' || state.list.kind !== 'read') {
     return NO_SELECTION;
   }
   const count = state.selection.size;
@@ -300,18 +307,31 @@ export function buildSelectionView(state: ArchiveHostState): ArchiveSelectionVie
 }
 // ---- the head ----
 
-function linesOf(list: Extract<ListState, { kind: 'read' }>): ArchiveLine[] {
-  const body = list.body;
-  const base = text(body, 'baseFolder');
+function distroLine(distro: string | undefined): ArchiveLine[] {
+  return distro === undefined ? [] : [{ id: 'distro', label: 'Distribution', value: safeText(distro, 64) }];
+}
 
+const NO_BASE = 'none is chosen';
+/** What a missing folder means: nobody chose one, or — with another outcome — the daemon could not judge it in time. */
+const NO_BASE_OUTCOMES: readonly string[] = ['', 'no-base'];
+
+function baseText(body: Body): string {
+  return text(body, 'baseFolder') || (NO_BASE_OUTCOMES.includes(text(body, 'outcome')) ? NO_BASE : 'unknown');
+}
+
+/** What both answers of a side, `archive list` and `archive status`, say about it. */
+function linesOf(body: Body): ArchiveLine[] {
   return [
-    { id: 'distro', label: 'Distribution', value: safeText(list.distro, 64) },
-    { id: 'base', label: 'Archive folder', value: base === '' ? 'none is chosen' : base },
+    { id: 'base', label: 'Archive folder', value: baseText(body) },
     { id: 'side', label: 'This side', value: `${text(body, 'side') || 'unknown'} (${text(body, 'sideFolder') || 'no side folder'})` },
   ];
 }
 
-function outcomeNote(body: Body): string[] {
+function outcomeNote(body: Body, side: ArchiveSideId): string[] {
+  return text(body, 'outcome') === 'no-base' ? [noBaseNote(side)] : notListedNote(body);
+}
+
+function notListedNote(body: Body): string[] {
   const outcome = text(body, 'outcome');
 
   return outcome === 'done' ? [] : [`The daemon could not list the archive: ${outcome || 'no outcome'}${text(body, 'note') === '' ? '' : ` — ${text(body, 'note')}`}`];
@@ -328,13 +348,11 @@ function tornNote(body: Body): string[] {
   return skipped > 0 ? [`${skipped} index line(s) could not be read and were skipped`] : [];
 }
 
-/** A complete answer with no entry — said, so an empty page is never a failure in disguise. */
-function emptyNote(body: Body): string[] {
-  return entriesOf(body).length === 0 && text(body, 'outcome') === 'done' ? ['Nothing is archived here yet.'] : [];
-}
+function answerNotes(body: Body, side: ArchiveSideId): string[] {
+  const notes = [...outcomeNote(body, side), ...ownNotes(body), ...tornNote(body)];
 
-function answerNotes(body: Body): string[] {
-  return [...outcomeNote(body), ...ownNotes(body), ...tornNote(body), ...emptyNote(body)];
+  // A whole answer with no entry is normal, and it is said. With a note of its own the daemon did not see all, so nothing is claimed.
+  return notes.length === 0 && entriesOf(body).length === 0 ? [emptySideNote(side)] : notes;
 }
 
 const PENDING: { readonly [K in Exclude<ListState['kind'], 'read'>]: (list: Extract<ListState, { kind: K }>) => { state: ArchivePageState; note: string } } = {
@@ -348,28 +366,74 @@ function pendingOf(list: Exclude<ListState, { kind: 'read' }>): { state: Archive
   return (PENDING[list.kind] as (l: ListState) => { state: ArchivePageState; note: string })(list);
 }
 
-function body(state: ArchiveHostState): Pick<ArchivePageView, 'state' | 'lines' | 'notes' | 'agents'> {
+type Shown = Pick<ArchivePageView, 'state' | 'lines' | 'notes' | 'agents'>;
+
+function listPart(state: ArchiveHostState): Shown {
   const list = state.list;
   if (list.kind !== 'read') {
     const pending = pendingOf(list);
     return { state: pending.state, lines: [], notes: [pending.note], agents: [] };
   }
 
-  return { state: 'answered', lines: linesOf(list), notes: answerNotes(list.body), agents: agentsOf(list.body, state) };
+  return { state: 'answered', lines: [...distroLine(list.distro), ...linesOf(list.body)], notes: answerNotes(list.body, state.side), agents: agentsOf(list.body, state) };
+}
+
+/** The list holds sessions. */
+export function listsSessions(list: ListState): boolean {
+  return list.kind === 'read' && entriesOf(list.body).length > 0;
+}
+
+/** The answer that names the archive folder: the list, or the state while there is no list or it could not judge the folder. */
+function windowsLines(list: ListState, status: Body | undefined): readonly ArchiveLine[] {
+  const bodies = [list.kind === 'read' ? list.body : undefined, status].filter((answer) => answer !== undefined);
+  const best = bodies.find((answer) => text(answer, 'baseFolder') !== '') ?? bodies[0];
+
+  return best === undefined ? [] : linesOf(best);
+}
+
+/** With a configuration in error nobody knows the folder, so the page does not say that none is set. */
+function folderNotKnown({ lines, ...shown }: Shown): Shown {
+  return { ...shown, lines: lines.map((line) => (line.value === NO_BASE ? { ...line, value: 'unknown' } : line)), notes: shown.notes.filter((note) => note !== noBaseNote('windows')) };
+}
+
+/** The Windows side: the answer about its state stands also while the list is read, and when it failed. */
+function windowsPart({ list, windows }: ArchiveHostState, listed: Shown): Shown {
+  const all = { ...listed, lines: windowsLines(list, statusBodyOf(windows)) };
+  const shown = configurationBroken(windows.copy) ? folderNotKnown(all) : all;
+  const some = listsSessions(list);
+  const mode = taskNote(windows.copy, some);
+
+  return {
+    ...shown,
+    notes: [...[mode].filter(Boolean), ...shown.notes, ...statusNotes(windows), ...(some ? [RESTORE_ELSEWHERE] : [])],
+  };
+}
+
+function body(state: ArchiveHostState): Shown {
+  const shown = listPart(state);
+
+  return state.side === 'windows' ? windowsPart(state, shown) : shown;
+}
+
+/** An answer of the shown side is still on its way. */
+function isReading({ side, list, windows }: ArchiveHostState): boolean {
+  return list.kind === 'reading' || (side === 'windows' && windows.status === undefined);
 }
 
 export function buildArchiveView(state: ArchiveHostState): ArchivePageView {
+  const side = sideParts(state.side);
+
   return {
     heading: 'AI OS Care — Archive',
     generation: state.generation,
-    scope: ARCHIVE_SCOPE,
+    ...side,
     notice: safeText(state.notice, TEXT_MAX),
     noticeLevel: state.notice === '' ? 'none' : state.noticeLevel,
     ...body(state),
     pathsShown: state.pathsShown,
     pathsLabel: 'Show full session paths',
-    refreshEnabled: state.list.kind !== 'reading',
-    headers: HEADERS,
+    refreshEnabled: !isReading(state),
+    headers: side.restorable ? RESTORE_HEADERS : HEADERS,
     selection: buildSelectionView(state),
   };
 }

@@ -1,18 +1,25 @@
 import type { JsonObject, ReadOutcome, VerbOutcome } from '../client/outcome';
-import type { RunRead } from '../client/verbs';
+import type { RunRead, WindowsRunRead } from '../client/verbs';
+import type { WindowsReadOutcome } from '../client/windowsTasks';
 import { failureText } from '../failureText';
 import type { ViewLevel } from '../panel/view';
 import { ARCHIVE_LIST_CAPABILITY } from '../shared/archiveCapabilities';
+import type { CopyState } from '../windowsTasks/tasksState';
 import { parseArchiveMessage, type ArchiveMessage, type IndexedMessage } from './archiveMessages';
 import { keptIn, listEntries, monthPick, restoreCeiling, selectableId, selectableIds } from './archiveSelection';
-import type { ArchivePageView } from './archiveView';
-import { buildArchiveView, buildSelectionView, monthKey, monthsOf, type ArchiveHostState, type ListState, type MonthGroup, type RestoreFacts } from './archiveViewModel';
+import { taskNote, windowsFailure } from './archiveSides';
+import type { ArchivePageView, ArchiveSideId } from './archiveView';
+import { buildArchiveView, buildSelectionView, listsSessions, monthKey, monthsOf, type ArchiveHostState, type ListState, type MonthGroup, type RestoreFacts } from './archiveViewModel';
 
 /**
  * The Archive page's host side (plan §15s D6, D9, E10.S2a; E10.S2b) — vscode-free, so every decision is tested without a window
- * (`archiveController.test.ts`); `archivePanel.ts` wires it to a real `WebviewPanel`. It makes ONE read, the client's
- * unprivileged `archive list --json` (`client/verbs.ts`); the one change it can start is a *Restore*, handed to the cleanup host.
+ * (`archiveController.test.ts`); `archivePanel.ts` wires it to a real `WebviewPanel`. Of this distribution it makes ONE read, the
+ * client's unprivileged `archive list --json` (`client/verbs.ts`); the one change it can start is a *Restore*, handed to the cleanup host.
  *
+ * - **Two sides, one on the page.** Each has its own list, open months and notice, and a side is read when the person chooses it. The
+ *   answer of a side that is not on the page is held and not drawn, so neither side waits for the other or hides it. One counter numbers
+ *   the reads of both, so an index of one side never fits the other. Of Windows `archive list` and `archive status` are read, each
+ *   drawn when it answers. What the status of the daemon and a restore change is always about this distribution.
  * - **The read is the host's.** On the page's first `ready` and on *Refresh* — a returning tab is shown what is held and asks
  *   nothing (the Logs page's review C5). A daemon whose newest `status` does not advertise `archive.list` is not asked; the page
  *   says to update it. While `status` has not answered, the daemon is asked and its own refusal shown.
@@ -45,8 +52,39 @@ export interface ArchiveControllerOptions {
   readonly status: () => VerbOutcome | undefined;
   readonly post: (view: ArchivePageView) => void;
   readonly restore: ArchiveRestore;
+  readonly windows: ArchiveWindows;
 }
 
+/** The Windows side: the two reads of the bundled exe, and what the Windows tasks' host knows of the staged copy. */
+export interface ArchiveWindows {
+  readonly read: (request: WindowsRunRead) => Promise<WindowsReadOutcome>;
+  readonly copy: () => CopyState;
+  /** Looks at the staged copy again; the answer comes through `windowsChanged`. */
+  readonly probe: () => void;
+}
+
+/** One side as the page's host holds it. */
+interface HeldSide {
+  list: ListState;
+  /** The number of its newest read, from the one counter of both sides; 0 before the first. */
+  generation: number;
+  /** The open months by `monthKey` — replaced whole on every change, never edited (the code round's #1). */
+  expanded: ReadonlySet<string>;
+  notice: string;
+  noticeLevel: ViewLevel;
+  /** The read in flight, shared by every Refresh until it ends. */
+  reading: Promise<void> | undefined;
+  /** `archive status` of Windows; this distribution's is on the page Logs. */
+  status: WindowsReadOutcome | undefined;
+}
+
+type Sides = { readonly [S in ArchiveSideId]: HeldSide };
+
+function newSide(): HeldSide {
+  return { list: IDLE, generation: 0, expanded: new Set<string>(), notice: '', noticeLevel: 'none', reading: undefined, status: undefined };
+}
+
+const NOT_HERE = 'Sessions of Windows are not restored from this page — the help says how to do it in a terminal.';
 const UNSUPPORTED = 'This daemon does not list its archive (archive.list) — update the daemon to browse it here.';
 const STALE_INDEX = 'The archive list changed since the page was drawn — try again on the list shown now.';
 const NO_CEILING = 'This daemon does not say how many sessions one restore takes — update the daemon to restore from here.';
@@ -67,6 +105,10 @@ function cannotList(status: VerbOutcome | undefined): boolean {
 
 function stateOf(outcome: ReadOutcome): ListState {
   return outcome.kind === 'read' ? { kind: 'read', distro: outcome.distro, body: outcome.body } : { kind: 'failed', sentence: failureText(outcome).sentence };
+}
+
+function windowsStateOf(outcome: WindowsReadOutcome): ListState {
+  return outcome.kind === 'read' ? { kind: 'read', body: outcome.body } : { kind: 'failed', sentence: windowsFailure(outcome) };
 }
 
 /** What a new list dropped from the selection, said — or '' when it dropped nothing. */
@@ -95,26 +137,29 @@ function overCeiling(size: number, ceiling: number | undefined): string {
 const MONTH_GONE = 'The archive no longer lists that month — Refresh to see what it holds now.';
 
 export class ArchiveController {
-  private list: ListState = IDLE;
-  /** The open months by `monthKey` — replaced whole on every change, never edited (the code round's #1). */
-  private expanded: ReadonlySet<string> = new Set<string>();
+  private sides: Sides = { wsl: newSide(), windows: newSide() };
+  private shown: ArchiveSideId = 'wsl';
+  /** The reads of both sides so far. */
+  private reads = 0;
   /** The selected entry ids (E10.S2b) — replaced whole on every change, never edited. */
   private selection: ReadonlySet<string> = new Set<string>();
   private pathsShown = false;
-  private notice = '';
-  private noticeLevel: ViewLevel = 'none';
-  private generation = 0;
   private rendered: number | undefined;
-  /** The read in flight, shared by every Refresh until it ends. */
-  private reading: Promise<void> | undefined;
   /** A restore was in flight at the last look — its end reads the list again (E10.S2b). */
   private restoring = false;
   /** The selection bar last posted — a restore fact that changes nothing on the page posts nothing. */
   private postedSelection = '';
+  /** What the page last said about the Windows archive task. */
+  private postedTask = '';
   /** *Restore* was pressed and the daemon's preview is not back yet (the code round's #1): page-local, optimistic only. */
   private starting = false;
 
   constructor(private readonly options: ArchiveControllerOptions) {}
+
+  /** The side on the page. */
+  private get held(): HeldSide {
+    return this.sides[this.shown];
+  }
 
   view(): ArchivePageView {
     return buildArchiveView(this.state());
@@ -123,16 +168,13 @@ export class ArchiveController {
   /**
    * The panel was closed (own review #2): the next page starts afresh — the held answer, the open months, the selection and the
    * paths toggle are dropped, so its `ready` reads the list again and the full session paths are off on every open. A read still
-   * in flight is dropped too (its generation is past).
+   * in flight is dropped too (its side is no longer held). The next page starts with this distribution.
    */
   pageClosed(): void {
-    this.generation += 1;
-    this.list = IDLE;
-    this.reading = undefined;
-    this.expanded = new Set<string>();
+    this.sides = { wsl: newSide(), windows: newSide() };
+    this.shown = 'wsl';
     this.selection = new Set<string>();
     this.pathsShown = false;
-    this.notice = '';
   }
 
   lastRendered(): number | undefined {
@@ -146,12 +188,23 @@ export class ArchiveController {
    */
   statusChanged(): Promise<void> {
     const cannot = cannotList(this.options.status());
-    const shown = this.list.kind === 'unsupported';
-    if (cannot === shown) {
+    const said = this.sides.wsl.list.kind === 'unsupported';
+    if (cannot === said) {
       return this.restoreChanged();
     }
 
-    return cannot ? Promise.resolve(this.unsupported()) : this.refresh();
+    return cannot ? Promise.resolve(this.unsupported()) : this.refreshSide('wsl');
+  }
+
+  /** The Windows tasks' host looked at the staged copy: the page is posted only when it says something else about the task now. */
+  windowsChanged(): void {
+    if (this.shown === 'windows' && this.held.list.kind !== 'idle' && this.taskNote() !== this.postedTask) {
+      this.post();
+    }
+  }
+
+  private taskNote(): string {
+    return taskNote(this.options.windows.copy(), listsSessions(this.sides.windows.list));
   }
 
   /**
@@ -164,7 +217,7 @@ export class ArchiveController {
       this.selection = new Set<string>();
       return this.readAfterRestore();
     }
-    if (this.list.kind !== 'idle' && JSON.stringify(buildSelectionView(this.state())) !== this.postedSelection) {
+    if (this.held.list.kind !== 'idle' && JSON.stringify(buildSelectionView(this.state())) !== this.postedSelection) {
       this.post();
     }
 
@@ -176,7 +229,11 @@ export class ArchiveController {
    * answered before the index recorded the restore.
    */
   private readAfterRestore(): Promise<void> {
-    return this.reading === undefined ? this.refresh() : this.reading.then(() => this.refresh());
+    const side = this.sides.wsl;
+    // A page closed in the meantime holds another side, and nothing is read for it.
+    const again = (): Promise<void> => (this.sides.wsl === side ? this.refreshSide('wsl') : Promise.resolve());
+
+    return side.reading === undefined ? again() : side.reading.then(again);
   }
 
   /** A restore was in flight at the last look and is no longer, on a page that holds a list — the remembered state moved on. */
@@ -185,7 +242,7 @@ export class ArchiveController {
     const ended = this.restoring && !inFlight;
     this.restoring = inFlight;
 
-    return ended && this.list.kind !== 'idle';
+    return ended && this.sides.wsl.list.kind !== 'idle';
   }
 
   /** A message from the page: anything outside the closed set is dropped here, before anything starts. */
@@ -196,68 +253,117 @@ export class ArchiveController {
   }
 
   /**
-   * Reads the list again — *Refresh*, the first `ready`, the page opened from the panel, or a restore's end. A read already in
+   * Reads the side on the page again — *Refresh*, the first `ready`, the page opened from the panel, or a restore's end. A read already in
    * flight is SHARED, never doubled (own review #5: each read is a `wsl.exe` with a 630 s ceiling, and a reader stuck on a stalled
    * share is not freed by killing it).
    */
   refresh(): Promise<void> {
-    if (cannotList(this.options.status())) {
+    return this.refreshSide(this.shown);
+  }
+
+  private refreshSide(id: ArchiveSideId): Promise<void> {
+    if (id === 'wsl' && cannotList(this.options.status())) {
       this.unsupported();
       return Promise.resolve();
     }
-    this.reading ??= this.readOnce().finally(() => { this.reading = undefined; });
+    const side = this.sides[id];
+    side.reading ??= this.read[id](side).finally(() => { side.reading = undefined; });
 
-    return this.reading;
+    return side.reading;
   }
 
-  private async readOnce(): Promise<void> {
-    const generation = ++this.generation;
-    this.list = READING;
-    this.post();
+  private readonly read: { readonly [S in ArchiveSideId]: (side: HeldSide) => Promise<void> } = {
+    wsl: (side) => this.readWsl(side),
+    windows: (side) => this.readWindows(side),
+  };
+
+  /** A new read of `side` begins; `settle` takes an answer only while that read is its newest, and posts when the side is on the page. */
+  private begin(id: ArchiveSideId, side: HeldSide): (take: () => void) => void {
+    const generation = ++this.reads;
+    Object.assign(side, { generation, list: READING, status: undefined, notice: '', noticeLevel: 'none' } satisfies Partial<HeldSide>);
+    this.postFor(id);
+
+    return (take) => {
+      if (this.sides[id] === side && side.generation === generation) {
+        take();
+        this.postFor(id);
+      }
+    };
+  }
+
+  private async readWsl(side: HeldSide): Promise<void> {
+    const settle = this.begin('wsl', side);
     const outcome = await this.options.read({ read: 'archiveList' });
-    if (generation === this.generation) {
-      this.held(stateOf(outcome));
-    }
+    settle(() => { this.hold(side, stateOf(outcome)); });
+  }
+
+  /** The list can wait for a slow share, the state is local: each is drawn when it answers, and one that fails hides nothing. */
+  private async readWindows(side: HeldSide): Promise<void> {
+    const { read, probe } = this.options.windows;
+    const settle = this.begin('windows', side);
+    probe();
+    await Promise.all([
+      read({ read: 'archiveList' }).then((outcome) => { settle(() => { side.list = windowsStateOf(outcome); }); }),
+      read({ read: 'archiveStatus' }).then((outcome) => { settle(() => { side.status = outcome; }); }),
+    ]);
   }
 
   /** A new list replaces the held one: the selection keeps the ids it still holds as selectable, and the dropped ones are said. */
-  private held(list: ListState): void {
-    this.list = list;
+  private hold(side: HeldSide, list: ListState): void {
+    side.list = list;
     const { kept, dropped } = list.kind === 'read' ? keptIn(this.selection, list.body) : { kept: new Set<string>(), dropped: 0 };
     this.selection = kept;
-    this.notice = droppedNotice(dropped);
-    this.noticeLevel = this.notice === '' ? 'none' : 'warn';
-    this.post();
+    side.notice = droppedNotice(dropped);
+    side.noticeLevel = side.notice === '' ? 'none' : 'warn';
   }
 
   /** The daemon cannot list: said once, as the page's note; a read in flight is dropped (own review #7: its generation is past). */
   private unsupported(): void {
-    this.generation += 1;
-    this.list = { kind: 'unsupported', reason: UNSUPPORTED };
-    this.post();
+    Object.assign(this.sides.wsl, { generation: ++this.reads, list: { kind: 'unsupported', reason: UNSUPPORTED } } satisfies Partial<HeldSide>);
+    this.postFor('wsl');
   }
 
   private handle(message: ArchiveMessage): Promise<void> {
     const handlers: { readonly [K in ArchiveMessage['type']]: (m: Extract<ArchiveMessage, { type: K }>) => Promise<void> } = {
-      ready: () => (this.list.kind === 'idle' ? this.refresh() : this.posted()),
+      ready: () => this.shownOrRead(),
+      side: (m) => this.choose(m.side),
       refresh: () => this.refresh(),
       showPaths: () => this.paths(true),
       hidePaths: () => this.paths(false),
       expandMonth: (m) => this.current(m, () => this.month(m.index, true)),
       collapseMonth: (m) => this.current(m, () => this.month(m.index, false)),
-      selectMonth: (m) => this.current(m, () => this.selectMonth(m.index)),
-      toggleEntry: (m) => this.current(m, () => this.toggleEntry(m.index)),
-      clearSelection: () => this.selected(new Set<string>()),
-      restore: () => this.restore(),
+      selectMonth: (m) => this.current(m, () => this.restorable(() => this.selectMonth(m.index))),
+      toggleEntry: (m) => this.current(m, () => this.restorable(() => this.toggleEntry(m.index))),
+      clearSelection: () => this.restorable(() => this.selected(new Set<string>())),
+      restore: () => this.restorable(() => this.restore()),
       rendered: (m) => { this.rendered = m.blocks; return Promise.resolve(); },
     };
 
     return (handlers[message.type] as (m: ArchiveMessage) => Promise<void>)(message);
   }
 
+  /** What is held of the side on the page is drawn; only a side that nobody read yet is read. */
+  private shownOrRead(): Promise<void> {
+    return this.held.list.kind === 'idle' ? this.refresh() : this.posted();
+  }
+
+  private choose(side: ArchiveSideId): Promise<void> {
+    if (side === this.shown) {
+      return Promise.resolve();
+    }
+    this.shown = side;
+
+    return this.shownOrRead();
+  }
+
+  /** The restore and its selection belong to this distribution; the page of Windows has no such button, and the host refuses it too. */
+  private restorable(apply: () => Promise<void>): Promise<void> {
+    return this.shown === 'wsl' ? apply() : this.refused(NOT_HERE);
+  }
+
   /** An index message from the view of the list held NOW — or refused, told, and nothing applied. */
   private current(message: IndexedMessage, apply: () => Promise<void>): Promise<void> {
-    if (message.generation !== this.generation) {
+    if (message.generation !== this.held.generation) {
       this.tell(STALE_INDEX);
       return Promise.resolve();
     }
@@ -279,7 +385,8 @@ export class ArchiveController {
       return Promise.resolve();
     }
     const key = monthKey(group.agent, group.month);
-    this.expanded = open ? new Set([...this.expanded, key]) : new Set([...this.expanded].filter((k) => k !== key));
+    const { expanded } = this.held;
+    this.held.expanded = open ? new Set([...expanded, key]) : new Set([...expanded].filter((k) => k !== key));
 
     return this.posted();
   }
@@ -288,15 +395,21 @@ export class ArchiveController {
 
   /** How many entries one restore takes now — `undefined` while no list is held or it does not say. */
   private ceiling(): number | undefined {
-    return this.list.kind === 'read' ? restoreCeiling(this.list.body, statusBody(this.options.status())) : undefined;
+    const { list } = this.sides.wsl;
+
+    return list.kind === 'read' ? restoreCeiling(list.body, statusBody(this.options.status())) : undefined;
   }
 
   private monthAt(index: number): MonthGroup | undefined {
-    return this.list.kind === 'read' ? monthsOf(this.list.body)[index] : undefined;
+    const { list } = this.held;
+
+    return list.kind === 'read' ? monthsOf(list.body)[index] : undefined;
   }
 
   private entryAt(index: number): Readonly<Record<string, unknown>> | undefined {
-    return this.list.kind === 'read' ? listEntries(this.list.body)[index] : undefined;
+    const { list } = this.sides.wsl;
+
+    return list.kind === 'read' ? listEntries(list.body)[index] : undefined;
   }
 
   /** Selects or unselects the entry at `index` of the entries the host holds NOW — by its id. */
@@ -348,8 +461,7 @@ export class ArchiveController {
       return this.refused(pick.offered === 0 ? 'That month holds no session left to select for a restore.' : `One restore takes at most ${ceiling} — restore or clear the ones selected first.`);
     }
     this.selection = new Set([...this.selection, ...pick.added]);
-    this.notice = cutNotice(pick, ceiling);
-    this.noticeLevel = 'none';
+    Object.assign(this.held, { notice: cutNotice(pick, ceiling), noticeLevel: 'none' } satisfies Partial<HeldSide>);
 
     return this.posted();
   }
@@ -360,7 +472,8 @@ export class ArchiveController {
     if (why !== '') {
       return this.refused(why);
     }
-    const ids = this.list.kind === 'read' ? selectableIds(listEntries(this.list.body)).filter((id) => this.selection.has(id)) : [];
+    const { list } = this.sides.wsl;
+    const ids = list.kind === 'read' ? selectableIds(listEntries(list.body)).filter((id) => this.selection.has(id)) : [];
     this.starting = true;
     this.post();
     try {
@@ -377,7 +490,7 @@ export class ArchiveController {
     const facts = this.options.restore.facts();
     const over = overCeiling(this.selection.size, ceiling);
     const reasons: readonly [boolean, string][] = [
-      [this.list.kind !== 'read', 'Read the archive first.'],
+      [this.sides.wsl.list.kind !== 'read', 'Read the archive first.'],
       [ceiling === undefined, NO_CEILING],
       [this.selection.size === 0, 'Select at least one session to restore.'],
       [over !== '', over],
@@ -391,7 +504,7 @@ export class ArchiveController {
 
   private selected(selection: ReadonlySet<string>): Promise<void> {
     this.selection = selection;
-    this.notice = '';
+    this.held.notice = '';
 
     return this.posted();
   }
@@ -403,8 +516,7 @@ export class ArchiveController {
   }
 
   private tell(sentence: string): void {
-    this.notice = sentence;
-    this.noticeLevel = 'warn';
+    Object.assign(this.held, { notice: sentence, noticeLevel: 'warn' } satisfies Partial<HeldSide>);
     this.post();
   }
 
@@ -414,16 +526,27 @@ export class ArchiveController {
     return Promise.resolve();
   }
 
+  /** A change of the side that is not on the page is held, and drawn when the person chooses it. */
+  private postFor(id: ArchiveSideId): void {
+    if (id === this.shown) {
+      this.post();
+    }
+  }
+
   private post(): void {
     const view = this.view();
+    this.postedTask = this.taskNote();
     this.postedSelection = JSON.stringify(view.selection);
     this.options.post(view);
   }
 
   private state(): ArchiveHostState {
+    const { list, generation, expanded, notice, noticeLevel } = this.held;
+
     return {
-      list: this.list, generation: this.generation, expanded: this.expanded, selection: this.selection, ceiling: this.ceiling(), restore: this.options.restore.facts(), starting: this.starting,
-      pathsShown: this.pathsShown, notice: this.notice, noticeLevel: this.noticeLevel,
+      side: this.shown, windows: { status: this.sides.windows.status, copy: this.options.windows.copy() },
+      list, generation, expanded, selection: this.selection, ceiling: this.ceiling(), restore: this.options.restore.facts(), starting: this.starting,
+      pathsShown: this.pathsShown, notice, noticeLevel,
     };
   }
 }

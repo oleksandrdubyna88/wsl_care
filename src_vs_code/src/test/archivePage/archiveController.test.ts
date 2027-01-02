@@ -46,7 +46,7 @@ function harness(): Harness {
   const views: ArchivePageView[] = [];
   const script = { answer: (): Promise<ReadOutcome> => Promise.resolve(read(goldenFile('archive-list.json'))) };
   const restore = recordingRestore();
-  const controller = new ArchiveController({ read: () => script.answer(), status: () => answered('status', headBody('status')), post: (view) => { views.push(view); }, restore });
+  const controller = new ArchiveController({ read: () => script.answer(), status: () => answered('status', headBody('status')), post: (view) => { views.push(view); }, restore, windows: { read: () => assert.fail('nobody chose Windows'), copy: () => ({ kind: 'checking' }), probe: () => undefined } });
 
   return { controller, views, script, restore };
 }

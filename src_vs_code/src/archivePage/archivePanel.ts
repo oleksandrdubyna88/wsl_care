@@ -54,6 +54,13 @@ export class ArchivePanel implements vscode.Disposable {
     }
   }
 
+  /** The Windows tasks' host looked at the staged copy, or its tasks changed. */
+  windowsChanged(): void {
+    if (this.slot.current() !== undefined) {
+      this.controller.windowsChanged();
+    }
+  }
+
   /** The cleanup host's restore facts may have moved (E10.S2b): a restore's end reads the open page's list again. */
   restoreChanged(): void {
     this.controller.restoreChanged().catch((error: unknown) => this.log(`archive page: ${String(error)}`));

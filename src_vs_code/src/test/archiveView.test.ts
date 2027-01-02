@@ -4,7 +4,7 @@ import { ARCHIVE_CAPABILITY, deriveArchive, retentionBadge, type ArchiveState } 
 import type { ReadOutcome } from '../client/outcome';
 import { bodyOf, type Body } from './support/body';
 import { goldenFile } from './support/paths';
-import { additional } from './support/suites';
+import { additional, critical } from './support/suites';
 
 /**
  * The archive's part of the panel, derived from the daemon's `archive status` / `archive preview` answers and the
@@ -37,4 +37,9 @@ additional('the retention badge shows EXACTLY when the agent\'s own retention is
   const preview = goldenFile('archive-preview.json');
   const agents = goldenAgents().map((agent, i) => (i === 0 ? { ...agent, retention: { known: true, days: 7, source: 's' } } : agent));
   assert.equal(deriveArchive(state({ preview: read('archivePreview', { ...preview, agents }) })).agents[0]?.badge, 'sessions are deleted before the archive takes them at 14 d');
+});
+
+critical('Open archive… can always be pressed: the page also shows the archive of Windows, and WSL may be stopped', () => {
+  const stopped = deriveArchive(state({ status: undefined, preview: undefined, capabilities: undefined, unavailable: 'WSL is stopped', cleanupFree: false }));
+  assert.deepEqual(stopped.buttons.filter((button) => button.enabled).map(({ id }) => id), ['openArchive']);
 });
