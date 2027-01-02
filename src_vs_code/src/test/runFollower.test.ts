@@ -167,7 +167,8 @@ critical('§15k #4 + review B1: past 30 minutes a run in flight gets ONE record 
 
 critical('a run that is alive goes on past the 30 minutes: its end is shown, never "state unknown"; the same for a run of the timer', async () => {
   const live = { ...show('running'), body: { schemaVersion: 1, runId: RUN, state: 'running', running: running('live') } } as ReadOutcome;
-  for (const [status, record] of [[running('live'), live], [undefined, live], [undefined, show('queued')]] as const) {
+  const silent = { kind: 'timedOut', timeoutMs: 1, read: 'runsShow' } as ReadOutcome;
+  for (const [status, record] of [[running('live'), live], [running('live'), silent], [undefined, live], [undefined, show('queued')]] as const) {
     const w = new World();
     await ours(w, RUN_ENTRY);
     w.status = statusWith(status);

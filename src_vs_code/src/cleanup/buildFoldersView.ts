@@ -69,7 +69,7 @@ function daemonCleans(running: RunningBlock | undefined): boolean {
   return running !== undefined && isQueuedOrLive(running) && isBuildRun(running.actions);
 }
 
-/** Since when it cleans, or `undefined` while it does not. `''`: a run that this extension did not start. */
+/** Since when it cleans, or `undefined` while it does not. `''`: the daemon says so, and no entry here knows when it began. */
 function cleaningSince({ running, entries }: BuildFoldersFacts): string | undefined {
   return [...entries.filter((entry) => isBuildRun(entry.actions)).map((entry) => entry.since), ...(daemonCleans(running) ? [''] : [])][0];
 }

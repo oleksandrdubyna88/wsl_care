@@ -166,10 +166,10 @@ critical('old build folders are looked for and cleaned on a server alone, and wi
 const A24_PREVIEW = 'act A24 --preview --json';
 const AGE = json({ schemaVersion: 1, values: [{ key: 'buildOutput.olderThanDays', value: 30 }] });
 
-function oldFolders(): Body {
+function oldFolders(basis = ''): Body {
   const what = 'bin and obj folders of .NET projects under ~/git, unchanged for 30 days, where every file is one a build writes again';
 
-  return { ...golden('act-a4-preview.json'), actions: [{ id: 'A24', summary: '', status: 'previewed', reason: '', preview: { what, available: true, count: 3, bytes: 2e9, basis: '', items: [] } }] };
+  return { ...golden('act-a4-preview.json'), actions: [{ id: 'A24', summary: '', status: 'previewed', reason: '', preview: { what, available: true, count: 3, bytes: 2e9, basis, items: [] } }] };
 }
 
 critical('the old build folders of a server: the question names it, the run is its own, and a login that is not root gets the reason instead of the button', async () => {
@@ -183,8 +183,11 @@ critical('the old build folders of a server: the question names it, the run is i
   assert.deepEqual(w.acts(), [`web-1 ${A24_PREVIEW}`, 'web-1 act A24 --confirm --manual --detach --json']);
   assert.match(session.buildFolders()?.lines.join() ?? '', /^Cleaning on this server since /);
   assert.match(w.of('web-2').buildFolders()?.button?.label ?? '', /^Look and clean now/);
-  w.replies.set(A24_PREVIEW, exited(77, '', 'wsl-care: this needs root'));
   const other = w.of('web-2');
+  w.replies.set(A24_PREVIEW, json(oldFolders('only a part was looked at before the limit buildOutput.scanMaxSeconds was reached')));
+  await other.cleanBuildFolders(30, 'web-2');
+  assert.match(other.buildFolders()?.lines.join() ?? '', /raise buildOutput\.scanMaxSeconds in \/etc\/wsl-care\/config\.json on web-2, as root\./, 'the page does not change the settings of a server');
+  w.replies.set(A24_PREVIEW, exited(77, '', 'wsl-care: this needs root'));
   await other.cleanBuildFolders(30, 'web-2');
   const { title, lines, button } = other.buildFolders() ?? assert.fail();
   assert.deepEqual([title, button], ['Old build folders on the server web-2', undefined]);

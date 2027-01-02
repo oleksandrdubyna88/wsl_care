@@ -144,6 +144,7 @@ critical('nothing to clean, a part that was looked at, and a look that failed as
     change(w);
     await w.press();
     assert.deepEqual([w.recorder.modals, w.confirms, w.recorder.notices.length], [[], [], 1], String(said));
+    assert.match(w.recorder.notices[0]?.sentence ?? '', /^Old build folders: /, 'the page may be closed by then');
     assert.match(w.block().lines, said);
     assert.equal(w.block().button, 'Look again');
     w.host.forgetBuildFolders();

@@ -71,11 +71,15 @@ function ageOf(read: ReadOutcome): number | undefined {
   return typeof age === 'number' ? age : undefined;
 }
 
-/** The hand-offs after which a run may exist. Every other one started nothing. */
-const STARTED: ReadonlySet<string> = new Set(['accepted', 'acceptedObserved', 'outcomeUnknown']);
+/** The hand-offs after which a run may exist. Every other one is a failure and started nothing. */
+const STARTED: Readonly<Record<Exclude<HandOffOutcome, RootFailure>['kind'], true>> = { accepted: true, acceptedObserved: true, outcomeUnknown: true, stopping: true };
 
-function refusalOf(outcome: FlowOutcome | undefined): HandOffOutcome | undefined {
-  return outcome?.kind === 'handedOff' && !STARTED.has(outcome.outcome.kind) ? outcome.outcome : undefined;
+function isFailure(outcome: HandOffOutcome): outcome is RootFailure {
+  return !Object.hasOwn(STARTED, outcome.kind);
+}
+
+function refusalOf(outcome: FlowOutcome | undefined): RootFailure | undefined {
+  return outcome?.kind === 'handedOff' && isFailure(outcome.outcome) ? outcome.outcome : undefined;
 }
 
 const LEVELS: Readonly<Record<'nothing' | 'partial' | 'failed', NoticeLevel>> = { nothing: 'info', partial: 'warn', failed: 'error' };
@@ -120,7 +124,7 @@ export class BuildFolders {
   private after(request: LookRequest, outcome: FlowOutcome | undefined): void {
     const refusal = refusalOf(outcome);
     if (refusal !== undefined) {
-      this.end(request, [rootFailureText(refusal as RootFailure).sentence], 'error');
+      this.end(request, [rootFailureText(refusal).sentence], 'error');
     } else if (this.working()) {
       this.set(IDLE);
     }
@@ -137,7 +141,7 @@ export class BuildFolders {
   }
 
   private looked(request: LookRequest, preview: HeldPreview): Promise<HeldPreview | FlowOutcome> {
-    const answer = judged(preview, request.days);
+    const answer = judged(preview, request.days, this.options.server);
 
     return answer.kind === 'ready' ? this.asked(request, preview) : Promise.resolve(this.notReady(request, answer));
   }
@@ -172,7 +176,7 @@ export class BuildFolders {
     const notRoot = failure.kind === 'accountRefused';
     const line = notRoot ? NOT_ROOT : rootFailureText(failure).sentence;
     this.end(request, [line], 'error', !notRoot);
-    this.options.tell('error', line);
+    this.options.tell('error', `Old build folders: ${line}`);
 
     return { kind: 'refused', failure };
   }

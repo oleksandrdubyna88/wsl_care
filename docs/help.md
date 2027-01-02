@@ -727,10 +727,10 @@ The timer can do it too: switch **Old build folders** on. It is off at the start
   - **What to do** Update the daemon, see [Updates](#updates). Then press **Read again**.
 - **You see** `Not everything was looked at: the time limit was reached.`
   - **Why** There are many files. Looking stops after 300 seconds (`buildOutput.scanMaxSeconds`). A list of a part is never cleaned.
-  - **What to do** Press **Look again**: the second look is often faster. If it happens again, raise `buildOutput.scanMaxSeconds` in **All other settings**.
+  - **What to do** Press **Look again**: the second look is often faster. If it happens again, raise `buildOutput.scanMaxSeconds` in **All other settings**, or for a server in `/etc/wsl-care/config.json` there.
 - **You see** `Nothing to clean.` but the folders are large
   - **Why** They are younger than the age, or something in them may not come back with a build. The line below it counts the reasons.
-  - **What to do** Lower the age, press **Apply** and look again. Delete the other folders yourself, but look inside first.
+  - **What to do** Lower the age, press **Apply** and look again. Folders that still stay may hold files that no build makes again, so delete one yourself only when you know what is inside.
 - **You see** `Not possible with this login: cleaning needs root`
   - **Why** A server is chosen, and you log in there as another account.
   - **What to do** Use a login of root for this server in your SSH configuration, see [Servers](#servers). Then press **Read again**.
@@ -992,7 +992,7 @@ Look at `Virtual disks: file − guest = gap`. The gap is empty space inside the
 
 Look at Folders. The table shows `Size` and `Growth since the previous walk`: the caches of npm, apt and NuGet, your `~/.cache`, the VS Code server, the git worktrees in `~/git/_wt`, and the build output. The folders are measured about once a day.
 
-Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon removes old build output only when you switch `A24` on or press **Look and clean now…**, see [Old build folders](#old-build-folders-of-net). Or clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
+Build output is every folder in `~/git` with the name `bin` or `obj`. Folders inside `.git` and `node_modules` do not count. Above 100 GB (`thresholds.buildOutputWarnGb`) the check `disk.buildOutput` warns. The daemon removes old build output only when you switch `A24` on, press **Look and clean now…**, or when you start it in a terminal, see [Old build folders](#old-build-folders-of-net). Or clean it with your build tool, for example `dotnet clean`. Before you delete a `bin` folder yourself, look inside: in some projects it holds scripts of the project, and no build makes them again.
 
 To make the virtual disk file smaller, first [clean](#clean). Then close your work, because the next command ends everything in WSL:
 

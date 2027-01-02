@@ -83,13 +83,19 @@ function failed(reason: string): Judged {
 
 const LIMITS: Readonly<Record<string, string>> = { 'buildOutput.scanMaxSeconds': 'the time limit was reached', 'buildOutput.scanMaxEntries': 'there are too many files' };
 
-function partial(limit: string, count: number, bytes: number): Judged {
+/** The settings of a server are not changed from the page. */
+function raiseLine(limit: string, server: string | undefined): string {
+  const where = server === undefined ? 'under "All other settings"' : `in /etc/wsl-care/config.json on ${server}, as root`;
+
+  return limit === '' ? '' : `If it happens again, raise ${safeText(limit, TEXT_MAX)} ${where}.`;
+}
+
+function partial(limit: string, { count, bytes }: Figures, server: string | undefined): Judged {
   const why = Object.hasOwn(LIMITS, limit) ? LIMITS[limit] : 'a limit was reached';
   const found = count === 0 ? 'No project could go so far.' : `${projects(count)}, ${gb(bytes)} could go so far.`;
 
-  const raise = limit === '' ? '' : `If it happens again, raise ${safeText(limit, TEXT_MAX)} under "All other settings" for this machine.`;
 
-  return { kind: 'partial', lines: some(`Not everything was looked at: ${why}. ${found} Nothing was removed.`, raise) };
+  return { kind: 'partial', lines: some(`Not everything was looked at: ${why}. ${found} Nothing was removed.`, raiseLine(limit, server)) };
 }
 
 function nothing(action: PreviewedAction, days: number): Judged {
@@ -99,19 +105,24 @@ function nothing(action: PreviewedAction, days: number): Judged {
   return { kind: 'nothing', lines: some(everything, staysLine(action.basis)) };
 }
 
+interface Figures {
+  readonly count: number;
+  readonly bytes: number;
+}
+
 /** What the daemon answered as a figure, or `undefined` when one of both is missing. */
-function figures(action: PreviewedAction): { readonly count: number; readonly bytes: number } | undefined {
+function figures(action: PreviewedAction): Figures | undefined {
   return action.count === undefined || action.bytes === undefined ? undefined : { count: action.count, bytes: action.bytes };
 }
 
-function found(action: PreviewedAction, days: number): Judged {
+function found(action: PreviewedAction, days: number, server: string | undefined): Judged {
   const sizes = figures(action);
   if (sizes === undefined) {
     return failed('the daemon did not say how much it found');
   }
   const limit = limitOf(action.basis);
 
-  return limit === undefined ? whole(action, sizes.count, days) : partial(limit, sizes.count, sizes.bytes);
+  return limit === undefined ? whole(action, sizes.count, days) : partial(limit, sizes, server);
 }
 
 function whole(action: PreviewedAction, count: number, days: number): Judged {
@@ -123,18 +134,18 @@ function ready(action: PreviewedAction): Judged {
   return action.reason === '' ? { kind: 'ready' } : failed(action.reason);
 }
 
-/** Whether the person may be asked; `days` is the age that the page showed. */
-export function judged(preview: HeldPreview, days: number): Judged {
+/** Whether the person may be asked; `days` is the age that the page showed, `server` the alias of a server. */
+export function judged(preview: HeldPreview, days: number, server?: string): Judged {
   const action = buildActionOf(preview);
 
-  return action === undefined ? failed('the daemon did not describe the old build folders') : judgedAction(action, days);
+  return action === undefined ? failed('the daemon did not describe the old build folders') : judgedAction(action, days, server);
 }
 
-function judgedAction(action: PreviewedAction, days: number): Judged {
+function judgedAction(action: PreviewedAction, days: number, server: string | undefined): Judged {
   if (!action.available) {
     return failed(action.reason);
   }
   const looked = daysOf(action.what);
 
-  return looked === days ? found(action, days) : { kind: 'otherAge', days: looked };
+  return looked === days ? found(action, days, server) : { kind: 'otherAge', days: looked };
 }
