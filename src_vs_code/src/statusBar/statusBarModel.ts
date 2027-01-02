@@ -3,8 +3,9 @@ import { failureText } from '../failureText';
 import type { GpuBarMark } from '../gpu/gpuState';
 import { at, unavailableAncestor } from '../panel/jsonPath';
 import { oldDaemonOf } from '../reminders/reminders';
+import { newestReadings, withNewest, type Newest } from '../readings/newest';
 import type { Snapshot } from '../state/outcomeStore';
-import { newestVolumes } from '../volumes/newestVolumes';
+import { commitMarkOf } from './commitMark';
 import { volumeMarkOf, type VolumeBarMark } from './volumeMark';
 
 /**
@@ -159,7 +160,25 @@ export function barView(status: VerbOutcome | undefined): BarView {
   return status.answer.verb === 'status' ? withMark(answeredView(status.answer, status.distro), oldDaemonMark(status)) : CHECKING;
 }
 
+type Answered = Extract<VerbOutcome, { kind: 'answered' }>;
+
+/** The answer of WSL with the newest readings in its verdicts; nothing when it has no list of them. */
+function withReadings(status: Answered, newest: Newest): Answered | undefined {
+  const { answer } = status;
+
+  return answer.verb === 'status' && answer.verdicts !== undefined ? { ...status, answer: { ...answer, verdicts: withNewest(answer.verdicts, newest) } } : undefined;
+}
+
+/** What WSL says; the commit charge of Windows (#358) is one of its verdicts, or a mark when there is no list of them. */
+function ofMemory(status: VerbOutcome | undefined, newest: Newest): BarView {
+  const fresh = status?.kind === 'answered' ? withReadings(status, newest) : undefined;
+
+  return fresh === undefined ? withMark(barView(status), commitMarkOf(newest.commit)) : barView(fresh);
+}
+
 /** All that the bar shows: what WSL says, then the marks of the graphics card, of the Windows volumes and of the servers. */
 export function barOf(snapshot: Snapshot, gpu: GpuBarMark, servers: BarMark): BarView {
-  return withMark(withVolumeMark(withGpuMark(barView(snapshot.status), gpu), volumeMarkOf(newestVolumes(snapshot))), servers);
+  const newest = newestReadings(snapshot);
+
+  return withMark(withVolumeMark(withGpuMark(ofMemory(snapshot.status, newest), gpu), volumeMarkOf(newest.volumes)), servers);
 }

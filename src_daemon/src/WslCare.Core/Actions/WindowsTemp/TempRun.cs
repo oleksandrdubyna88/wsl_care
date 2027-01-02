@@ -35,7 +35,11 @@ internal sealed class TempTotals
 
     public long Bytes { get; private set; }
 
+    /// <summary>Entries that stayed because a program holds a file in them open — entries, not the files inside.</summary>
     public int KeptInUse { get; set; }
+
+    /// <summary>Entries of which a part could not be deleted for another reason: access denied, a folder that was not empty.</summary>
+    public int NotCompletely { get; set; }
 
     public int Changed { get; set; }
 
@@ -193,16 +197,21 @@ internal sealed class TempRun(ActionContext context, TempSettings settings, Acti
         }
 
         _totals.AddBytes(done.Bytes);
-        _totals.KeptInUse += done.Kept.Count;
+        _totals.KeptInUse += WhollyWalked(done) && done.InUse ? 1 : 0;
+        _totals.NotCompletely += WhollyWalked(done) && !done.InUse ? 1 : 0;
         _totals.Changed += done.Stop.Length > 0 && !done.Stop.StartsWith("the deletion policy", StringComparison.Ordinal) ? 1 : 0;
         _totals.Refused += done.Stop.StartsWith("the deletion policy", StringComparison.Ordinal) ? 1 : 0;
         _notRemoved.Add(new ActionItem(kind, candidate.Path, done.Bytes, Retained(done)));
     }
 
+    /// <summary>The walk reached the end of the entry. One that a change, the policy or a cancellation ended is told by that alone, so no entry
+    /// is in two counts.</summary>
+    private static bool WhollyWalked(TreeDeletion done) => done.Stop.Length == 0 && !done.Cancelled;
+
     private static string Retained(TreeDeletion done) =>
         done.Stop.Length > 0 ? $"changed: {done.Stop}"
         : done.Cancelled ? "cut off by a cancellation; the next run takes it first"
-        : $"kept in use: {done.Kept.Count} left ({string.Join("; ", done.Kept.Take(3))})";
+        : $"{(done.InUse ? "kept in use" : "not deleted completely")}: {done.Kept.Count} left ({string.Join("; ", done.Kept.Take(3))})";
 
     /// <summary>The interrupted-candidate marker cleared and, unless <paramref name="moveLast"/> is false, the cursor past <paramref name="name"/>.
     /// A RESUMED candidate belongs to an earlier pass: finishing it must not drag the cursor back to its (earlier) name (the Fable own
@@ -223,12 +232,13 @@ internal sealed class TempRun(ActionContext context, TempSettings settings, Acti
         {
             NotRemoved = [.. _notRemoved.Take(shown)],
             Notes = [counts, ByGroup(), Retained(), .. _interrupted ? ["interrupted: the cursor and the half-deleted candidate's checkpoint stay for the next run"] : Array.Empty<string>()],
+            KeptInUse = _totals.KeptInUse,
             Interrupted = _interrupted,
         };
     }
 
     private string Counts() => string.Create(CultureInfo.InvariantCulture,
-        $"deleted {_totals.Deleted}, kept in use {_totals.KeptInUse}, changed {_totals.Changed}, refused {_totals.Refused}, unreadable {_totals.Unreadable}, already gone {_totals.Gone}; logical bytes {_totals.Bytes}");
+        $"deleted {_totals.Deleted}, kept in use {_totals.KeptInUse}, not deleted completely {_totals.NotCompletely}, changed {_totals.Changed}, refused {_totals.Refused}, unreadable {_totals.Unreadable}, already gone {_totals.Gone}; logical bytes {_totals.Bytes}");
 
     private string ByGroup() => _totals.Groups.Count == 0
         ? "by group: none deleted"

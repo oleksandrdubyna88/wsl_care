@@ -20,6 +20,9 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   into, per agent what is old enough to be archived, and a warning when an agent's own cleanup deletes its sessions sooner
   than the archive would take them — with **Choose archive folder…**, **Stop archiving** and **Archive now…**. A figure the daemon could not read says
   why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0. A server shows its rows without buttons.
+- **A notification when a check becomes critical** — one message with the daemon's own text, in the window that you work in, with
+  **Open panel** and **Do not show for today** (for that one check). A change is told one time, also with several windows and after a reload, and
+  the same check is told again only after it was calm for an hour. It uses the answers of the regular poll and changes nothing. Servers are not included.
 - **The Log database** (the button with the database in the panel's title) — one database on your PC with the runs of this WSL, of
   Windows and of every server, also of runs that the machine itself no longer keeps. It is filled by itself while you use VS Code. You
   can move it, restore it from a backup, and share it with your other PCs in a folder, for example on a NAS.
@@ -41,9 +44,11 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is
   shortened to its file name until you press **Show full session paths** — it holds a project's folder name. An unverified
-  session removed at its source says how to restore it in a terminal (`--accept-unverified`). Browsing changes nothing; the
-  Windows archive is shown by a later version.
-- **Restore** (on the Archive page) — **Select** verified sessions removed at their source (or **Select month**: the
+  session removed at its source says how to restore it in a terminal (`--accept-unverified`). Browsing changes nothing.
+  The list **Archive of** chooses the side, **This WSL** or **Windows**, and the page always names it. Windows also opens while WSL
+  is stopped; it shows its sessions, its last run, and whether its archive task only previews (then nothing was moved). Its
+  sessions are restored in a terminal, not from the page.
+- **Restore** (on the Archive page, for this WSL) — **Select** verified sessions removed at their source (or **Select month**: the
   newest that fit) and press **Restore**. The page says how many one restore takes. A modal first names what comes back,
   and nothing is restored before you press **Restore**; the daemon copies the files back into the agent's folder as your
   user and never overwrites one. The page shows *Restoring…* while it runs — also after a reload — and reads the archive
@@ -170,6 +175,7 @@ All are user settings only (`"scope": "application"`), so a repository's `.vscod
 | `wslCare.distro` | empty | The distribution to show. Empty means WSL's default distribution. A name `wsl.exe --list` does not report is refused before anything starts. |
 | `wslCare.sshHosts` | empty | Up to 10 `Host` aliases of your own OpenSSH configuration: Linux servers to show beside WSL. See *Servers*. |
 | `wslCare.refreshSeconds` | 120 | How often the focused window asks for `status`, in seconds (at least 30). |
+| `wslCare.notifications` | critical | When a notification tells about a check of this WSL or of Windows: `off`, `critical` (a check becomes critical) or `criticalAndWarning` (also when it gets a warning). |
 | `wslCare.helpLanguage` | auto | The language of the Help page: `auto` (the language of VS Code, else English), `en`, `ru`, `uk`, `de` or `es`. |
 
 `wslCare.timeouts.windowsTasksSeconds` (60, 10–600) bounds the ONE PowerShell of an install or removal of the Windows tasks, and `wslCare.windowsTasks.busyRetrySeconds` (3, 1–60) is the wait before the ONE retry when the daemon's run lock is busy.

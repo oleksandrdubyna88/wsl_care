@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { EMPTY } from '../state/outcomeStore';
 import { volumeMarkOf } from '../statusBar/volumeMark';
-import { newestVolumes } from '../volumes/newestVolumes';
+import { newestReadings } from '../readings/newest';
 import { answered, headBody, type Body } from './support/outcomes';
 import { critical } from './support/suites';
 
@@ -29,7 +29,7 @@ function goldenWith(level: string, volumeLevel?: string): Body {
 critical("contract: the golden with ONLY D's level and the verdict set to critical marks the bar with D and the golden's own figures", () => {
   const body = goldenWith('critical', 'critical');
 
-  const mark = volumeMarkOf(newestVolumes({ ...EMPTY, status: answered('status', body) }));
+  const mark = volumeMarkOf(newestReadings({ ...EMPTY, status: answered('status', body) }).volumes);
 
   assert.equal(mark.text, ' · D: low space');
   assert.equal(mark.level, 'critical');

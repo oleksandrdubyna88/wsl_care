@@ -101,6 +101,7 @@ The extension always runs on the Windows side (`extensionKind: ["ui"]`).
 | `panel`, `logsPage`, `archivePage`, `archive` | view models and hosts of the pages |
 | `side` | the short side panel, and `Pages`: every view, history read and action follows the ONE chosen machine |
 | `poll`, `state`, `statusBar` | regular `status` read, the store, the status bar item |
+| `reminders` | what the person is told without asking: an old daemon, dry run, a check that became critical |
 | `windowsTasks`, `windowsTime`, `scheduler`, `powershell`, `gpu` | Windows tasks, clock service, GPU |
 | `machinesPage` | which machine has which daemon, whether it works, and its installation |
 | `relays`, `install`, `bundled`, `settings`, `webview` | relay cleanup, install command, bundled binary, number settings, page bundle |
@@ -112,6 +113,8 @@ and compute nothing. A page can send only messages of a closed set.
 
 - Every command has a button in the panel (`panel/commandButtons.ts`).
 - Only the focused window polls. The default is 120 seconds and the minimum is 30.
+- A check that becomes critical is told in one notification, by the focused window, from its regular poll (`reminders/healthNoticeHost.ts`).
+  It is told again only after an hour of calm (`healthEpisodes.ts`). All windows share what was told through `globalState`.
 - A stopped distro is never started, unless a person presses *Start WSL and check* or confirms an installation there.
 - A cleanup button always shows a preview first. The confirm sends only what the person saw.
 - The Machines page installs or updates a daemon only after a question, in a terminal that the person sees. A name that is
@@ -296,7 +299,9 @@ administrator rights.
 | `windows-time-guard` | start, logon, every 4 hours, clock events | start the Windows Time service. Runs as SYSTEM |
 
 - `wsl-care.exe status` judges `disk.volumeFree` from `volumes.json`, or reads the drives itself when the sample is too old. The distro's
-  full run judges the same volumes every 4 hours. The extension shows the newer of the two readings (`src/volumes/newestVolumes.ts`).
+  full run judges the same volumes every 4 hours. It judges the commit charge of Windows (`host.commit`) too, and `wsl-care.exe status`
+  measures that one live. For both checks every view and the notification of the extension take the newer of the two readings
+  (`src/readings/newest.ts`). When a read of the Windows program fails, its last measurement stays until a full run is newer.
 - A person installs each task with a button. The first three run as this user.
 - The binary is first copied to `%LOCALAPPDATA%\wsl-care\bin\<digest>\`. So an update of the extension does not break a
   running task.

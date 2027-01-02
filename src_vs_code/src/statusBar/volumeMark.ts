@@ -7,7 +7,7 @@ import type { LetteredVolume, VolumesReading } from '../volumes/newestVolumes';
  * The status bar's VOLUME mark (E19.S1; PLAN_disk_hygiene_windows.md §3.2): when the verdict with the EXACT id `disk.volumeFree` is
  * `critical`, the bar says which volume is nearly full — ` · D: low space` — and the tooltip's first line gives that volume's free
  * space, its free share and how old the reading is. A `warn` adds nothing (the panel shows it); no other `disk.*` verdict marks the bar.
- * It marks the newest reading, whether WSL or Windows made it (`newestVolumes`, #239), so it is there while WSL is stopped. Pure.
+ * It marks the newest reading, whether WSL or Windows made it (`readings/newest.ts`, #239), so it is there while WSL is stopped. Pure.
  */
 
 /** Same shape as the GPU host's mark: appended to the bar's text, lines first in the tooltip, never LOWERING the bar's level. */
@@ -56,7 +56,7 @@ function elapsed(seconds: number): string {
 }
 
 /** `3 h 12 min ago by the full run` — the verdict's own basis; an age the daemon did not give is said so, never guessed. */
-function readWhen(verdict: unknown): string {
+export function readWhen(verdict: unknown): string {
   const seconds = at(verdict, 'basis.ageSeconds');
   const by = at(verdict, 'basis.source') === 'sample' ? 'the latest sample' : 'the full run';
 

@@ -17,12 +17,14 @@ const RUN_SHOW_STATES = ['queued', 'running', 'done', 'refused', 'interrupted', 
 
 type RunShowState = (typeof RUN_SHOW_STATES)[number];
 
-/** One action of a run line: what it did, what it removed, what it freed. */
+/** One action of a run line: what it did, what it removed, what it freed, and what it had to keep. */
 interface RunLineAction {
   readonly id: string;
   readonly status: string;
   readonly count: number;
   readonly freedBytes: number;
+  /** The entries that stayed because a program holds a file in them open (A23) — nothing when the line does not say: another action, a dry run, or an older daemon. */
+  readonly keptInUse?: number | undefined;
 }
 
 /** What a run WAS (plan §15o, additive): a full check (`collect`) or an `act` — the values spelt by `root/rootCall.ts`. */
@@ -69,7 +71,7 @@ function optionalCount(value: unknown): number | undefined {
 }
 
 function actionOf(value: unknown): RunLineAction[] {
-  return isObject(value) && typeof value.id === 'string' ? [{ id: value.id, status: stringOr(value.status), count: count(value.count), freedBytes: count(value.freedBytes) }] : [];
+  return isObject(value) && typeof value.id === 'string' ? [{ id: value.id, status: stringOr(value.status), count: count(value.count), freedBytes: count(value.freedBytes), keptInUse: optionalCount(value.keptInUse) }] : [];
 }
 
 /** §15o's `kind`, strictly: exactly one of the known kinds — any other value (a later daemon's, a case variant) reads as absent. */

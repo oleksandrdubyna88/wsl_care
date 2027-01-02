@@ -7,7 +7,7 @@ import { findingsOf, ofServer } from '../servers/serversView';
 import { sizeText } from '../text/format';
 import type { SideFigure } from './sideView';
 import type { Totals } from './totalsHost';
-import type { VolumesReading } from '../volumes/newestVolumes';
+import { withNewest, type Newest } from '../readings/newest';
 
 /**
  * The figures of the side panel, ten at most, from the last `status` of the chosen machine. Every machine has the same eight in the
@@ -25,7 +25,6 @@ interface Source {
   readonly body: unknown;
   readonly preview: unknown;
   readonly totals: Totals;
-  readonly volumes: VolumesReading | undefined;
 }
 
 function verdict(source: Pick<Source, 'verdicts'>, id: string, show: (value: string) => string = (value) => value): Figure {
@@ -44,7 +43,7 @@ function waiting(value: string): string {
 const OK = ' — ok';
 
 /** Those that are not ok, else the fullest one, which the daemon names first. */
-function worstVolumes(value: string): string {
+export function worstVolumes(value: string): string {
   const all = value.split('; ');
   const named = all.filter((part) => !part.endsWith(OK));
 
@@ -52,8 +51,8 @@ function worstVolumes(value: string): string {
 }
 
 /** All the Windows volumes in ONE figure. */
-function volumes({ volumes: newest }: Source): Figure {
-  return verdict({ verdicts: newest === undefined ? [] : [newest.verdict] }, 'disk.volumeFree', worstVolumes);
+function volumes(source: Source): Figure {
+  return verdict(source, 'disk.volumeFree', worstVolumes);
 }
 
 function containers(source: Source): Figure {
@@ -88,6 +87,11 @@ function others(source: Source): Figure {
   return worst === undefined ? { value: 'none', level: 'ok' } : { value: safeText(`${found.length}: ${names}${found.length > NAMED ? ' …' : ''}`), level: worst.level };
 }
 
+/** Without an answer of WSL only what Windows found is a finding: "none" would speak for the checks that nobody read. */
+function windowsIsShort({ newest }: FigureInput): boolean {
+  return findingsOf([newest?.commit?.verdict].filter((found) => found !== undefined)).length > 0;
+}
+
 interface FigureRow {
   readonly id: string;
   readonly label: string;
@@ -104,11 +108,11 @@ const FIGURES: readonly FigureRow[] = [
   { id: 'oom', label: 'Programs killed for memory', of: (s) => verdict(s, 'kernel.oomKills') },
   { id: 'containers', label: 'Containers running', of: containers },
   { id: 'canFree', label: 'A cleanup can free', of: canFree },
-  { id: 'others', label: 'Other findings', of: others },
+  { id: 'others', label: 'Other findings', of: others, known: windowsIsShort },
 ];
 
 const OF_THIS_PC: readonly FigureRow[] = [
-  { id: 'volumes', label: 'Windows disks', of: volumes, known: (input) => input.volumes !== undefined },
+  { id: 'volumes', label: 'Windows disks', of: volumes, known: (input) => input.newest?.volumes !== undefined },
   { id: 'vhdx', label: 'Empty space in the virtual disk', of: (s) => verdict(s, 'disk.vhdxGap', (value) => value.replace(/^.* = /, '')) },
 ];
 
@@ -116,24 +120,24 @@ const OF_THIS_PC: readonly FigureRow[] = [
 export interface FigureInput {
   readonly server: boolean;
   readonly status: StatusAnswer | undefined;
-  /** The newest reading of the Windows volumes. Windows itself can have made it, so it is there also without an answer of this WSL. */
-  readonly volumes: VolumesReading | undefined;
+  /** The newest readings of Windows. Windows itself can have made them, so they are there also without an answer of this WSL; none for a server. */
+  readonly newest: Newest | undefined;
   readonly preview: VerbOutcome | undefined;
   readonly totals: Totals;
   /** The newest read failed: a figure that nobody has is not on its way. */
   readonly failed: boolean;
 }
 
-function verdictsOf({ server, status }: FigureInput): readonly Verdict[] {
+function verdictsOf({ server, status, newest }: FigureInput): readonly Verdict[] {
   const verdicts = status?.verdicts ?? [];
 
-  return server ? ofServer(verdicts) : verdicts;
+  return server ? ofServer(verdicts) : withNewest(verdicts, newest);
 }
 
 function sourceOf(input: FigureInput): Source {
-  const { status, preview, totals, volumes } = input;
+  const { status, preview, totals } = input;
 
-  return { verdicts: verdictsOf(input), body: status?.body, preview: bodyOfPreview(preview), totals, volumes };
+  return { verdicts: verdictsOf(input), body: status?.body, preview: bodyOfPreview(preview), totals };
 }
 
 /** The rows are always there, also before the first answer, so nothing below them moves when it comes. */

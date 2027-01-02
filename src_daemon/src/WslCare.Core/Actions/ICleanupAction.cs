@@ -217,6 +217,12 @@ public sealed record ActionRun(
     /// preview (Docker's own refusal), refused by the deletion policy, not the same process any more (E3.S2).</summary>
     public IReadOnlyList<ActionItem> NotRemoved { get; init; } = [];
 
+    /// <summary>How many entries stayed because a program holds a file in them open (A23, #355): ALL of them, while
+    /// <see cref="NotRemoved"/> is the first <see cref="ActionPreview.MaxItems"/>. Absent for an action that does not count it, and in
+    /// a detail an older daemon wrote.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? KeptInUse { get; init; }
+
     /// <summary>What else the run detail should say: a part skipped because its tool is not installed, a cross-check.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
 

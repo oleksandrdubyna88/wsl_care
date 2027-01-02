@@ -78,7 +78,7 @@ function addDays(day: string, days: number): string {
 }
 
 /** The machine's local calendar day at `now` — the presentation edge's zone, read once per question. */
-function localToday(now: number): string {
+export function localToday(now: number): string {
   const at = new Date(now);
   const pad = (n: number): string => String(n).padStart(2, '0');
 

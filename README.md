@@ -553,7 +553,10 @@ Windows disk script's `commit=` / `compression=` lines, so the distro's `status`
 A figure that was not read is `unknown` with its reason, never `ok`. The three defaults are PROVISIONAL starting values. Measured on
 the owner's machine 4.4 h after boot under heavy agent load (2026-10-12): commit 68.8 % (the same on both
 roads to 0.01 %), compression 6.0 GiB, vmmem 18.9 GiB. So the defaults stay quiet on a normal heavy day; the records of the full
-runs calibrate them later. The extension's status bar colours on the `host.*` verdicts.
+runs calibrate them later. The extension's status bar colours on the `host.*` verdicts. For `host.commit` every view and the
+notification take the newer of the two roads' readings (#358), so a critical charge shows at the next poll, also while WSL is stopped
+(then as the mark ` · Windows: low memory`). Each road judges by its own settings file: a limit changed on the Settings page must also be set
+for the Windows program, for example `wsl-care.exe config set thresholds.hostCommitWarnPercent 85`.
 
 Recorded in this order: the run's detail `/var/lib/wsl-care/runs/{yyyy-MM-dd}/{runId}.json` (written whole or not at
 all), then one line in `history.jsonl` that names it, then the run log is closed. Each run first reconciles: a detail
@@ -935,7 +938,10 @@ such a run's detail as `unreadable` with a `detailProblem` saying why.
 `runs show <runId>` answers one run: `done` (with its history line and its detail — every action, every object it removed
 and did not remove, every command it ran and its exit), `refused`, `interrupted` (also a run whose process died before
 anything recorded it), `running` (its `running` block), `queued`, or `unknown` (nothing names it — never existed here, or
-older than the 90-day retention). Read-only like `logs`. Exit codes: 0 answered (an empty period, an unknown run too) ·
+older than the 90-day retention). An action's `run` in the detail lists the first 20 objects it did not remove (`preview.maxItems`). The
+Windows TEMP cleanup (A23) also counts all the entries that stayed because a program holds a file in them open: `keptInUse`, in `run` and in
+the action of the history line, which `runs` answers too. Only a sharing or a lock violation counts: for "access denied" Windows does not
+say whether a program uses the file. The field is absent for other actions, for a dry run and in a record of an older daemon. Read-only like `logs`. Exit codes: 0 answered (an empty period, an unknown run too) ·
 2 a period or a run id that is none of these · 4 the history exists but cannot be read.
 
 `runs export -` is for a program that collects the runs of many machines. It reads one JSON object from stdin and answers one page:

@@ -346,6 +346,9 @@ internal static partial class GoldenContracts
         ReadContractScenes.LocalDayHistory(day);
         files.Add(Answered("runs-local-day.json", day, await day.RunAsync(["runs", .. ReadContractScenes.LocalDay, "--json"]), matched));
         files.Add(Answered("logs-local-day.json", day, await day.RunAsync(["logs", .. ReadContractScenes.LocalDay, "--detail", "--json"]), matched));
+
+        using var temp = new ScenarioHome("golden-temp-cleanup");
+        files.Add(Answered("runs-show-temp.json", temp, await temp.RunAsync("runs", "show", ReadContractScenes.TempCleanup(temp), "--json"), matched));
         return files;
     }
 
