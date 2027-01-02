@@ -393,6 +393,7 @@ Eight of those verdicts report what a person otherwise finds by hand; none of th
   argument.
 - `disk.buildOutput` warns when the daily folder walk found more than `thresholds.buildOutputWarnGb` (1–100000, 100) GB in `bin` and
   `obj` under `~/git`; a walk that reached its ceiling below the limit is `unknown`.
+  Without a folder `~/git` nothing is measured, and the value says so.
 - `memory.swap`, when it warns, names up to three processes outside the containers that hold the most swap.
 - `containers.noMemoryLimit` warns when a container without a memory limit holds more than `containers.noLimitWarnPercent` (1–100, 25)
   percent of the machine's memory. A small one without a limit is only counted in the reason.
