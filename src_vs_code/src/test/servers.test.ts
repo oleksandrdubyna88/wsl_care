@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import type { Runner } from '../process/runner';
 import { ServersHost, waitMs } from '../servers/serversHost';
-import { machinesOf } from '../servers/machines';
+import { machinesOf, NOT_READ } from '../servers/machines';
 import { ofServer, serverPage, serversMark } from '../servers/serversView';
 import { SshCareClient } from '../servers/SshCareClient';
 import { sshHostsOf } from '../servers/sshHosts';
@@ -66,9 +66,9 @@ critical('a server that hangs or fails does not delay the others, and a critical
   });
   host.look();
   await settle();
-  const machines = machinesOf(undefined, host.view(), 0).slice(1);
-  assert.deepEqual(machines.map((m) => [m.name, m.level]), [['hangs', 'none'], ['off', 'unknown'], ['bad', 'critical'], ['good', 'ok']]);
-  assert.match(machines[2]?.line ?? '', /^critical · RAM \d+% · swap [\d.]+G · disk .* · just now$/);
+  const machines = machinesOf(NOT_READ, host.view(), 0).slice(1);
+  assert.deepEqual(machines.map((m) => [m.name, m.level]), [['hangs', 'none'], ['off', 'none'], ['bad', 'critical'], ['good', 'ok']]);
+  assert.deepEqual(machines.slice(0, 3).map(({ line }) => line), ['First reading now. No figures yet', 'No answer. No figures yet', 'Read just now']);
   const findings = serverPage(host.view()[2] ?? assert.fail(), 0, undefined).sections[0]?.rows[0];
   assert.deepEqual([findings?.items.length, findings?.items[0]?.[0]], [1, 'memory.swap']);
   assert.deepEqual(serversMark(host.view()), { text: ' · bad: critical', level: 'critical', lines: ['bad: critical'] });
@@ -82,10 +82,9 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   clock.now += 6 * MINUTE;
   host.look();
   await settle();
-  const machine = machinesOf(undefined, host.view(), clock.now)[1];
-  assert.equal(machine?.level, 'unknown');
+  const machine = machinesOf(NOT_READ, host.view(), clock.now)[1];
+  assert.deepEqual([machine?.level, machine?.line], ['none', 'No answer. Figures from 6 min ago']);
   assert.match(serverPage(host.view()[0] ?? assert.fail(), clock.now, undefined).notice, /^Not read now: .* These figures are from 6 min ago\.$/);
-  assert.match(machine?.line ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
 });
 
 critical('a read that started before a newer one does not replace it with its late answer', async () => {
@@ -112,7 +111,7 @@ critical('a critical server leaves the status bar when its newest read failed: t
   const empty = hostOf(['web'], () => Promise.resolve(nothing));
   empty.host.look();
   await settle();
-  assert.equal(machinesOf(undefined, empty.host.view(), 0)[1]?.level, 'unknown', 'no verdict is not "ok"');
+  assert.equal(machinesOf(NOT_READ, empty.host.view(), 0)[1]?.level, 'unknown', 'no verdict is not "ok"');
 });
 
 critical('three reads at once, one for each server; a server taken out of the setting is not contacted, and its late answer is not the answer of the one that took its name', async () => {

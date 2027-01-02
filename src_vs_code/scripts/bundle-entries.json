@@ -10,5 +10,25 @@
     "target": "node18",
     "sourcemap": false,
     "minify": false
+  },
+  {
+    "kind": "webview",
+    "entryPoints": { "kit": "src/webview/kit.ts" },
+    "outdir": "dist/kit",
+    "bundle": true,
+    "format": "iife",
+    "platform": "browser",
+    "target": "chrome114",
+    "sourcemap": false,
+    "minify": false
+  },
+  {
+    "kind": "styles",
+    "entryPoints": { "kit": "@oleksandrdubyna88/vscode-webview-kit/components.css" },
+    "outdir": "dist/kit",
+    "bundle": true,
+    "target": "chrome114",
+    "sourcemap": false,
+    "minify": false
   }
 ]

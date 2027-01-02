@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
  * `scriptInterpolation` scan stays green with an EMPTY allowlist.
  *
  * <p>The only values interpolated are this render's nonce (128 bits from `crypto.randomBytes`, checked to be hex), the
- * `media/` URIs VS Code produced (checked to hold no quote or angle bracket) and the title, elements and script names of a
+ * URIs of `media/` and of the kit that VS Code produced (checked to hold no quote or angle bracket) and the title, elements and script names of a
  * closed table of this module's own constants (`PAGES`). The CSP allows nothing by
  * default and scripts / styles only by that nonce: no inline handler, no `eval`, no remote load.</p>
  */
@@ -16,6 +16,8 @@ interface ShellParts {
   readonly nonce: string;
   /** The webview's URI of a file under `media/`. */
   readonly media: (file: string) => string;
+  /** The webview's URI of a file under `dist/kit/`, for the pages with parts of the webview kit. */
+  readonly kit?: (file: string) => string;
   readonly page: Page;
   /** The source that VS Code gives for the extension's own files (`webview.cspSource`), for the one page with pictures. */
   readonly images?: string;
@@ -23,10 +25,26 @@ interface ShellParts {
 
 export type Page = 'side' | 'logs' | 'archive' | 'settings' | 'machines' | 'logDatabase' | 'help';
 
-/** Each page's title, the elements that its scripts fill, and the scripts, in this order. */
-const PAGES: { readonly [P in Page]: { readonly title: string; readonly body: readonly string[]; readonly scripts: readonly string[] } } = {
-  side: { title: 'AI OS Care', body: ['<div id="alerts"></div>', '<nav id="machines"></nav>', '<main id="side"></main>'], scripts: ['machines.js', 'side.js'] },
-  logs: { title: 'AI OS Care — Logs', body: ['<nav id="machines"></nav>', '<main id="panel"></main>', '<main id="logs"></main>'], scripts: ['machines.js', 'panel.js', 'logs.js'] },
+interface PageParts {
+  readonly title: string;
+  readonly body: readonly string[];
+  readonly kit?: readonly ('kit.css' | 'kit.js')[];
+  readonly scripts: readonly string[];
+}
+
+/** The list of machines; the kit's class has the colours of its status marks. */
+const MACHINES = '<nav id="machines" class="kit-tabs" aria-label="Machines"></nav>';
+/** The chosen machine: its name, and what happens with it now. */
+const CHOSEN = '<header id="machine"></header>';
+
+/** Each page's title, the elements that its scripts fill, the parts of the kit, and the scripts, in this order. */
+const PAGES: { readonly [P in Page]: PageParts } = {
+  side: { title: 'AI OS Care', body: ['<div id="alerts"></div>', MACHINES, CHOSEN, '<main id="side"></main>'], kit: ['kit.css'], scripts: ['machines.js', 'side.js'] },
+  logs: {
+    title: 'AI OS Care — Logs',
+    body: ['<div data-columns>', MACHINES, '<div data-chosen>', CHOSEN, '<div id="tabs"><main id="panel"></main><main id="logs"></main></div>', '</div>', '</div>'],
+    kit: ['kit.css', 'kit.js'], scripts: ['machines.js', 'panel.js', 'logs.js'],
+  },
   archive: { title: 'AI OS Care — Archive', body: ['<main id="archive"></main>'], scripts: ['archive.js'] },
   settings: { title: 'AI OS Care — Settings', body: ['<main id="settings"></main>'], scripts: ['settings.js'] },
   machines: { title: 'AI OS Care — Machines', body: ['<main id="machines-page"></main>'], scripts: ['machinesPage.js'] },
@@ -60,7 +78,26 @@ function imageRule(images: string | undefined): string {
   return images === undefined ? '' : ` img-src ${images};`;
 }
 
-export function panelShell({ nonce, media, page, images }: ShellParts): string {
+function styleTag(nonce: string, uri: string): string {
+  return `<link rel="stylesheet" nonce="${nonce}" href="${checkedUri(uri)}">`;
+}
+
+function scriptTag(nonce: string, uri: string): string {
+  return `<script nonce="${nonce}" src="${checkedUri(uri)}"></script>`;
+}
+
+/** The kit's files of a page with this ending, before the page's own. */
+function kitUris(page: Page, kit: ShellParts['kit'], ending: '.css' | '.js'): readonly string[] {
+  return (PAGES[page].kit ?? []).filter((file) => file.endsWith(ending)).map((file) => {
+    if (kit === undefined) {
+      throw new Error(`panelShell: the page ${page} needs the kit`);
+    }
+
+    return kit(file);
+  });
+}
+
+export function panelShell({ nonce, media, kit, page, images }: ShellParts): string {
   if (!NONCE.test(nonce)) {
     throw new Error('panelShell: the nonce must be 32 hex characters');
   }
@@ -73,18 +110,18 @@ export function panelShell({ nonce, media, page, images }: ShellParts): string {
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}';${imageRule(images)}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    `<link rel="stylesheet" nonce="${nonce}" href="${checkedUri(media('panel.css'))}">`,
+    ...[...kitUris(page, kit, '.css'), media('panel.css')].map((uri) => styleTag(nonce, uri)),
     `<title>${title}</title>`,
     '</head>',
     '<body>',
     ...body,
-    ...scripts.map((file) => `<script nonce="${nonce}" src="${checkedUri(media(file))}"></script>`),
+    ...[...kitUris(page, kit, '.js'), ...scripts.map(media)].map((uri) => scriptTag(nonce, uri)),
     '</body>',
     '</html>',
   ].join('\n');
 }
 
-/** The webview options: scripts on (the page script), command URIs OFF, resources only from `media/`. */
-export function panelOptions<T>(media: T): { enableScripts: boolean; enableCommandUris: boolean; localResourceRoots: T[] } {
-  return { enableScripts: true, enableCommandUris: false, localResourceRoots: [media] };
+/** The webview options: scripts on (the page script), command URIs OFF, resources only from `media/`, and from the kit's folder for a page that uses it. */
+export function panelOptions<T>(...roots: readonly T[]): { enableScripts: boolean; enableCommandUris: boolean; localResourceRoots: T[] } {
+  return { enableScripts: true, enableCommandUris: false, localResourceRoots: [...roots] };
 }

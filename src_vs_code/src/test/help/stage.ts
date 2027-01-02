@@ -24,7 +24,7 @@ const THEME: Readonly<Record<string, string>> = {
   'sideBar-background': '#181818', 'panel-border': '#3a3a3a', 'widget-border': '#3a3a3a', 'input-background': '#313131', 'input-foreground': '#cccccc', 'input-border': '#3c3c3c',
   'button-background': '#0078d4', 'button-foreground': '#ffffff', 'button-hoverBackground': '#026ec1', 'button-secondaryBackground': '#313131', 'button-secondaryForeground': '#cccccc',
   'button-border': '#3c3c3c', 'textLink-foreground': '#4daafc', 'textCodeBlock-background': '#2b2b2b', 'badge-background': '#616161', 'badge-foreground': '#f8f8f8',
-  'editorWarning-foreground': '#cca700', 'editorError-foreground': '#f14c4c', 'testing-iconPassed': '#73c991', 'charts-green': '#89d185', 'charts-blue': '#3794ff', 'charts-yellow': '#cca700',
+  'editorWarning-foreground': '#cca700', 'editorError-foreground': '#f14c4c', 'testing-iconPassed': '#73c991', 'charts-green': '#89d185', 'charts-blue': '#3794ff', 'charts-orange': '#d18616', 'charts-purple': '#b180d7', 'charts-yellow': '#cca700',
   'charts-red': '#f14c4c', 'inputValidation-warningBackground': '#352a05', 'inputValidation-warningBorder': '#b89500', 'inputValidation-errorBackground': '#5a1d1d',
   'inputValidation-errorBorder': '#be1100', 'inputValidation-infoBackground': '#063b49', 'inputValidation-infoBorder': '#007acc', 'list-hoverBackground': '#2a2d2e',
   'list-activeSelectionBackground': '#04395e', 'list-activeSelectionForeground': '#ffffff', 'statusBar-background': '#181818', 'statusBar-foreground': '#cccccc',
@@ -82,7 +82,7 @@ export function pageFrame(page: Page, posts: readonly unknown[], show: Show = {}
   return {
     ms,
     html: (_folder, read) => {
-      const shell = panelShell({ nonce: NONCE, media: (file) => file, page });
+      const shell = panelShell({ nonce: NONCE, media: (file) => file, kit: (file) => `../dist/kit/${file}`, page });
       const script = [
         'const posted = []; window.acquireVsCodeApi = () => ({ postMessage: (m) => posted.push(m), getState: () => undefined, setState: () => undefined });',
         ...[...shell.matchAll(/<script nonce="[^"]+" src="([^"]+)">/g)].map((found) => read(found[1] ?? '')),
@@ -94,7 +94,7 @@ export function pageFrame(page: Page, posts: readonly unknown[], show: Show = {}
       ].join('\n');
       const body = /<body>([\s\S]*?)<script/.exec(shell)?.[1] ?? '';
 
-      return documentOf(`${show.head ?? ''}${body}${show.over ?? ''}`, { css: read('panel.css'), script, side: show.side === true });
+      return documentOf(`${show.head ?? ''}${body}${show.over ?? ''}`, { css: [...shell.matchAll(/<link rel="stylesheet" nonce="[^"]+" href="([^"]+)">/g)].map((found) => read(found[1] ?? '')).join('\n'), script, side: show.side === true });
     },
   };
 }

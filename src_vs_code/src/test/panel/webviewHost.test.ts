@@ -10,7 +10,7 @@ import { critical } from '../support/suites';
  * page.
  */
 
-const SHELL = { nonce: '0123456789abcdef0123456789abcdef', media: (file: string) => `https://file+.vscode-resource/media/${file}`, page: 'logs' } as const;
+const SHELL = { nonce: '0123456789abcdef0123456789abcdef', media: (file: string) => `https://file+.vscode-resource/media/${file}`, kit: (file: string) => `https://file+.vscode-resource/kit/${file}`, page: 'logs' } as const;
 
 function cspOf(html: string): Map<string, string[]> {
   const found = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html);
