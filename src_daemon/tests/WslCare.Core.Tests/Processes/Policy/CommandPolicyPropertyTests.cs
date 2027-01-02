@@ -88,13 +88,12 @@ public sealed class CommandPolicyPropertyTests
             var files = new GeneratedJournal(sandbox.Files, sandbox.Paths, inputs);
             var config = Config(sandbox, inputs);
             TogglePip(sandbox, inputs);
-            // What an earlier case saw of its WSL containers would protect everything of this one.
-            File.Delete(new Core.WslContainers.WslcStateStore(sandbox.Paths, files).File);
             sandbox.Memory(totalKib: 40L << 20, availableKib: inputs.Next(40) << 20, cachedKib: inputs.Next(20) << 20, order7Blocks: inputs.Pick<long>([0, 5, 100]));
             foreach (var action in registry.Actions)
             {
                 var world = new GeneratedWorld(inputs);
                 var runner = world.Runner(policy);
+                world.WriteNotes(sandbox);
                 var trigger = inputs.Pick<RunTrigger>([RunTrigger.Timer, RunTrigger.Cli, RunTrigger.Manual]);
                 var processes = world.Processes();
                 var context = new ActionContext(sandbox.Paths, files, new FixedTimeProvider(), config, trigger, new TargetUserResult.Found(me, "test"))

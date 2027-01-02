@@ -35,6 +35,16 @@ public static partial class WslcPlaces
             ? name
             : null;
 
+    /// <summary>The volume whose files a mount of the folder <paramref name="source"/> shows: one, <see cref="WslcMount.Every"/>, or <c>null</c>
+    /// for none.</summary>
+    public static string? VolumeBehind(string source)
+    {
+        var folder = source.TrimEnd('/') + "/";
+        return folder.StartsWith(VolumesFolder, StringComparison.Ordinal) && folder.Length > VolumesFolder.Length ? folder[VolumesFolder.Length..].Split('/')[0]
+            : VolumesFolder.StartsWith(folder, StringComparison.Ordinal) ? WslcMount.Every
+            : null;
+    }
+
     /// <summary>The file <paramref name="relative"/> of volume <paramref name="volume"/> as a pattern of <c>find -path</c> that only its own name
     /// matches: each of <c>* ? [ ] \</c> has a backslash in front.</summary>
     public static string PatternOf(string volume, string relative)

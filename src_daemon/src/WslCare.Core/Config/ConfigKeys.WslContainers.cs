@@ -41,7 +41,8 @@ public static partial class ConfigKeys
         /// read-only mount leaves no date, so the timer keeps the files of every other volume when it cannot rule one out. Default none.</summary>
         public static readonly ConfigKey.TextListKey WritableVolumes = new("wslContainers.writableVolumes", [], VolumeName, MaxVolumes) { Trust = new(SafeDirection.Subset) };
 
-        /// <summary>A27 never removes a file that one of these patterns matches, by its name, by a folder above it or by its path. Default none.</summary>
+        /// <summary>A27 never removes a file that one of these patterns matches, by its name, by a folder above it, by its path, or by a link
+        /// in the volume that leads to it. A store that names its models only inside a list file is not covered. Default none.</summary>
         public static readonly ConfigKey.TextListKey KeepFiles = new(
             "wslContainers.keepFiles",
             [],

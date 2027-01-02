@@ -1,12 +1,21 @@
 namespace WslCare.Core.WslContainers;
 
 /// <summary>A volume in a container, and whether the container can only read it.</summary>
-public sealed record WslcMount(string Volume, string Destination, bool ReadOnly);
+/// <param name="Volume">The volume, or <see cref="Every"/>.</param>
+/// <param name="Destination">Its folder in the container; empty when that is not the folder of the volume's files.</param>
+public sealed record WslcMount(string Volume, string Destination, bool ReadOnly)
+{
+    /// <summary>A folder that holds the folders of all volumes, mounted by its path. No volume can have this name.</summary>
+    public const string Every = "*";
+
+    public bool Holds(string volume) => Volume == volume || Volume == Every;
+}
 
 /// <summary>One container of a session.</summary>
 /// <param name="Image">The id of its image.</param>
 /// <param name="State">Docker's word: <c>running</c>, <c>exited</c>, <c>created</c>, …</param>
 /// <param name="LastChange">The newest of its created, started and ended time.</param>
+/// <param name="Started">When it was last started; <c>null</c> when it never was.</param>
 public sealed record WslcContainer(
     string Id,
     string Name,
@@ -14,6 +23,7 @@ public sealed record WslcContainer(
     string State,
     DateTimeOffset Created,
     DateTimeOffset LastChange,
+    DateTimeOffset? Started,
     IReadOnlyList<WslcMount> Mounts,
     IReadOnlyDictionary<string, string> Labels)
 {
@@ -59,6 +69,12 @@ public sealed record WslcVolumeSize(string Name, long Bytes);
 
 /// <summary>What images and volumes hold.</summary>
 public sealed record WslcUse(long ImageBytes, IReadOnlyList<WslcVolumeSize> Largest);
+
+/// <summary>A symbolic link in a volume, with its target as it is written in the link.</summary>
+public sealed record WslcLink(string Path, string Target);
+
+/// <summary>What one listing of a volume printed: its large files and those with the name of a database, and every symbolic link.</summary>
+public sealed record WslcListing(IReadOnlyList<WslcFile> Files, IReadOnlyList<WslcLink> Links);
 
 /// <summary>One file that a listing printed. Times as the file system has them.</summary>
 public sealed record WslcFile(long Inode, long Links, long Bytes, DateTimeOffset Read, DateTimeOffset Written, DateTimeOffset Changed, string Path)

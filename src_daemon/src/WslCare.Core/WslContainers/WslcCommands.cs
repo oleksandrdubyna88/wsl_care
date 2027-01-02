@@ -24,6 +24,8 @@ public static class WslcCommands
 
     public const string LayersFolder = WslcPlaces.DockerFolder + "/overlay2";
 
+    private const string ContainersFolder = WslcPlaces.DockerFolder + "/containers";
+
     private static readonly SlotKind Id = new SlotKind.Hex(64);
 
     /// <summary>The most objects that one <c>inspect</c> names.</summary>
@@ -33,6 +35,9 @@ public static class WslcCommands
     public static CommandTemplate Sessions { get; } = Own("wslc-sessions", [L("system"), L("session"), L("list")]);
 
     public static CommandTemplate Clock { get; } = Inside("wslc-clock", L("date"), L("+%s"));
+
+    /// <summary>Docker's own id, made once for the disk of the session.</summary>
+    public static CommandTemplate Engine { get; } = Inside("wslc-engine", L(Docker), L("info"), L("--format"), L("{{.ID}}"));
 
     public static CommandTemplate Mounts { get; } = Inside("wslc-mounts", L("cat"), L("/proc/self/mountinfo"));
 
@@ -53,6 +58,10 @@ public static class WslcCommands
     public static CommandTemplate LayerUses { get; } =
         Inside("wslc-layer-uses", L("find"), L(LayersFolder), L("-mindepth"), L("2"), L("-maxdepth"), L("2"), L("-name"), L("link"), L("-printf"), L("%A@|%T@|%P\\0"));
 
+    /// <summary>When a container was last made or removed, also one that nobody saw and whose image is gone.</summary>
+    public static CommandTemplate ContainersChanged { get; } =
+        Inside("wslc-containers-changed", L("find"), L(ContainersFolder), L("-maxdepth"), L("0"), L("-printf"), L("%T@"));
+
     public static CommandTemplate Volumes { get; } = Inside("wslc-volumes", L(Docker), L("volume"), L("ls"), L("--quiet"));
 
     public static CommandTemplate VolumeDetails { get; } = Inside(
@@ -70,10 +79,10 @@ public static class WslcCommands
     public static CommandTemplate Host { get; } = CommandTemplate.Fixed(() => WslcHostCommands.Host);
 
     /// <summary>One whole look (<see cref="WslcLook"/>) and what has to be asked before it.</summary>
-    public static IReadOnlyList<CommandTemplate> Look { get; } = [Host, Sessions, Clock, FreeSpace, Containers, ContainerDetails, Images, ImageDetails, LayerUses, Events];
+    public static IReadOnlyList<CommandTemplate> Look { get; } = [Host, Sessions, Clock, Engine, Mounts, FreeSpace, Containers, ContainerDetails, ContainersChanged, Images, ImageDetails, LayerUses, Events];
 
     /// <summary>Every question there is.</summary>
-    public static IReadOnlyList<CommandTemplate> Reads { get; } = [.. Look, Mounts, Volumes, VolumeDetails, DiskUse];
+    public static IReadOnlyList<CommandTemplate> Reads { get; } = [.. Look, Volumes, VolumeDetails, DiskUse];
 
     private static CommandTemplate Own(string name, IReadOnlyList<ArgPart> parts) => new(name, CommandScope.Machine, WslcArgv.Program, parts, Limits);
 

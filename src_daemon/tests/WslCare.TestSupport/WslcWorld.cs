@@ -64,6 +64,17 @@ public sealed class WslcWorld
 
     public WslcSpace Space { get; set; } = new(1000, 900, 100);
 
+    /// <summary>The symbolic links of each volume.</summary>
+    public Dictionary<string, List<WslcLink>> Links { get; } = new(StringComparer.Ordinal);
+
+    public const string FirstEngine = "00000000-0000-4000-8000-000000000001";
+
+    /// <summary>Docker's own id: another one is another disk.</summary>
+    public string Engine { get; set; } = FirstEngine;
+
+    /// <summary>When a container was last made or removed.</summary>
+    public DateTimeOffset ContainersChanged { get; set; } = Ago(300);
+
     public string MountOptions { get; set; } = "rw,relatime";
 
     /// <summary>The clock inside the session, against <see cref="Now"/>.</summary>
@@ -86,7 +97,7 @@ public sealed class WslcWorld
 
     public WslcContainer Container(int n, double days, string state = "exited", int image = 90, params WslcMount[] mounts)
     {
-        var container = new WslcContainer(Id(n), $"box-{n}", ImageId(image), state, Ago(days + 1), Ago(days), mounts, new Dictionary<string, string>(StringComparer.Ordinal));
+        var container = new WslcContainer(Id(n), $"box-{n}", ImageId(image), state, Ago(days + 1), Ago(days), Ago(days), mounts, new Dictionary<string, string>(StringComparer.Ordinal));
         Containers.Add(container);
         return container;
     }
@@ -107,6 +118,7 @@ public sealed class WslcWorld
     {
         Volumes.Add(new WslcVolume(name, "local", WslcPlaces.FolderOf(name), false, new Dictionary<string, string>(StringComparer.Ordinal)));
         Files[name] = [.. files];
+        Links[name] = [];
     }
 
     /// <summary>A file of <paramref name="mb"/> MB, last read <paramref name="readDays"/> days ago and written a year ago.</summary>
@@ -126,9 +138,18 @@ public sealed class WslcWorld
 
     public ActionCommands Commands(ICleanupAction action, ActionContext context) => new(action, Runner, context.TargetUser, []);
 
-    /// <summary>The state file as if the timer's first week were over for <paramref name="names"/>.</summary>
+    /// <summary>A PC that was watched for long, without anything seen but what a test adds.</summary>
+    public static WslcState Watched { get; } = WslcState.Empty with { Engine = FirstEngine, LookedAt = Ago(1), ContainersChanged = Ago(300) };
+
+    /// <summary>The state file of a PC that was watched for long, as if the timer's first week were over for <paramref name="names"/>.</summary>
     public static void WeekOver(LinuxSandbox sandbox, params string[] names) =>
-        new WslcStateStore(sandbox.Paths, sandbox.Files).Write(WslcState.Empty with { FirstLooks = [.. names.Select(n => new WslcFirstLook(n, Ago(8)))] });
+        new WslcStateStore(sandbox.Paths, sandbox.Files).Write(Watched with { FirstLooks = [.. names.Select(n => new WslcFirstLook(n, Ago(8), Ago(1)))] });
+
+    /// <summary>As if a look had noticed every unseen use of the images on the day of it.</summary>
+    public void Noticed(LinuxSandbox sandbox) => new WslcStateStore(sandbox.Paths, sandbox.Files).Write(State(sandbox) with
+    {
+        Unseen = [.. Images.Select(i => (Image: i, Layers[i.Layer].Read)).Select(u => new WslcUnseenUse(u.Image.Layer, u.Image.Shown, u.Read, u.Read.AddHours(1)))],
+    });
 
     public static WslcState State(LinuxSandbox sandbox) => new WslcStateStore(sandbox.Paths, sandbox.Files).Read().State;
 
@@ -149,6 +170,8 @@ public sealed class WslcWorld
             "wslc-sessions" => Said("ID  Creator PID  Display Name\r\n" + string.Concat(Sessions.Select((s, i) => $"{i + 1}   {100 + i}          {s}\r\n"))),
             "wslc-open-default" => Opened(),
             "wslc-clock" => Said((Now + ClockGap).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + "\n"),
+            "wslc-engine" => Said(Engine + "\n"),
+            "wslc-containers-changed" => Said(Time(ContainersChanged)),
             "wslc-mounts" => Said($"22 1 8:0 / / ro,relatime - ext4 /dev/sda ro\n30 22 8:16 / /var/lib/docker {MountOptions} - ext4 /dev/sdb rw,discard\n"),
             "wslc-free-space" => Said($"1B-blocks Used Avail\n{Space.Total} {Space.Used} {Space.Free}\n"),
             "wslc-containers" => Lines(Containers.Select(c => c.Id)),
@@ -160,9 +183,9 @@ public sealed class WslcWorld
             "wslc-volume-inspect" => Inspected(request, Volumes.Select(v => (v.Name, Row(v)))),
             "wslc-events" => Lines(Events.SelectMany(Rows)),
             "wslc-disk-use" => Said(DiskUse()),
-            "wslc-volume-files" => Said(string.Concat(Files[VolumeOf(request)].Select(Listed))),
+            "wslc-volume-files" => Said(string.Concat(Files[VolumeOf(request)].Select(Listed).Concat(Links[VolumeOf(request)].Select(l => $"l|{l.Path}\0{l.Target}\0")))),
             "wslc-volume-file-remove" => RemoveFiles(request),
-            "wslc-container-remove" => Remove(Containers.RemoveAll(c => c.Id == request.Argv[^1]), request.Argv[^1]),
+            "wslc-container-remove" => RemoveContainer(request.Argv[^1]),
             "wslc-image-remove" => Remove(Images.RemoveAll(i => i.Id == request.Argv[^1]), request.Argv[^1]),
             _ => throw new InvalidOperationException($"the world does not know {name}"),
         };
@@ -172,6 +195,12 @@ public sealed class WslcWorld
     {
         Sessions.Add(Session);
         return Said("CONTAINER ID  NAME\r\n");
+    }
+
+    private CommandOutcome RemoveContainer(string id)
+    {
+        ContainersChanged = Now + ClockGap;
+        return Remove(Containers.RemoveAll(c => c.Id == id), id);
     }
 
     private CommandOutcome Remove(int removed, string id)
@@ -186,7 +215,7 @@ public sealed class WslcWorld
         var (argv, volume) = (request.Argv, VolumeOf(request));
         var (size, days) = (Number(argv, "-size"), Number(argv, "-atime"));
         var gone = Files[volume].Where(f =>
-            f.Links == 1 && f.Bytes > size && new[] { f.Read, f.Written, f.Changed }.All(t => Math.Floor((Now - t).TotalDays) > days)
+            f.Links == 1 && f.Bytes > size && new[] { f.Read, f.Written, f.Changed }.All(t => Math.Floor((Now + ClockGap - t).TotalDays) > days)
             && Enumerable.Range(0, argv.Count - 3).Any(i => argv[i] == "-inum" && argv[i + 1] == f.Inode.ToString(CultureInfo.InvariantCulture) && argv[i + 3] == WslcPlaces.PatternOf(volume, f.Path))).ToList();
         Files[volume].RemoveAll(gone.Contains);
         return Said(string.Concat(gone.Select(f => $"{f.Inode}|{f.Bytes}|{f.Path}\0")));
@@ -206,8 +235,8 @@ public sealed class WslcWorld
 
     private static string Row(WslcContainer c) => Array(
         Json(c.Id), Json("/" + c.Name), Json(c.Image), Json(Instant(c.Created)),
-        $$"""{"Status":{{Json(c.State)}},"StartedAt":{{Json(Instant(c.LastChange))}},"FinishedAt":{{Json(c.Stopped ? Instant(c.LastChange) : Never)}}}""",
-        Array([.. c.Mounts.Select(m => $$"""{"Type":"volume","Name":{{Json(m.Volume)}},"Destination":{{Json(m.Destination)}},"RW":{{(m.ReadOnly ? "false" : "true")}}}""")]),
+        $$"""{"Status":{{Json(c.State)}},"StartedAt":{{Json(c.Started is { } started ? Instant(started) : Never)}},"FinishedAt":{{Json(c.Stopped ? Instant(c.LastChange) : Never)}}}""",
+        Array([.. c.Mounts.Select(m => m.Volume == WslcMount.Every ? $$"""{"Type":"bind","Source":"/var/lib/docker/volumes","Destination":"/backup","RW":{{(m.ReadOnly ? "false" : "true")}}}""" : $$"""{"Type":"volume","Name":{{Json(m.Volume)}},"Destination":{{Json(m.Destination)}},"RW":{{(m.ReadOnly ? "false" : "true")}}}""")]),
         Labels(c.Labels));
 
     private static string Row(WslcImage i) => Array(
@@ -250,7 +279,7 @@ public sealed class WslcWorld
 
     private static string Labels(IReadOnlyDictionary<string, string> labels) => "{" + string.Join(',', labels.Select(l => $"{Json(l.Key)}:{Json(l.Value)}")) + "}";
 
-    private static string Listed(WslcFile f) => $"{f.Inode}|{f.Links}|{f.Bytes}|{Time(f.Read)}|{Time(f.Written)}|{Time(f.Changed)}|{f.Path}\0";
+    private static string Listed(WslcFile f) => $"f|{f.Inode}|{f.Links}|{f.Bytes}|{Time(f.Read)}|{Time(f.Written)}|{Time(f.Changed)}|{f.Path}\0";
 
     private static string Instant(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
 

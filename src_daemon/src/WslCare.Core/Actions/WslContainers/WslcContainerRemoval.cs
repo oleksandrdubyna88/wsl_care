@@ -30,6 +30,7 @@ public sealed class WslcContainerRemoval() : WslcAction("A25", "stopped containe
 
     private protected override async Task<ActionRun> RemoveAsync(ActionContext context, ActionPreview preview, WslcRemoval removal, ActionCommands commands, string session, CancellationToken cancellationToken)
     {
+        var before = await removal.ContainersChangedAsync(cancellationToken).ConfigureAwait(false);
         foreach (var target in preview.Targets)
         {
             if (removal.Ended([target]))
@@ -49,6 +50,7 @@ public sealed class WslcContainerRemoval() : WslcAction("A25", "stopped containe
             await removal.RunAsync(WslcCleanupCommands.ContainerRemove, [session, target.Key], [target], exited => exited.ExitCode == 0 ? [target] : [], cancellationToken).ConfigureAwait(false);
         }
 
+        await removal.RememberAsync(before, cancellationToken).ConfigureAwait(false);
         return await removal.EndAsync(preview, null, [], cancellationToken).ConfigureAwait(false);
     }
 

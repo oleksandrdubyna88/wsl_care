@@ -21,7 +21,7 @@ public sealed class WslcInsideTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     private Task<WslcInside> Read(int machines = 1, bool mayRecord = true) => WslcInside.ReadAsync(
-        _world.Runner, _sandbox.Paths, _sandbox.Files, new FixedTimeProvider(WslcWorld.Now), Reading.Of(new WslcMachines(machines, 0)), mayRecord, CancellationToken.None);
+        _world.Runner, _sandbox.Paths, _sandbox.Files, new FixedTimeProvider(WslcWorld.Now), Reading.Of(new WslcMachines(machines, 0)), mayRecord, ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config, CancellationToken.None);
 
     private Verdict Judge(WslcInside inside, int disks = 1)
     {

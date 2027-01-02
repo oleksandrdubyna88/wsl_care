@@ -15,9 +15,16 @@ public sealed class WslcRulesTests
     private readonly WslcWorld _world = new();
 
     private WslcLook Look(WslcState? state = null) =>
-        new(WslcWorld.Now, WslcWorld.Session, _world.Containers, _world.Images, _world.Layers, _world.Space, (state ?? WslcState.Empty).Observe(_world.Containers, _world.Events, _world.Images, WslcWorld.Now));
+        new(WslcWorld.Now, WslcWorld.Session, _world.Containers, _world.Images, _world.Layers, _world.Space, Mounts("rw,relatime"), (state ?? WslcWorld.Watched).Observe(Sight(), WslcWorld.Now));
 
-    private static string File(WslcFile file, KeepPatterns? keep = null, WslcState? state = null) => WslcRules.File(file, "models", state ?? WslcState.Empty, WslcWorld.Now, Days, 100_000_000, keep ?? NoPatterns).Kept;
+    private WslcSight Sight() => new(_world.Containers, _world.Events, _world.Images, _world.Layers, _world.ContainersChanged);
+
+    private static WslcSight Only(params WslcContainer[] containers) => new(containers, [], [], new Dictionary<string, LayerUse>(), WslcWorld.Ago(300));
+
+    private static IReadOnlyList<MountEntry> Mounts(string options) =>
+        MountTable.Parse($"22 1 8:0 / / rw,relatime - ext4 /dev/sda rw\n30 22 8:16 / /var/lib/docker {options} - ext4 /dev/sdb rw\n");
+
+    private static string File(WslcFile file, KeepPatterns? keep = null, WslcState? state = null) => WslcRules.File(file, new WslcRules.VolumeFacts("models", VolumeLinks.None, state ?? WslcState.Empty, []), WslcWorld.Now, Days, 100_000_000, keep ?? NoPatterns).Kept;
 
     [Theory]
     [Critical]
@@ -82,9 +89,8 @@ public sealed class WslcRulesTests
     public void A_volume_is_looked_at_only_where_reads_leave_a_date(string options, string words)
     {
         _world.Volume("models");
-        var mounts = MountTable.Parse($"22 1 8:0 / / rw,relatime - ext4 /dev/sda rw\n30 22 8:16 / /var/lib/docker {options} - ext4 /dev/sdb rw\n");
 
-        var kept = WslcRules.Volume(_world.Volumes[0], mounts, [], WslcState.Empty);
+        var kept = WslcRules.Volume(_world.Volumes[0], Mounts(options), [], WslcState.Empty);
 
         (words.Length == 0 ? kept.Length == 0 : kept.Contains(words)).Should().BeTrue(kept);
     }
@@ -112,7 +118,7 @@ public sealed class WslcRulesTests
         _world.Layers.Clear();
 
         WslcRules.Image(_world.Images[0], Look(), Days, removeLocal: true).Kept.Should().Be(WslcRules.Why.NoLastUse);
-        WslcRules.Reads("models", Look(), Days, writable: false).Known.Should().Be(ReadsKnown.No);
+        WslcRules.Reads("models", Look(), Days, writable: false).Known.Should().Be(ReadsKnown.Yes, "a container made from it changes the folder of the containers");
     }
 
     [Fact]
@@ -145,12 +151,12 @@ public sealed class WslcRulesTests
     [Critical]
     public void A_container_that_is_gone_was_in_use_until_the_look_that_missed_it()
     {
-        var seen = WslcState.Empty.Observe([_world.Container(1, 90)], [], [], WslcWorld.Ago(5));
+        var seen = WslcState.Empty.Observe(Only(_world.Container(1, 90)), WslcWorld.Ago(5));
 
-        var later = seen.Observe([], [], [], WslcWorld.Now);
+        var later = seen.Observe(Only(), WslcWorld.Now);
 
         later.Containers.Single().Should().Match<SeenContainer>(c => c.Gone && c.LastUse == WslcWorld.Now && c.LastSign == WslcWorld.Ago(90));
-        later.Observe([], [], [], WslcWorld.Now.AddDays(3)).Containers.Single().LastUse.Should().Be(WslcWorld.Now, "it is not missed a second time");
+        later.Observe(Only(), WslcWorld.Now.AddDays(3)).Containers.Single().LastUse.Should().Be(WslcWorld.Now, "it is not missed a second time");
     }
 
     [Fact]
@@ -160,7 +166,7 @@ public sealed class WslcRulesTests
         _world.Image(1, 90);
         var gone = new WslcEventContainer(WslcWorld.Id(7), "example/app-1:1", WslcWorld.Ago(2), WslcWorld.Ago(1), [new WslcMount("models", "/m", true)]);
 
-        var state = WslcState.Empty.Observe([], [gone], _world.Images, WslcWorld.Now);
+        var state = WslcState.Empty.Observe(Only() with { Events = [gone], Images = _world.Images, Layers = _world.Layers }, WslcWorld.Now);
 
         state.Containers.Single().Should().Match<SeenContainer>(c => c.Image == WslcWorld.ImageId(1) && c.LastUse == WslcWorld.Ago(1) && c.Mounts.Single().ReadOnly);
     }
@@ -171,7 +177,7 @@ public sealed class WslcRulesTests
     {
         var many = Enumerable.Range(1, WslcState.MaxContainers + 1).Select(n => _world.Container(n, n / 100.0)).ToList();
 
-        var state = WslcState.Empty.Observe(many, [], [], WslcWorld.Now);
+        var state = WslcState.Empty.Observe(Only([.. many]), WslcWorld.Now);
 
         state.Containers.Should().HaveCount(WslcState.MaxContainers);
         state.ForgottenUntil.Should().Be(many[^1].LastChange);
@@ -197,8 +203,8 @@ public sealed class WslcRulesTests
     {
         using var sandbox = new LinuxSandbox("wslc-state");
         var store = new WslcStateStore(sandbox.Paths, sandbox.Files);
-        var state = WslcState.Empty.Observe([_world.Container(1, 3, mounts: [new WslcMount("models", "/m", true)])], [], [], WslcWorld.Now)
-            .WithFirstLooks(["A27:models"], "A27:", WslcWorld.Now) with
+        var state = WslcState.Empty.Observe(Only(_world.Container(1, 3, mounts: [new WslcMount("models", "/m", true)])) with { Images = [_world.Image(2, 4)], Layers = _world.Layers }, WslcWorld.Now)
+            .WithFirstLooks(["A27:models"], ["A27:models"], "A27:", WslcWorld.Now) with
         { Wake = new WslcWake(WslcWorld.Now, "run-1"), Disk = new WslcDiskSample(WslcWorld.Now, 10, 1, 2, [new WslcVolumeSize("models", 5)]) };
 
         store.Write(state).Should().BeEmpty();
@@ -210,9 +216,10 @@ public sealed class WslcRulesTests
     [Critical]
     public void A_volume_that_leaves_the_list_and_comes_back_starts_its_week_again()
     {
-        var first = WslcState.Empty.WithFirstLooks(["A27:models", "A27:cache"], "A27:", WslcWorld.Ago(20)) with { };
-        var without = first.WithFirstLooks(["A27:cache"], "A27:", WslcWorld.Ago(10));
-        var back = without.WithFirstLooks(["A27:models", "A27:cache"], "A27:", WslcWorld.Now);
+        string[] both = ["A27:models", "A27:cache"];
+        var first = WslcState.Empty.WithFirstLooks(both, both, "A27:", WslcWorld.Ago(20));
+        var without = first.WithFirstLooks([], ["A27:cache"], "A27:", WslcWorld.Ago(10));
+        var back = without.WithFirstLooks(both, both, "A27:", WslcWorld.Now);
 
         back.FirstLook("A27:cache", WslcWorld.Now).Should().Be(WslcWorld.Ago(20));
         back.FirstLook("A27:models", WslcWorld.Now).Should().Be(WslcWorld.Now);

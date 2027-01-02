@@ -27,6 +27,13 @@ public static class WslcAnswers
     public static Reading<DateTimeOffset> Clock(string stdout) =>
         Parsed("the clock of the session", () => DateTimeOffset.FromUnixTimeSeconds(Number(stdout.Trim())));
 
+    /// <summary>The id that Docker made for itself in this session: another one is another disk.</summary>
+    public static Reading<string> Engine(string stdout) =>
+        Parsed("the id of Docker", () => Lines(stdout) is [var id] && id.Trim() is { Length: > 0 and <= 100 } text ? text : throw new FormatException());
+
+    /// <summary>When the folder of the containers last got or lost one.</summary>
+    public static Reading<DateTimeOffset> ContainersChanged(string stdout) => Parsed("the folder of the containers", () => UnixTime(stdout.Trim()));
+
     public static Reading<WslcSpace> Space(string stdout) => Parsed("the free space of the session", () =>
     {
         var row = Columns(Lines(stdout) is [_, var only] ? only : throw new FormatException(), 3);
@@ -45,7 +52,7 @@ public static class WslcAnswers
         var created = Instant(row[3]) ?? throw new FormatException();
         var times = new[] { created, Instant(state.GetProperty("StartedAt")), Instant(state.GetProperty("FinishedAt")) };
         return new WslcContainer(
-            FullId(row[0], string.Empty), Text(row[1]).TrimStart('/'), FullId(row[2], "sha256:"), Text(state.GetProperty("Status")), created, times.Max()!.Value, Mounts(row[5]), Labels(row[6]));
+            FullId(row[0], string.Empty), Text(row[1]).TrimStart('/'), FullId(row[2], "sha256:"), Text(state.GetProperty("Status")), created, times.Max()!.Value, times[1], Mounts(row[5]), Labels(row[6]));
     });
 
     public static Reading<IReadOnlyList<WslcImage>> Images(string stdout) => Rows("the images", stdout, 7, row =>
@@ -85,10 +92,27 @@ public static class WslcAnswers
     /// <summary>How many volumes a verdict and a record name.</summary>
     public const int LargestVolumes = 3;
 
-    /// <summary>The files of a listing: <c>inode|links|bytes|read|written|changed|path</c>, each ended by a NUL. The path is last, so a
-    /// <c>|</c> or a new line in it changes nothing.</summary>
-    public static Reading<IReadOnlyList<WslcFile>> Files(string stdout) => Parsed<IReadOnlyList<WslcFile>>("the files of a volume", () =>
-        [.. Records(stdout).Select(r => r.Split('|', 7)).Select(r => new WslcFile(Number(r[0]), Number(r[1]), Number(r[2]), UnixTime(r[3]), UnixTime(r[4]), UnixTime(r[5]), r[6]))]);
+    /// <summary>A listing: a file is <c>f|inode|links|bytes|read|written|changed|path</c>, a link <c>l|path</c> and then its target, each ended
+    /// by a NUL. The path is last, so a <c>|</c> or a new line in it changes nothing.</summary>
+    public static Reading<WslcListing> Listing(string stdout) => Parsed("the files of a volume", () =>
+    {
+        var (files, links) = (new List<WslcFile>(), new List<WslcLink>());
+        using var records = Records(stdout).GetEnumerator();
+        while (records.MoveNext())
+        {
+            if (records.Current.StartsWith("l|", StringComparison.Ordinal))
+            {
+                var path = records.Current[2..];
+                links.Add(new WslcLink(path, records.MoveNext() ? records.Current : throw new FormatException()));
+                continue;
+            }
+
+            var r = records.Current.Split('|', 8);
+            files.Add(r[0] == "f" ? new WslcFile(Number(r[1]), Number(r[2]), Number(r[3]), UnixTime(r[4]), UnixTime(r[5]), UnixTime(r[6]), r[7]) : throw new FormatException());
+        }
+
+        return new WslcListing(files, links);
+    });
 
     /// <summary>What a removal printed: the files that are gone, with their sizes. A last record without its NUL was cut and is left out.</summary>
     public static IReadOnlyList<(FileToRemove File, long Bytes)> Removed(string stdout)
@@ -158,9 +182,15 @@ public static class WslcAnswers
     private static IReadOnlyList<WslcMount> Mounts(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? [] :
         [
-            .. element.EnumerateArray().Where(m => Text(m.GetProperty("Type")) == "volume")
-                .Select(m => new WslcMount(Text(m.GetProperty("Name")), Text(m.GetProperty("Destination")), !m.GetProperty("RW").GetBoolean())),
+            .. element.EnumerateArray().Select(m => (Type: Text(m.GetProperty("Type")), Mount: m)).Select(m => m.Type switch
+            {
+                "volume" => new WslcMount(Text(m.Mount.GetProperty("Name")), Text(m.Mount.GetProperty("Destination")), ReadOnly(m.Mount)),
+                "bind" => WslcPlaces.VolumeBehind(Text(m.Mount.GetProperty("Source"))) is { } volume ? new WslcMount(volume, string.Empty, ReadOnly(m.Mount)) : null,
+                _ => null,
+            }).OfType<WslcMount>(),
         ];
+
+    private static bool ReadOnly(JsonElement mount) => !mount.GetProperty("RW").GetBoolean();
 
     /// <summary>The folder name of the top layer; empty for another storage driver.</summary>
     private static string TopLayer(JsonElement storage)

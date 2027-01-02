@@ -19,7 +19,7 @@ public static class WslcCleanupCommands
 
     public static CommandTemplate ImageRemove { get; } = Removal("wslc-image-remove", L("image"), L("remove"), L("--no-prune"), new ArgPart.Slot("id", new SlotKind.Prefixed("sha256:", Id)));
 
-    /// <summary>The large files of one volume, and every file with the name of a database, in one walk.</summary>
+    /// <summary>The large files of one volume, every file with the name of a database, and every symbolic link with its target, in one walk.</summary>
     public static CommandTemplate FileList { get; } = new(
         "wslc-volume-files",
         CommandScope.Machine,
@@ -29,7 +29,8 @@ public static class WslcCleanupCommands
             L(VolumeFileRemoval.Find), new ArgPart.Slot("folder", new SlotKind.VolumeFolder()), L("-xdev"), L("-type"), L("f"), L("("),
             L("-size"), new ArgPart.Slot("size", new SlotKind.Prefixed("+", new SlotKind.Number(ConfigKeys.WslContainers.SmallestFileBytes - 1, long.MaxValue, "c"))),
             .. WslcRules.DatabaseNames.SelectMany(n => new[] { L("-o"), L("-iname"), L(n) }),
-            L(")"), L("-printf"), L("%i|%n|%s|%A@|%T@|%C@|%P\\0"),
+            L(")"), L("-printf"), L("f|%i|%n|%s|%A@|%T@|%C@|%P\\0"),
+            L("-o"), L("-type"), L("l"), L("-printf"), L("l|%P\\0%l\\0"),
         ]),
         new CommandLimits.InsideASession(ConfigKeys.WslContainers.ListTimeoutSeconds, ConfigKeys.WslContainers.OutputCapBytes));
 

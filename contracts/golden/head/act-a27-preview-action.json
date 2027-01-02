@@ -4,7 +4,7 @@
   "status": "previewed",
   "reason": "",
   "preview": {
-    "what": "files of 100 MB or more without a recorded read or change for 30 days, in the volumes of WSL containers models, cache; never what matches my-models",
+    "what": "files of 100 MB or more without a recorded read or change for 30 days, in the volumes of WSL containers models, cache; never what matches my-models (the name of a file, of a folder above it or of a link to it; a store that names its models only inside a list file, as Ollama does, is not covered)",
     "available": true,
     "count": 3,
     "bytes": 10400000000,
@@ -39,9 +39,9 @@
     "urgent": ""
   },
   "shown": [
-    "4cbc107a08f4571a03b49dab80609963c3c1fc6a0c9485f66cd73bf69be6a755",
-    "d87dfcb00e35b22c111708855af102b93ebd2beda660dbaecfc9274f16820b12",
-    "4174cbb321a0d439fac8fee393b579067cb433ff2efe9c994c025376978cf9c8"
+    "46f4156f1aead63f6f283f2be54372c6ef3f44ac8a3f5be40b1341e788623571",
+    "c6e8fb4fcc40e02aa0b40d13a17b8e01fc1e9bb3a63534202ad8d7e88dfde53d",
+    "ecf8ae66c84aead7b8b0470c110476457595f470cedee49f3b997fa0bd081933"
   ],
   "volumeFiles": {
     "volumes": [
@@ -52,7 +52,7 @@
         "images": [
           "example/app-2:1"
         ],
-        "warning": "AI OS Care cannot tell whether a container read the files of volume models: example/app-2:1 was used on 2026-09-28. If it was opened read-only, the recorded dates may be too old. Delete only files that you know you do not need."
+        "warning": "AI OS Care cannot tell whether a container read the files of volume models: example/app-2:1 was used on 2026-09-28 by a container or a build that nobody saw, and what used it before 2026-10-02 is not known, because it was not watched. If it was opened read-only, the recorded dates may be too old. Delete only files that you know you do not need."
       },
       {
         "name": "cache",
@@ -64,21 +64,21 @@
     ],
     "files": [
       {
-        "key": "4cbc107a08f4571a03b49dab80609963c3c1fc6a0c9485f66cd73bf69be6a755",
+        "key": "46f4156f1aead63f6f283f2be54372c6ef3f44ac8a3f5be40b1341e788623571",
         "volume": "models",
         "path": "hub/old-model/weights.bin",
         "bytes": 7000000000,
         "lastRecordedRead": "2026-07-04T12:00:00+00:00"
       },
       {
-        "key": "d87dfcb00e35b22c111708855af102b93ebd2beda660dbaecfc9274f16820b12",
+        "key": "c6e8fb4fcc40e02aa0b40d13a17b8e01fc1e9bb3a63534202ad8d7e88dfde53d",
         "volume": "models",
         "path": "hub/other-model/weights.bin",
         "bytes": 3000000000,
         "lastRecordedRead": "2026-08-18T12:00:00+00:00"
       },
       {
-        "key": "4174cbb321a0d439fac8fee393b579067cb433ff2efe9c994c025376978cf9c8",
+        "key": "ecf8ae66c84aead7b8b0470c110476457595f470cedee49f3b997fa0bd081933",
         "volume": "cache",
         "path": "packages/big.tar",
         "bytes": 400000000,

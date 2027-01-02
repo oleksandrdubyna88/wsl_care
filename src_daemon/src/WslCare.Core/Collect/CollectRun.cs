@@ -421,7 +421,7 @@ public static class CollectRun
         var ledger = Mcp.McpCpuLedgerPlace.ForCollect(c.Paths, mayRecord, $"{ReadOnlyNote}: the MCP servers' CPU is measured across the window");
         var mcp = await Mcp.McpSampling.SampleAsync(c.Paths, c.Files, c.Clock, c.Wait, ledger, sample, c.Loaded.Config, cancellationToken).ConfigureAwait(false);
         var health = await new HealthCollector(c.Commands, c.Files, c.Paths, c.Clock).CollectAsync(since, cancellationToken).ConfigureAwait(false);
-        var inside = await WslContainers.WslcInside.ReadAsync(c.Commands, c.Paths, c.Files, c.Clock, health.WindowsDisk.Facts.Bind(f => f.Wslc.Machines), mayRecord, cancellationToken).ConfigureAwait(false);
+        var inside = await WslContainers.WslcInside.ReadAsync(c.Commands, c.Paths, c.Files, c.Clock, health.WindowsDisk.Facts.Bind(f => f.Wslc.Machines), mayRecord, c.Loaded.Config, cancellationToken).ConfigureAwait(false);
         var folders = c.Paths is LinuxHostPaths linux && FolderSizes.Due(last.Folders, started)
             ? await new FolderSizes(c.Files, c.Commands, c.Clock).MeasureAsync(linux, c.Loaded.Config.TextList(ConfigKeys.Walk.RepositoryFolders), cancellationToken).ConfigureAwait(false)
             : null;

@@ -42,6 +42,8 @@ public sealed class WslContainersContractTests
 
             (preview.Reason ?? string.Empty).Should().BeEmpty("{0} reads every answer", action.Id);
             TestContext.Current.SendDiagnosticMessage("{0}: {1} to remove, {2} GB", action.Id, preview.Count, (preview.Bytes ?? 0) / 1_000_000_000);
+            // Only numbers and states: the names on this PC stay on it.
+            TestContext.Current.SendDiagnosticMessage("{0}: {1}", action.Id, preview.VolumeFiles is { } list ? string.Join(", ", list.Volumes.Select(v => v.Reads)) : preview.Basis);
             commands.Ran.Should().OnlyContain(c => c.Outcome == "exited" && !c.Template.EndsWith("-remove"), "a preview only asks");
         }
     }

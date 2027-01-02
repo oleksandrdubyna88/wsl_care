@@ -1,4 +1,5 @@
 using WslCare.Core.Collectors;
+using WslCare.Core.Config;
 using WslCare.Core.Files;
 using WslCare.Core.Health;
 using WslCare.Core.Hosting;
@@ -17,13 +18,14 @@ public sealed record WslcInside(WslcDiskSample? Sample, string NotNow)
     /// </summary>
     /// <param name="machines">What the look at Windows of the same run saw.</param>
     /// <param name="mayRecord">A run without root writes nothing.</param>
+    /// <param name="config">Which cleanups are on: the first week of one that is off does not go on.</param>
     /// <remarks>One race stays: the machine may stop between the look at Windows and the question, and then the question starts it again for
     /// about 30 seconds.</remarks>
     public static async Task<WslcInside> ReadAsync(
-        ICommandRunner runner, IHostPaths paths, IFileSystem files, TimeProvider clock, Reading<WslcMachines> machines, bool mayRecord, CancellationToken cancellationToken)
+        ICommandRunner runner, IHostPaths paths, IFileSystem files, TimeProvider clock, Reading<WslcMachines> machines, bool mayRecord, EffectiveConfig config, CancellationToken cancellationToken)
     {
         var store = new WslcStateStore(paths, files);
-        var before = store.Read();
+        var before = Current(store, mayRecord, config);
         if (paths is not LinuxHostPaths || machines is not Reading<WslcMachines>.Available { Value.Count: > 0 })
         {
             return new WslcInside(before.State.Disk, machines.IsAvailable ? "the virtual machine of WSL containers does not run" : machines.ReasonOrEmpty);
@@ -56,6 +58,20 @@ public sealed record WslcInside(WslcDiskSample? Sample, string NotNow)
         }
 
         return new WslcInside(sample, string.Empty);
+    }
+
+    /// <summary>The state, without the first weeks of the cleanups that are switched off.</summary>
+    private static WslcStateLoad Current(WslcStateStore store, bool mayRecord, EffectiveConfig config)
+    {
+        var load = store.Read();
+        var off = new[] { ConfigKeys.Auto.A25, ConfigKeys.Auto.A26, ConfigKeys.Auto.A27 }.Where(k => !config.Bool(k)).Select(k => k.Name["auto.".Length..]).ToList();
+        var state = load.State.WithoutFirstLooks(off);
+        if (mayRecord && state.FirstLooks.Count < load.State.FirstLooks.Count)
+        {
+            store.Write(state);
+        }
+
+        return load with { State = state };
     }
 
     private static string NotAsked(WslcCaller caller) =>

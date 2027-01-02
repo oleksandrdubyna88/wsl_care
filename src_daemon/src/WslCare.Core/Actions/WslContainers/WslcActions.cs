@@ -30,7 +30,7 @@ public abstract class WslcAction(string id, string summary, IReadOnlyList<Comman
     public async Task<ActionPreview> PreviewAsync(ActionContext context, ActionCommands commands, CancellationToken cancellationToken)
     {
         var what = What(context.Config);
-        return Stopped(context, what) ?? await WslcEntry.OpenAsync(context, commands, what, cancellationToken).ConfigureAwait(false) switch
+        return Stopped(context, what) ?? await WslcEntry.OpenAsync(context, commands, what, Id.Text, cancellationToken).ConfigureAwait(false) switch
         {
             WslcEntry.Open open => await SelectAsync(context, what, open, commands, cancellationToken).ConfigureAwait(false),
             WslcEntry.Closed closed => closed.Preview,
@@ -58,7 +58,19 @@ public abstract class WslcAction(string id, string summary, IReadOnlyList<Comman
     /// <summary>The session of the preview, for its own run.</summary>
     private const string SessionCarry = "session";
 
-    private protected static IReadOnlyDictionary<string, string> Carry(WslcLook look) => new Dictionary<string, string>(StringComparer.Ordinal) { [SessionCarry] = look.Session };
+    /// <summary>The time of the look, and when a container had last been made or removed then, for a check right before a removal.</summary>
+    private protected const string LookedAtCarry = "lookedAt";
+
+    private protected const string ChangedCarry = "containersChanged";
+
+    private protected static IReadOnlyDictionary<string, string> Carry(WslcLook look) => new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [SessionCarry] = look.Session,
+        [LookedAtCarry] = Ticks(look.At),
+        [ChangedCarry] = Ticks(look.State.ContainersChanged ?? DateTimeOffset.UnixEpoch),
+    };
+
+    private protected static string Ticks(DateTimeOffset at) => at.UtcTicks.ToString(CultureInfo.InvariantCulture);
 
     private protected static IReadOnlyDictionary<string, long> Facts(WslcLook look) =>
         new Dictionary<string, long>(StringComparer.Ordinal) { [WslcRemoval.UsedFact] = look.Space.Used, ["freeBytes"] = look.Space.Free, ["totalBytes"] = look.Space.Total };
@@ -67,7 +79,7 @@ public abstract class WslcAction(string id, string summary, IReadOnlyList<Comman
     private protected ActionPreview Selected(ActionContext context, string what, WslcLook look, IReadOnlyList<ActionItem> targets, long? bytes, string basis)
     {
         var timer = context.Trigger == RunTrigger.Timer;
-        if (WslcEntry.Record(context, look, s => timer ? s.WithFirstLooks([Id.Text], Id.Text, look.At) : s) is { Length: > 0 } problem)
+        if (WslcEntry.Record(context, look, s => timer ? s.WithFirstLooks(targets.Count > 0 ? [Id.Text] : [], [Id.Text], Id.Text, look.At) : s) is { Length: > 0 } problem)
         {
             return ActionPreview.Unavailable(what, problem);
         }
@@ -85,7 +97,7 @@ public abstract class WslcAction(string id, string summary, IReadOnlyList<Comman
         first + TimeSpan.FromDays(context.Config.Int(ConfigKeys.Timer.FirstDryWindowDays)) - WslcEntry.RunsEarly is var end && end > now ? end : null;
 
     protected static string DryWeek(DateTimeOffset end) =>
-        string.Create(CultureInfo.InvariantCulture, $"the first week of this cleanup only records; the timer removes from {end.UtcDateTime:yyyy-MM-dd} on");
+        string.Create(CultureInfo.InvariantCulture, $"the first week of this cleanup only records what would go; the timer removes from {end.UtcDateTime:yyyy-MM-dd} on");
 
     /// <summary>The reasons with their numbers: <c>3 used by a container, 1 built here</c>.</summary>
     protected static string Counted(IEnumerable<string> reasons) =>

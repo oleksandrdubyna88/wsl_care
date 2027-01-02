@@ -1,4 +1,5 @@
 using WslCare.Core.Collectors;
+using WslCare.Core.Files;
 
 namespace WslCare.Core.WslContainers;
 
@@ -15,6 +16,7 @@ public sealed record WslcLook(
     IReadOnlyList<WslcImage> Images,
     IReadOnlyDictionary<string, LayerUse> Layers,
     WslcSpace Space,
+    IReadOnlyList<MountEntry> Mounts,
     WslcState State)
 {
     /// <summary>How far the clock inside may be from ours: every age compares the two. Not configurable.</summary>
@@ -29,14 +31,16 @@ public sealed record WslcLook(
         }
 
         var until = now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var engine = await ask.AskAsync(WslcCommands.Engine, [], WslcAnswers.Engine, cancellationToken).ConfigureAwait(false);
+        var mounts = await ask.AskAsync(WslcCommands.Mounts, [], text => Reading.Of(MountTable.Parse(text)), cancellationToken).ConfigureAwait(false);
         var containers = await ContainersAsync(ask, cancellationToken).ConfigureAwait(false);
+        var changed = await ask.AskAsync(WslcCommands.ContainersChanged, [], WslcAnswers.ContainersChanged, cancellationToken).ConfigureAwait(false);
         var events = await ask.AskAsync(WslcCommands.Events, [until], WslcAnswers.Events, cancellationToken).ConfigureAwait(false);
         var images = await ImagesAsync(ask, cancellationToken).ConfigureAwait(false);
         var layers = await ask.AskAsync(WslcCommands.LayerUses, [], WslcAnswers.LayerUses, cancellationToken).ConfigureAwait(false);
         var space = await ask.AskAsync(WslcCommands.FreeSpace, [], WslcAnswers.Space, cancellationToken).ConfigureAwait(false);
-        // What a file that cannot be read held is not known, and "nothing was seen" would be the wrong answer.
-        var known = before.Problem.Length == 0 ? before.State : before.State with { ForgottenUntil = now };
-        return containers.Bind(c => events.Bind(e => images.Bind(i => layers.Bind(l => space.Map(s => new WslcLook(now, session, c, i, l, s, known.Observe(c, e, i, now)))))));
+        return engine.Bind(id => mounts.Bind(m => containers.Bind(c => changed.Bind(d => events.Bind(e => images.Bind(i => layers.Bind(l => space.Map(s =>
+            new WslcLook(now, session, c, i, l, s, m, before.Known(now).For(id, now).Observe(new WslcSight(c, e, i, l, d), now))))))))));
     }
 
     /// <summary>Every container, running or not.</summary>

@@ -42,14 +42,16 @@ public sealed class WslcAnswersTests
     [Critical]
     public void A_list_of_files_that_was_cut_is_unavailable_and_a_strange_name_changes_nothing()
     {
-        const string Two = "11|1|500000000|1798898032.1234567890|1790000000.0|1790000000.0|a|b\nc.bin\012|2|7|0.0000000000|0.0|0.0|x\0";
+        const string Two = "f|11|1|500000000|1798898032.1234567890|1790000000.0|1790000000.0|a|b\nc.bin\0l|a|name\0../b\nc\0f|12|2|7|0.0000000000|0.0|0.0|x\0";
 
-        var files = Read(WslcAnswers.Files(Two));
+        var (files, links) = Read(WslcAnswers.Listing(Two));
+
+        links.Should().Equal(new WslcLink("a|name", "../b\nc"));
 
         files.Select(f => f.Path).Should().Equal("a|b\nc.bin", "x");
         files[0].Should().Match<WslcFile>(f => f.Inode == 11 && f.Links == 1 && f.Bytes == 500_000_000);
-        WslcAnswers.Files(Two[..^1]).IsAvailable.Should().BeFalse();
-        WslcAnswers.Files(string.Empty).IsAvailable.Should().BeTrue("an empty volume is an answer");
+        WslcAnswers.Listing(Two[..^1]).IsAvailable.Should().BeFalse();
+        WslcAnswers.Listing(string.Empty).IsAvailable.Should().BeTrue("an empty volume is an answer");
     }
 
     [Fact]

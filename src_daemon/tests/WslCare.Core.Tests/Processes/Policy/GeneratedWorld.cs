@@ -63,11 +63,25 @@ internal sealed class GeneratedWorld(HostileInputs inputs)
             .Stream(new StreamScript(["{\"progress\":\"file\",\"files\":1,\"bytes\":1,\"seconds\":1}", inputs.Pick<string>([Tests.Archive.ArchiveActionTests.RunJson(), Name()])], RecordingCommandRunner.Exited(0))));
     }
 
+    private WslcWorld _wslc = new();
+
+    /// <summary>The notes of a PC whose WSL containers were watched for long, or none: without them almost everything stays. Called after
+    /// <see cref="Runner"/>.</summary>
+    public void WriteNotes(LinuxSandbox sandbox)
+    {
+        File.Delete(new WslcStateStore(sandbox.Paths, sandbox.Files).File);
+        if (inputs.Next(4) > 0)
+        {
+            WslcWorld.WeekOver(sandbox, "A25", "A26", "A27:models");
+            _wslc.Noticed(sandbox);
+        }
+    }
+
     /// <summary>The same runner with a PC that has WSL containers: hostile file, container and image names, every age, and sometimes an answer
     /// that is broken.</summary>
     private RecordingCommandRunner WslContainers(RecordingCommandRunner runner)
     {
-        var world = new WslcWorld(runner) { MachineRuns = inputs.Next(4) > 0, MountOptions = inputs.Pick<string>(["rw,relatime", "rw,relatime", "rw,noatime"]) };
+        var world = _wslc = new WslcWorld(runner) { MachineRuns = inputs.Next(4) > 0, MountOptions = inputs.Pick<string>(["rw,relatime", "rw,relatime", "rw,noatime"]) };
         if (inputs.Next(4) == 0)
         {
             world.Sessions.Clear();

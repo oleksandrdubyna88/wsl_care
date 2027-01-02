@@ -253,6 +253,7 @@ public sealed class WslcActionsTests : IDisposable
         _world.LastImage(i => i with { Names = ["example/app:1", "example/app:2"] });
         _world.Image(6, 60);
         _world.Events.Add(new WslcEventContainer(WslcWorld.Id(50), "example/app-6:1", WslcWorld.Ago(3), WslcWorld.Ago(3), []));
+        _world.Noticed(_sandbox);
 
         var (preview, run) = await Clean(new WslcImageRemoval(), _world.Context(_sandbox));
 
@@ -270,6 +271,7 @@ public sealed class WslcActionsTests : IDisposable
         WslcWorld.WeekOver(_sandbox, "A26");
         _world.Image(1, 60);
         _world.Container(1, 0, state: "running", image: 1);
+        _world.Noticed(_sandbox);
         await Look(new WslcImageRemoval(), _world.Context(_sandbox));
 
         _world.Containers.Clear();
@@ -285,6 +287,7 @@ public sealed class WslcActionsTests : IDisposable
         WslcWorld.WeekOver(_sandbox, "A26");
         _world.Image(4, 60);
         _world.LastImage(i => i with { Digests = [] });
+        _world.Noticed(_sandbox);
 
         (await Look(new WslcImageRemoval(), _world.Context(_sandbox))).Count.Should().Be(0);
         (await Look(new WslcImageRemoval(), _world.Context(_sandbox, """{ "wslContainers": { "removeLocalImages": true } }"""))).Count.Should().Be(1);

@@ -72,9 +72,15 @@ internal sealed class WslcRemoval(ActionContext context, ActionCommands commands
             return;
         }
 
-        if (outcome is not CommandOutcome.Exited exited || (exited.ExitCode is 124 or 137 && template.Limits is CommandLimits.InsideASession))
+        // Inside a session every other end than 0 is in doubt: the connection to it can break while the command there goes on.
+        if (outcome is not CommandOutcome.Exited exited || (exited.ExitCode != 0 && template.Limits is CommandLimits.InsideASession))
         {
-            var why = outcome is CommandOutcome.Exited or CommandOutcome.TimedOut ? $"{template.Name} did not end in its time" : CommandFailures.NotRun(template.Name, outcome);
+            var why = outcome switch
+            {
+                CommandOutcome.TimedOut or CommandOutcome.Exited { ExitCode: 124 or 137 } => $"{template.Name} did not end in its time",
+                CommandOutcome.Exited other => Ended(template, other),
+                _ => CommandFailures.NotRun(template.Name, outcome),
+            };
             _stopped = $"not attempted: {why}";
             _failures.Add(why);
             var gone = outcome is CommandOutcome.Exited cut ? confirmed(cut) : [];
@@ -87,13 +93,41 @@ internal sealed class WslcRemoval(ActionContext context, ActionCommands commands
         _removed.AddRange(done);
         if (exited.ExitCode != 0)
         {
-            var said = exited.Stderr.Text.Split('\n').Select(l => l.Trim('\r', ' ', '\0')).FirstOrDefault(l => l.Length > 0) ?? "it said nothing";
-            _failures.Add(string.Create(CultureInfo.InvariantCulture, $"{template.Name} ended with {exited.ExitCode}: {said}"));
-            Keep([.. targets.Except(done)], $"kept: {said}");
+            _failures.Add(Ended(template, exited));
+            Keep([.. targets.Except(done)], $"kept: {Said(exited)}");
             return;
         }
 
         Keep([.. targets.Except(done)], "kept: it is not what it was at the look any more");
+    }
+
+    private static string Ended(CommandTemplate template, CommandOutcome.Exited exited) =>
+        string.Create(CultureInfo.InvariantCulture, $"{template.Name} ended with {exited.ExitCode}: {Said(exited)}");
+
+    private static string Said(CommandOutcome.Exited exited) =>
+        exited.Stderr.Text.Split('\n').Select(l => l.Trim('\r', ' ', '\0')).FirstOrDefault(l => l.Length > 0) ?? "it said nothing";
+
+    /// <summary>When a container was last made or removed.</summary>
+    public Task<Reading<DateTimeOffset>> ContainersChangedAsync(CancellationToken cancellationToken) => AskAsync(
+        () => new WslcQuestions(commands.AsRunner(), session).AskAsync(WslcCommands.ContainersChanged, [], WslcAnswers.ContainersChanged, cancellationToken), Reading.Missing<DateTimeOffset>("interrupted"), cancellationToken);
+
+    /// <summary>Writes down that A25 itself removed these containers: their removal is no use of their images and volumes. Not when another
+    /// container came or went since the look (<paramref name="before"/> is not what the look saw), or without an answer: the next look then
+    /// counts it as a use.</summary>
+    public async Task RememberAsync(Reading<DateTimeOffset> before, CancellationToken cancellationToken)
+    {
+        if (_interrupted || _removed.Count == 0)
+        {
+            return;
+        }
+
+        var changed = await ContainersChangedAsync(cancellationToken).ConfigureAwait(false);
+        var store = new WslcStateStore(context.Paths, context.Files);
+        if (Reading.Combine(before, changed, (b, c) => (Before: b, After: c)) is Reading<(DateTimeOffset Before, DateTimeOffset After)>.Available { Value: var (was, at) }
+            && store.Read() is { Problem.Length: 0, State: var state } && state.ContainersChanged == was)
+        {
+            store.Write(state.Removed(_removed.Select(r => r.Key).ToHashSet(StringComparer.Ordinal), at));
+        }
     }
 
     /// <summary>The whole run, with the used space of the session's disk before and after. <paramref name="bytes"/>: what the removed objects
