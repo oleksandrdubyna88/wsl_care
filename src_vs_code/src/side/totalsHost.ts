@@ -40,6 +40,7 @@ const NO_TOTALS: Totals = { day: undefined, week: undefined, month: undefined, l
 
 interface TotalsOptions {
   readonly read: (request: HistoryRead) => Promise<ReadOutcome>;
+  /** What the newest read of the chosen machine ended in. */
   readonly status: () => VerbOutcome | undefined;
   /** Which machine `read` and `status` speak for: the totals of another one are never shown. */
   readonly machine: () => string;
@@ -87,27 +88,47 @@ function pastOf(outcome: ReadOutcome): Pick<Totals, 'lastCheck' | 'wouldFreeByte
 /** Where `status` names the run that a part is from: the last cleanup, and the parts that a full run measures. A server has no Windows clock. */
 const RUN_PARTS: readonly string[] = ['lastCleanup', 'slow.windowsClock', 'slow.containerStats', 'folders'];
 
-/** What a finished run changes in a machine's `status`. */
-function markOf(machine: string, status: VerbOutcome | undefined): string | undefined {
+/** What a finished run changes in a machine's `status`; `undefined` while it does not answer. */
+function markOf(status: VerbOutcome | undefined): string | undefined {
   if (status?.kind !== 'answered' || status.answer.verb !== 'status') {
     return undefined;
   }
   const { body } = status.answer;
 
-  return [machine, status.distro, ...RUN_PARTS.map((part) => text(at(body, part), 'runId'))].join('|');
+  return [status.distro, ...RUN_PARTS.map((part) => text(at(body, part), 'runId'))].join('|');
 }
 
+/** One machine's totals. Another object under the same key is another machine: an alias can name a new server. */
+interface Entry {
+  generation: number;
+  /** When the newest round began. */
+  askedAt: number;
+  mark: string | undefined;
+  totals: Totals;
+  /** The newest ones with an answer in them: a machine that does not answer now shows these. */
+  answered: Totals;
+}
+
+/** Totals of periods: without a new run they change only because the time goes on. */
+const FRESH_MS = 5 * 60_000;
+
+const NO_ENTRY: Readonly<Entry> = { generation: 0, askedAt: 0, mark: undefined, totals: NO_TOTALS, answered: NO_TOTALS };
+
+function hasAnswer({ day, week, month, lastCheck }: Totals): boolean {
+  return [day, week, month, lastCheck].some((part) => part !== undefined && part !== 'notRead');
+}
+
+/** The totals of each machine. A new round replaces them all at once, and the old ones stay until then. */
 export class TotalsHost {
-  private totals: Totals = NO_TOTALS;
-  private generation = 0;
-  private mark: string | undefined;
-  private of: string | undefined;
+  private entries: ReadonlyMap<string, Entry> = new Map();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly options: TotalsOptions) {}
 
   view(): Totals {
-    return this.of === this.options.machine() ? this.totals : NO_TOTALS;
+    const { totals, answered } = this.entries.get(this.options.machine()) ?? NO_ENTRY;
+
+    return markOf(this.options.status()) === undefined ? answered : totals;
   }
 
   onChange(listener: () => void): () => void {
@@ -116,47 +137,62 @@ export class TotalsHost {
     return () => { this.listeners.delete(listener); };
   }
 
-  /**
-   * Reads all of it again; each answer shows when it comes, and only the newest round's do. Nothing is asked of a daemon that does
-   * not answer `status`.
-   */
+  /** Reads all of it again; only the newest round of a machine counts. Nothing is asked of a daemon that does not answer `status`. */
   async refresh(): Promise<void> {
-    const [generation, machine] = [++this.generation, this.options.machine()];
-    this.mark = markOf(machine, this.options.status());
-    this.totals = this.mark === undefined ? NO_TOTALS : this.view();
-    this.of = machine;
-    this.tell();
-    if (this.mark !== undefined) {
-      await this.readAll((part) => { this.put(generation, part); });
+    const entry = this.entryOf(this.options.machine());
+    const generation = ++entry.generation;
+    entry.askedAt = this.options.wallNow();
+    entry.mark = markOf(this.options.status());
+    if (entry.mark === undefined) {
+      return;
+    }
+    const totals = await this.readAll();
+    if (entry.generation === generation) {
+      entry.totals = totals;
+      entry.answered = hasAnswer(totals) ? totals : entry.answered;
+      this.tell();
     }
   }
 
-  /** A new status: the totals are read again when a run ended since the last read. */
+  /** A new status: the totals are read again when a run ended since the last read, or the daemon answers again. */
   async statusChanged(): Promise<void> {
-    if (this.options.wanted() && markOf(this.options.machine(), this.options.status()) !== this.mark) {
+    if (this.options.wanted() && markOf(this.options.status()) !== this.entries.get(this.options.machine())?.mark) {
       await this.refresh();
     }
   }
 
-  private put(generation: number, part: Partial<Totals>): void {
-    if (generation === this.generation) {
-      this.totals = { ...this.totals, ...part };
-      this.tell();
+  /** The machine was just chosen: its totals are read again only when they are old, or a part of them was not read. */
+  async chosen(): Promise<void> {
+    const { askedAt, totals } = this.entries.get(this.options.machine()) ?? NO_ENTRY;
+    if (this.options.wallNow() - askedAt > FRESH_MS || Object.values(totals).includes('notRead')) {
+      await this.refresh();
+    } else {
+      await this.statusChanged();
     }
+  }
+
+  /** Forgets every machine for which `known` is false; an answer that is still on its way to one of them is never shown. */
+  keep(known: (machine: string) => boolean): void {
+    this.entries = new Map([...this.entries].filter(([machine]) => known(machine)));
+  }
+
+  private entryOf(machine: string): Entry {
+    const entry = this.entries.get(machine) ?? { ...NO_ENTRY };
+    this.entries = new Map([...this.entries, [machine, entry]]);
+
+    return entry;
   }
 
   private tell(): void {
     this.listeners.forEach((listener) => listener());
   }
 
-  private async readAll(put: (part: Partial<Totals>) => void): Promise<void> {
+  /** The machine is chosen when the reads START, so all of them are of one machine. */
+  private async readAll(): Promise<Totals> {
     const now = this.options.wallNow();
     const since = (read: 'logs' | 'runs', days: number): Promise<ReadOutcome> => this.options.read({ read, from: utcInstantOf(now - days * DAY_MS), to: utcInstantOf(now) });
-    await Promise.all([
-      since('logs', 1).then((read) => { put({ day: totalsOf(read) }); }),
-      since('logs', 7).then((read) => { put({ week: totalsOf(read) }); }),
-      since('logs', 30).then((read) => { put({ month: totalsOf(read) }); }),
-      since('runs', 7).then((read) => { put(pastOf(read)); }),
-    ]);
+    const [day, week, month, runs] = await Promise.all([since('logs', 1), since('logs', 7), since('logs', 30), since('runs', 7)]);
+
+    return { day: totalsOf(day), week: totalsOf(week), month: totalsOf(month), ...pastOf(runs) };
   }
 }

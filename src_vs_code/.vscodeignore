@@ -9,6 +9,9 @@
 !CHANGELOG.md
 !LICENSE
 !dist/extension.js
+# The webview kit's script and styles for the side panel and the Logs page
+!dist/kit/kit.css
+!dist/kit/kit.js
 # E7.S5a: the attested Windows daemon, fetched and verified (scripts/fetch-windows-daemon.mjs) — never its .sha256, never anything else in bin/
 !bin/wsl-care.exe
 !media/**

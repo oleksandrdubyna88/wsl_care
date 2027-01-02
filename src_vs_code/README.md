@@ -9,8 +9,8 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
 
 - **The status bar** — `WSL RAM <used>% · swap <x>G · <n> containers`, coloured by the worst memory or kernel warning
   the daemon reports; "WSL stopped" when the distribution is not running. A click opens the panel.
-- **The panel** (the *AI OS Care* icon in the activity bar) — short: buttons for this WSL and each server, at most ten figures
-  of the chosen one, **Check now** and **Clean…**, the last check and cleanup, and the runs, cleanups and bytes freed of
+- **The panel** (the *AI OS Care* icon in the activity bar) — short: the list of your machines (this WSL and each server) with their state, and for the
+  chosen one **Check now** and **Clean…**, at most ten figures, the last check and cleanup, and the runs, cleanups and bytes freed of
   24 hours, 7 and 30 days. The icons in its title are **Refresh**, **Machines**, **Settings**, **Logs**, **Log database** and the yellow **Help**.
 - **The Help** (the yellow question mark in the panel's title) — every page, cleanup and command with a picture, what each error means
   and what to do, in English, Russian, Ukrainian, German and Spanish. Search it by the text of an error, or copy an article for your AI assistant.

@@ -88,3 +88,8 @@ export function metricText(name: string, unit: string, value: number): string {
 
   return show === undefined ? `${value} ${unit}` : show(name, value);
 }
+
+/** The same words as the start of a sentence. */
+export function capital(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

@@ -4,7 +4,7 @@
  * Takes the pictures and GIFs of the help page (media/help/*): the real pages of the extension — their own html, style and
  * script — in a headless Chromium, filled with the invented world of src/test/help/. Never a screen of a real machine.
  *
- *     npm run compile && node scripts/help-pictures.mjs --tools <folder> [<picture> …]
+ *     npm run compile && npm run bundle && node scripts/help-pictures.mjs --tools <folder> [<picture> …]
  *
  * <folder> is any folder outside the repository with the tools. They are no dependencies of the extension: CI never takes pictures.
  *
