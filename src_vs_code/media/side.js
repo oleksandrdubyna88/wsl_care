@@ -9,8 +9,9 @@
   const root = document.getElementById('side');
   // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
   let shown = '';
-  // The buttons of this page: the name in `dataset`, and the attribute.
-  const HELD = { fullCheck: 'full-check', clean: 'clean', stop: 'stop', action: 'action', gpuAction: 'gpu-action' };
+  // The buttons that a render replaces: the name in `dataset`, and the attribute. Name and value say which action it is, so the
+  // focus never comes to another action. (The graphics card's buttons are replaced only when its alert changes.)
+  const HELD = { fullCheck: 'full-check', clean: 'clean', stop: 'stop', action: 'action' };
 
   function element(tag, text, data) {
     const node = document.createElement(tag);
@@ -109,7 +110,7 @@
   }
 
   function cleanupButtons(cleanup) {
-    const stop = cleanup.stop ? [button(cleanup.stop.label, { stop: '' }, true, { type: 'stop', index: cleanup.stop.index })] : [];
+    const stop = cleanup.stop ? [button(cleanup.stop.label, { stop: String(cleanup.stop.index) }, true, { type: 'stop', index: cleanup.stop.index })] : [];
     return filled(element('div', '', { part: 'actions' }), [
       button('Check now', { 'full-check': '' }, cleanup.check, { type: 'runFullCheck' }),
       button('Clean…', { clean: '' }, cleanup.cleanRows.length > 0, cleanMessage(cleanup.cleanRows)),
@@ -124,9 +125,10 @@
       results, [table(past.map(function (row) { return figureRow({ id: row.id, label: row.label, value: row.value, level: 'none' }); })), totals(cleanup)]));
   }
 
-  /** The selector of the button that has the focus, or ''. A render replaces the buttons, and the focus must stay. */
+  /** The selector of the button that has the focus, or ''. A render replaces the buttons, and the focus must stay; a page
+   * that the person has left (the editor has the focus) must not take it back. */
   function focused() {
-    const data = document.activeElement === null ? {} : document.activeElement.dataset;
+    const data = document.activeElement === null || !document.hasFocus() ? {} : document.activeElement.dataset;
     const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
     return key === undefined ? '' : 'button[data-' + HELD[key] + '="' + data[key] + '"]';
   }

@@ -9,6 +9,8 @@
   const root = document.getElementById('machines');
   // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
   let shown = '';
+  // The switch's buttons: the name in `dataset`, and the attribute.
+  const HELD = { machine: 'machine', tab: 'tab', openLogs: 'open-logs' };
 
   function element(tag, text, data) {
     const node = document.createElement(tag);
@@ -60,14 +62,12 @@
     }
   }
 
-  /** The selector of the switch's button that has the focus, or ''. A render replaces the buttons, and the focus must stay. */
+  /** The selector of the switch's button that has the focus, or ''. A render replaces the buttons, and the focus must stay; a page
+   * that the person has left (the editor has the focus) must not take it back. */
   function focused() {
-    const data = document.activeElement === null ? {} : document.activeElement.dataset;
-    const name = ['machine', 'tab'].find(function (key) { return typeof data[key] === 'string'; });
-    if (typeof data.openLogs === 'string') {
-      return 'button[data-open-logs]';
-    }
-    return name === undefined ? '' : 'button[data-' + name + '="' + data[name] + '"]';
+    const data = document.activeElement === null || !document.hasFocus() ? {} : document.activeElement.dataset;
+    const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
+    return key === undefined ? '' : 'button[data-' + HELD[key] + '="' + data[key] + '"]';
   }
 
   function isObject(value) {

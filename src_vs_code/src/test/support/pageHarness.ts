@@ -130,6 +130,8 @@ export interface Page {
   readonly activeElement: Element | undefined;
   /** How many times the page itself gave focus without `preventScroll`: a browser then scrolls that element into view. */
   readonly focusScrolls: number;
+  /** The person goes to the editor: the page keeps its `activeElement`, and `document.hasFocus()` is false. */
+  leave(): void;
   /** The elements the test handed in by id. */
   readonly ids: Readonly<Record<string, Element>>;
 }
@@ -161,6 +163,8 @@ class Membrane {
   active: Element | undefined = undefined;
   /** The `focus()` calls of the page that a browser would answer with a scroll. */
   scrolls = 0;
+  /** `document.hasFocus()`. */
+  here = true;
   /** The page's <body>: what an element must be attached to before it can take focus. */
   body: Element | undefined = undefined;
 
@@ -348,6 +352,7 @@ function documentView(membrane: Membrane, ids: Readonly<Record<string, Element>>
       },
     },
     body: { get: () => membrane.view(body) },
+    hasFocus: { get: () => () => membrane.here },
     activeElement: { get: () => (membrane.active === undefined ? null : membrane.view(membrane.active)) },
     querySelector: { get: () => (selector: unknown) => { const hit = body.all(stringOnly(selector, 'querySelector'))[0]; return hit === undefined ? null : membrane.view(hit); } },
   };
@@ -454,6 +459,7 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
     message: (data) => runBounded(context, sandbox, () => listeners.window.forEach((run) => run({ data }))),
     click: (element) => { deliver(element, 'click'); },
     focus: (element) => { membrane.focus(element); },
+    leave: () => { membrane.here = false; },
     key: (element, key) => deliver(element, 'keydown', key),
     type: (element, text) => {
       assert.ok(attached(element, [body]), `this ${element.tagName} received an input but is not in the running page`);

@@ -298,6 +298,23 @@ critical('a redraw leaves the focus and the scroll position, and an equal view i
   assert.equal(page.focusScrolls, 0);
 });
 
+critical('after a redraw the focus never comes to another action, and a page that the person has left does not take it', () => {
+  const w = new World();
+  const { page, elements } = script('side.js', ['alerts', 'side']);
+  const [alerts, root] = [elements.alerts ?? assert.fail(), elements.side ?? assert.fail()];
+  const view = { ...structuredClone(w.pages.sideView()), actions: [{ id: 'updateDaemon', label: 'Update' }, { id: 'startWindowsTime', label: 'Start Windows Time' }] };
+  page.message({ type: 'side', view });
+  page.focus(alerts.one('button[data-action="startWindowsTime"]'));
+  page.message({ type: 'side', view: { ...view, actions: view.actions.slice(1) } });
+  assert.equal(page.activeElement, alerts.one('button[data-action="startWindowsTime"]'), 'the same action, at another place');
+  page.message({ type: 'side', view: { ...view, actions: view.actions.slice(0, 1) } });
+  assert.notEqual(page.activeElement, alerts.one('button[data-action="updateDaemon"]'));
+  page.focus(root.one('button[data-full-check]'));
+  page.leave();
+  page.message({ type: 'side', view });
+  assert.notEqual(page.activeElement, root.one('button[data-full-check]'));
+});
+
 critical('the switch is drawn again without a scroll, and Open in Logs keeps the focus', () => {
   const w = new World();
   const { page, elements } = script('machines.js', ['machines']);
