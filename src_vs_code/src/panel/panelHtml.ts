@@ -35,7 +35,7 @@ const PAGES: { readonly [P in Page]: { readonly title: string; readonly body: re
 };
 
 const NONCE = /^[0-9a-f]{32}$/;
-const SAFE_SOURCE = /^[\w\s:/.*'-]+$/;
+const SAFE_SOURCE = /^[\w\s/:.*'-]+$/;
 const SAFE_URI = /^[^"'<>\s]+$/;
 
 /** A fresh nonce for one render. */

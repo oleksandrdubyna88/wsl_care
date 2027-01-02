@@ -118,7 +118,8 @@ const UNIT_TYPE_ALTERNATIVES = UNIT_TYPES.join('|');
 const EMAIL_ADDRESS = new RegExp(String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?!(?:${UNIT_TYPE_ALTERNATIVES})(?![A-Za-z0-9_-]))[A-Za-z]{2,}`);
 
 const PATH_LEAKS: readonly { readonly what: string; readonly pattern: RegExp }[] = [
-  { what: 'a drive path', pattern: /(?<![A-Za-z0-9])[A-Za-z]:[\\/]/ },
+  // A letter of any language may stand before: in JSON, "extensión:\n" is a line end after a word.
+  { what: 'a drive path', pattern: /(?<![\p{L}0-9])[A-Za-z]:[\\/]/u },
   { what: 'a /home/ path', pattern: /\/home\// },
   { what: 'a /mnt/ path', pattern: /\/mnt\// },
   { what: 'a \\\\wsl share', pattern: /\\\\wsl/i },
