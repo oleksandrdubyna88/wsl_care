@@ -10,7 +10,7 @@ import { safeText } from '../text/safeText';
  * through the cleanup host's transaction. Derived by the host, never a page flag; pure.
  */
 
-export type RelaysLevel = 'none' | 'warn';
+type RelaysLevel = 'none' | 'warn';
 
 export interface RelaysControls {
   /** '' when the daemon publishes no `interopRelays` (an older daemon, the Windows binary): no line, no button. */
@@ -21,21 +21,18 @@ export interface RelaysControls {
   readonly button: { readonly id: 'stopRelays'; readonly label: string; readonly enabled: boolean } | undefined;
 }
 
-export const STOP_RELAYS_LABEL = 'Stop client-gone relays…';
-
-/** The relays' page actions and their labels. */
-export const RELAYS_LABELS: Readonly<Record<'stopRelays', string>> = { stopRelays: STOP_RELAYS_LABEL };
+const STOP_RELAYS_LABEL = 'Stop client-gone relays…';
 
 /**
  * What *Stop client-gone relays* needs advertised: exactly what the controller's preview and confirm of A21 need — ONE definition,
  * the controller's, so a capability A21 gains there greys the button here (as *Archive now*'s).
  */
-export const STOP_RELAYS_CAPABILITIES: readonly string[] = [...new Set([...previewNeeds(['A21']), ...confirmNeeds(['A21'])])];
+const STOP_RELAYS_CAPABILITIES: readonly string[] = [...new Set([...previewNeeds(['A21']), ...confirmNeeds(['A21'])])];
 
 const REASON_MAX = 200;
 
 /** The cleanup host's side of the button: its controls are free, or why not. */
-export interface CleanupSide {
+interface CleanupSide {
   readonly enabled: boolean;
   readonly reason: string;
 }

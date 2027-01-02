@@ -1,8 +1,6 @@
-import type { ProcessRequest } from '../process/runner';
 import { TASK_NAMES } from '../client/verbs';
-import { COMMAND_LINE_MAX, commandLineLength } from '../powershell/commandLine';
-import { NOT_FOUND_HRESULT, queryRequest as sharedQueryRequest, queryScript } from '../scheduler/queryScript';
-import { deleteTasksLines, HERE_END, IMPORT_SCHEDULED_TASKS, OP_EXIT, registerTaskScript } from '../scheduler/registerScript';
+import { queryScript } from '../scheduler/queryScript';
+import { deleteTasksLines, OP_EXIT, registerTaskScript } from '../scheduler/registerScript';
 import { GUARD_FOLDER, GUARD_NAME, guardTaskXml, MODULES, STAMP_KEY, STAMP_PARENT, TIME_SERVICE_CHANNEL, type GuardOptions } from './guardTask';
 
 /** Every task this extension installs under `\wsl-care`: the two Windows tasks and the guard — the names the read must find or say it could not. */
@@ -19,9 +17,9 @@ const EXPECTED_TASKS: readonly string[] = [...TASK_NAMES, GUARD_NAME];
 /**
  * The registration and removal scripts' own text — `OP_EXIT`, the ScheduledTasks import, the here-string terminator, the install and the
  * deletes of one task folder — live in the peer (`scheduler/registerScript.ts`) since WR-E3, where the Windows tasks use them too; the
- * guard's constants are re-exported here for its flows and tests. `NOT_FOUND_HRESULT` is the peer's constant of the query.
+ * guard's exits are re-exported here for its flows and tests.
  */
-export { HERE_END, IMPORT_SCHEDULED_TASKS, NOT_FOUND_HRESULT, OP_EXIT };
+export { OP_EXIT };
 
 /**
  * The elevated install (D3, D8 g0) of the guard's task: the peer's registration of `GUARD_NAME` in `GUARD_FOLDER` with the guard's own
@@ -62,11 +60,3 @@ const GUARD_FACTS: readonly string[] = [
  * guard's own task among them, with the guard's facts. It changes nothing (no word of the tripwire's mutating list is in it — asserted).
  */
 export const QUERY_SCRIPT = queryScript({ folder: GUARD_FOLDER, expectedTasks: EXPECTED_TASKS, facts: GUARD_FACTS });
-
-/** The longest command line one run may need, and its measure — the unelevated launcher's (`powershell/unelevatedLauncher.ts`); re-exported for the guard's flows. */
-export { commandLineLength, COMMAND_LINE_MAX as ELEVATED_COMMAND_LINE_MAX };
-
-/** The read-only query, UNELEVATED: the shared query request (`scheduler/queryScript.ts`) for this script. */
-export function queryRequest(env: Readonly<Record<string, string | undefined>>, timeoutMs: number): ProcessRequest | string {
-  return sharedQueryRequest(env, QUERY_SCRIPT, timeoutMs);
-}

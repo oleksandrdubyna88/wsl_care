@@ -20,7 +20,7 @@ import { RUN_ID_SHAPE } from '../shared/shapes';
  * one is today, and the window says it was clamped.
  */
 
-export interface Day {
+interface Day {
   readonly year: number;
   readonly month: number;
   readonly day: number;
@@ -63,7 +63,7 @@ export function realDay(value: unknown): string | undefined {
 }
 
 /** A real calendar day of the shape `yyyy-MM-dd`, or `undefined`. */
-export function dayOf(value: unknown): Day | undefined {
+function dayOf(value: unknown): Day | undefined {
   const text = realDay(value);
   if (text === undefined) {
     return undefined;
@@ -137,11 +137,6 @@ export function windowOf(period: DayPeriod, now: number, retentionDays: number =
     lastDay,
     clamped: firstDay !== first || lastDay !== last,
   };
-}
-
-/** What the host asks the daemon for a period — `runs show` for one run; `logs` and `runs` over the window otherwise. */
-export function readsOf(period: Period, now: number): HistoryRead[] {
-  return readsFor(period, period.kind === 'thisRun' ? undefined : windowOf(period, now));
 }
 
 /** The reads of a period over the window ALREADY built for it (review C2: the view shows that same window). */

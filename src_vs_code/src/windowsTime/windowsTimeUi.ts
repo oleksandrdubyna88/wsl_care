@@ -14,7 +14,7 @@ import type { FixDeps, FixPrompt } from './windowsTimeFix';
  *   started (it would ask for elevation on the machine running the tests), and the tripwire refuses one that tried.
  */
 
-export type WindowsTimeUi = Pick<FixDeps, 'confirm' | 'run' | 'report'>;
+type WindowsTimeUi = Pick<FixDeps, 'confirm' | 'run' | 'report'>;
 
 export interface WindowsTimeRecorder {
   readonly prompts: FixPrompt[];

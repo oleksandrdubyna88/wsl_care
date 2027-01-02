@@ -58,10 +58,10 @@ const STAGING_SEGMENTS: readonly [string, string] = ['wsl-care', 'bin'];
 const DRIVE_ROOT = /^[A-Za-z]:[\\/]/;
 
 /** Which exe a call starts. */
-export type ExeSource = { readonly kind: 'bundled' } | { readonly kind: 'staged'; readonly digest: string };
+type ExeSource = { readonly kind: 'bundled' } | { readonly kind: 'staged'; readonly digest: string };
 
 /** The bundled exe. */
-export const BUNDLED: ExeSource = { kind: 'bundled' };
+const BUNDLED: ExeSource = { kind: 'bundled' };
 
 /** The staged copy under `digest` (checked when a path is built from it). */
 export function staged(digest: string): ExeSource {
@@ -69,12 +69,12 @@ export function staged(digest: string): ExeSource {
 }
 
 /** Where the extension is installed — `vscode.ExtensionContext.extensionUri`, as plain data so the client stays vscode-free. */
-export interface ExtensionLocation {
+interface ExtensionLocation {
   readonly scheme: string;
   readonly fsPath: string;
 }
 
-export interface WindowsClientOptions {
+interface WindowsClientOptions {
   readonly runner: Runner;
   readonly platform: string;
   readonly extension: ExtensionLocation;
@@ -102,7 +102,7 @@ export type BundledRead =
   | { readonly kind: 'failed'; readonly reason: string };
 
 /** The SHA-256 of the bundled exe as the client computes it (a file read, nothing started), or why it is not known. */
-export type BundledDigest =
+type BundledDigest =
   | { readonly kind: 'digest'; readonly digest: string }
   | { readonly kind: 'unavailable'; readonly reason: string }
   | { readonly kind: 'failed'; readonly reason: string };
@@ -117,7 +117,7 @@ function exitedRead(code: number, stdout: Buffer, stderr: Buffer): BundledRead {
 }
 
 /** The runner's result as one read — pure, so every answer is a unit test. */
-export function bundledReadOf(result: ProcessResult): BundledRead {
+function bundledReadOf(result: ProcessResult): BundledRead {
   return result.kind === 'exited'
     ? exitedRead(signed32(result.code), result.stdout, result.stderr)
     : { kind: 'failed', reason: endingReason(result, 'wslCare.timeouts.versionSeconds') };

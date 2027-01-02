@@ -14,7 +14,7 @@ import { closedRunner, nodeScriptRunner, spawnRunner, type Runner } from './runn
  *   through to the real `wsl.exe` of whoever runs the tests.
  */
 
-export const FAKE_WSL_VARIABLE = 'WSL_CARE_TEST_FAKE_WSL';
+const FAKE_WSL_VARIABLE = 'WSL_CARE_TEST_FAKE_WSL';
 
 export type RunnerChoice =
   | { readonly kind: 'real' }

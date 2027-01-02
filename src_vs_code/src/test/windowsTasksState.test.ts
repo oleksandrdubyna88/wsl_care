@@ -6,8 +6,8 @@ import * as path from 'node:path';
 
 import type { TaskName } from '../client/verbs';
 import { renderResultOf, type RenderResult } from '../client/windowsTasks';
-import { SUMMARY_FUNCTION } from '../windowsTime/guardTask';
 import { parseSchedulerAnswer } from '../scheduler/schedulerAnswer';
+import { SUMMARY_FUNCTION } from '../scheduler/taskSummary';
 import { windowsTasksState, type CopyState, type WindowsTasksState } from '../windowsTasks/tasksState';
 import { windowsTasksView, type WindowsTasksView } from '../windowsTasks/tasksView';
 import { MUTATING } from './support/noRealWsl';

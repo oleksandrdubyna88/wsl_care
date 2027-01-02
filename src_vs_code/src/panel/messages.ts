@@ -65,7 +65,7 @@ export type PageMessage =
 const BARE: ReadonlySet<string> = new Set(['ready', 'refresh', 'openSettings', 'startWsl', 'installDaemon', 'startWindowsTime', 'installWindowsTimeGuard', 'removeWindowsTimeGuard', 'installWindowsWatchTask', 'installWindowsArchiveTask', 'removeWindowsTasks', 'runWindowsWatchTask', 'runWindowsArchiveTask', 'runFullCheck', 'openRunLogs', 'chooseArchiveFolder', 'stopArchiving', 'archiveNow', 'openArchive', 'stopRelays']);
 
 /** The host holds at most this many stoppable runs plus one (the daemon has ONE running state; the list is a list for shape only). */
-export const MAX_STOP_INDEX = 3;
+const MAX_STOP_INDEX = 3;
 
 type Raw = Readonly<Record<string, unknown>>;
 
@@ -132,9 +132,6 @@ function valued(raw: Raw, keys: readonly string[]): PageMessage | undefined {
 
   return reader !== undefined && keys.length === reader.keys ? reader.read(raw) : undefined;
 }
-
-/** Every message type the page may send. */
-export const PAGE_MESSAGE_TYPES: readonly PageMessage['type'][] = [...BARE, ...Object.keys(READERS)] as PageMessage['type'][];
 
 /** The message, or `undefined` for anything outside the closed set — which the host drops. */
 export function parsePageMessage(raw: unknown): PageMessage | undefined {

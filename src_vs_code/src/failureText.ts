@@ -44,9 +44,6 @@ const WORDS: Words = {
   readRefused: (f) => ({ label: 'not asked', sentence: `The daemon was not asked: ${f.detail}.` }),
 };
 
-/** Every failure kind, in the table's order — what the tests walk. */
-export const FAILURE_KINDS = Object.keys(WORDS) as readonly Kind[];
-
 export function failureText(failure: Failure): FailureText {
   const words = WORDS[failure.kind] as (f: Failure) => FailureText;
 

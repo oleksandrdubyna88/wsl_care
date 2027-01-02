@@ -26,7 +26,7 @@ import { SUMMARY_FUNCTION } from './taskSummary';
 /** `0x80070002` as PowerShell prints an `HResult` — "the system cannot find the file specified": no such folder or task. */
 export const NOT_FOUND_HRESULT = -2147024894;
 
-export interface QueryScriptOptions {
+interface QueryScriptOptions {
   /** The folder whose tasks are listed, without its leading backslash. */
   readonly folder: string;
   /** Every task the extension installs there: each the list lacks is asked for by name (a task the account may not read is skipped by the list). */

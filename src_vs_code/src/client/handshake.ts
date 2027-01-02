@@ -13,7 +13,7 @@ import type { Verb } from './verbs';
  *   unstamped build — render, do not refuse.
  */
 
-export const SUPPORTED_SCHEMA: readonly number[] = [1];
+const SUPPORTED_SCHEMA: readonly number[] = [1];
 
 export const MIN_DAEMON_FOR_RENDER = '0.1.0';
 

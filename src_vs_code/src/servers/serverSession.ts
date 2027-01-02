@@ -44,10 +44,10 @@ export interface SessionOptions {
 }
 
 /** Each poll is a new connection, so a server is asked less often than this WSL. */
-export const SERVER_POLL_SECONDS = 10;
+const SERVER_POLL_SECONDS = 10;
 
 /** The longest wait between two looks at a run whose server does not answer. */
-export const LONGEST_POLL_SECONDS = 300;
+const LONGEST_POLL_SECONDS = 300;
 
 /** Doubled from the third failure on: a refused key asked every 10 s would get this computer banned there. */
 function pollSeconds(set: number, failures: number): number {

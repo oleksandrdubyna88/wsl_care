@@ -63,13 +63,13 @@ export type RootOp =
   | { readonly op: 'autoUpdate'; readonly on: boolean };
 
 /** The launcher and the validated, listed, running distribution — `WslCareClient.rootTarget()`'s answer. */
-export interface WslTarget {
+interface WslTarget {
   readonly wsl: string;
   readonly distro: string;
 }
 
 /** A server of `wslCare.sshHosts`: Windows' `ssh.exe`, and the alias where a distribution's name stands. */
-export interface ServerTarget {
+interface ServerTarget {
   readonly ssh: string;
   readonly distro: SshAlias;
 }
@@ -101,12 +101,6 @@ function onServer(op: RootOp): boolean {
 export function rootTimeoutMs(op: RootOp, numbers: Numbers = DEFAULT_NUMBERS, limits: DaemonLimits = FALLBACK_LIMITS): number {
   return ceilingMs(numbers, rootOpCall(op), limits);
 }
-
-/** The detach's DEFAULT ceiling (`wslCare.timeouts.detachSeconds`). */
-export const DETACH_TIMEOUT_MS = DEFAULT_NUMBERS.detachSeconds * 1000;
-
-/** The stop's DEFAULT ceiling (`wslCare.timeouts.stopSeconds`). */
-export const STOP_TIMEOUT_MS = DEFAULT_NUMBERS.stopSeconds * 1000;
 
 /** What a full check's run holds as its actions in `status.running` (`["collect"]`) — what a follow with no run id may adopt. */
 export const FULL_CHECK_ACTIONS: readonly string[] = ['collect'];

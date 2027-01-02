@@ -1207,7 +1207,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   `wsl.exe --list` does not report is refused — and `wslCare.refreshSeconds` (default 120, at least 30).
 
 The extension's one dependency from outside the public registry is the webview kit, `@oleksandrdubyna88/vscode-webview-kit`
-(pinned to `0.2.0`; bundled into `dist/webview/full.js`, so it is a development dependency only), published to **GitHub
+(pinned to `0.2.0`; no code uses it any more, and a later change removes it), published to **GitHub
 Packages**. `src_vs_code/.npmrc` points the scope there and reads the token from the environment — it holds no secret. To install
 it you need a **classic personal access token with the `read:packages` scope in `NODE_AUTH_TOKEN`** (a `gh` login without that
 scope is refused: GitHub Packages answers 401, 403 or 404 for a package you may not read). **Install with the token present and
@@ -1224,8 +1224,8 @@ export NODE_AUTH_TOKEN=...            # a classic PAT with read:packages (PowerS
 npm ci --ignore-scripts               # the kit is fetched here, and no install script runs
 unset NODE_AUTH_TOKEN                 # PowerShell: Remove-Item Env:NODE_AUTH_TOKEN
 npm rebuild                           # the install scripts the build needs (esbuild, vsce-sign), without the token
-npm run typecheck && npm run lint   # typecheck runs the host's tsconfig and the page's (tsconfig.webview.json)
-npm test        # compile, bundle (dist/extension.js, dist/webview/full.js + full.css), then both suites — no test can start the real wsl.exe
+npm run typecheck && npm run lint
+npm test        # compile, bundle (dist/extension.js), then both suites — no test can start the real wsl.exe
 npm run test:critical     # one suite; npm run test:additional is the other
 npm run test:host   # the extension in a real VS Code 1.85.0 and stable (downloads into .vscode-test/; xvfb-run on Linux)
 npm run fetch:windows-daemon   # bin/wsl-care.exe: the attested daemon-v<bundledDaemon> member (gh signed in)

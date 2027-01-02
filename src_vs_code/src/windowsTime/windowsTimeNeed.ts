@@ -6,8 +6,8 @@
  * (`common.durable-status`); a status without these verdicts (a daemon older than the guard) offers nothing.
  */
 
-export const TIME_SERVICE_VERDICT = 'clock.timeService';
-export const REFERENCE_VERDICT = 'clock.reference';
+const TIME_SERVICE_VERDICT = 'clock.timeService';
+const REFERENCE_VERDICT = 'clock.reference';
 
 interface VerdictLike {
   readonly id?: unknown;

@@ -1,5 +1,5 @@
 import type { ProcessRequest } from '../process/runner';
-import { encoded, NO_POWERSHELL, powerShellOf, quotablePath } from './commandLine';
+import { encoded, powerShellOf, quotablePath } from './commandLine';
 
 /**
  * The ONE elevated launcher (PLAN_windows_time_guard.md D7, built for *Start Windows Time*; moved here by
@@ -10,8 +10,8 @@ import { encoded, NO_POWERSHELL, powerShellOf, quotablePath } from './commandLin
  * across the integrity boundary, so the launcher reads only exit codes: {@link LAUNCH_EXIT}.
  */
 
-/** The shared command-line pieces (`commandLine.ts`), re-exported: this module was their first home and its consumers still import them from here. */
-export { encoded, NO_POWERSHELL, powerShellOf, quotablePath };
+/** The launcher's own PowerShell (`commandLine.ts`), re-exported: this module was its first home and its consumers still import it from here. */
+export { powerShellOf };
 
 /** The launcher's own exits: the elevated program's 0, any launch failure 13, and the UAC refusal as the 1223 Process.Start throws. */
 export const LAUNCH_EXIT = { done: 0, launchFailed: 13, declined: 1223 } as const;
@@ -22,7 +22,7 @@ export const LAUNCH_EXIT = { done: 0, launchFailed: 13, declined: 1223 } as cons
  * throws — NOT `Start-Process -Verb RunAs`, which rethrows it as an InvalidOperationException carrying only the message, so
  * 1223 could never be read (own code review #1); any other launch failure exits 13.
  */
-export function outerScript(powerShell: string, inner: string, elevated: string = powerShell): string {
+function outerScript(powerShell: string, inner: string, elevated: string = powerShell): string {
   return [
     `$psi = New-Object System.Diagnostics.ProcessStartInfo -ArgumentList '${elevated}'`,
     "$psi.Verb = 'runas'; $psi.UseShellExecute = $true; $psi.WindowStyle = 'Hidden'",

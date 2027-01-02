@@ -16,7 +16,7 @@ export interface PendingTimes {
   readonly deadlineUtcMs: number;
 }
 
-export type Parse<T> = (value: Readonly<Record<string, unknown>>) => T | undefined;
+type Parse<T> = (value: Readonly<Record<string, unknown>>) => T | undefined;
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

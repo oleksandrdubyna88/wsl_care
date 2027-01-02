@@ -1,5 +1,5 @@
 import type { ProcessRequest } from '../process/runner';
-import { elevatedArg, engineOf, MODULES, PWSH_PROBE, PWSH_TAGS, TAG_HELPER, type Engine, type FileInfoOf, type PwshFacts } from '../powershell/elevatedEngine';
+import { elevatedArg, MODULES, PWSH_PROBE, PWSH_TAGS, TAG_HELPER, type Engine } from '../powershell/elevatedEngine';
 import { elevatedRequest, powerShellOf } from '../powershell/elevatedLauncher';
 
 /**
@@ -76,7 +76,7 @@ export function enableScript(id: string, settleSeconds: number): string {
 }
 
 /** A whole, non-negative number of seconds; NaN reads as 0 (own review). */
-export function wholeSeconds(value: number): number {
+function wholeSeconds(value: number): number {
   return Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
 }
 
@@ -90,9 +90,4 @@ export function enableRequestFor(env: Readonly<Record<string, string | undefined
   }
 
   return elevatedRequest(env, enableScript(id, settleSeconds), timeoutMs, elevatedArg(engine));
-}
-
-/** {@link enableRequestFor} with the engine derived here — the one road, for a caller that holds no engine yet. */
-export function enableRequest(env: Readonly<Record<string, string | undefined>>, id: string, timeoutMs: number, fileInfo: FileInfoOf, facts: PwshFacts | undefined, settleSeconds: number): ProcessRequest | string {
-  return enableRequestFor(env, id, timeoutMs, engineOf(env, fileInfo, facts), settleSeconds);
 }

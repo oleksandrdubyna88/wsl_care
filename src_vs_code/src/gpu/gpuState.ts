@@ -123,7 +123,7 @@ export function gpuStateOf(result: ProcessResult, atUtcMs: number): GpuState {
 }
 
 /** The fix for an adapter's code — `enable` only for 22, `unknown` for a code the table does not name. */
-export function fixOf(code: number): FixKind {
+function fixOf(code: number): FixKind {
   return problemOf(code)?.fix ?? 'unknown';
 }
 
@@ -137,14 +137,12 @@ export function canEnable(adapter: Adapter): boolean {
   return adapter.code === DISABLED_CODE && INSTANCE_ID.test(adapter.id);
 }
 
-export type GpuLevel = 'ok' | 'critical' | 'unknown';
+type GpuLevel = 'ok' | 'critical' | 'unknown';
 
 /** The page action the alert's button posts (with the adapter's index). */
 export type GpuAction = 'enableGpu';
 
-export const GPU_ACTIONS: readonly GpuAction[] = ['enableGpu'];
-
-export interface GpuAlert {
+interface GpuAlert {
   readonly level: Exclude<GpuLevel, 'ok'>;
   /** "GPU AMD Radeon AI PRO R9700 is not working (code 22: it is disabled)". */
   readonly line: string;
@@ -182,7 +180,7 @@ export interface PendingEnable {
 
 const CONSEQUENCE = 'Programs that use this GPU — local models such as Ollama — run on the CPU or do not start.';
 
-/** The fix in words; whether it needs a restart is IN the words (`NEEDS_RESTART` says the same). */
+/** The fix in words; whether it needs a restart is IN the words. */
 function fixWords(code: number): string {
   return FIX_WORDS[fixOf(code)].replace('code N', `code ${code}`);
 }
@@ -274,7 +272,7 @@ export interface GpuBarMark {
   readonly lines: readonly string[];
 }
 
-export const NO_MARK: GpuBarMark = { text: '', level: 'none', lines: [] };
+const NO_MARK: GpuBarMark = { text: '', level: 'none', lines: [] };
 
 /** The status bar's mark (D6): critical while any adapter is not working, a warning while the check could not run. */
 export function gpuBarMark(state: GpuState): GpuBarMark {

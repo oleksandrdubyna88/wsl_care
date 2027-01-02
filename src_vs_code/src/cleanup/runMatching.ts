@@ -12,12 +12,6 @@ import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
  * no I/O — every value comes in.
  */
 
-/** How far apart this window's clock (Windows) and the daemon's (WSL) may lie — the daemon's own `RequestSweep.FutureSkew` (review B3), its FALLBACK: the value read from the daemon (`shared/daemonLimits.ts`) wins. */
-export const CLOCK_SKEW_MS = FALLBACK_LIMITS.futureSkewMs;
-
-/** The daemon keeps 90 days of history (the FALLBACK of `daemonLimits`); a runs window never reaches further back (review B1). */
-export const RETENTION_MS = FALLBACK_LIMITS.historyRetentionDays * DAY_MS;
-
 function stateOf(running: RunningBlock | undefined): string {
   return running !== undefined && running.state.kind === 'known' ? running.state.value : '';
 }
@@ -27,7 +21,7 @@ export function isQueuedOrLive(running: RunningBlock | undefined): boolean {
 }
 
 /** queued, live or wedged — a run that has not ended (a wedged one is followed until its stop or the ceiling). */
-export function inFlight(running: RunningBlock | undefined): boolean {
+function inFlight(running: RunningBlock | undefined): boolean {
   return ['queued', 'live', 'wedged'].includes(stateOf(running));
 }
 
@@ -76,7 +70,7 @@ function unreadableBlock(running: RunningBlock): boolean {
  * daemon's own words — since daemon #16 (§15o) its contract file `contracts/history-reasons.json`
  * (`notAFullCheckWithoutKind`, generated from `HistoryReasons`).
  */
-export const NOT_A_FULL_CHECK_PREFIXES: readonly string[] = [
+const NOT_A_FULL_CHECK_PREFIXES: readonly string[] = [
   'refused: its request could not be used',
   'the run wrote its detail and ended before its history line (found by the next run\'s reconcile)',
   'the run left a detail that cannot be read; its start is the second its id names',

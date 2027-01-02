@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 
-import { VERB_NAMES, VERB_TIMEOUT_MS, VERBS } from '../client/verbs';
+import { ceilingMs } from '../client/ceilings';
+import { VERB_NAMES, VERBS } from '../client/verbs';
 import { WslCareClient } from '../client/WslCareClient';
 import type { ProcessResult } from '../process/runner';
+import { DEFAULT_NUMBERS } from '../settings/numbers';
 import { TEST_ENV } from './support/fakeWorld';
 import { golden } from './support/paths';
 import { daemonArgv, exited, exitedUtf16, LIST_QUIET, LIST_RUNNING, LIST_VERBOSE, recordingRunner, verboseTable, type Scripted } from './support/recordingRunner';
@@ -37,7 +39,7 @@ critical('each verb sends exactly its closed tail after --exec /opt/wsl-care/bin
     assert.equal(outcome.kind, 'answered', `${verb}: ${JSON.stringify(outcome)}`);
     const daemonCalls = rec.requests.filter((r) => r.args[0] === '-d');
     assert.equal(daemonCalls[0]?.args.join(' '), daemonArgv('Ubuntu', VERBS[verb]), verb);
-    assert.equal(daemonCalls[0]?.timeoutMs, VERB_TIMEOUT_MS[verb], verb);
+    assert.equal(daemonCalls[0]?.timeoutMs, ceilingMs(DEFAULT_NUMBERS, { call: verb }), verb);
   }
 });
 

@@ -21,8 +21,8 @@ export interface TasksPrompt {
   readonly confirm: string;
 }
 
-export const INSTALL_CONFIRM = 'Install it (one PowerShell, not elevated)';
-export const REMOVE_CONFIRM = 'Remove them (one PowerShell, not elevated)';
+const INSTALL_CONFIRM = 'Install it (one PowerShell, not elevated)';
+const REMOVE_CONFIRM = 'Remove them (one PowerShell, not elevated)';
 export const RUN_CONFIRM = 'Start it now (one PowerShell, not elevated)';
 
 /** The numbers the daemon's render reports, by key — what the task's triggers and deadlines are. A missing key is said so, never guessed. */

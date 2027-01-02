@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import type { Runner } from '../process/runner';
 import type { GpuRecorder, GpuUi } from './gpuRecorder';
 
-export { newGpuRecorder, type GpuRecorder, type GpuUi } from './gpuRecorder';
+export { newGpuRecorder, type GpuRecorder } from './gpuRecorder';
 
 /**
  * The surfaces *Enable <GPU>* and the adapter query use (PLAN_gpu_health.md D4), chosen the way the Windows Time guard's

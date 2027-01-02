@@ -9,7 +9,7 @@
 /** What a person does: enable it (the one with a button), reconnect it, reinstall its driver, restart, or look it up. */
 export type FixKind = 'enable' | 'reconnect' | 'driver' | 'restart' | 'unknown';
 
-export interface DeviceProblem {
+interface DeviceProblem {
   readonly code: number;
   /** Device Manager's meaning, in plain words. */
   readonly meaning: string;
@@ -17,7 +17,7 @@ export interface DeviceProblem {
 }
 
 /** The documented codes this product names. Anything else reads as `unknown`, with its number. */
-export const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
+const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
   { code: 1, meaning: 'not configured correctly', fix: 'driver' },
   { code: 3, meaning: 'its driver may be corrupted, or Windows ran low on memory', fix: 'restart' },
   { code: 10, meaning: 'it cannot start', fix: 'restart' },
@@ -56,9 +56,6 @@ export const FIX_WORDS: { readonly [K in FixKind]: string } = {
   restart: 'Restart Windows. If it is still not working after the restart, reinstall the graphics driver.',
   unknown: 'Restart Windows. If it stays, Device Manager shows what code N means for this device.',
 };
-
-/** Whether the fix ends in a restart of Windows — said in the alert, so nobody restarts for code 22. */
-export const NEEDS_RESTART: { readonly [K in FixKind]: boolean } = { enable: false, reconnect: true, driver: true, restart: true, unknown: true };
 
 /** The row for `code`, or `undefined` for a code this table does not name. */
 export function problemOf(code: number): DeviceProblem | undefined {

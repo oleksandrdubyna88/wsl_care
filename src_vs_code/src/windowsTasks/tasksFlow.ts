@@ -14,8 +14,7 @@ import { cadenceOf, installPrompt, removePrompt, runPrompt, whatOf, type TasksPr
 import { registrationProblem } from './tasksGuards';
 import { installTaskScript, removeTasksScript, runNowScript } from './tasksScripts';
 
-export { installPrompt, removePrompt, runPrompt, INSTALL_CONFIRM, REMOVE_CONFIRM, RUN_CONFIRM, type TasksPrompt } from './tasksPrompts';
-export { tasksOutcomeSentence, type TasksOp, type TasksOutcome } from './tasksOutcome';
+export type { TasksOp, TasksOutcome } from './tasksOutcome';
 
 /**
  * *Install the Windows watch / archive task* and *Remove the Windows tasks* (WR-E3 of PLAN_windows_runner.md §3.4, §3.8) — in the order

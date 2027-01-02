@@ -4,7 +4,7 @@ import * as path from 'node:path';
 
 import { DEFAULT_NUMBERS } from '../settings/numbers';
 
-import { CleanFlow, PREVIEW_EXPIRY_MS, type CleanUi } from '../cleanup/cleanFlow';
+import { CleanFlow, type CleanUi } from '../cleanup/cleanFlow';
 import { CleanupJournal } from '../cleanup/journal';
 import type { Modal } from '../cleanup/modalText';
 import type { NoticeLevel } from '../cleanup/resultText';
@@ -127,7 +127,7 @@ critical('§15k #12: the preview\'s age is re-checked AFTER the last modal — e
     [PREVIEW_A4]: () => { previews += 1; return exited(0, previewText((a) => { if (previews > 1) { const a4 = a[0] as { preview: { count: number }; shown: string[] }; a4.preview.count = 380; a4.shown = a4.shown.slice(0, 380); } })); },
     [CONFIRM_A4]: exited(0, handOff()),
   });
-  w.onModal = () => { if (w.modals.length === 1) { w.clock.now += PREVIEW_EXPIRY_MS + 1; } };
+  w.onModal = () => { if (w.modals.length === 1) { w.clock.now += DEFAULT_NUMBERS.previewExpiryMinutes * 60_000 + 1; } };
   assert.equal((await w.flow.clean(['A4'], false, DEFAULT_TARGET)).kind, 'handedOff');
   assert.equal(previews, 2);
   assert.equal(w.modals.length, 2, 'the modal shown again over the new preview');

@@ -58,7 +58,7 @@ const OF_RESULT: { readonly [K in ProcessResult['kind']]: (r: Extract<ProcessRes
   tooMuchOutput: () => ({ kind: 'failed', sentence: 'the PowerShell launcher printed more than the extension reads' }),
 };
 
-export function guardOutcomeOf(result: ProcessResult): GuardOutcome {
+function guardOutcomeOf(result: ProcessResult): GuardOutcome {
   return (OF_RESULT[result.kind] as (r: ProcessResult) => GuardOutcome)(result);
 }
 
@@ -76,14 +76,14 @@ const SENTENCE: { readonly [K in GuardOutcome['kind']]: Sentence<K> } = {
   notRun: (o) => o.sentence,
 };
 
-export function guardOutcomeSentence(outcome: GuardOutcome, op: GuardOp, engine: Engine): string {
+function guardOutcomeSentence(outcome: GuardOutcome, op: GuardOp, engine: Engine): string {
   return noticeText((SENTENCE[outcome.kind] as Sentence<GuardOutcome['kind']>)(outcome, op, engine));
 }
 
 export const INSTALL_CONFIRM = 'Install it (one UAC prompt follows)';
-export const REMOVE_CONFIRM = 'Remove it (one UAC prompt follows)';
+const REMOVE_CONFIRM = 'Remove it (one UAC prompt follows)';
 
-export function installPrompt(options: GuardOptions, engine: Engine): FixPrompt {
+function installPrompt(options: GuardOptions, engine: Engine): FixPrompt {
   const delay = options.delaySeconds > 0 ? ` (each ${options.delaySeconds} s after the event)` : '';
   return {
     message: 'Install the Windows Time guard — a scheduled task that runs as SYSTEM?',
@@ -103,7 +103,7 @@ export function installPrompt(options: GuardOptions, engine: Engine): FixPrompt 
   };
 }
 
-export function removePrompt(engine: Engine): FixPrompt {
+function removePrompt(engine: Engine): FixPrompt {
   return {
     message: 'Remove the Windows Time guard?',
     detail: [

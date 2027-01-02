@@ -20,7 +20,7 @@ export interface PeriodTotals {
 /** `undefined` while it was not asked; `'notRead'` when the daemon did not answer it. */
 export type Known<T> = T | 'notRead' | undefined;
 
-export interface LastCheck {
+interface LastCheck {
   readonly startedAt: string;
   readonly trigger: string;
   readonly outcome: string;
@@ -36,9 +36,9 @@ export interface Totals {
   readonly wouldFreeBytes: number | undefined;
 }
 
-export const NO_TOTALS: Totals = { day: undefined, week: undefined, month: undefined, lastCheck: undefined, wouldFreeBytes: undefined };
+const NO_TOTALS: Totals = { day: undefined, week: undefined, month: undefined, lastCheck: undefined, wouldFreeBytes: undefined };
 
-export interface TotalsOptions {
+interface TotalsOptions {
   readonly read: (request: HistoryRead) => Promise<ReadOutcome>;
   readonly status: () => VerbOutcome | undefined;
   /** Which machine `read` and `status` speak for: the totals of another one are never shown. */

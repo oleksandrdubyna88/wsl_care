@@ -14,7 +14,7 @@ import { Tries } from './tries';
  * at a time, because the database takes one writer.
  */
 
-export interface CollectorOptions {
+interface CollectorOptions {
   readonly machines: () => readonly LogMachine[];
   readonly exportRuns: (key: LogKey, request: Buffer) => Promise<Exported>;
   readonly store: Pick<StoreClient, 'problem' | 'status' | 'request' | 'add'>;

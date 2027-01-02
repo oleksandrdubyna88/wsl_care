@@ -4,7 +4,7 @@ import type { ViewLevel } from '../panel/view';
 
 /** What the host posts to the page "Log database" (`media/logPage.js`): plain strings, numbers, booleans and arrays. */
 
-export interface Card {
+interface Card {
   readonly line: string;
   readonly level: ViewLevel;
   /** The folder or file; `''` while there is none. */

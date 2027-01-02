@@ -9,7 +9,7 @@ import { MARGIN_S, WORST_CASE_S, WSL_LIST_MINIMUM_S } from '../client/worstCases
  * daemon's own worst case (`ceilings.test.ts`).
  */
 
-export interface NumberSetting {
+interface NumberSetting {
   /** The key under `wslCare.`. */
   readonly key: string;
   readonly default: number;
@@ -102,7 +102,7 @@ const LOGS = {
 /** Every number setting, by the name the code uses. */
 export const NUMBER_SETTINGS = { ...TIMEOUTS, ...CLEANUP, ...GUARD, ...GPU, ...TASKS, ...SERVERS, ...LOGS } as const;
 
-export type NumberName = keyof typeof NUMBER_SETTINGS;
+type NumberName = keyof typeof NUMBER_SETTINGS;
 
 export type Numbers = { readonly [K in NumberName]: number };
 

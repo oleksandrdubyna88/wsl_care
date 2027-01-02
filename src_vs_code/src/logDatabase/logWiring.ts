@@ -13,7 +13,7 @@ import { storeStatusOf } from './storeStatus';
 
 /** The log database's collector and copier on the extension's own clients, runner and readings. */
 
-export interface LogParts extends Omit<ExportClients, 'timeoutMs' | 'windows'> {
+interface LogParts extends Omit<ExportClients, 'timeoutMs' | 'windows'> {
   readonly windows: ExportClients['windows'] & Pick<WindowsCareClient, 'exe'>;
   readonly runner: Runner;
   readonly store: Pick<OutcomeStore, 'snapshot'>;

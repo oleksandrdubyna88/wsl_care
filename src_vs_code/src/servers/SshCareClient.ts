@@ -51,7 +51,7 @@ export function sshArgs(alias: SshAlias, tail: readonly string[]): readonly stri
 }
 
 /** A command in a terminal that the person sees: `ssh` may ask there for a password, or if a new host key is right. */
-export function sshTerminalArgs(alias: SshAlias, command: readonly string[]): readonly string[] {
+function sshTerminalArgs(alias: SshAlias, command: readonly string[]): readonly string[] {
   if (command.some((word) => word.includes("'"))) {
     throw new Error('sshTerminalArgs: a single quote would end the word for the shell of the server');
   }
@@ -59,7 +59,7 @@ export function sshTerminalArgs(alias: SshAlias, command: readonly string[]): re
   return ['-t', ...flags(OPTIONS), '--', alias, command.map((word) => `'${word}'`).join(' ')];
 }
 
-export interface SshClientOptions {
+interface SshClientOptions {
   readonly runner: Runner;
   readonly platform: string;
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -68,7 +68,7 @@ export interface SshClientOptions {
 }
 
 /** The two reads that take long: `preview --all` says what a cleanup would free, `doctor` whether the daemon works. Neither changes anything. */
-export type SlowVerb = Extract<Verb, 'preview' | 'doctor'>;
+type SlowVerb = Extract<Verb, 'preview' | 'doctor'>;
 
 const NO_SSH = 'Windows OpenSSH (System32\\OpenSSH\\ssh.exe) is needed, and this extension host does not have it';
 

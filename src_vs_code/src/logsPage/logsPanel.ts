@@ -26,7 +26,7 @@ import type { Period } from './period';
  */
 
 /** The *Now* half and the switch: the host's (`side/pages.ts`). */
-export interface LogsNow {
+interface LogsNow {
   readonly view: () => PanelView;
   readonly machines: (tab: LogsTab) => SwitchView;
   readonly refresh: () => void;

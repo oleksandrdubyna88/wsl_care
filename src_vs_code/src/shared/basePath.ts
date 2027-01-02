@@ -6,7 +6,7 @@
  */
 
 /** The longest folder `archive.baseFolder` takes (its rule's limit in `contracts/config-keys.json`). */
-export const MAX_BASE_FOLDER_CHARS = 1024;
+const MAX_BASE_FOLDER_CHARS = 1024;
 
 /** Why `path` may not be sent as a folder value, or `undefined` when it may. Pure. */
 export function basePathRefusal(path: string): string | undefined {

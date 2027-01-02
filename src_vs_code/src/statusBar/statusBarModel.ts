@@ -5,7 +5,7 @@ import { at, unavailableAncestor } from '../panel/jsonPath';
 import { oldDaemonOf } from '../reminders/reminders';
 import type { VolumeBarMark } from './volumeMark';
 
-export { NO_VOLUME_MARK, volumeMarkOf, volumeMarkOfOutcome, type VolumeBarMark } from './volumeMark';
+export { volumeMarkOfOutcome } from './volumeMark';
 
 /**
  * The status bar (plan §7.2; §15g B1), as a pure function of the newest `status` outcome:
@@ -27,10 +27,10 @@ export interface BarView {
 
 /** E14 S6: `pressure.` (cpu / io PSI, the daemon's "machine busy" rule) colours the bar too — a busy machine is what it shows.
  * E15.S5: `host.` (Windows memory pressure: `host.commit`, `host.compression`, `host.vmmem`) too — the memory behind the VM. */
-export const RELEVANT_VERDICT_PREFIXES: readonly string[] = ['memory.', 'kernel.', 'pressure.', 'host.'];
+const RELEVANT_VERDICT_PREFIXES: readonly string[] = ['memory.', 'kernel.', 'pressure.', 'host.'];
 
 /** E14 S5: `memory.committed` warns of what the kernel PROMISED, not of a state the bar shows — the panel lists it, the bar does not. */
-export const BAR_EXCLUDED_VERDICT_IDS: readonly string[] = ['memory.committed'];
+const BAR_EXCLUDED_VERDICT_IDS: readonly string[] = ['memory.committed'];
 
 const CLICK = 'Click to open the AI OS Care panel.';
 
@@ -42,7 +42,7 @@ function isRelevant(verdict: Verdict): boolean {
 }
 
 /** The worst relevant level; `unknown` colours nothing. */
-export function worstLevel(verdicts: readonly Verdict[]): BarLevel {
+function worstLevel(verdicts: readonly Verdict[]): BarLevel {
   return LEVEL_OF_RANK[Math.max(0, ...verdicts.filter(isRelevant).map((v) => RANK[v.level]))] ?? 'none';
 }
 

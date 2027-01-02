@@ -44,12 +44,12 @@ import { DEFAULT_TARGET, pickedTarget, type DistroList, type DistroName, type Di
  */
 
 export const DEFAULT_REFRESH_SECONDS = 120;
-export const MIN_REFRESH_SECONDS = 30;
+const MIN_REFRESH_SECONDS = 30;
 /** The Windows `status` read on an interval tick happens at most this often — the 120 s default, whatever the (shorter) refresh interval (E19.S2b). */
-export const WINDOWS_READ_MIN_SECONDS = DEFAULT_REFRESH_SECONDS;
+const WINDOWS_READ_MIN_SECONDS = DEFAULT_REFRESH_SECONDS;
 /** One day — the schema's `maximum` too. `setInterval` takes a 32-bit delay: above 2^31-1 ms (~24.8 days) Node clamps it to
  * 1 ms, so an unclamped huge setting would poll the daemon every millisecond. */
-export const MAX_REFRESH_SECONDS = 86_400;
+const MAX_REFRESH_SECONDS = 86_400;
 
 /** A repeating timer, injectable so tests drive a manual clock; the returned function disarms it. */
 export interface Timers {
@@ -61,7 +61,7 @@ export interface Timers {
   nowMs?(): number;
 }
 
-export interface PollerOptions {
+interface PollerOptions {
   readonly run: (verb: Verb, target: DistroTarget, options?: RunOptions) => Promise<VerbOutcome>;
   /** Every distribution WSL reports (`WslCareClient.listDistros`). */
   readonly listDistros: () => Promise<DistroList | Failure>;
@@ -79,7 +79,7 @@ export interface PollerOptions {
 }
 
 /** What the poller needs of the Windows `status` client. */
-export interface WindowsStatusSource {
+interface WindowsStatusSource {
   readonly usable: () => boolean;
   readonly status: () => Promise<VerbOutcome>;
 }

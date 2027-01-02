@@ -15,7 +15,7 @@ export const GPU_PENDING_KEY = 'wslCare.gpu.pendingEnable';
 /** After the enable ceiling, how long a pending record still stands — the UAC broker's child may outlive our wait. */
 export const PENDING_GRACE_MS = 60_000;
 
-export interface GpuPendingRecord extends PendingEnable, PendingTimes {
+interface GpuPendingRecord extends PendingEnable, PendingTimes {
   readonly id: string;
 }
 

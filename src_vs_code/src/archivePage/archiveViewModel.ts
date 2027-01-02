@@ -70,10 +70,10 @@ export interface MonthGroup {
 }
 
 /** D9: the page shows this distribution's archive only. */
-export const ARCHIVE_SCOPE = "This distribution's archive only — the Windows archive is shown by a later version.";
+const ARCHIVE_SCOPE = "This distribution's archive only — the Windows archive is shown by a later version.";
 
 /** The entry table's columns: the six cells of a row, then its *Select* toggle (E10.S2b — a row that cannot be restored has none). */
-export const HEADERS: readonly string[] = ['Session', 'Files', 'Size', 'Status', 'Verified', 'Archived', 'Restore'];
+const HEADERS: readonly string[] = ['Session', 'Files', 'Size', 'Status', 'Verified', 'Archived', 'Restore'];
 
 const TEXT_MAX = 300;
 const KEY_MAX = 400;
@@ -93,7 +93,7 @@ const STATUS_WORDS: { readonly [S in Status]: string } = {
   recovered: 'recovered by a scan',
 };
 
-export const UNVERIFIED_RESTORE = 'no — restore it in a terminal with --accept-unverified';
+const UNVERIFIED_RESTORE = 'no — restore it in a terminal with --accept-unverified';
 
 function text(body: Body, key: string, max = TEXT_MAX): string {
   const value = body[key];
@@ -142,7 +142,7 @@ export function monthsOf(body: Body): readonly MonthGroup[] {
 // ---- one entry ----
 
 /** `…/<last segment>` — or the key itself when it has no folder. */
-export function shortKey(key: string): string {
+function shortKey(key: string): string {
   const cut = Math.max(key.lastIndexOf('/'), key.lastIndexOf('\\'));
 
   return cut < 0 ? key : `…/${key.slice(cut + 1)}`;

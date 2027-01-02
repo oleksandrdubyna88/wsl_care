@@ -45,7 +45,7 @@ export interface RunRow {
   readonly detail: readonly LogsBlock[];
 }
 
-export type PeriodButtonId = 'thisRun' | 'today' | 'yesterday';
+type PeriodButtonId = 'thisRun' | 'today' | 'yesterday';
 
 export interface PeriodButton {
   readonly id: PeriodButtonId;

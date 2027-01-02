@@ -18,7 +18,7 @@ export { newTasksRecorder, type TasksRecorder } from './tasksRecorder';
  *   is started (and the tripwire refuses both shapes besides).
  */
 
-export const TASKS_SCHEME = 'wslcare-windows-tasks';
+const TASKS_SCHEME = 'wslcare-windows-tasks';
 
 function realUi(runner: Runner, subscriptions: vscode.Disposable[]): TasksUi {
   const documents = new ReadOnlyDocuments(TASKS_SCHEME, 'windows');

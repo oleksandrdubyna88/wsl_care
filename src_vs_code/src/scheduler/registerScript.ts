@@ -22,7 +22,7 @@ export const OP_EXIT = { registerFailed: 30, unregisterFailed: 31, cleanupFailed
  * this same System32 path). `[Environment]::SystemDirectory` is GetSystemDirectory, not a variable the elevated process
  * inherits — G1's `PnpDevice` line, the same pattern.
  */
-export const IMPORT_SCHEDULED_TASKS = `try { Import-Module -Name (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\\v1.0\\Modules\\ScheduledTasks') -ErrorAction Stop } catch { exit ${OP_EXIT.importFailed} }`;
+const IMPORT_SCHEDULED_TASKS = `try { Import-Module -Name (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\\v1.0\\Modules\\ScheduledTasks') -ErrorAction Stop } catch { exit ${OP_EXIT.importFailed} }`;
 
 /** The here-string's terminator — a line of the XML that started with it would end the string early. */
 export const HERE_END = "'@";

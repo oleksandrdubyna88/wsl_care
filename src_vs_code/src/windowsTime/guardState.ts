@@ -1,6 +1,5 @@
-import type { ProcessResult } from '../process/runner';
 import { noticeText } from '../text/safeText';
-import { parseSchedulerAnswer, SCHEDULER_RESULT, SCHEDULER_RESULT_WORDS, schedulerReadOf, taskOf, type Channel, type SchedulerRead, type TaskRead } from '../scheduler/schedulerAnswer';
+import { SCHEDULER_RESULT, SCHEDULER_RESULT_WORDS, taskOf, type Channel, type SchedulerRead, type TaskRead } from '../scheduler/schedulerAnswer';
 import { summariesMatch } from '../scheduler/taskSummary';
 import { GUARD_EXIT, GUARD_NAME, guardSummary, type GuardOptions } from './guardTask';
 import { FAILURES } from './windowsTimeFix';
@@ -15,8 +14,6 @@ import { FAILURES } from './windowsTimeFix';
  * (`windowsTasks/schedulerAnswer.ts` parses it): the guard is one of the tasks listed, read out by its NAME, so its state here
  * is a function of that read and nothing else.
  */
-
-export type { Channel };
 
 export type GuardState =
   | { readonly kind: 'unknown'; readonly reason: string }
@@ -34,7 +31,7 @@ export type GuardState =
     readonly channel: Channel;
   };
 
-export const NOT_ASKED: GuardState = { kind: 'unknown', reason: 'checking…' };
+const NOT_ASKED: GuardState = { kind: 'unknown', reason: 'checking…' };
 
 /** A task that answered, as the guard's `present`: a never-run task carries `never` and Task Scheduler's own "not run yet" code. */
 function presentState(task: Extract<TaskRead, { kind: 'present' }>, channel: Channel): GuardState {
@@ -80,24 +77,14 @@ export function guardStateFromRead(read: SchedulerRead, task: string = GUARD_NAM
   return stateOfTask(taskOf(read, task), read);
 }
 
-/** The query's stdout as one state; anything outside the tagged shape is `unknown` with the reason, never a guess. */
-export function parseGuardAnswer(stdout: string, task: string = GUARD_NAME): GuardState {
-  return guardStateFromRead(parseSchedulerAnswer(stdout), task);
-}
-
-/** The query's process result as one state. */
-export function guardStateOf(result: ProcessResult): GuardState {
-  return guardStateFromRead(schedulerReadOf(result));
-}
-
 /** Task Scheduler's own result codes the guard's last run can carry, beside the guard's exits (D8 o9). */
-export const SCHEDULER_RESULTS: Readonly<Record<number, string>> = {
+const SCHEDULER_RESULTS: Readonly<Record<number, string>> = {
   ...SCHEDULER_RESULT_WORDS,
   [SCHEDULER_RESULT.timeLimit]: 'stopped by its time limit (wslCare.windowsTime.guard.timeLimitMinutes)',
 };
 
 /** The sentence of each exit of the guard's own script (D2). */
-export const GUARD_RESULTS: Readonly<Record<number, string>> = {
+const GUARD_RESULTS: Readonly<Record<number, string>> = {
   [GUARD_EXIT.done]: 'the Windows Time service runs and the clock was resynchronised',
   [GUARD_EXIT.setAutomaticFailed]: FAILURES[GUARD_EXIT.setAutomaticFailed] ?? '',
   [GUARD_EXIT.startFailed]: FAILURES[GUARD_EXIT.startFailed] ?? '',
@@ -108,7 +95,7 @@ export const GUARD_RESULTS: Readonly<Record<number, string>> = {
 };
 
 /** The last result as words: one of the guard's exits, one of Task Scheduler's codes, or the bare code. */
-export function lastResultText(code: number): string {
+function lastResultText(code: number): string {
   const known = GUARD_RESULTS[code] ?? SCHEDULER_RESULTS[code];
   if (known !== undefined) {
     return known;
@@ -118,7 +105,7 @@ export function lastResultText(code: number): string {
 }
 
 /** Whether a last result is the guard failing (a run not yet made, still running or rate-limited is not a failure). */
-export function lastResultFailed(code: number): boolean {
+function lastResultFailed(code: number): boolean {
   return code !== GUARD_EXIT.done && code !== GUARD_EXIT.rateLimited && code !== SCHEDULER_RESULT.running && code !== SCHEDULER_RESULT.notRunYet;
 }
 
@@ -129,7 +116,7 @@ export const GUARD_LABELS: { readonly [K in GuardAction]: string } = {
   removeWindowsTimeGuard: 'Remove the Windows Time guard',
 };
 
-export type GuardLevel = 'none' | 'ok' | 'warn' | 'critical' | 'unknown';
+type GuardLevel = 'none' | 'ok' | 'warn' | 'critical' | 'unknown';
 
 export interface GuardView {
   readonly line: string;
@@ -158,9 +145,6 @@ function channelNote(channel: Channel): string {
 function buttons(ids: readonly GuardAction[], enabled: boolean): GuardView['buttons'] {
   return ids.map((id) => ({ id, label: GUARD_LABELS[id], enabled }));
 }
-
-/** The canonical comparison of two summaries lives in the peer both the guard and the Windows tasks consume (scheduler/taskSummary.ts). */
-export { summariesMatch };
 
 function sameSummary(a: readonly string[], b: readonly string[]): boolean {
   return summariesMatch(a, b);

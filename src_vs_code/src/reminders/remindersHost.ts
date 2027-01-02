@@ -9,7 +9,7 @@ import { dryRunText, oldDaemonOf, remindersOf, type OldDaemon, type Reminder } f
  */
 
 /** The two calls of `vscode.Memento` it needs. */
-export interface SeenStore {
+interface SeenStore {
   get(key: string): unknown;
   update(key: string, value: unknown): Thenable<void>;
 }
@@ -24,7 +24,7 @@ export interface RemindersOptions {
   readonly update: () => void;
 }
 
-export const SEEN_KEY = 'wslCare.oldDaemonTold';
+const SEEN_KEY = 'wslCare.oldDaemonTold';
 
 const WINDOW_DAYS = 7;
 

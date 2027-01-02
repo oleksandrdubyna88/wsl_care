@@ -24,7 +24,7 @@ export const RUN_EXIT = { notRegistered: 34, alreadyRunning: 35, disabled: 36, r
  * PowerShell throws a method-invocation wrapper (0x80131501) around Task Scheduler's own error. `-f` with `X8` formats an Int32 as its two's-complement
  * eight digits, so a negative HRESULT needs no cast (a `[uint32]` cast of it would throw). The shared scripts (registration, query) keep their own, unchanged.
  */
-export const HRESULT_PRINT = "$ex = $_.Exception; while ($ex.InnerException) { $ex = $ex.InnerException }; 'hresult=0x{0:X8}' -f $ex.HResult";
+const HRESULT_PRINT = "$ex = $_.Exception; while ($ex.InnerException) { $ex = $ex.InnerException }; 'hresult=0x{0:X8}' -f $ex.HResult";
 
 /** `LastTaskResult` Task Scheduler gives a task that is running (`SCHED_S_TASK_RUNNING`), the number the panel's "running" row also reads. */
 const RUNNING_RESULT = SCHEDULER_RESULT.running;

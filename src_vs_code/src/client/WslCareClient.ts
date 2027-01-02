@@ -56,7 +56,7 @@ import { PREVIEW_CONTAINER_ASSUMPTION, RUN_READ_CALLS, runReadTail, VERBS, type 
  * stops the call, because starting the distribution is what the user asked for.</p>
  */
 
-export interface ClientOptions {
+interface ClientOptions {
   readonly runner: Runner;
   /** `process.platform`; anything but `win32` starts nothing (`extensionKind: ["ui"]` runs on the Windows side). */
   readonly platform: string;
@@ -89,9 +89,6 @@ export interface TerminalTarget {
   /** Only for a PICKED target: whether the distribution runs; `undefined` when the running question FAILED (never "stopped" on an unanswered question). */
   readonly running?: boolean | undefined;
 }
-
-/** The DEFAULT ceiling of each of the three WSL questions (`wslCare.timeouts.wslListSeconds`; measured: each answers in about 50 ms). */
-export const LIST_TIMEOUT_MS = DEFAULT_NUMBERS.wslListSeconds * 1000;
 
 /** Where the daemon is installed (E4.S1's `install.sh`). */
 export const DAEMON_PATH = '/opt/wsl-care/bin/wsl-care';
@@ -578,7 +575,7 @@ function versionJudged(distro: string, version: 1 | 2 | undefined): Step<string>
 }
 
 /** What a terminal runs (`install/installCommand.ts`): a program with its arguments, as the person or as root. */
-export interface TerminalCommand {
+interface TerminalCommand {
   readonly asUser: readonly [] | typeof WSL_USER;
   readonly command: readonly string[];
 }

@@ -12,7 +12,7 @@ import type { CopyState, TaskRow, WindowsTasksState } from './tasksState';
  * passes `noticeText` (printable, bounded, no markdown link) before it is put into a sentence.
  */
 
-export interface WindowsTaskLine {
+interface WindowsTaskLine {
   readonly id: TaskName;
   readonly line: string;
   readonly level: ViewLevel;
@@ -21,7 +21,7 @@ export interface WindowsTaskLine {
 /** The three buttons of the Windows tasks (WR-E3), each posting its bare id — the page never sends a task, a path or a value. */
 export type TasksAction = 'installWindowsWatchTask' | 'installWindowsArchiveTask' | 'removeWindowsTasks' | 'runWindowsWatchTask' | 'runWindowsArchiveTask';
 
-export interface WindowsTasksButton {
+interface WindowsTasksButton {
   readonly id: TasksAction;
   readonly label: string;
   readonly enabled: boolean;
@@ -41,7 +41,7 @@ export interface WindowsTasksView {
 export const NO_WINDOWS_TASKS: WindowsTasksView = { copy: { line: '', level: 'none' }, tasks: [], dry: '', buttons: [] };
 
 /** What holds the buttons besides the state: the persisted pending run (any window, across a reload) and a flow running in THIS window. */
-export interface TasksControls {
+interface TasksControls {
   readonly pending?: PendingTasksOp | undefined;
   readonly busy?: boolean;
 }
