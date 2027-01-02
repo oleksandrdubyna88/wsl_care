@@ -1,4 +1,3 @@
-import { ARCHIVE_LIST_CAPABILITY } from '../shared/archiveCapabilities';
 import type { ReadOutcome } from '../client/outcome';
 import { failureText } from '../failureText';
 import { confirmNeeds, previewNeeds } from '../root/cleanupController';
@@ -202,14 +201,14 @@ function agents(preview: Body | undefined): ArchiveAgentLine[] {
 
 const FREE: ReadonlySet<string> = new Set(['', 'free']);
 
-function lockText(status: Body | undefined): string {
+export function lockText(status: Body | undefined): string {
   const lock = status?.lock;
   const held = str(lock, 'state');
 
   return FREE.has(held) ? 'No archive run in progress' : `Archive run: ${held} (run ${str(lock, 'runId') || 'unknown'})`;
 }
 
-function lastRunText(status: Body | undefined): string {
+export function lastRunText(status: Body | undefined): string {
   const last = status?.lastRun;
   if (!isBody(last)) {
     return '';
@@ -233,8 +232,8 @@ function buttons(state: ArchiveState): ArchiveControls['buttons'] {
     { id: 'chooseArchiveFolder', label: ARCHIVE_LABELS.chooseArchiveFolder, enabled: may },
     { id: 'stopArchiving', label: ARCHIVE_LABELS.stopArchiving, enabled: withBase },
     { id: 'archiveNow', label: ARCHIVE_LABELS.archiveNow, enabled: state.cleanupFree && archiveNowBlocker(state) === '' },
-    // E10.S2a: the Archive page lists what the archive holds — it needs a daemon that answers `archive list`.
-    { id: 'openArchive', label: ARCHIVE_LABELS.openArchive, enabled: state.capabilities?.includes(ARCHIVE_LIST_CAPABILITY) === true },
+    // Always: the page also shows the archive of Windows, which needs no WSL, and says itself what a side cannot show.
+    { id: 'openArchive', label: ARCHIVE_LABELS.openArchive, enabled: true },
   ];
 }
 
@@ -294,5 +293,5 @@ export function deriveArchive(state: ArchiveState): ArchiveControls {
   };
 }
 
-/** The controls before the host derived any: every button greyed. */
+/** The controls before the host derived any: every button greyed but *Open archive…*. */
 export const NO_ARCHIVE: ArchiveControls = deriveArchive({ status: undefined, preview: undefined, capabilities: undefined, busy: '', reading: false, asked: false, unavailable: '', cleanupFree: false, a13Offered: false });

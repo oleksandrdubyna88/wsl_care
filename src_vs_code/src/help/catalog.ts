@@ -74,7 +74,7 @@ export const PICTURES: Readonly<Record<ArticleId, readonly string[]>> = {
   'log-database': ['log-database.png'], 'shared-folder': ['shared-folder.gif'],
   'settings-page': ['settings-page.gif'], 'settings-ignored': ['settings-ignored.png'], 'settings-vscode': ['settings-vscode.png'],
   'windows-time': ['windows-time.png'], gpu: ['gpu.png'], 'windows-tasks': ['windows-tasks.png'], 'windows-temp': ['windows-temp.png'],
-  'ai-agents': ['ai-agents.png'], archive: ['archive.png'], 'archive-restore': ['archive-restore.gif'], busy: ['busy.png'],
+  'ai-agents': ['ai-agents.png'], archive: ['archive.png'], 'archive-restore': ['archive-restore.gif', 'archive-windows.png'], busy: ['busy.png'],
   terminal: ['terminal.png'], worktrees: ['worktrees.png'], 'program-logs': ['program-logs.png'], safety: ['safety.png'], uninstall: ['uninstall.png'], 'ask-ai': ['ask-ai.png'],
 };
 

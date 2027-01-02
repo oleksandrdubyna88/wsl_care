@@ -11,6 +11,7 @@ media/help-yellow.svg
 media/help.js
 media/help/ai-agents.png
 media/help/archive-restore.gif
+media/help/archive-windows.png
 media/help/archive.png
 media/help/ask-ai.png
 media/help/build-folders.gif

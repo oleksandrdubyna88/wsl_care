@@ -4,7 +4,7 @@ import { buildVersion } from './buildStamp';
 import { commandsOf } from './commands';
 import { WslCareClient, type RunOptions } from './client/WslCareClient';
 import type { ReadOutcome } from './client/outcome';
-import type { RunRead } from './client/verbs';
+import { RUN_READ_CALLS, type RunRead } from './client/verbs';
 import { WindowsCareClient } from './client/WindowsCareClient';
 import { ceilingMs } from './client/ceilings';
 import { BUNDLED_DAEMON } from './client/handshake';
@@ -18,7 +18,8 @@ import { performance } from 'node:perf_hooks';
 import { ArchiveHost } from './archive/archiveHost';
 import { newArchiveRecorder, type ArchiveRecorder } from './archive/archiveRecorder';
 import { archiveUiFor } from './archive/archiveUi';
-import { ArchivePanel } from './archivePage/archivePanel';
+import type { ArchivePanel } from './archivePage/archivePanel';
+import { archivePageSubscriptions, archivePanel } from './archivePage/archiveWiring';
 import { CleanupHost } from './cleanup/cleanupHost';
 import { newCleanRecorder, type CleanRecorder } from './cleanup/cleanRecorder';
 import { helpPage } from './help/helpPanel';
@@ -92,7 +93,7 @@ import { DEFAULT_TARGET } from './wsl/distroTarget';
  * reads (`logs` / `runs` / `runs show`) the client's unprivileged run reads.
  *
  * E10.S2a adds the Archive page (`archivePage/`): a `WebviewPanel` opened by *Open archive…* in the panel's archive section and by
- * `wslCare.openArchive`, restored after a reload by its serializer; its one read is the client's unprivileged `archive list --json`.
+ * `wslCare.openArchive`, restored after a reload by its serializer. It shows this distribution's archive or that of Windows, by reads only.
  */
 
 const OPEN_PANEL = 'wslCare.openPanel';
@@ -138,6 +139,7 @@ function distroSetting(): unknown {
 interface Parts {
   readonly testMode: boolean;
   readonly client: WslCareClient;
+  readonly windowsClient: WindowsCareClient;
   readonly runner: ReturnType<typeof clientRunner>;
   readonly cleanup: CleanupController;
   readonly install: InstallRecorder;
@@ -218,7 +220,7 @@ function build(context: vscode.ExtensionContext): Parts {
   const archive = archiveHostOf(testMode, client, runner, store, host, archiveRecorder, log);
 
   return {
-    testMode, client, runner, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, focused: () => focus.override ?? vscode.window.state.focused, healthNotices: [], log,
+    testMode, client, windowsClient, runner, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, focused: () => focus.override ?? vscode.window.state.focused, healthNotices: [], log,
     ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }), logDatabase: logDatabaseOf({ runner, wsl: client, windows: windowsClient, ssh, store, servers, numbers, focused: () => focus.override ?? vscode.window.state.focused, every: REAL_TIMERS.every, log: (line) => { log.error(line); } }),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
@@ -306,6 +308,7 @@ function windowsClientOf(context: vscode.ExtensionContext, runner: ReturnType<ty
     timeoutMs: () => numbers().versionSeconds * 1000,
     statusTimeoutMs: () => ceilingMs(numbers(), { call: 'windowsStatus' }),
     tasksTimeoutMs: () => numbers().windowsTasksStageSeconds * 1000,
+    readTimeoutMs: (read) => ceilingMs(numbers(), { call: RUN_READ_CALLS[read] }),
     ...(localAppData === undefined ? {} : { localAppData }),
   });
 }
@@ -567,8 +570,9 @@ function sidePanel(context: vscode.ExtensionContext, pages: Pages, choice: Machi
  * The panel's refresh: the ONE shared Task Scheduler read — the guard host and the Windows tasks' host both FOLLOW its change, neither
  * asks it itself (WR-E2, the coai code round finding 0) — and the tasks' probe of the staged copy, the panel round (`status`,
  * `preview`, `doctor`) and, once that round's `status` is in the store (its capabilities decide what is asked), the archive's two
- * reads (E10.S1) — never more often. These are the ONE call sites of the shared read and of the probe: they run when the panel
- * opens, becomes visible or is refreshed, and nowhere else (an elevated guard run answering reads once more, through the guard).
+ * reads (E10.S1) — never more often. This is the ONE call site of the shared read: it runs when the panel
+ * opens, becomes visible or is refreshed, and nowhere else (an elevated guard run answering reads once more, through the guard). The
+ * probe is also asked by the Archive page, when it reads the side of Windows.
  */
 function panelRefresh(parts: Parts, reminders: RemindersHost): (options?: RunOptions) => Promise<void> {
   return (options) => {
@@ -611,25 +615,6 @@ function relayActions(parts: Parts): Pick<PanelActions, 'relays' | 'stopRelays'>
 /** The panel's parts beyond the cleanup and the guard: the archive's (E10.S1), the relays' (S7b.2b) and the Windows tasks' five flows (WR-E3, WR-E4). */
 function panelExtras(parts: Parts, page: ArchivePanel): ReturnType<typeof archiveActions> & ReturnType<typeof relayActions> & TasksFlows {
   return { ...archiveActions(parts, page), ...relayActions(parts), ...tasksFlowsOf(parts) };
-}
-
-function archivePanel(context: vscode.ExtensionContext, parts: Parts): ArchivePanel {
-  const { client, store, log, host } = parts;
-  // E10.S2b: *Restore* is the cleanup host's — the page hands it entry ids as text and reads its facts; it never touches root/.
-  const restore = { facts: () => ({ inFlight: host.restoreInFlight(), state: host.controls().state, blocker: host.restoreBlocker() }), start: (ids: readonly string[]) => host.restore(ids, DEFAULT_TARGET) };
-
-  return new ArchivePanel(context.extensionUri, { read: (request) => client.read(request, DEFAULT_TARGET), status: () => store.snapshot().status, restore }, (line) => log.error(line));
-}
-
-/** The Archive page (E10.S2a): itself, its command (also the archive section's *Open archive…*), the status and the restore (E10.S2b) it follows, its serializer. */
-function archivePageSubscriptions(page: ArchivePanel, store: OutcomeStore, host: CleanupHost): vscode.Disposable[] {
-  return [
-    page,
-    vscode.commands.registerCommand('wslCare.openArchive', () => page.show()),
-    { dispose: store.onChange(() => page.statusChanged()) },
-    { dispose: host.onChange(() => page.restoreChanged()) },
-    vscode.window.registerWebviewPanelSerializer(ArchivePanel.viewType, { deserializeWebviewPanel: (restored) => { page.restore(restored); return Promise.resolve(); } }),
-  ];
 }
 
 /** The Logs page (E6.S4): itself, its title-bar command, the changes it follows, and its serializer for a reload. */
@@ -707,7 +692,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
     vscode.window.registerWebviewViewProvider(PanelProvider.viewId, panel),
     vscode.commands.registerCommand(OPEN_PANEL, () => vscode.commands.executeCommand(`${PanelProvider.viewId}.focus`)),
     ...commandsOf(actions, () => pages.refresh(), () => { settingsPage.showBuildFolders(); }),
-    ...settingsSubscriptions(settingsPage, choice, parts), ...logsSubscriptions(logs, pages), ...archivePageSubscriptions(archivePage, store, host),
+    ...settingsSubscriptions(settingsPage, choice, parts), ...logsSubscriptions(logs, pages), ...archivePageSubscriptions(archivePage, parts),
     vscode.window.onDidChangeWindowState((state) => { if (focus.override === undefined) { poller.focusChanged(state.focused); host.start(); parts.sessions.start(); parts.servers.look(); } }),
     ...settingsListeners(parts, panel, refreshAll),
   );

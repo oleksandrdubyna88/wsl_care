@@ -7,6 +7,17 @@ import type { ViewLevel } from '../panel/view';
  * kit later (`todo/PLAN_disk_health.md` E18): every decision is the host's, and a row is named by an index into what it holds.
  */
 
+/** Whose archive the page shows: this distribution's, or that of Windows on this PC. */
+export type ArchiveSideId = 'wsl' | 'windows';
+
+/** One row of the choice of a side: the same row as in the list of machines (`servers/switchView.ts`), without a state. */
+export interface ArchiveSideRow {
+  readonly id: ArchiveSideId;
+  readonly name: string;
+  readonly kind: string;
+  readonly selected: boolean;
+}
+
 /** One labelled fact of the answer: the base folder, the side, the distribution. */
 export interface ArchiveLine {
   readonly id: string;
@@ -62,8 +73,11 @@ export interface ArchivePageView {
   readonly heading: string;
   /** The list this view was built from (E10.S2b): every index message carries it back; an older one is refused. */
   readonly generation: number;
-  /** D9: "this distribution's archive only — …". */
-  readonly scope: string;
+  readonly sides: readonly ArchiveSideRow[];
+  /** The side on the page, always said above the archive: its name, what it is, and whose sessions these are. */
+  readonly side: { readonly name: string; readonly kind: string; readonly line: string };
+  /** *Restore* is offered for this side. Without it the page draws no selection, no *Select month* and no restore column. */
+  readonly restorable: boolean;
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
   readonly state: ArchivePageState;
