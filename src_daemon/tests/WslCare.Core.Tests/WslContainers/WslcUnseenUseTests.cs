@@ -174,6 +174,37 @@ public sealed class WslcUnseenUseTests : IDisposable
 
     [Fact]
     [Critical]
+    public async Task What_a_person_was_shown_before_the_containers_went_still_fits_after_it_and_after_the_images_went()
+    {
+        WslcWorld.WeekOver(_sandbox, "A25", "A26", "A27:models");
+        _world.Volume("models", WslcWorld.File(1, "a.bin", 60), WslcWorld.File(2, "b.bin", 70));
+        _world.Image(1, 91, writtenDays: 91);
+        _world.Image(2, 60);
+        _world.Image(3, 50);
+        _world.Container(1, 90, image: 1, mounts: [Mounted(true)]);
+        _world.Container(2, 80, image: 1, mounts: [Mounted(false)]);
+        var images = (await Look(new WslcImageRemoval(), trigger: RunTrigger.Manual)).Targets.Select(t => t.Key).ToList();
+        var files = (await Look(new VolumeFileCleanup(), trigger: RunTrigger.Manual)).Targets.Select(t => t.Key).ToList();
+
+        (await Clean(new WslcContainerRemoval())).Run.Count.Should().Be(2);
+        _world.Events.AddRange(Enumerable.Range(1, 2).Select(n => new WslcEventContainer(WslcWorld.Id(n), "example/app-1:1", null, WslcWorld.Now, [])));
+        var removed = await Chosen(new WslcImageRemoval(), images);
+        var gone = await Chosen(new VolumeFileCleanup(), files);
+
+        (images.Count, files.Count).Should().Be((2, 2));
+        (removed.Count, gone.Count).Should().Be((2, 2), "our own removals are no use of what was shown");
+    }
+
+    /// <summary>A run of a person with the keys that an earlier look showed.</summary>
+    private async Task<ActionRun> Chosen(ICleanupAction action, IEnumerable<string> keys)
+    {
+        var context = _world.Context(_sandbox, trigger: RunTrigger.Manual) with { ShownVolumes = ShownList.Of(keys) };
+        var commands = _world.Commands(action, context);
+        return await action.RunAsync(context, await action.PreviewAsync(context, commands, CancellationToken.None), commands, CancellationToken.None);
+    }
+
+    [Fact]
+    [Critical]
     public async Task A_container_that_came_or_went_between_the_look_and_the_removal_of_another_one_stays_a_use()
     {
         WslcWorld.WeekOver(_sandbox, "A25", "A27:models");
