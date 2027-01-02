@@ -22,7 +22,7 @@ export const MIN_DAEMON_FOR_RENDER = '0.1.0';
  * It is raised together with `BUNDLED_DAEMON`, once `POST_DEPLOY.md` records the release as verified; the release guard refuses
  * a value that is not published or not verified. min-daemon.json carries it as `installDaemon`.
  */
-export const INSTALL_DAEMON = '0.12.0';
+export const INSTALL_DAEMON = '0.13.0';
 
 /**
  * The SHA-256 of `install.sh` at the tag `daemon-v<INSTALL_DAEMON>`: the installation runs that file and no other. It is raised with the
@@ -48,7 +48,7 @@ export const MIN_DAEMON_FOR_ACTIONS = '0.1.0';
  * win-x64 zip; the fetch verifies the zip's attestation and the attest job re-derives the bytes before it signs. The WSL side
  * runs whatever the owner installed — the panel names each side's version. min-daemon.json carries it as `bundledDaemon`.
  */
-export const BUNDLED_DAEMON = '0.12.0';
+export const BUNDLED_DAEMON = '0.13.0';
 
 const MINIMUM: readonly [number, number, number] = [0, 1, 0];
 
