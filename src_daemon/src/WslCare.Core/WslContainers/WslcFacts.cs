@@ -77,8 +77,13 @@ public sealed record WslcUse(long ImageBytes, IReadOnlyList<WslcVolumeSize> Larg
 /// <summary>A symbolic link in a volume, with its target as it is written in the link.</summary>
 public sealed record WslcLink(string Path, string Target);
 
-/// <summary>What one listing of a volume printed: its large files and those with the name of a database, and every symbolic link.</summary>
-public sealed record WslcListing(IReadOnlyList<WslcFile> Files, IReadOnlyList<WslcLink> Links);
+/// <summary>What one listing of a volume printed: its large files and those that tell of a database or a repository, every symbolic link, and
+/// the folders that tell of a store.</summary>
+public sealed record WslcListing(IReadOnlyList<WslcFile> Files, IReadOnlyList<WslcLink> Links, IReadOnlyList<string> Folders)
+{
+    /// <summary>Every path that was printed.</summary>
+    public IReadOnlyList<string> Paths { get; } = [.. Files.Select(f => f.Path), .. Links.Select(l => l.Path), .. Folders];
+}
 
 /// <summary>One file that a listing printed. Times as the file system has them.</summary>
 public sealed record WslcFile(long Inode, long Links, long Bytes, DateTimeOffset Read, DateTimeOffset Written, DateTimeOffset Changed, string Path)

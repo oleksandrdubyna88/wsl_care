@@ -190,7 +190,7 @@ public sealed class WslcWorld
             "wslc-volume-inspect" => Inspected(request, Volumes.Select(v => (v.Name, Row(v)))),
             "wslc-events" => Lines(Events.SelectMany(Rows).Where(e => e.At <= Until(request)).Select(e => e.Line)),
             "wslc-disk-use" => Said(DiskUse()),
-            "wslc-volume-files" => Said(string.Concat(Files[VolumeOf(request)].Select(Listed).Concat(Links[VolumeOf(request)].Select(l => $"l|{l.Path}\0{l.Target}\0")))),
+            "wslc-volume-files" => Said(FileList(request)),
             "wslc-volume-file-remove" => RemoveFiles(request),
             "wslc-container-remove" => RemoveContainer(request.Argv[^1]),
             "wslc-image-remove" => Remove(Images.RemoveAll(i => i.Id == request.Argv[^1]), request.Argv[^1]),
@@ -231,6 +231,21 @@ public sealed class WslcWorld
 
     private static long Number(IReadOnlyList<string> argv, string option) =>
         long.Parse(argv[argv.ToList().IndexOf(option) + 1].Trim('+', 'c'), CultureInfo.InvariantCulture);
+
+    /// <summary>What the real <c>find</c> prints: large files and those with an asked name, every link, and the folders with an asked name.</summary>
+    private string FileList(CommandRequest request)
+    {
+        var (volume, argv) = (VolumeOf(request), request.Argv.ToList());
+        var folders = argv.LastIndexOf("-type") is var type && argv[type + 1] == "d" ? argv[type..] : [];
+        var files = argv[..(argv.Count - folders.Count)];
+        var size = Number(files, "-size");
+        bool Asked(List<string> part, string path) => path[(path.LastIndexOf('/') + 1)..] is var name
+            && Enumerable.Range(0, part.Count).Any(i => part[i] is "-name" or "-iname" && System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(part[i + 1], name, part[i] == "-iname"));
+        var above = Files[volume].Select(f => f.Path).Concat(Links[volume].Select(l => l.Path)).SelectMany(p => Enumerable.Range(0, p.Length).Where(i => p[i] == '/').Select(i => p[..i])).Distinct(StringComparer.Ordinal);
+        return string.Concat(Files[volume].Where(f => f.Bytes > size || Asked(files, f.Path)).Select(Listed)
+            .Concat(Links[volume].Select(l => $"l|{l.Path}\0{l.Target}\0"))
+            .Concat(above.Where(p => Asked(folders, p)).Select(p => $"d|{p}\0")));
+    }
 
     private static string VolumeOf(CommandRequest request) => WslcPlaces.VolumeOf(request.Argv.First(a => a.StartsWith(WslcPlaces.VolumesFolder, StringComparison.Ordinal)))!;
 

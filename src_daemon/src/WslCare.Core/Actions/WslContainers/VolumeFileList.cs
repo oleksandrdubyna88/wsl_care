@@ -6,7 +6,7 @@ namespace WslCare.Core.Actions.WslContainers;
 /// <param name="Reads"><c>known</c>, <c>unknown</c> or <c>seenReadOnly</c>: whether a read could have left no date.</param>
 /// <param name="ReadsAt">The date behind it; absent when none is known.</param>
 /// <param name="Images">The images that were used unseen.</param>
-/// <param name="Warning">What the person must read before choosing; empty when reads are known.</param>
+/// <param name="Warning">What the person must read before choosing; empty when reads are known and no database is in it.</param>
 public sealed record ListedVolume(string Name, string Reads, DateTimeOffset? ReadsAt, IReadOnlyList<string> Images, string Warning);
 
 /// <summary>A file that may go.</summary>

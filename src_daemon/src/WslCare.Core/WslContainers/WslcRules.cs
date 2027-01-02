@@ -43,6 +43,12 @@ public sealed record VolumeReads(ReadsKnown Known, string Mark)
     /// <summary>Nothing is known of the time before this date; <c>null</c> when that is long enough ago.</summary>
     public DateTimeOffset? UnknownBefore { get; init; }
 
+    /// <summary>The person says that no container mounts the volume read-only, so what ran unseen does not hold the whole of it back.</summary>
+    public bool Writable { get; init; }
+
+    /// <summary>The uses of images leave no dates, so an unseen one can never be ruled out.</summary>
+    public bool Blind { get; init; }
+
     /// <summary>The volume is never mounted read-only, but something unseen may have held one of its files open.</summary>
     public bool MayBeOpen { get; init; }
 
@@ -90,6 +96,8 @@ public static class WslcRules
         public const string NoReadDates = "the dates of reads are not recorded there";
         public const string MayBeOpen = "was open in a container, or may have been, until not long ago";
         public const string Database = "in the folder of a database, or below it";
+        public const string Repository = "in a git repository";
+        public const string ManyPlaces = "containers had it at too many places to remember all of them";
         public const string ManyLinks = "has too many names through links";
     }
 
@@ -139,6 +147,7 @@ public static class WslcRules
         : !RecordsReads(mounts, volume.Folder) ? Why.NoReadDates
         : containers.Any(c => !c.Stopped && Has(c.Mounts, volume.Name)) ? "a running container uses it"
         : Destinations(state, volume.Name).Any(NeverList.IsProtectedPath) ? "a container has it as the folder of an AI agent"
+        : state.Held.Any(h => h.Volume == volume.Name || h.Volume == WslcMount.Every) ? Why.ManyPlaces
         : string.Empty;
 
     /// <summary>Whether reads leave a date: <c>relatime</c> or <c>strictatime</c>, and not <c>noatime</c>, on the deepest mount of the folder.</summary>
@@ -174,6 +183,8 @@ public static class WslcRules
             ImagesUsed = used,
             RanAfter = used >= ran ? null : ran,
             UnknownBefore = forgotten,
+            Writable = writable,
+            Blind = blind,
         };
     }
 
@@ -185,16 +196,19 @@ public static class WslcRules
     /// <param name="State">What is known of its containers.</param>
     /// <param name="Unseen">The uses by containers that nobody saw, when they count against a file: for the timer. A person is told of them.</param>
     /// <param name="Databases">The folders that stay with all below them, because of a database.</param>
-    public sealed record VolumeFacts(string Name, VolumeLinks Links, WslcState State, IReadOnlyList<WslcUnseenUse> Unseen, IReadOnlyList<string> Databases);
+    /// <param name="Repositories">The same because they are git repositories.</param>
+    public sealed record VolumeFacts(string Name, VolumeLinks Links, WslcState State, IReadOnlyList<WslcUnseenUse> Unseen, IReadOnlyList<string> Databases, IReadOnlyList<string> Repositories);
 
     public static WslcJudgement File(WslcFile file, VolumeFacts volume, DateTimeOffset now, int unreadDays, long minBytes, KeepPatterns keep)
     {
         bool Near(DateTimeOffset? at) => now - at <= TimeSpan.FromDays(unreadDays) + ReadTimeError;
+        static bool Below(IEnumerable<string> names, IReadOnlyList<string> folders) => names.Any(n => folders.Any(f => f.Length == 0 || n.StartsWith(f + "/", StringComparison.Ordinal)));
         string ByName() => volume.Links.NamesOf(file.Path) switch
         {
             null => Why.ManyLinks,
             var names when names.Any(keep.Keep) => Why.KeptByPattern,
-            var names when names.Any(n => volume.Databases.Any(d => n.StartsWith(d + "/", StringComparison.Ordinal))) => Why.Database,
+            var names when Below(names, volume.Repositories) => Why.Repository,
+            var names when Below(names, volume.Databases) => Why.Database,
             var names when names.Any(n => Destinations(volume.State, volume.Name).Append(WslcPlaces.FolderOf(volume.Name)).Any(d => NeverList.IsProtectedPath($"{d.TrimEnd('/')}/{n}"))) => Why.AgentFolder,
             _ => string.Empty,
         };
@@ -225,7 +239,7 @@ public static class WslcRules
 
     /// <summary>The folders at which containers had <paramref name="volume"/>.</summary>
     public static IEnumerable<string> Destinations(WslcState state, string volume) =>
-        state.Places.Concat(state.Containers.SelectMany(c => c.Mounts).Select(m => new WslcPlace(m.Volume, m.Destination))).Where(p => p.Volume == volume && p.Destination.Length > 0).Select(p => p.Destination).Distinct(StringComparer.Ordinal);
+        state.Places.Concat(state.Containers.SelectMany(c => c.Places())).Where(p => p.Volume == volume).Select(p => p.Destination).Distinct(StringComparer.Ordinal);
 
     private static bool Keeps(IReadOnlyDictionary<string, string> labels) => labels.TryGetValue(KeepLabel, out var value) && value == "true";
 

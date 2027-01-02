@@ -36,6 +36,8 @@ public sealed class WslcVolumeWordsTests : IDisposable
 
     private async Task<ListedVolume> Person(string config = WslcWorld.Options) => (await Look(RunTrigger.Manual, config)).VolumeFiles!.Volumes.Single();
 
+    private async Task<IEnumerable<string>> Chosen() => (await Look(RunTrigger.Manual)).VolumeFiles!.Files.Select(f => f.Path);
+
     private void State(Func<WslcState, WslcState> change)
     {
         var store = new WslcStateStore(_sandbox.Paths, _sandbox.Files);
@@ -93,6 +95,23 @@ public sealed class WslcVolumeWordsTests : IDisposable
         (await Timer()).Skip.Should().NotContain(" on, ").And.NotContain("from 20").And.Contain("no date");
     }
 
+    [Theory]
+    [Critical]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task For_a_volume_that_is_named_as_writable_the_reason_is_the_time_before_and_the_date_holds(bool first)
+    {
+        State(s => s with { ForgottenUntil = WslcWorld.Ago(10) });
+        _world.ContainersChanged = WslcWorld.Ago(0.5);
+        if (first)
+        {
+            State(s => s with { FirstLooks = [] });
+        }
+
+        (await Timer(Writable)).Skip.Should().Contain($"what used it before {Date(10)} is not known").And.Contain($"from {Date(first ? -28 : -21)} on")
+            .And.NotContain("wslContainers.writableVolumes").And.NotContain("there is no date").And.NotContain("if no container").And.NotContain("may have run");
+    }
+
     [Fact]
     [Critical]
     public async Task The_timer_says_which_volumes_it_cleans_on_a_pc_where_containers_are_made()
@@ -137,6 +156,79 @@ public sealed class WslcVolumeWordsTests : IDisposable
 
         preview.VolumeFiles!.Files.Select(f => f.Path).Should().BeEquivalentTo("a.bin", "app/cached.bin");
         preview.Basis.Should().Contain("all in app/cache stays").And.Contain(name);
+    }
+
+    [Theory]
+    [Critical]
+    [InlineData("gitea/gitea.db")]
+    [InlineData("app/deep/x.sqlite3")]
+    public async Task The_timer_leaves_a_volume_whole_for_a_file_that_can_be_a_database_anywhere_and_names_it(string name)
+    {
+        _world.Files["models"].Add(WslcWorld.File(2, name, 1, mb: 0));
+
+        (await Timer()).Should().Match<ActionPreview>(p => p.Count == 0 && p.Skip.Contains("recognised as a database, by " + name));
+        (await Chosen()).Should().Equal("a.bin");
+    }
+
+    [Fact]
+    [Critical]
+    public async Task A_person_is_told_that_files_elsewhere_can_belong_to_a_small_database()
+    {
+        (await Person()).Warning.Should().BeEmpty();
+        var key = (await Look(RunTrigger.Manual)).VolumeFiles!.Files.Single().Key;
+
+        _world.Files["models"].Add(WslcWorld.File(2, "app/index.db", 1, mb: 0));
+
+        var volume = await Person();
+        volume.Reads.Should().Be("known");
+        volume.Warning.Should().Contain("elsewhere in volume models can belong to").And.Contain("app/index.db");
+        (await Look(RunTrigger.Manual)).VolumeFiles!.Files.Single().Key.Should().NotBe(key, "the yes was given without that warning");
+    }
+
+    [Theory]
+    [Critical]
+    [InlineData("overlay2/l/ABC", "overlay2/0a/diff/b.bin")]
+    [InlineData("docker/overlay2/0a/link", "docker/image/b.bin")]
+    [InlineData("io.containerd.metadata.v1.bolt/meta.db", "io.containerd.content.v1.content/blobs/b.bin")]
+    [InlineData("network/files/local-kv.db", "vfs/dir/0a/b.bin")]
+    [InlineData("docker/registry/v2/repositories/app/link", "docker/registry/v2/blobs/b.bin")]
+    public async Task A_store_of_containers_stays_whole_for_everybody(string marker, string large)
+    {
+        _world.Files["models"].AddRange([WslcWorld.File(2, marker, 1, mb: 0), WslcWorld.File(3, large, 60)]);
+
+        foreach (var trigger in new[] { RunTrigger.Timer, RunTrigger.Manual })
+        {
+            (await Look(trigger)).Should().Match<ActionPreview>(p => p.Count == 0 && p.Skip.Contains("left alone"));
+        }
+    }
+
+    [Theory]
+    [Critical]
+    [InlineData("")]
+    [InlineData("git/repositories/me/app.git/")]
+    public async Task The_files_of_a_git_repository_are_never_removed(string folder)
+    {
+        _world.Files["models"].AddRange(
+        [
+            WslcWorld.File(2, folder + "HEAD", 1, mb: 0), WslcWorld.File(3, folder + "refs/heads/main", 1, mb: 0),
+            WslcWorld.File(4, folder + "objects/pack/a.pack", 60), WslcWorld.File(5, folder + "lfs/objects/b", 60),
+        ]);
+
+        foreach (var trigger in new[] { RunTrigger.Timer, RunTrigger.Manual })
+        {
+            var preview = await Look(trigger);
+            preview.VolumeFiles!.Files.Select(f => f.Path).Should().BeEquivalentTo(folder.Length == 0 ? Array.Empty<string>() : ["a.bin"]);
+            preview.Basis.Should().Contain("in a git repository");
+        }
+    }
+
+    [Fact]
+    [Critical]
+    public async Task A_folder_named_objects_alone_is_no_repository()
+    {
+        _world.Files["models"].AddRange([WslcWorld.File(2, "x/HEAD", 1, mb: 0), WslcWorld.File(3, "x/objects/b.bin", 60)]);
+
+        (await Timer()).Count.Should().Be(2);
     }
 
     [Theory]

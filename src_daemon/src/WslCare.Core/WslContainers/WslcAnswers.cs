@@ -92,11 +92,11 @@ public static class WslcAnswers
     /// <summary>How many volumes a verdict and a record name.</summary>
     public const int LargestVolumes = 3;
 
-    /// <summary>A listing: a file is <c>f|inode|links|bytes|read|written|changed|path</c>, a link <c>l|path</c> and then its target, each ended
-    /// by a NUL. The path is last, so a <c>|</c> or a new line in it changes nothing.</summary>
+    /// <summary>A listing: a file is <c>f|inode|links|bytes|read|written|changed|path</c>, a link <c>l|path</c> and then its target, a
+    /// folder <c>d|path</c>, each ended by a NUL. The path is last, so a <c>|</c> or a new line in it changes nothing.</summary>
     public static Reading<WslcListing> Listing(string stdout) => Parsed("the files of a volume", () =>
     {
-        var (files, links) = (new List<WslcFile>(), new List<WslcLink>());
+        var (files, links, folders) = (new List<WslcFile>(), new List<WslcLink>(), new List<string>());
         using var records = Records(stdout).GetEnumerator();
         while (records.MoveNext())
         {
@@ -107,11 +107,17 @@ public static class WslcAnswers
                 continue;
             }
 
+            if (records.Current.StartsWith("d|", StringComparison.Ordinal))
+            {
+                folders.Add(records.Current[2..]);
+                continue;
+            }
+
             var r = records.Current.Split('|', 8);
             files.Add(r[0] == "f" ? new WslcFile(Number(r[1]), Number(r[2]), Number(r[3]), UnixTime(r[4]), UnixTime(r[5]), UnixTime(r[6]), r[7]) : throw new FormatException());
         }
 
-        return new WslcListing(files, links);
+        return new WslcListing(files, links, folders);
     });
 
     /// <summary>What a removal printed: the files that are gone, with their sizes. A last record without its NUL was cut and is left out.</summary>

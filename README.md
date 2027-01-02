@@ -836,16 +836,19 @@ distro; an elevated one is refused, because it has other containers.
     with its volume started counts as used until that container ended.
   - You can still choose files yourself: the preview says what is not known.
 - **What A27 never touches:** a volume that is not named, one that a running container uses, one that a container has as the folder of an AI
-  agent, one where reads leave no date, what is recognised as a database, and files that `wslContainers.keepFiles` matches (`*` and `?`; by
-  the name of the file, of a folder above it, by its path, or by the name of a link in the volume that leads to it). Name there what you made
-  yourself: a volume may be the only copy.
+  agent, one where reads leave no date, a store of Docker or containerd (`overlay2`, `io.containerd.*`, `docker/registry/v2` and the like), the
+  files of a git repository (a folder with `HEAD`, `objects` and `refs`; large files checked out beside its `.git` are not protected), what is
+  recognised as a database, one that containers had at more places than wsl-care can remember (1000 for all volumes), and files that
+  `wslContainers.keepFiles` matches (`*` and `?`; by the name of the file, of a folder above it, by its path, or by the name of a link in the
+  volume that leads to it). Name there what you made yourself: a volume may be the only copy.
 - **What A27 cannot see**, so do not name such a volume, or keep its files by a pattern:
   - A store that names its models only inside a list file, as Ollama does (`manifests/…` names `blobs/sha256-…`): a pattern with the name of
     the model matches nothing there. Keep `blobs`, or a single `sha256-…`.
   - A database is recognised by the names of its files. Names that only a database server uses, such as `PG_VERSION`, `ibdata1` or `*.db-wal`
     (PostgreSQL, MySQL, MongoDB, RocksDB, Lucene and others), keep the whole volume. Names that many programs use, such as `*.db` or `*.sqlite`,
-    keep the folder of that file and all below it, and at the top of the volume that is the whole volume; the preview names the file and the
-    folder. `Thumbs.db` counts as nothing. A database with other names is not recognised.
+    keep the whole volume from the timer, because such a file can point to content anywhere in it; the record names the file. By hand you can
+    choose files outside its folder, and the preview warns that they can belong to that database. At the top of the volume such a file keeps
+    all of it from you too. `Thumbs.db` counts as nothing. A database with other names is not recognised.
   - A link from another volume or from inside an image; a program that asks Linux not to write the date (`O_NOATIME`); a container that was
     given the folder of the volume by its path and is gone before a look.
 - **A run of `A26` or `A27` that is not the timer's** removes only images or files from the list that it gets, and refuses without one:

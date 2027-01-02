@@ -25,7 +25,7 @@ public sealed class WslcRulesTests
     private static IReadOnlyList<MountEntry> Mounts(string options) =>
         MountTable.Parse($"22 1 8:0 / / rw,relatime - ext4 /dev/sda rw\n30 22 8:16 / /var/lib/docker {options} - ext4 /dev/sdb rw\n");
 
-    private static string File(WslcFile file, KeepPatterns? keep = null, WslcState? state = null) => WslcRules.File(file, new WslcRules.VolumeFacts("models", VolumeLinks.None, state ?? WslcState.Empty, [], []), WslcWorld.Now, Days, 100_000_000, keep ?? NoPatterns).Kept;
+    private static string File(WslcFile file, KeepPatterns? keep = null, WslcState? state = null) => WslcRules.File(file, new WslcRules.VolumeFacts("models", VolumeLinks.None, state ?? WslcState.Empty, [], [], []), WslcWorld.Now, Days, 100_000_000, keep ?? NoPatterns).Kept;
 
     [Theory]
     [Critical]
@@ -191,7 +191,7 @@ public sealed class WslcRulesTests
     [Critical]
     public void The_runs_of_one_day_are_one()
     {
-        var day = WslcState.Empty with { Runs = [.. Enumerable.Range(0, 50).Select(n => new WslcRun("models", "/m", false, WslcWorld.Ago(3 + (n / 60.0)), WslcWorld.Ago(3 + (n / 60.0) - 0.01), WslcWorld.Ago(3)))] };
+        var day = WslcState.Empty with { Runs = [.. Enumerable.Range(0, 50).Select(n => new WslcRun("models", false, WslcWorld.Ago(3 + (n / 60.0)), WslcWorld.Ago(3 + (n / 60.0) - 0.01), WslcWorld.Ago(3)))] };
 
         WslcMemory.Thinned(day, WslcMemory.MaxEntries).Runs.Should().ContainSingle().Which.Made.Should().Be(WslcWorld.Ago(3 + (49 / 60.0)));
     }
@@ -213,7 +213,7 @@ public sealed class WslcRulesTests
     [Critical]
     public void More_runs_of_one_volume_than_the_state_holds_are_joined_and_none_is_forgotten()
     {
-        var all = Enumerable.Range(0, 3_000).Select(n => new WslcRun("models", "/m", n % 7 == 0, WslcWorld.Ago((n * 1.3) + 2), WslcWorld.Ago(n * 1.3), WslcWorld.Ago(n * 1.3))).ToList();
+        var all = Enumerable.Range(0, 3_000).Select(n => new WslcRun("models", n % 7 == 0, WslcWorld.Ago((n * 1.3) + 2), WslcWorld.Ago(n * 1.3), WslcWorld.Ago(n * 1.3))).ToList();
 
         var thin = WslcMemory.Thinned(WslcState.Empty with { Runs = all }, WslcMemory.MaxEntries);
 
@@ -226,14 +226,40 @@ public sealed class WslcRulesTests
     [Critical]
     public void What_is_older_than_every_age_in_the_settings_is_left_out_and_a_longer_age_waits_for_it()
     {
-        var old = WslcWorld.Watched with { Runs = [new WslcRun("models", "/root/.claude", true, WslcWorld.Ago(42), WslcWorld.Ago(40), WslcWorld.Ago(40))] };
+        var old = WslcWorld.Watched with
+        {
+            Runs = [new WslcRun("models", true, WslcWorld.Ago(42), WslcWorld.Ago(40), WslcWorld.Ago(40))],
+            Places = [.. new[] { "/root/.claude", "/root", "/home", "/home/me", "/tmp", "/data" }.Select(d => new WslcPlace("models", d, WslcWorld.Ago(40)))],
+            Held = [new WslcHeldVolume("cache", WslcWorld.Ago(40)), new WslcHeldVolume("old", WslcWorld.Ago(20))],
+        };
 
         var state = old.Observe(Sight(), WslcWorld.Now, Keep);
 
         state.Should().Match<WslcState>(s => s.Runs.Count == 0 && s.ForgottenUntil == WslcWorld.Ago(40));
         WslcRules.Reads("models", Look(state), Days, writable: false).Known.Should().Be(ReadsKnown.Yes);
         WslcRules.Reads("models", Look(state), 60, writable: false).Known.Should().Be(ReadsKnown.No);
-        WslcRules.Destinations(state, "models").Should().Equal("/root/.claude");
+        WslcRules.Destinations(state, "models").Should().BeEquivalentTo("/root/.claude", "/root", "/home", "/home/me", "/tmp");
+        state.Held.Should().ContainSingle(h => h.Volume == "old");
+    }
+
+    [Fact]
+    [Critical]
+    public void A_volume_with_too_many_places_is_held_back_and_pushes_out_no_other()
+    {
+        var many = Enumerable.Range(0, WslcMemory.MaxEntries + 5).Select(n => new WslcPlace("cache", $"/build/{n}", WslcWorld.Ago(n / 100.0))).ToList();
+        var notes = WslcState.Empty with { Places = [new WslcPlace("models", "/data", WslcWorld.Ago(25)), .. many, new WslcPlace("models", "/root", WslcWorld.Ago(400))] };
+
+        var thin = WslcMemory.Thinned(notes, WslcMemory.MaxEntries);
+
+        thin.Places.Should().HaveCount(WslcMemory.MaxEntries);
+        WslcRules.Destinations(thin, "models").Should().BeEquivalentTo("/root", "/data");
+        thin.Held.Should().Equal(new WslcHeldVolume("cache", many[WslcMemory.MaxEntries - 2].LastUse));
+        Why("cache").Should().Be(WslcRules.Why.ManyPlaces);
+        Why("models").Should().BeEmpty();
+        WslcMemory.Thinned(notes with { Places = [.. many.Select((p, n) => p with { Destination = $"/home/u{n}" })] }, 1).Held.Single().Until.Should().Be(DateTimeOffset.MaxValue, "a protected one was left out");
+        Why("any", WslcMemory.Thinned(notes with { Places = [.. Enumerable.Range(0, 9).Select(n => new WslcPlace($"v{n}", "/data", WslcWorld.Now))] }, 3)).Should().Be(WslcRules.Why.ManyPlaces, "too many volumes to name");
+
+        string Why(string volume, WslcState? state = null) => WslcRules.Volume(new WslcVolume(volume, "local", WslcPlaces.FolderOf(volume), false, new Dictionary<string, string>()), Mounts("rw,relatime"), [], state ?? thin);
     }
 
     [Fact]
@@ -245,7 +271,7 @@ public sealed class WslcRulesTests
         var (name, at) = (new string('v', 200), WslcWorld.Now);
         var state = WslcWorld.Watched with
         {
-            Runs = [.. Enumerable.Range(0, 950).Select(n => new WslcRun(name, "/" + name, false, WslcWorld.Ago((n * 2) + 1), WslcWorld.Ago(n * 2), at))],
+            Runs = [.. Enumerable.Range(0, 950).Select(n => new WslcRun(name, false, WslcWorld.Ago((n * 2) + 1), WslcWorld.Ago(n * 2), at))],
             Unseen = [.. Enumerable.Range(0, 950).Select(n => new WslcUnseenUse("layer", name + name, WslcWorld.Ago((n * 2) + 1), WslcWorld.Ago(n * 2), at))],
             Containers = [.. Enumerable.Range(0, 950).Select(n => new SeenContainer(WslcWorld.Id(n), WslcWorld.ImageId(1), at, at, at, at, true, [new WslcMount(name, "/" + name, false)]))],
         };

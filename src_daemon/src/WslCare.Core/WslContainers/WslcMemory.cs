@@ -32,6 +32,7 @@ public static class WslcMemory
             ContainersChanged = sight.ContainersChanged,
             Containers = [.. containers.Except(over).OrderByDescending(c => c.LastUse).ThenBy(c => c.Id, StringComparer.Ordinal)],
             Runs = [.. before.Runs, .. runs, .. over.SelectMany(c => c.Runs())],
+            Places = [.. before.Places, .. over.SelectMany(c => c.Places())],
             ImageUses = ImageUses(before, sight, over),
             Accounted = accounted,
             Unseen = [.. before.Unseen, .. unseen],
@@ -47,7 +48,9 @@ public static class WslcMemory
         var over = state.Containers.OrderBy(c => c.Gone).ThenByDescending(c => c.LastUse).Skip(most).ToList();
         var runs = WslcStretches.Thinned(WslcStretches.Joined(state.Runs.Concat(over.SelectMany(c => c.Runs())), WslcRun.KeyOf, WslcRun.Join), WslcRun.KeyOf, WslcRun.Join, most);
         var unseen = WslcStretches.Thinned(WslcStretches.Joined(state.Unseen, u => u.Of, WslcUnseenUse.Join), u => u.Of, WslcUnseenUse.Join, most);
-        var places = Places(state, runs);
+        var places = Ranked(state.Places.Concat(over.SelectMany(c => c.Places())));
+        var held = state.Held.Concat(places.Skip(most).Select(p => new WslcHeldVolume(p.Volume, IsAboveProtected(p.Destination) ? DateTimeOffset.MaxValue : p.LastUse)))
+            .GroupBy(h => h.Volume, StringComparer.Ordinal).Select(g => g.MaxBy(h => h.Until)!).OrderBy(h => h.Volume, StringComparer.Ordinal).ToList();
         var images = Images(state.ImageUses.Concat(over.Where(c => c.Image.Length > 0).Select(c => new WslcImageUse(c.Image, c.LastUse))));
         var (keptRuns, keptUnseen) = (Newest(runs, most), Newest(unseen, most));
         IEnumerable<DateTimeOffset?> lost =
@@ -63,7 +66,8 @@ public static class WslcMemory
             Containers = over.Count == 0 ? state.Containers : [.. state.Containers.Except(over)],
             Runs = keptRuns,
             Unseen = keptUnseen,
-            Places = [.. places.OrderByDescending(p => NeverList.IsProtectedPath(p.Destination)).Take(most)],
+            Places = [.. places.Take(most)],
+            Held = held.Count <= most ? held : [new WslcHeldVolume(WslcMount.Every, held.Max(h => h.Until))],
             ImageUses = [.. images.Take(most)],
             // A date that is left out counts as news at the next look, so it keeps more.
             Accounted = [.. state.Accounted.Take(most)],
@@ -162,13 +166,26 @@ public static class WslcMemory
         {
             Runs = [.. runs[false]],
             Unseen = [.. unseen[false]],
-            Places = Places(state, runs[true]),
+            Places = [.. state.Places.Where(p => p.LastUse >= horizon || IsAboveProtected(p.Destination))],
+            Held = [.. state.Held.Where(h => h.Until >= horizon)],
             ForgottenUntil = runs[true].Select(r => (DateTimeOffset?)r.Until).Concat(unseen[true].Select(u => (DateTimeOffset?)u.Until)).Append(state.ForgottenUntil).Max(),
         };
     }
 
-    private static IReadOnlyList<WslcPlace> Places(WslcState state, IEnumerable<WslcRun> runs) =>
-        [.. state.Places.Concat(runs.Where(r => r.Destination.Length > 0).Select(r => new WslcPlace(r.Volume, r.Destination))).Distinct()];
+    /// <summary>Each place once, in the order in which they are kept: first those below which a file can be protected, then the newest of each
+    /// volume in turn, so that one volume with many places does not push out another.</summary>
+    private static IReadOnlyList<WslcPlace> Ranked(IEnumerable<WslcPlace> places) =>
+    [
+        .. places.GroupBy(p => (p.Volume, p.Destination)).Select(g => g.MaxBy(p => p.LastUse)!)
+            .GroupBy(p => p.Volume, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .SelectMany(g => g.OrderByDescending(p => IsAboveProtected(p.Destination)).ThenByDescending(p => p.LastUse).ThenBy(p => p.Destination, StringComparer.Ordinal).Select((p, turn) => (Place: p, Turn: turn)))
+            .OrderByDescending(p => IsAboveProtected(p.Place.Destination)).ThenBy(p => p.Turn).Select(p => p.Place),
+    ];
+
+    /// <summary>Whether <paramref name="destination"/> makes files protected that are not by their path in the volume alone: it is a protected
+    /// place, a home (<c>git</c> below it), the folder of homes, or the parent of Claude's temp folder.</summary>
+    private static bool IsAboveProtected(string destination) =>
+        new[] { string.Empty, "/git", "/someone/git", "/claude" }.Any(below => NeverList.IsProtectedPath(destination.TrimEnd('/') + below));
 
     /// <summary>Only images that are there: one that comes back has the dates of its download.</summary>
     private static IReadOnlyList<WslcImageUse> ImageUses(WslcState state, WslcSight sight, IReadOnlyList<SeenContainer> over)

@@ -172,6 +172,30 @@ public sealed class WslcLongWatchTests : IDisposable
         })).Should().BeInRange(55, 65);
     }
 
+    [Fact]
+    [Critical]
+    public async Task A_folder_that_a_container_had_below_a_home_stays_protected_among_a_thousand_other_places()
+    {
+        _world.Volume("models", WslcWorld.File(1, "git/app/b.bin", 60), WslcWorld.File(2, "a.bin", 60));
+        _world.Container(1, 0, mounts: [new WslcMount("models", "/root", false)]);
+
+        // 130 containers a day, each with the other volume in a folder of its own.
+        await FirstCleaning(new VolumeFileCleanup(), Settings(7, Writable), 30, day =>
+        {
+            if (day > 0)
+            {
+                _world.Containers.Clear();
+            }
+
+            for (var n = 0; n < 130; n++)
+            {
+                _world.Container(1000 + ((int)day * 130) + n, -day, mounts: [new WslcMount("cache", $"/build/{day}-{n}", false)]);
+            }
+        });
+
+        _world.Files["models"].Select(f => f.Path).Should().Equal("git/app/b.bin");
+    }
+
     // ---- one look and the next ---------------------------------------------------------------------------------------
 
     private void OldFile()

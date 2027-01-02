@@ -20,16 +20,19 @@ public sealed record SeenContainer(
     string Id, string Image, DateTimeOffset? CreatedAt, DateTimeOffset? StartedAt, DateTimeOffset LastUse, DateTimeOffset LastSign, bool Gone, IReadOnlyList<WslcMount> Mounts)
 {
     /// <summary>Its last run, for each of its volumes.</summary>
-    public IEnumerable<WslcRun> Runs() => Mounts.Select(m => new WslcRun(m.Volume, m.Destination, m.ReadOnly, StartedAt ?? CreatedAt ?? DateTimeOffset.UnixEpoch, LastUse, LastSign));
+    public IEnumerable<WslcRun> Runs() => Mounts.Select(m => new WslcRun(m.Volume, m.ReadOnly, StartedAt ?? CreatedAt ?? DateTimeOffset.UnixEpoch, LastUse, LastSign)).Distinct();
+
+    /// <summary>Where it had its volumes.</summary>
+    public IEnumerable<WslcPlace> Places() => Mounts.Where(m => m.Destination.Length > 0).Select(m => new WslcPlace(m.Volume, m.Destination, LastUse));
 }
 
 /// <summary>A time in which containers had a volume: one run that is over, or some that began within a day.</summary>
 /// <param name="Sign">The last use of it that was really seen.</param>
 /// <remarks>A program that maps a file moves its read date once, at the mapping (measured on ext4 <c>relatime</c>, 2027-01-02): what it reads
 /// through the map later leaves no date. So a file that was read after <paramref name="Made"/> counts as used until <paramref name="Until"/>.</remarks>
-public sealed record WslcRun(string Volume, string Destination, bool ReadOnly, DateTimeOffset Made, DateTimeOffset Until, DateTimeOffset Sign) : IWslcStretch
+public sealed record WslcRun(string Volume, bool ReadOnly, DateTimeOffset Made, DateTimeOffset Until, DateTimeOffset Sign) : IWslcStretch
 {
-    public static string KeyOf(WslcRun run) => $"{run.Volume}\0{run.Destination}\0{run.ReadOnly}";
+    public static string KeyOf(WslcRun run) => $"{run.Volume}\0{run.ReadOnly}";
 
     public static WslcRun Join(WslcRun a, WslcRun b) => a with { Until = WslcState.Later(a.Until, b.Until), Sign = WslcState.Later(a.Sign, b.Sign) };
 }
@@ -52,8 +55,11 @@ public sealed record WslcImageUse(string Image, DateTimeOffset LastUse);
 /// <summary>The read date of a layer that a look has accounted for, by a container that it saw or by an unseen use.</summary>
 public sealed record WslcLayerDate(string Layer, DateTimeOffset Read);
 
-/// <summary>A folder at which some container had a volume.</summary>
-public sealed record WslcPlace(string Volume, string Destination);
+/// <summary>A folder at which a container that is gone had a volume.</summary>
+public sealed record WslcPlace(string Volume, string Destination, DateTimeOffset LastUse);
+
+/// <summary>A volume, or <see cref="WslcMount.Every"/>, of which a place had to be left out: no file of it may go until then.</summary>
+public sealed record WslcHeldVolume(string Volume, DateTimeOffset Until);
 
 /// <summary>The last time the timer may have started the session's virtual machine, and the run that did.</summary>
 public sealed record WslcWake(DateTimeOffset At, string RunId);
@@ -84,7 +90,9 @@ public sealed record WslcSight(
 /// <param name="Runs">What containers used before that, by volume.</param>
 /// <param name="ImageUses">The same by image, for the images that are there.</param>
 /// <param name="Accounted">The read dates of layers that are no news.</param>
-/// <param name="Places">Where containers had the volumes, also when their runs are too old to be kept.</param>
+/// <param name="Places">Where containers that are gone had the volumes: those below which a file can be protected for ever, the others as long
+/// as runs.</param>
+/// <param name="Held">The volumes that had too many of them.</param>
 /// <param name="ForgottenUntil">Before this date something may be missing here: the first look, or the newest use among the entries that were
 /// left out. Those are older than every age in the settings, so it holds nothing back until somebody sets a longer one.</param>
 public sealed record WslcState(
@@ -99,6 +107,7 @@ public sealed record WslcState(
     IReadOnlyList<WslcImageUse> ImageUses,
     IReadOnlyList<WslcLayerDate> Accounted,
     IReadOnlyList<WslcPlace> Places,
+    IReadOnlyList<WslcHeldVolume> Held,
     IReadOnlyList<WslcUnseenUse> Unseen,
     DateTimeOffset? ForgottenUntil,
     WslcDiskSample? Disk)
@@ -110,7 +119,7 @@ public sealed record WslcState(
     /// again. Not configurable.</summary>
     public static readonly TimeSpan LongestPause = TimeSpan.FromDays(14);
 
-    public static readonly WslcState Empty = new(Core.SchemaVersion.Current, string.Empty, null, [], null, null, [], [], [], [], [], [], null, null);
+    public static readonly WslcState Empty = new(Core.SchemaVersion.Current, string.Empty, null, [], null, null, [], [], [], [], [], [], [], null, null);
 
     /// <summary>This state when it is about the disk <paramref name="engine"/>; otherwise nothing is known of that disk before
     /// <paramref name="now"/>, and every first week starts again. Only the last start of the machine is kept.</summary>
@@ -163,9 +172,9 @@ public sealed record WslcState(
     /// "nothing was seen".</summary>
     [JsonIgnore]
     public bool IsWhole =>
-        Engine is not null && FirstLooks is not null && Containers is not null && Runs is not null && ImageUses is not null && Accounted is not null && Places is not null && Unseen is not null
-        && FirstLooks.All(f => f is { Of: not null }) && Unseen.All(u => u is { Of: not null, Name: not null }) && Runs.All(r => r is { Volume: not null, Destination: not null })
-        && ImageUses.All(i => i is { Image: not null }) && Accounted.All(l => l is { Layer: not null }) && Places.All(p => p is { Volume: not null, Destination: not null })
+        Engine is not null && FirstLooks is not null && Containers is not null && Runs is not null && ImageUses is not null && Accounted is not null && Places is not null && Held is not null && Unseen is not null
+        && FirstLooks.All(f => f is { Of: not null }) && Unseen.All(u => u is { Of: not null, Name: not null }) && Runs.All(r => r is { Volume: not null })
+        && ImageUses.All(i => i is { Image: not null }) && Accounted.All(l => l is { Layer: not null }) && Places.All(p => p is { Volume: not null, Destination: not null }) && Held.All(h => h is { Volume: not null })
         && Containers.All(c => c is { Id: not null, Image: not null, Mounts: not null } && c.Mounts.All(m => m is { Volume: not null, Destination: not null }))
         && Disk is null or { Largest: not null };
 }
