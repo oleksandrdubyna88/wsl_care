@@ -150,7 +150,8 @@ const OFFERS: { readonly [K in TaskRow['kind']]: readonly Offer[] } = {
   running: ['run', 'remove'], updateNeeded: ['again', 'remove'], installed: ['run', 'remove'],
 };
 
-const BUTTONS: { readonly [K in Offer]: Pick<CleaningButton, 'id' | 'label'> } = {
+/** The buttons that start a flow. The help names each. */
+export const CLEANING_BUTTONS: { readonly [K in Offer]: Pick<CleaningButton, 'id' | 'label'> } = {
   install: { id: 'install', label: 'Install the daily task…' }, again: { id: 'install', label: 'Install again…' },
   run: { id: 'run', label: 'Run the task now…' }, remove: { id: 'remove', label: 'Remove the task…' },
 };
@@ -159,7 +160,7 @@ function buttonsOf(facts: CleaningFacts): CleaningButton[] {
   const free = !facts.held && facts.row.kind !== 'running';
   const offers = OFFERS[facts.row.kind].filter((offer) => offer === 'remove' || !isBroken(facts));
 
-  return [{ id: 'look', label: 'Look first', enabled: facts.look.kind !== 'looking' }, ...offers.map((offer) => ({ ...BUTTONS[offer], enabled: free }))];
+  return [{ id: 'look', label: 'Look first', enabled: facts.look.kind !== 'looking' }, ...offers.map((offer) => ({ ...CLEANING_BUTTONS[offer], enabled: free }))];
 }
 
 export function buildCleaningView(facts: CleaningFacts): CleaningView {

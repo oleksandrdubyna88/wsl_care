@@ -290,7 +290,7 @@ administrator rights.
 |---|---|---|
 | `watch` | every 5 minutes | free space of the Windows volumes (`volumes.json`), CPU history of MCP servers on Windows |
 | `archive` | every 4 hours | archive the Windows sessions |
-| `cleanup` | every 24 hours | A23. The daemon part is ready. The panel has no button for it yet |
+| `cleanup` | every 24 hours | A23. The page *Cleaning on Windows* (`src/windowsCleaningPage/`) looks, installs, starts and removes it |
 | `windows-time-guard` | start, logon, every 4 hours, clock events | start the Windows Time service. Runs as SYSTEM |
 
 - `wsl-care.exe status` judges `disk.volumeFree` from `volumes.json`, or reads the drives itself when the sample is too old. The distro's

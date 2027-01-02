@@ -90,7 +90,7 @@ function groupLines({ pattern, count: size, bytes, paths }: TempGroup): string[]
   const named = paths.slice(0, PATHS_IN_QUESTION);
   const rest = size - named.length;
 
-  return [`${pattern}: ${entries(size)}, ${sizeText(bytes)}`, ...named.map((path) => `    ${path}`), ...(rest > 0 ? [`    and ${count(rest)} more`] : [])];
+  return [`${pattern}: ${entries(size)}, ${sizeText(bytes)}`, ...named.map((path) => `- ${path}`), ...(rest > 0 ? [`- and ${count(rest)} more`] : [])];
 }
 
 /** The same list as on the page: every group with its count and size, the first paths of each, and the groups that no answer names. */
@@ -135,7 +135,7 @@ export function removeCleanupPrompt(engine: Engine): TasksPrompt {
     message: 'Remove the daily cleanup of your Windows temp folder?',
     detail: [
       'The task is removed. Files are not touched. The other Windows tasks stay.',
-      'The copy of the program (about 20 MB) stays, because the other tasks may use it. “Remove the Windows tasks” in Logs, Now, Health removes it too.',
+      'The copy of the program stays, because the other tasks may use it. “Remove the Windows tasks” in Logs, Now, Health removes it too.',
       `One PowerShell does this, once. ${programLine(engine)}`,
     ].map(noticeText).join('\n\n'),
     confirm: 'Remove it (one PowerShell, not elevated)',

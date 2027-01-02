@@ -7,6 +7,7 @@ import { ARTICLE_IDS, chosenLanguage, GROUPS, LANGUAGES, PICTURES, type ArticleI
 import { parseHelpMessage } from '../help/helpMessages';
 import { helpView } from '../help/helpView';
 import { helpDocument } from '../help/markdown';
+import { CLEANING_BUTTONS } from '../windowsCleaningPage/cleaningViewModel';
 import { TASKS_LABELS } from '../windowsTasks/tasksView';
 import { GUARD_LABELS } from '../windowsTime/guardState';
 import { Element, runPageScript, type Page, type Wider } from './support/pageHarness';
@@ -75,7 +76,7 @@ critical('the English help names every setting, every action and every button of
   const { properties } = (json(join(EXTENSION_ROOT, 'package.json')) as { contributes: { configuration: { properties: object } } }).contributes.configuration;
   const { ids } = json(join(EXTENSION_ROOT, '..', 'contracts', 'actions.json')) as { ids: readonly string[] };
   const text = Object.values(ENGLISH.articles).map((body) => JSON.stringify(body)).join('\n');
-  const named = [...Object.keys(properties), ...ids].map((name) => `\`${name}\``).concat(Object.values({ ...TASKS_LABELS, ...GUARD_LABELS, ...ARCHIVE_LABELS }).map((label) => `**${label}**`));
+  const named = [...Object.keys(properties), ...ids].map((name) => `\`${name}\``).concat(Object.values({ ...TASKS_LABELS, ...GUARD_LABELS, ...ARCHIVE_LABELS }).concat(Object.values(CLEANING_BUTTONS).map(({ label }) => label), 'Look first', 'Cleaning on Windows…', 'Runs on Windows in Logs…').map((label) => `**${label}**`));
 
   assert.deepEqual(named.filter((name) => !text.includes(name)), []);
 });

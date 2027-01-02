@@ -13,7 +13,7 @@ import { buildCleaningView, type CleaningFacts } from '../windowsCleaningPage/cl
 import { hasEnded, RunFollow } from '../windowsCleaningPage/runFollow';
 import { mayHaveRecord, readCleanupRecord, type CleanupRecord, type CleanupRecordRead } from '../windowsTasks/cleanupRecord';
 import { CleanupReads } from '../windowsTasks/cleanupReads';
-import type { CleanupSettings } from '../windowsTasks/cleanupState';
+import { cleanupDoes, type CleanupSettings } from '../windowsTasks/cleanupState';
 import { TasksHost } from '../windowsTasks/tasksHost';
 import { schedulerReadOf, type LastRun } from '../scheduler/schedulerAnswer';
 import { bodyOf, type Body } from './support/body';
@@ -72,6 +72,7 @@ critical('while nothing may be deleted the page says so, until when, and with th
 });
 
 critical('what was not read is said as not known, and never as "it deletes nothing" or "nothing was found"', () => {
+  assert.deepEqual([cleanupDoes({ ...SETTINGS, broken: true }, DRY.acts).kind, cleanupDoes('exit 70', DRY.acts).kind, cleanupDoes(SETTINGS, undefined).kind], ['broken', 'notKnown', 'notKnown']);
   const unknown = shown({ copy: { kind: 'unreadable', digest: STAGED_DIGEST, reason: 'blocked' } });
   assert.match(unknown, /It is not known if a run deletes now/);
   const settings = shown({ settings: 'exit 70' });

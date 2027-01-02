@@ -123,20 +123,6 @@ const WORKTREES = `PS> ./wsl-care.exe worktrees scan
 D:\\work\\shop-wt: 14 folders - 12 worktrees (1 locked), 1 orphans, 0 made elsewhere, 1 main clones, 0 not git; 5 idle over 3 days; build output 29 folders 21.7 GiB (0 kept whole); 0 unknown
 scan complete in 42.6 s; reclaimable: 16.9 GiB (24 in worktrees, 2 in orphans, git-confirmed); kept: its folder was written to within worktrees.idleDays (3)`;
 
-const TEMP = `PS> & $care tasks preview cleanup
-tasks preview cleanup: C:\\Users\\user\\AppData\\Local\\Temp; cutoff 2027-01-08T09:12:00Z (temp.olderThanDays 7); eligible 212, would be eligible if allowed 31, young 64, excluded 9, unknown 0, changed 0, not allowed 31, deferred 0; 1842300416 logical bytes
-dry run (A23's own week): yes - the dry-run week has not started: the first timer or task run starts it
-pass: started (unknown), 0 of 316 names decided, 0 completed; the next run starts after (unknown)
-eligible coai-*: 148 (1204112384 bytes), showing 3:
-    C:\\Users\\user\\AppData\\Local\\Temp\\coai-1a2b
-    C:\\Users\\user\\AppData\\Local\\Temp\\coai-3c4d
-    C:\\Users\\user\\AppData\\Local\\Temp\\coai-5e6f
-    ... and 145 more
-eligible git-commit-*: 64 (638188032 bytes), showing 1:
-    C:\\Users\\user\\AppData\\Local\\Temp\\git-commit-7a8b
-    ... and 63 more
-…`;
-
 const REMOVAL = `$ curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --uninstall
 wsl-care-install: uninstalling wsl-care
 wsl-care-install: kept: /var/lib/wsl-care (history, run details, container starts), /var/log/wsl-care (run logs),
@@ -152,6 +138,6 @@ export const DRAWN_SCENES: readonly Scene[] = [
   { name: 'safety', width: 620, frames: [drawnFrame(sure())] },
   { name: 'settings-vscode', width: 660, frames: [drawnFrame(SETTINGS)] },
   { name: 'program-logs', width: 860, frames: [drawnFrame(OUTPUT)] },
-  shell('terminal', STATUS, 980), shell('ai-agents', AGENTS, 800), shell('busy', BUSY, 620), shell('worktrees', WORKTREES, 860, 'PowerShell'), shell('windows-temp', TEMP, 900, 'PowerShell'), shell('uninstall', REMOVAL, 940),
+  shell('terminal', STATUS, 980), shell('ai-agents', AGENTS, 800), shell('busy', BUSY, 620), shell('worktrees', WORKTREES, 860, 'PowerShell'), shell('uninstall', REMOVAL, 940),
 ];
 

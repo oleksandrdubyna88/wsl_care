@@ -21,7 +21,7 @@ const GUARD: GuardView = { line: 'Windows Time guard: installed — last run 202
 
 const TASKS: WindowsTasksView = {
   copy: { line: `Windows daemon copy: ${NEWEST} (0123456789ab) staged`, level: 'ok' },
-  tasks: [{ id: 'watch', line: 'Windows watch task: installed, last run 2027-01-15 10:10: succeeded', level: 'ok' }, { id: 'archive', line: 'Windows archive task: not installed', level: 'none' }],
+  tasks: [{ id: 'watch', line: 'Windows watch task: installed, last run 2027-01-15 10:10: succeeded', level: 'ok' }, { id: 'archive', line: 'Windows archive task: not installed', level: 'none' }, { id: 'cleanup', line: 'Windows temp cleanup: installed, last run 2027-01-15 09:30: succeeded. See the page Cleaning on Windows', level: 'ok' }],
   dry: 'Windows tasks, dry run: yes - the first 7 days run dry: until 2027-01-20 08:00Z', buttons: Object.entries(TASKS_LABELS).map(([id, label]) => ({ id: id as keyof typeof TASKS_LABELS, label, enabled: true })),
 };
 

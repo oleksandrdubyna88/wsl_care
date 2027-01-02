@@ -92,9 +92,9 @@
     renderState(view.lines);
     root.replaceChildren.apply(root, [
       element('h1', 'AI OS Care: Cleaning on Windows', {}),
-      box('div', { part: 'tools' }, [sender('Read again', 'refresh', true), sender('Settings', 'settings', true), sender('Runs on Windows in Logs…', 'runs', true)]),
+      box('div', { part: 'actions' }, [sender('Read again', 'refresh', true), sender('Settings', 'settings', true), sender('Runs on Windows in Logs…', 'runs', true)]),
       element('h2', 'Old files in the Windows temp folder', {}), element('p', view.what, {}), paragraph(view.rule), state,
-    ].concat(command(view.command), [box('div', { part: 'tools' }, view.buttons.map(function (one) { return sender(one.label, one.id, one.enabled); }))],
+    ].concat(command(view.command), [box('div', { part: 'actions' }, view.buttons.map(function (one) { return sender(one.label, one.id, one.enabled); }))],
       view.folder === '' ? [] : [element('p', 'Looked in: ' + view.folder, { place: '' })], view.lists.map(list), view.stays === '' ? [] : [element('p', view.stays, { hint: '' })]));
     restoreFocus(press);
   }
