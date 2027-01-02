@@ -1,5 +1,5 @@
 import type { Engine } from '../../powershell/elevatedEngine';
-import type { EngineRead, EngineSource } from '../../powershell/engineHost';
+import type { EngineRead, EngineSource } from '../../powershell/engineSource';
 import type { ProcessRequest } from '../../process/runner';
 
 /** The program a launcher request elevates — the `-ArgumentList` of its `ProcessStartInfo` ('' when none). */

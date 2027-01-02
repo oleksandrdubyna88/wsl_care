@@ -20,4 +20,4 @@ export function noChoiceMessage(state: GpuState): string {
   return state.kind === 'unknown' ? `Whether a GPU is disabled could not be checked: ${state.reason}.` : NONE_DISABLED;
 }
 
-export const NONE_DISABLED = 'No GPU is disabled: Windows reports none of its display adapters at code 22.';
+const NONE_DISABLED = 'No GPU is disabled: Windows reports none of its display adapters at code 22.';

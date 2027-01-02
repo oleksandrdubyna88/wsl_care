@@ -22,7 +22,7 @@ import { TotalsHost } from './totalsHost';
  * and the actions follow the choice here, so no page can show one machine and act on another.
  */
 
-export interface PagesOptions {
+interface PagesOptions {
   readonly store: OutcomeStore;
   readonly actions: PanelActions;
   readonly choice: MachineChoice;

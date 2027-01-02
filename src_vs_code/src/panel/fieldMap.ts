@@ -12,7 +12,7 @@
  * opens or Refresh is pressed. A row that `arrives` is never asked for.</p>
  */
 
-export type SectionId =
+type SectionId =
   | 'memory'
   | 'topHolders'
   | 'swap'
@@ -71,7 +71,7 @@ export type RowKind =
   | 'lastCleanup';
 
 /** The three JSON verbs a row can be read from. */
-export type RowVerb = 'status' | 'preview' | 'doctor';
+type RowVerb = 'status' | 'preview' | 'doctor';
 
 /** A row filled in E5: read from `verb` at `path`. */
 export interface ReadRow {
@@ -84,7 +84,7 @@ export interface ReadRow {
 }
 
 /** A row the four E5 verbs cannot fill: shown as "arrives in <epic>", never blank or 0. */
-export interface ArrivingRow {
+interface ArrivingRow {
   readonly section: SectionId;
   readonly id: string;
   readonly label: string;
@@ -96,11 +96,6 @@ export type FieldRow = ReadRow | ArrivingRow;
 
 export function isArriving(row: FieldRow): row is ArrivingRow {
   return 'arrives' in row;
-}
-
-/** When a verb is asked again — derived from the verb, so the table cannot claim otherwise. */
-export function refreshOf(verb: RowVerb): 'poll' | 'panel' {
-  return verb === 'status' ? 'poll' : 'panel';
 }
 
 const NEEDS_LOGS = 'needs the logs / runs verbs';

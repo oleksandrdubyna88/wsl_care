@@ -6,7 +6,7 @@
  * vscode-free: `logsPanel.ts` and `archivePanel.ts` pass VS Code's `WebviewPanel`s, the tests fakes.
  */
 
-export interface SlotPanel {
+interface SlotPanel {
   reveal(): void;
   dispose(): void;
   onDidDispose(listener: () => void): unknown;

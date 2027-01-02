@@ -39,7 +39,7 @@ export interface CleanUi {
   notify(level: NoticeLevel, sentence: string, actions?: readonly string[]): Promise<string | undefined>;
 }
 
-export interface CleanFlowOptions {
+interface CleanFlowOptions {
   readonly controller: Pick<CleanupController, 'preview' | 'previewRestore' | 'confirm' | 'stop' | 'runFullCheck'>;
   readonly journal: CleanupJournal;
   readonly follower: Pick<RunFollower, 'started' | 'kick'>;
@@ -55,14 +55,7 @@ export interface CleanFlowOptions {
   readonly numbers?: () => Numbers;
 }
 
-/** m8 / §15k #12: a preview older than this when the last modal resolves is taken again before anything is confirmed — the DEFAULT of `wslCare.cleanup.previewExpiryMinutes`. */
-export const PREVIEW_EXPIRY_MS = DEFAULT_NUMBERS.previewExpiryMinutes * 60_000;
-
-/** How many times an expired preview is taken again before the flow gives up and says so. */
-/** The DEFAULT of `wslCare.cleanup.previewRounds`. */
-export const PREVIEW_ROUNDS = DEFAULT_NUMBERS.previewRounds;
-
-export const RETRY_LABEL = 'Retry';
+const RETRY_LABEL = 'Retry';
 
 /** *Archive now*'s one id (E10.S1b): A13 alone, never beside a cleanup row. */
 const ARCHIVE_IDS: ActionIds = ['A13'];

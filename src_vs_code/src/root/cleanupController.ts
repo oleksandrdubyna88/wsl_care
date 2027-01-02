@@ -41,11 +41,11 @@ import type { HandOffOutcome, HeldPreview, PreviewedAction, PreviewOutcome, Rest
  *       not know, or `accepted` without a run id — all are UNKNOWN;</li>
  *   <li>when the daemon NAMED a run id, `outcomeUnknown` carries it at once and the controller does not follow: E6.S3's
  *       durable poll follows that run (`runs show` / `status.running`) — one follower, not two;</li>
- *   <li>with NO run id the controller follows `status.running` of THIS distribution every `FOLLOW.intervalMs`, and adopts
+ *   <li>with NO run id the controller follows `status.running` of THIS distribution every `wslCare.cleanup.followPollSeconds`, and adopts
  *       only a queued / live run that is provably this hand-off — trigger `manual` with exactly the asked actions
  *       (`["collect"]` for a full check) — as `acceptedObserved`. Any other run in flight (the timer's) is reported in
  *       `outcomeUnknown.otherRun`, never adopted; `outcomeUnknown.followed` counts the polls and how many status answered;</li>
- *   <li>the REAL bound: the loop stops starting polls at `FOLLOW.boundMs` (60 s) of the monotonic clock, and a poll in
+ *   <li>the REAL bound: the loop stops starting polls at `wslCare.cleanup.unknownDetachFollowSeconds` (60 s) of the monotonic clock, and a poll in
  *       flight finishes — one `status` call is at most its three `wsl.exe` questions (15 s each) and the verb (20 s), so a
  *       follow ends within ~60 s + one interval (4 s) + one poll (65 s), about two minutes.</li>
  *   <li><b>The terminal state when that follow expires</b> (coai E6.S2 plan round #3) is `outcomeUnknown` with NO run id —
@@ -62,7 +62,7 @@ export interface CleanupClient {
   run(verb: 'status', target: DistroTarget): Promise<VerbOutcome>;
 }
 
-export interface CleanupOptions {
+interface CleanupOptions {
   readonly client: CleanupClient;
   readonly runner: Runner;
   /** A monotonic clock in milliseconds (`performance.now()` in the product). */
@@ -74,9 +74,6 @@ export interface CleanupOptions {
   readonly readExit?: typeof exitFailure;
 }
 
-/** Following an unknown detach — the DEFAULTS: `status` every `wslCare.cleanup.followPollSeconds` (4 s, plan §15j M6's 3–5 s), for at most `wslCare.cleanup.unknownDetachFollowSeconds` (a minute). */
-export const FOLLOW = { intervalMs: DEFAULT_NUMBERS.followPollSeconds * 1000, boundMs: DEFAULT_NUMBERS.unknownDetachFollowSeconds * 1000 } as const;
-
 const BASE = ['running.block', 'runs.show'];
 
 /**
@@ -84,7 +81,7 @@ const BASE = ['running.block', 'runs.show'];
  * not-installed / old-glibc readings), 2, 69, 71, 73, 75–80, and wsl.exe's own -1. Every other exit — 70, 130, a signal's
  * 137 / 143, 3, 4 — may have come after the request was written, so it is followed, never reported as a failure.
  */
-export const CERTAIN_DETACH_EXITS: ReadonlySet<number> = new Set([
+const CERTAIN_DETACH_EXITS: ReadonlySet<number> = new Set([
   DAEMON_EXIT.runFailed, DAEMON_EXIT.usage, DAEMON_EXIT.detachUnavailable, DAEMON_EXIT.detachStartFailed, DAEMON_EXIT.queueFull,
   DAEMON_EXIT.busy, DAEMON_EXIT.wedged, DAEMON_EXIT.needsRoot, DAEMON_EXIT.observeOnly, DAEMON_EXIT.stateUnreadable, DAEMON_EXIT.requestGone, WSL_EXE_FAILED,
 ]);

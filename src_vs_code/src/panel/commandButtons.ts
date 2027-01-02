@@ -13,7 +13,7 @@ import type { PageAction } from './view';
  * - `title`: an icon in the panel view's own title bar (`contributes.menus["view/title"]` when `view == wslCare.panel`).
  * - `opener`: the command opens the panel itself; its button is the panel's activity-bar icon.
  */
-export type CommandButton =
+type CommandButton =
   | { readonly where: 'page'; readonly action: PageAction | GuardAction | TasksAction | ArchiveAction | GpuAction | NonNullable<RelaysControls['button']>['id'] }
   | { readonly where: 'title' }
   | { readonly where: 'opener' };

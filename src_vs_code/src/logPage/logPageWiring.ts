@@ -11,7 +11,7 @@ import { LogPagePanel, logPageUi } from './logPagePanel';
 
 /** The page "Log database" on the extension's own parts: itself, its command, and the changes it follows. */
 
-export interface LogPageParts {
+interface LogPageParts {
   readonly logDatabase: LogDatabase;
   readonly machinesHost: Pick<MachinesHost, 'newIdTerminal' | 'readAgain'>;
   readonly servers: Pick<ServersHost, 'onChange'>;

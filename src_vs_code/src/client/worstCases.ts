@@ -11,7 +11,7 @@ import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
  */
 
 /** The daemon's per-command ceilings, in seconds — each mirrors the C# constant named. */
-export const DAEMON_CEILING_S = {
+const DAEMON_CEILING_S = {
   /** `DockerCommands.ProbeCeiling` (`docker version`). */
   dockerProbe: 10,
   /** `DockerCommands.DiskUsageCeiling` (`system df`, `system df -v`). */
@@ -33,10 +33,10 @@ export const DAEMON_CEILING_S = {
 } as const;
 
 /** `RunRequests.MaxQueued`: the most requests the detach's sweep can meet, each answered by one `systemctl show`. */
-export const MAX_QUEUED_REQUESTS = 32;
+const MAX_QUEUED_REQUESTS = 32;
 
 /** One `container inspect` batch per 100 containers (`DockerCommands.InspectBatch`); the ceilings assume ONE batch (≤ 100). */
-export const INSPECT_BATCHES = 1;
+const INSPECT_BATCHES = 1;
 
 /** What the host adds above a worst case: the `wsl.exe` relay's start (≈ 0.13 s measured) and process spawns, with room. */
 export const MARGIN_S = 10;
@@ -98,8 +98,6 @@ export type WorstCases = ReturnType<typeof worstCasesOf>;
 /** The worst cases under today's limits (every published field at its default) — what the settings' minimums are built on. */
 const TODAY = worstCasesOf(FALLBACK_LIMITS);
 
-export const DOCKER_SNAPSHOT_S = TODAY.snapshot;
-
 /** The fixed-shape calls' worst cases under today's limits. */
 export const WORST_CASE_S = { status: TODAY.status, windowsStatus: TODAY.windowsStatus, version: TODAY.version, doctor: TODAY.doctor, preview: TODAY.preview, runRead: TODAY.runRead, archivePreview: TODAY.archivePreview, detach: TODAY.detach, stop: TODAY.stop } as const;
 
@@ -107,7 +105,7 @@ export const WORST_CASE_S = { status: TODAY.status, windowsStatus: TODAY.windows
  * What ONE row costs in `act <ids> --preview` (plan §15q N-2): each Docker action takes its OWN Docker snapshot
  * (`DockerLook.TakeAsync`), A8 reads a folder (no command), A9 lists the snaps, A13 runs the archive's own preview child.
  */
-export const DOCKER_ROW_IDS: ReadonlySet<string> = new Set(['A4', 'A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7']);
+const DOCKER_ROW_IDS: ReadonlySet<string> = new Set(['A4', 'A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7']);
 
 /** The rows that take no Docker snapshot — their share, under `worst`. */
 export function otherRowShareS(id: string, worst: WorstCases = TODAY): number | undefined {
@@ -123,7 +121,7 @@ export function otherRowShareS(id: string, worst: WorstCases = TODAY): number | 
  * One id's share of a preview — a Docker row's snapshot, A8's or A9's cost; an id outside the rows (the extension previews
  * only rows) is counted as a Docker snapshot, the dearest unit, an ASSUMPTION rather than a derivation.
  */
-export function previewShareS(id: string, worst: WorstCases = TODAY): number {
+function previewShareS(id: string, worst: WorstCases = TODAY): number {
   return otherRowShareS(id, worst) ?? worst.snapshot;
 }
 
@@ -139,6 +137,4 @@ export function previewWorstCaseS(ids: readonly string[], limits: DaemonLimits =
  * 50 ms each on a warm WSL (research/2026-10-03_wsl_exe_facts.md, `WslCareClient.ts`). A cold WSL service start is NOT
  * measured — the E5 live gate's. The setting's minimum is a hundred times the measured time.
  */
-export const WSL_LIST_MEASURED_S = 0.05;
-
 export const WSL_LIST_MINIMUM_S = 5;

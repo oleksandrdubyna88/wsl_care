@@ -48,11 +48,11 @@ export function innerScript(setAutomaticStart: boolean): string {
 }
 
 /** The one request this module ever builds — for the ELEVATED program `elevated` (5.1 when absent) — or why none can be. */
-export function fixRequest(env: Readonly<Record<string, string | undefined>>, setAutomaticStart: boolean, timeoutMs: number, elevated?: string): ProcessRequest | string {
+function fixRequest(env: Readonly<Record<string, string | undefined>>, setAutomaticStart: boolean, timeoutMs: number, elevated?: string): ProcessRequest | string {
   return elevatedRequest(env, innerScript(setAutomaticStart), timeoutMs, elevated);
 }
 
-export type FixOutcome =
+type FixOutcome =
   | { readonly kind: 'done' }
   | { readonly kind: 'declined' }
   | FailedExit
@@ -78,7 +78,7 @@ const OF_RESULT: { readonly [K in ProcessResult['kind']]: (r: Extract<ProcessRes
   tooMuchOutput: () => ({ kind: 'failed', sentence: 'the PowerShell launcher printed more than the extension reads' }),
 };
 
-export function outcomeOf(result: ProcessResult): FixOutcome {
+function outcomeOf(result: ProcessResult): FixOutcome {
   return (OF_RESULT[result.kind] as (r: ProcessResult) => FixOutcome)(result);
 }
 
@@ -99,7 +99,7 @@ export interface FixPrompt {
 export const CONFIRM_LABEL = 'Run it (one UAC prompt follows)';
 
 /** The modal: the exact elevated script, and the program that runs it (the engine the read chose). */
-export function fixPrompt(setAutomaticStart: boolean, engine: Engine): FixPrompt {
+function fixPrompt(setAutomaticStart: boolean, engine: Engine): FixPrompt {
   return {
     message: 'Start the Windows Time service and resync the Windows clock?',
     detail: [
@@ -139,7 +139,7 @@ const SENTENCE: { readonly [K in FixOutcome['kind']]: (o: Extract<FixOutcome, { 
   notRun: (o) => o.sentence,
 };
 
-export function outcomeSentence(outcome: FixOutcome, engine: Engine): string {
+function outcomeSentence(outcome: FixOutcome, engine: Engine): string {
   return noticeText((SENTENCE[outcome.kind] as (o: FixOutcome, engine: Engine) => string)(outcome, engine));
 }
 

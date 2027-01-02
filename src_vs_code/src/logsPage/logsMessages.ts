@@ -31,7 +31,7 @@ export type LogsMessage =
   | { readonly type: 'historyRendered'; readonly blocks: number };
 
 /** The largest run index the page may name by DEFAULT (`wslCare.logs.maxRunIndex`) — a bound on the shape; the host checks it against the list it holds. */
-export const MAX_RUN_INDEX = DEFAULT_NUMBERS.maxRunIndex;
+const MAX_RUN_INDEX = DEFAULT_NUMBERS.maxRunIndex;
 
 type Raw = Readonly<Record<string, unknown>>;
 
@@ -60,9 +60,6 @@ const SHAPES: { readonly [K in LogsMessage['type']]: Shape } = {
   collapse: { keys: ['index'], valid: (raw, max) => isIndex(raw.index, max) },
   historyRendered: { keys: ['blocks'], valid: (raw) => isIndex(raw.blocks, Number.MAX_SAFE_INTEGER) },
 };
-
-/** Every message type the Logs page may send. */
-export const LOGS_MESSAGE_TYPES = Object.keys(SHAPES) as readonly LogsMessage['type'][];
 
 function isRecord(raw: unknown): raw is Raw {
   return typeof raw === 'object' && raw !== null && !Array.isArray(raw);

@@ -19,7 +19,7 @@ export interface VolumeBarMark {
 }
 
 /** One entry of `status.disk.lettered` as the daemon writes it: a figure that was not read is ABSENT (never 0). */
-export interface LetteredVolume {
+interface LetteredVolume {
   readonly letter: string;
   readonly sizeBytes: number | undefined;
   readonly freeBytes: number | undefined;
@@ -28,7 +28,7 @@ export interface LetteredVolume {
   readonly judgedBy: string;
 }
 
-export const NO_VOLUME_MARK: VolumeBarMark = { text: '', level: 'none', lines: [] };
+const NO_VOLUME_MARK: VolumeBarMark = { text: '', level: 'none', lines: [] };
 
 const VERDICT = 'verdicts[id=disk.volumeFree]';
 const LETTER = /^[A-Z]$/;
@@ -64,7 +64,7 @@ function lettered(entry: unknown): LetteredVolume[] {
 }
 
 /** Every well-formed entry of `disk.lettered` of a `status` body — the extension's one reader of the daemon's per-volume list. */
-export function readLettered(body: unknown): readonly LetteredVolume[] {
+function readLettered(body: unknown): readonly LetteredVolume[] {
   const list = at(body, 'disk.lettered');
 
   return Array.isArray(list) ? list.flatMap(lettered) : [];

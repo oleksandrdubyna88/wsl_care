@@ -25,7 +25,7 @@ export function quotablePath(file: string): boolean {
 }
 
 /** Why no Windows PowerShell request can be built on this machine. */
-export const NO_POWERSHELL = 'SystemRoot does not name a drive folder holding System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const NO_POWERSHELL = 'SystemRoot does not name a drive folder holding System32\\WindowsPowerShell\\v1.0\\powershell.exe';
 
 /** The absolute Windows PowerShell, when `SystemRoot` names a drive folder PowerShell can quote — else why not. */
 export function powerShellOf(env: Readonly<Record<string, string | undefined>>): string | { readonly reason: string } {

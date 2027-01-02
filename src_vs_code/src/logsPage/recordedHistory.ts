@@ -21,7 +21,7 @@ import { listedFor, onlyRecorded, recordedOf, type Recorded } from './recordedMa
  * only the database has those that the machine deleted.
  */
 
-export interface RecordedHistoryOptions {
+interface RecordedHistoryOptions {
   readonly collected: () => CollectorView;
   readonly store: Pick<StoreClient, 'read'>;
   readonly choice: Pick<MachineChoice, 'key' | 'choose' | 'onChange'>;

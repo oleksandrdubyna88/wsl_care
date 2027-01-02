@@ -13,12 +13,12 @@ import { RUN_KINDS } from '../root/cleanupController';
  */
 
 /** `runs show`'s states (the daemon's `RunShowState.All`). */
-export const RUN_SHOW_STATES = ['queued', 'running', 'done', 'refused', 'interrupted', 'unknown'] as const;
+const RUN_SHOW_STATES = ['queued', 'running', 'done', 'refused', 'interrupted', 'unknown'] as const;
 
-export type RunShowState = (typeof RUN_SHOW_STATES)[number];
+type RunShowState = (typeof RUN_SHOW_STATES)[number];
 
 /** One action of a run line: what it did, what it removed, what it freed. */
-export interface RunLineAction {
+interface RunLineAction {
   readonly id: string;
   readonly status: string;
   readonly count: number;
@@ -26,7 +26,7 @@ export interface RunLineAction {
 }
 
 /** What a run WAS (plan §15o, additive): a full check (`collect`) or an `act` — the values spelt by `root/rootCall.ts`. */
-export type RunKind = (typeof RUN_KINDS)[keyof typeof RUN_KINDS];
+type RunKind = (typeof RUN_KINDS)[keyof typeof RUN_KINDS];
 
 const KNOWN_KINDS: readonly RunKind[] = Object.values(RUN_KINDS);
 

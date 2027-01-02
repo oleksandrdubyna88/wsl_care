@@ -21,7 +21,7 @@ import { archiveNowBlocker, deriveArchive, type ArchiveControls, type ArchiveSta
  * (`common.durable-status`: the base folder in force is persisted by the daemon, read back here, and survives a reload).</p>
  */
 
-export interface ArchiveHostOptions {
+interface ArchiveHostOptions {
   readonly read: (request: RunRead, target: DistroTarget) => Promise<ReadOutcome>;
   readonly target: (target: DistroTarget) => Promise<ConfigTarget | Failure>;
   readonly runner: Runner;
@@ -39,17 +39,17 @@ export interface ArchiveHostOptions {
 }
 
 /** The capabilities the store's newest answered status advertises — `undefined` until one answered. */
-export function capabilitiesOf(outcomes: OutcomeStore): readonly string[] | undefined {
+function capabilitiesOf(outcomes: OutcomeStore): readonly string[] | undefined {
   return advertisedOf(outcomes.snapshot());
 }
 
 /** E10.S1b: the newest answered status offers A13 in `status.actions`. */
-export function offersA13(outcomes: OutcomeStore): boolean {
+function offersA13(outcomes: OutcomeStore): boolean {
   return offersAction(outcomes.snapshot(), 'A13');
 }
 
 /** The short label of the panel's own `status` failure, or '' — what the archive line says instead of a lasting "checking…" (own review #1). */
-export function statusFailureOf(outcomes: OutcomeStore): string {
+function statusFailureOf(outcomes: OutcomeStore): string {
   return failureLabelOf(outcomes.snapshot());
 }
 

@@ -20,7 +20,7 @@ export interface PageState {
   readonly renewing: ReadonlySet<string>;
 }
 
-export interface PageFacts {
+interface PageFacts {
   readonly collector: CollectorView;
   readonly copier: { readonly copying: boolean; readonly failure: string | undefined };
   readonly copyHours: number;

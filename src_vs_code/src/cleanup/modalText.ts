@@ -18,11 +18,11 @@ export interface Modal {
   readonly confirm: string;
 }
 
-export const CLEAN_LABEL = 'Clean';
-export const CLEAN_ANYWAY_LABEL = 'Clean anyway';
-export const ARCHIVE_LABEL = runWordsOf(['A13'])?.confirm ?? 'Archive';
-export const RESTORE_LABEL = runWordsOf(['A20'])?.confirm ?? 'Restore';
-export const STOP_RELAYS_CONFIRM = runWordsOf(['A21'])?.confirm ?? 'Stop relays';
+const CLEAN_LABEL = 'Clean';
+const CLEAN_ANYWAY_LABEL = 'Clean anyway';
+const ARCHIVE_LABEL = runWordsOf(['A13'])?.confirm ?? 'Archive';
+const RESTORE_LABEL = runWordsOf(['A20'])?.confirm ?? 'Restore';
+const STOP_RELAYS_CONFIRM = runWordsOf(['A21'])?.confirm ?? 'Stop relays';
 
 /** An attacker-settable name (a container's, an image's) is cut here; a `what` or a reason a little later. */
 const NAME_MAX = 80;

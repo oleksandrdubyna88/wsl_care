@@ -75,7 +75,7 @@ export function signed32(code: number): number {
 }
 
 /** How long the verifying tree kill may run before it is stopped and the tree counts as not ended: a PowerShell start and one CIM read, on a loaded machine. */
-export const TREE_KILL_BOUND_MS = 10_000;
+const TREE_KILL_BOUND_MS = 10_000;
 
 /** A margin taken off this host's start time, which is computed from its uptime and so only approximate. */
 const HOST_START_MARGIN_MS = 5_000;
@@ -94,7 +94,7 @@ function productionTreeKill(): TreeKillDeps {
 type Stream = 'stdout' | 'stderr';
 
 /** What a run does with its child, and how a tree kill is made. */
-export interface RunKill {
+interface RunKill {
   readonly killTree: boolean;
   readonly treeKill: TreeKillDeps;
   /** How long a killed child gets to close before the run is completed without it; {@link KILL_GRACE_MS} unless a test shortens it. */
@@ -110,7 +110,7 @@ function withVerdict(ending: ProcessResult, treeEnded: boolean): ProcessResult {
 }
 
 /** One child's run: the streams it wrote, and how the run ended. */
-export class Run {
+class Run {
   private readonly chunks: Record<Stream, Buffer[]> = { stdout: [], stderr: [] };
   private readonly sizes: Record<Stream, number> = { stdout: 0, stderr: 0 };
   private ending: ProcessResult | undefined;

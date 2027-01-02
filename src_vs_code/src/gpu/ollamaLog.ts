@@ -10,7 +10,7 @@ import { safeText } from '../text/safeText';
  * from the log reaches a command — it is shown, sanitised.
  */
 
-export interface OllamaChoice {
+interface OllamaChoice {
   /** `cpu`, `ROCm`, `CUDA`, … as Ollama prints it. */
   readonly library: string;
   /** The device's description, or its name — '' for the CPU. */
@@ -31,7 +31,7 @@ function field(line: string, key: string): string {
 const FIELD_MAX = 120;
 
 /** The last inference-compute choice in `text` (a tail: its first line may be cut and is skipped), or `undefined`. */
-export function lastChoice(text: string): OllamaChoice | undefined {
+function lastChoice(text: string): OllamaChoice | undefined {
   const line = text.split(/\r?\n/).filter((l) => l.includes(MARKER)).pop();
   const library = line === undefined ? '' : field(line, 'library');
 
@@ -60,7 +60,7 @@ export type TailRead = { readonly kind: 'text'; readonly text: string } | { read
 export type OllamaRead = OllamaChoice | { readonly kind: 'absent' } | { readonly kind: 'unreadable'; readonly reason: string };
 
 /** A failed read: ABSENT only when there is no such file (Ollama is not installed); anything else says why (code round). */
-export function readError(e: unknown): TailRead {
+function readError(e: unknown): TailRead {
   const code = errorCode(e);
 
   return ABSENT_CODES.has(code) ? { kind: 'absent' } : { kind: 'unreadable', reason: safeText(code, FIELD_MAX) };

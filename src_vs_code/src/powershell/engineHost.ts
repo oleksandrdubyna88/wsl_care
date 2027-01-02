@@ -7,8 +7,8 @@ import { engineOf, PWSH_PROBE, pwshFactsFromTags, TAG_HELPER, type FileInfoOf, t
 import { engineProblem, type EngineRead, type EngineSource } from './engineSource';
 import { MODULES } from './modulePath';
 
-/** The read's and the source's types moved to `engineSource.ts`; re-exported: the flows and tests still import them from here. */
-export { engineProblem, type EngineRead, type EngineSource };
+/** The source's type and problem moved to `engineSource.ts`; re-exported: the flows still import them from here. */
+export { engineProblem, type EngineSource };
 import { tagsOf } from './taggedAnswer';
 
 /**
@@ -21,10 +21,10 @@ import { tagsOf } from './taggedAnswer';
  */
 
 /** The probe, alone: the module path pinned first, progress off (research G5), the shared probe, a clean exit. */
-export const ENGINE_QUERY = [MODULES, "$ProgressPreference = 'SilentlyContinue'", TAG_HELPER, PWSH_PROBE, 'exit 0'].join('\n');
+const ENGINE_QUERY = [MODULES, "$ProgressPreference = 'SilentlyContinue'", TAG_HELPER, PWSH_PROBE, 'exit 0'].join('\n');
 
 /** The read-only query, UNELEVATED: the absolute Windows PowerShell with the fixed script — no `runas`, no payload. */
-export function engineQueryRequest(env: Readonly<Record<string, string | undefined>>, timeoutMs: number): ProcessRequest | string {
+function engineQueryRequest(env: Readonly<Record<string, string | undefined>>, timeoutMs: number): ProcessRequest | string {
   const powerShell = powerShellOf(env);
 
   return typeof powerShell === 'string' ? { file: powerShell, args: ['-NoProfile', '-NonInteractive', '-Command', ENGINE_QUERY], timeoutMs } : powerShell.reason;
@@ -80,7 +80,7 @@ function exitedRead(code: number, stdout: Buffer, env: Readonly<Record<string, s
 }
 
 /** The read's process result as one engine — pure, so every answer is a unit test. */
-export function engineReadOf(result: ProcessResult, env: Readonly<Record<string, string | undefined>>, fileInfo: FileInfoOf): EngineRead {
+function engineReadOf(result: ProcessResult, env: Readonly<Record<string, string | undefined>>, fileInfo: FileInfoOf): EngineRead {
   return result.kind === 'exited' ? exitedRead(signed32(result.code), result.stdout, env, fileInfo) : failedRead(env, fileInfo, notAnswered(result));
 }
 
@@ -91,7 +91,7 @@ export function guardEngineLine(read: EngineRead | undefined): string {
   return `Elevated runs here (Start Windows Time, install / remove the guard): ${program} The guard's task runs as SYSTEM in Windows PowerShell 5.1.`;
 }
 
-export interface EngineHostDeps {
+interface EngineHostDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Node's `lstat` of a program the launch might elevate (the MSI pwsh), or `undefined` when it cannot be read. */
   readonly fileInfo: FileInfoOf;

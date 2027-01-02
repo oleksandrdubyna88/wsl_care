@@ -5,12 +5,12 @@ import type { DurableStore } from '../cleanup/journal';
 import { enableExitOf, enableGpu, enableSentence, type EnableDeps } from '../gpu/gpuEnable';
 import { GpuHost, type GpuHostDeps } from '../gpu/gpuHost';
 import { GPU_PENDING_KEY } from '../gpu/gpuPending';
-import { ENABLE_EXIT, enableRequest, INSTANCE_ID, QUERY_SCRIPT } from '../gpu/gpuScripts';
-import { elevatedPowerShellFor, engineOf, MODULES, msiPwsh, PWSH_PROBE, storePwsh, TAG_HELPER, type Engine, type FileInfo, type PwshFacts, type PwshProbe } from '../powershell/elevatedEngine';
+import { ENABLE_EXIT, enableRequestFor, INSTANCE_ID, QUERY_SCRIPT } from '../gpu/gpuScripts';
+import { engineOf, MODULES, msiPwsh, PWSH_PROBE, storePwsh, TAG_HELPER, type Engine, type FileInfo, type PwshFacts, type PwshProbe } from '../powershell/elevatedEngine';
 import { gpuStateOf, parseGpuAnswer, type Adapter, type GpuState } from '../gpu/gpuState';
 import { newGpuRecorder } from '../gpu/gpuRecorder';
 import type { ProcessRequest, ProcessResult } from '../process/runner';
-import { quotablePath } from '../powershell/elevatedLauncher';
+import { quotablePath } from '../powershell/commandLine';
 import { EXIT } from '../windowsTime/windowsTimeFix';
 import { revealed } from './support/noRealWsl';
 import { additional, critical } from './support/suites';
@@ -86,11 +86,18 @@ critical('an answer cut before its count, an adapter without a code, an exit, a 
 
 critical('an id that could be more than text is refused before any request exists: a quote, $, a backtick, whitespace, a newline, 201 characters', () => {
   for (const id of [`${R9700_ID}'`, `${R9700_ID}$x`, `${R9700_ID}\``, 'PCI\\VEN 1002', 'PCI\\VEN\r\nexit', `PCI\\${'A'.repeat(197)}`, '', `PCI\\VEN';Remove-Item C:\\ -Recurse;'`]) {
-    assert.equal(typeof enableRequest(ENV, id, 120_000, files(REAL_MSI), facts(STORE, MSI), 3), 'string', JSON.stringify(id));
+    assert.equal(typeof enableRequestFor(ENV, id, 120_000, engineOf(ENV, files(REAL_MSI), facts(STORE, MSI)), 3), 'string', JSON.stringify(id));
     assert.equal(INSTANCE_ID.test(id), false, JSON.stringify(id));
   }
   assert.equal(INSTANCE_ID.test(`PCI\\${'A'.repeat(196)}`), true, '200 characters is the largest accepted');
 });
+
+/** The PowerShell 7 that `engineOf` chose, or `undefined` when it fell back to Windows PowerShell 5.1. */
+function elevatedPowerShellFor(...args: Parameters<typeof engineOf>): string | undefined {
+  const engine = engineOf(...args);
+
+  return engine.kind === 'windows' ? undefined : engine.file;
+}
 
 critical('owner 2026-10-10 / 2026-10-11: the elevated engine is PowerShell 7 — the MSI install when the read verified its signature at the path the known-folder API names and Node sees a real file, else the Store package by its RESOLVED path when the read saw it signed under Program Files\\WindowsApps — and Windows PowerShell 5.1 otherwise', () => {
   assert.equal(elevatedPowerShellFor(ENV, files(REAL_MSI), facts(STORE, MSI)), MSI_PWSH, 'an administrator-only install is preferred');
@@ -111,10 +118,10 @@ critical('owner 2026-10-10 / 2026-10-11: the elevated engine is PowerShell 7 —
   assert.equal(elevatedPowerShellFor(ENV, files({}), facts({ kind: 'signed', path: STORE_PWSH.toUpperCase() })), STORE_PWSH.toUpperCase(), 'the same path in another case is the same path');
   assert.equal(elevatedPowerShellFor({ ...ENV, ProgramFiles: "C:\\Pro'gram Files" }, files({}), facts({ kind: 'signed', path: "C:\\Pro'gram Files\\WindowsApps\\Microsoft.PowerShell_7.6.6.0_x64__8wekyb3d8bbwe\\pwsh.exe" })), undefined, 'a path PowerShell could not quote is skipped — 5.1 runs, nothing is refused');
   assert.equal(elevatedPowerShellFor(ENV, files({}), undefined), undefined, 'before any read: 5.1');
-  const withStore = enableRequest(ENV, R9700_ID, 120_000, files({}), facts(STORE), 3) as ProcessRequest;
+  const withStore = enableRequestFor(ENV, R9700_ID, 120_000, engineOf(ENV, files({}), facts(STORE)), 3) as ProcessRequest;
   assert.match(withStore.args[3] ?? '', /ProcessStartInfo -ArgumentList 'C:\\Program Files\\WindowsApps\\Microsoft\.PowerShell_7\.6\.6\.0_x64__8wekyb3d8bbwe\\pwsh\.exe'/);
   assert.equal(withStore.file, PS51, 'the LAUNCHER stays Windows PowerShell; only the elevated program changes');
-  const without = enableRequest(ENV, R9700_ID, 120_000, files({}), undefined, 3) as ProcessRequest;
+  const without = enableRequestFor(ENV, R9700_ID, 120_000, engineOf(ENV, files({}), undefined), 3) as ProcessRequest;
   assert.match(without.args[3] ?? '', /ProcessStartInfo -ArgumentList 'C:\\Windows\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe'/);
   assert.deepEqual(engineOf(ENV, files({}), facts(STORE)), STORE_ENGINE);
   assert.deepEqual(engineOf(ENV, files({}), undefined), PS51_ENGINE);

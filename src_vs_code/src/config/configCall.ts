@@ -64,7 +64,7 @@ function settable(key: SettingKey): string {
 }
 
 /** The daemon tail of `op`. Pure. */
-export function configTail(op: ConfigOp): readonly string[] {
+function configTail(op: ConfigOp): readonly string[] {
   const tail = TAILS[op.op] as (op: ConfigOp) => readonly string[];
 
   return ['config', ...tail(op)];

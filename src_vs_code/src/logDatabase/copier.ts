@@ -8,7 +8,7 @@ import { Tries } from './tries';
  * old enough. Apart from the collector, because a folder on a network can hang for minutes and no collection may wait for it.
  */
 
-export interface CopierOptions {
+interface CopierOptions {
   readonly store: Pick<StoreClient, 'copy'>;
   /** The shared folder as the newest `store status` names it; `undefined` while there is none. */
   readonly share: () => SharedFolder | undefined;

@@ -5,10 +5,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import type { ProcessRequest } from '../process/runner';
-import { installScript, NOT_FOUND_HRESULT, queryRequest, QUERY_SCRIPT, REMOVE_SCRIPT } from '../windowsTime/guardScripts';
-import { commandAfterArgv, GUARD_SDDL, guardArguments, guardScript, guardTaskXml, MODULES, START_ALLOWED_FUNCTION, START_TYPE_QUERY, STAMP_KEY, STOP_QUERY, TASK_POWERSHELL, type GuardOptions } from '../windowsTime/guardTask';
-import { guardStateOf } from '../windowsTime/guardState';
+import { NOT_FOUND_HRESULT, queryRequest } from '../scheduler/queryScript';
+import { schedulerReadOf } from '../scheduler/schedulerAnswer';
+import { installScript, QUERY_SCRIPT, REMOVE_SCRIPT } from '../windowsTime/guardScripts';
+import { GUARD_SDDL, guardArguments, guardScript, guardTaskXml, MODULES, START_ALLOWED_FUNCTION, START_TYPE_QUERY, STAMP_KEY, STOP_QUERY, TASK_POWERSHELL, type GuardOptions } from '../windowsTime/guardTask';
+import { guardStateFromRead } from '../windowsTime/guardState';
 import { BODY, SET_AUTOMATIC } from '../windowsTime/windowsTimeFix';
+import { commandAfterArgv } from './support/commandLine';
 import { MUTATING } from './support/noRealWsl';
 import { additional, critical } from './support/suites';
 import { at, parseXml, type XmlElement } from './support/xmlTree';
@@ -168,11 +171,11 @@ additional('the rate limit\'s decision, extracted from the action\'s syntax tree
 });
 
 additional('the status query really RUNS on the Windows leg — unelevated, read-only — and answers a closed state, never "unknown" (own code review k1: the HResult a missing folder throws, measured in Windows PowerShell 5.1)', WINDOWS_ONLY, () => {
-  const query = queryRequest(ENV, 30_000) as ProcessRequest;
+  const query = queryRequest(ENV, QUERY_SCRIPT, 30_000) as ProcessRequest;
   assert.equal(MUTATING.test(QUERY_SCRIPT), false, 'it may run here only because it changes nothing');
   const result = childProcess.spawnSync(query.file, [...query.args], { encoding: 'utf8', timeout: 60_000 });
   assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
-  const state = guardStateOf({ kind: 'exited', code: 0, stdout: Buffer.from(result.stdout), stderr: Buffer.alloc(0) });
+  const state = guardStateFromRead(schedulerReadOf({ kind: 'exited', code: 0, stdout: Buffer.from(result.stdout), stderr: Buffer.alloc(0) }));
   assert.notEqual(state.kind, 'unknown', result.stdout);
   assert.match(result.stdout, /^channel=(enabled|disabled|unknown)$/m);
   // WR-E2 review B2, on the REAL output: the folder's lines come before the first task, so the channel is the folder's, never a task's.

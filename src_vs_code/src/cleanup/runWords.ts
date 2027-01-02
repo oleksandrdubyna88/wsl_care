@@ -91,6 +91,3 @@ export function runWordsOf(ids: readonly string[]): RunWords | undefined {
 export function runWordsByLabel(label: string): RunWords | undefined {
   return Object.values(WORDS).find((words) => words.label === label);
 }
-
-/** The table's rows — what the tests walk. */
-export const RUN_WORDS: readonly RunWords[] = Object.values(WORDS);

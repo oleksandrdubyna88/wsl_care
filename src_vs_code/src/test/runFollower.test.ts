@@ -6,7 +6,7 @@ import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
 
 import { CleanupJournal, type JournalEntry, type NewEntry } from '../cleanup/journal';
-import { FOLLOW_POLL, RunFollower, type RunResult } from '../cleanup/runFollower';
+import { RunFollower, type RunResult } from '../cleanup/runFollower';
 import type { ReadOutcome, VerbOutcome } from '../client/outcome';
 import type { RunRead } from '../client/verbs';
 import { runIdOf, type RunId } from '../root/rootIds';
@@ -23,6 +23,12 @@ import { additional, critical } from './support/suites';
 
 const T0 = Date.parse('2026-10-05T10:00:00.000Z');
 const RUN = '20261005T100000Z-77';
+/** The poll's numbers, in milliseconds, as the default settings give them. */
+const FOLLOW_POLL = {
+  intervalMs: DEFAULT_NUMBERS.followPollSeconds * 1000,
+  ceilingMs: DEFAULT_NUMBERS.followCeilingMinutes * 60_000,
+  graceMs: DEFAULT_NUMBERS.requestGraceSeconds * 1000,
+};
 
 function runId(text: string): RunId {
   const id = runIdOf(text);

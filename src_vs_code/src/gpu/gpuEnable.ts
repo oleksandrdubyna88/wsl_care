@@ -25,7 +25,7 @@ import { canEnable, meaningOf, NOT_ASKED, pwshFactsOf, type Adapter, type GpuSta
  */
 
 /** What the launcher's exit said — before Windows is read again. */
-export type EnableExit =
+type EnableExit =
   | { readonly kind: 'ran' }
   | { readonly kind: 'declined' }
   | { readonly kind: 'nothingDone'; readonly why: string }
@@ -127,7 +127,7 @@ export function enableSentence(adapter: Adapter, exit: EnableExit, state: GpuSta
   return { sentence: noticeText([head.text, now.sentence].filter((t) => t !== '').join(' ') + by), failed: head.failed || now.failed };
 }
 
-export function enablePrompt(adapter: Adapter, settleSeconds: number, elevated: string): FixPrompt {
+function enablePrompt(adapter: Adapter, settleSeconds: number, elevated: string): FixPrompt {
   return {
     message: `Enable ${adapter.name}?`,
     detail: [

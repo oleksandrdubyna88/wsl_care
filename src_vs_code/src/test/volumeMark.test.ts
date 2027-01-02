@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import type { StatusAnswer } from '../client/outcome';
-import { volumeMarkOf } from '../statusBar/statusBarModel';
+import { volumeMarkOf } from '../statusBar/volumeMark';
 import { answered, headBody, type Body } from './support/outcomes';
 import { critical } from './support/suites';
 

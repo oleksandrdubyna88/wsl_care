@@ -37,7 +37,7 @@ const SHAPES: { readonly [K in SettingsMessage['type']]: Readonly<Record<string,
   rendered: { rows: isCount },
 };
 
-export const SETTINGS_MESSAGE_TYPES = Object.keys(SHAPES) as readonly SettingsMessage['type'][];
+const SETTINGS_MESSAGE_TYPES = Object.keys(SHAPES) as readonly SettingsMessage['type'][];
 
 function fits(raw: Raw, shape: Readonly<Record<string, (value: unknown) => boolean>>): boolean {
   const keys = Object.keys(raw).filter((key) => key !== 'type');

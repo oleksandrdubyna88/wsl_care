@@ -18,7 +18,7 @@ import { lastCount, looserQuestion, shown, timerQuestion, updatesQuestion, type 
  * read back. The page's own picture decides nothing: it can be hours old.
  */
 
-export interface SettingsFlowDeps {
+interface SettingsFlowDeps {
   readonly read: (request: RunRead) => Promise<ReadOutcome>;
   /** The validated, listed, running distribution, or why there is none. */
   readonly target: () => Promise<ConfigTarget | Failure>;

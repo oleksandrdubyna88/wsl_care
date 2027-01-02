@@ -10,7 +10,7 @@ import { MapStore } from './memento';
 import { schedulerStdout, type SchedulerFixture } from './schedulerAnswers';
 import { exited as textExited } from './recordingRunner';
 import { EXTENSION, exited, renderAnswer, stageFixture, windowsClient } from './windowsTasks';
-import type { EngineRead } from '../../powershell/engineHost';
+import type { EngineRead } from '../../powershell/engineSource';
 
 /**
  * One made-up machine for the Windows tasks' flow tests (WR-E3): the REAL Windows client over a runner that starts NOTHING — it answers the

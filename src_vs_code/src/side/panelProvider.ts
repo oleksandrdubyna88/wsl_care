@@ -13,7 +13,7 @@ import { newNonce, panelOptions, panelShell } from '../panel/panelHtml';
  * Opening the panel, or making it visible again, asks for a refresh.
  */
 
-export interface SidePanelHost {
+interface SidePanelHost {
   readonly view: () => SideView;
   readonly machines: () => SwitchView;
   readonly onChange: (listener: () => void) => () => void;

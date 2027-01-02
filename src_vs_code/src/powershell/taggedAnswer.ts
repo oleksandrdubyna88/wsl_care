@@ -19,7 +19,7 @@ function entriesOf(stdout: string, ignored: ReadonlySet<string>): readonly (read
   return stdout.split(/\r?\n/).flatMap((line) => entryOf(line, ignored));
 }
 
-export interface Tags {
+interface Tags {
   readonly tags: ReadonlyMap<string, string>;
   /** The first tag the answer printed TWICE — a value that could have shadowed another (code round 2) — or `undefined`. */
   readonly twice: string | undefined;

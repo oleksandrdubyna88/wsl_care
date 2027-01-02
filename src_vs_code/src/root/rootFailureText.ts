@@ -57,9 +57,6 @@ const WORDS: Words = {
   recordsUnreadable: (f) => ({ label: 'records unreadable', sentence: `The daemon's records cannot be read.${lines(f.messages)}` }),
 };
 
-/** Every root-only kind, in the table's order — what the tests walk. */
-export const ROOT_FAILURE_KINDS = Object.keys(WORDS) as readonly RootKind[];
-
 function isRootKind(failure: RootFailure): failure is Extract<RootFailure, { kind: RootKind }> {
   return Object.hasOwn(WORDS, failure.kind);
 }

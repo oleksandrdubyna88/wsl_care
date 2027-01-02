@@ -64,17 +64,13 @@ const IMPORTS = {
   elevated: { regex: '/elevated(Launcher|Engine)(\\.js)?$', message: 'Only the GPU and Windows Time flows elevate.' },
   elevatedFlows: { regex: '(^|/)(gpu|windowsTime)/|powershell/engineHost', message: 'The Windows tasks run as the person, never through an elevated flow.' },
   bundledExe: { regex: 'client/WindowsCareClient(\\.js)?$|(^|/)bundled/', message: 'The bundled exe never reaches an elevated or root module.' },
-  page: { regex: '(^|/)webview/|vscode-webview-kit', message: 'The host never imports the page half or its kit.' },
-  host: { regex: '^vscode$|^node:|^\\.\\./', message: 'A page module imports only its own folder and the kit.' },
-  kitEntry: { regex: 'vscode-webview-kit(?!/components(\\.css)?$)', message: "Only the kit's /components and /components.css." },
 };
-const HOST = ['childProcess', 'rootCall', 'configCall', 'elevated', 'page'];
+const HOST = ['childProcess', 'rootCall', 'configCall', 'elevated'];
 const hostBut = (allowed, ...more) => [...HOST.filter((name) => !allowed.includes(name)), ...more];
 
 /** Which boundaries hold where; of two groups that match a file, the later one counts. */
 const IMPORT_GROUPS = [
   { files: ['src/**/*.ts'], names: HOST },
-  { files: ['src/webview/**/*.ts'], names: ['host', 'kitEntry', 'childProcess'] },
   { files: ['src/windowsTasks/**/*.ts', 'src/scheduler/**/*.ts'], names: hostBut([], 'elevatedFlows') },
   { files: ['src/gpu/**/*.ts', 'src/extension.ts'], names: hostBut(['elevated']) },
   { files: ['src/windowsTime/**/*.ts', 'src/powershell/**/*.ts'], names: hostBut(['elevated'], 'bundledExe') },
@@ -149,14 +145,6 @@ export default tseslint.config(
       'max-lines': 'off',
       complexity: 'off',
       'max-lines-per-function': 'off',
-    },
-  },
-  {
-    // The full view's page code (W0 of todo/PLAN_disk_health_E18.md) is compiled by its OWN program, with the DOM
-    // (tsconfig.webview.json), and tsconfig.json excludes it — so the type-aware rules read that program, not the host's.
-    files: ['src/webview/**/*.ts'],
-    languageOptions: {
-      parserOptions: { projectService: false, project: ['./tsconfig.webview.json'], tsconfigRootDir: import.meta.dirname },
     },
   },
   {

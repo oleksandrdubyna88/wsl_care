@@ -17,7 +17,7 @@ import { withFound, type MachineFacts } from './machinesViewModel';
 
 /** Where the Machines page gets its machines from, and how it reaches each: `wsl.exe` for this WSL, `ssh.exe` for a server. */
 
-export interface MachinesHostOptions {
+interface MachinesHostOptions {
   readonly client: Pick<WslCareClient, 'run' | 'terminalTarget'>;
   readonly ssh: Pick<SshCareClient, 'status' | 'body' | 'route' | 'terminal'>;
   readonly servers: Pick<ServersHost, 'view' | 'seen'>;

@@ -104,7 +104,7 @@ const METRIC_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** §15j M7: `vmmemWSL` is measured on the Windows side, by `wsl-care.exe` — not in the daemon's records. */
-export const VMMEM_ARRIVES = 'arrives in E7.S3 / E11';
+const VMMEM_ARRIVES = 'arrives in E7.S3 / E11';
 
 function extremeRun(body: Json, key: string): string {
   const run = body[key];

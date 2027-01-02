@@ -23,30 +23,8 @@ export const VERBS: { readonly [V in Verb]: readonly string[] } = {
 };
 
 /**
- * How long the client waits for each verb before it kills `wsl.exe` (which ends the Linux process — measured,
- * research/2026-10-03_wsl_exe_facts.md) and reports a timeout — the DEFAULTS of the `wslCare.timeouts.*` settings. Each
- * is derived and held STRICTLY above the daemon's own worst case on that verb's path, every killed command counted with
- * its drain (`client/worstCases.ts`, `ceilings.test.ts`; plan §15q N-1 found `doctor`'s old 100 s below its 109 s):
- *
- * - `status` starts no child process at all (plan §15b #5, the < 2 s budget) — 20 s.
- * - `--version` answers before the machine is read, with no log file — the same 20 s.
- * - `doctor` runs four `systemctl show`, `systemctl --version` (15 s each) and `docker version` (10 s): 109 s → 120 s.
- * - `preview --all` runs ONE Docker snapshot — `docker version`, `system df`, `system df -v`, the dangling-volume
- *   listing and one `container inspect` per 100 containers: 330 s with the drains → 350 s. A machine with more than
- *   100 containers can exceed it, and is then told the preview timed out rather than waited on forever.
- *
- * The client reads the settings at every call (`ClientOptions.numbers`); these are what a test that sets nothing sees.
- */
-export const VERB_TIMEOUT_MS: { readonly [V in Verb]: number } = {
-  status: ceilingMs(DEFAULT_NUMBERS, { call: 'status' }),
-  version: ceilingMs(DEFAULT_NUMBERS, { call: 'version' }),
-  doctor: ceilingMs(DEFAULT_NUMBERS, { call: 'doctor' }),
-  preview: ceilingMs(DEFAULT_NUMBERS, { call: 'preview' }),
-};
-
-/**
  * How many containers `preview`'s ceiling assumes: ONE `container inspect` batch (`DockerCommands.InspectBatch` = 100).
- * Above it the preview may outrun `VERB_TIMEOUT_MS.preview`, and a timeout then says "too many containers for a quick
+ * Above it the preview may outrun its ceiling (`client/ceilings.ts`), and a timeout then says "too many containers for a quick
  * preview (<n>)" rather than a bare timeout (§15h #1); the real duration at the real count is measured at the E5 live
  * gate (`POST_DEPLOY.md`).
  */
@@ -76,7 +54,7 @@ export type RunReadName = (typeof RUN_READ_NAMES)[number];
  * Each run read's CLI verb words (review K2) — an explicit table, so a read added to `RUN_READ_NAMES` does not compile until
  * its verb is written here, and its union tag can never reach argv by accident.
  */
-export const RUN_READ_VERBS: { readonly [K in RunReadName]: readonly string[] } = {
+const RUN_READ_VERBS: { readonly [K in RunReadName]: readonly string[] } = {
   runsShow: ['runs', 'show'],
   runs: ['runs'],
   logs: ['logs'],

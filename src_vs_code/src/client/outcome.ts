@@ -37,7 +37,7 @@ export interface BodyAnswer {
 }
 
 /** `--version`: the text the daemon printed, read. */
-export interface VersionAnswer {
+interface VersionAnswer {
   readonly verb: 'version';
   readonly version: DaemonVersion;
 }

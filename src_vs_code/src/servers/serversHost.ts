@@ -17,7 +17,7 @@ export interface ServerState {
   readonly startedAt: number | undefined;
 }
 
-export interface ServersOptions {
+interface ServersOptions {
   readonly hosts: () => readonly SshAlias[];
   readonly read: (alias: SshAlias) => Promise<ServerRead>;
   readonly focused: () => boolean;
@@ -30,10 +30,10 @@ export interface ServersOptions {
 /** How often the host looks for a server that is due. */
 export const LOOK_MS = 30_000;
 /** *Refresh* and a panel that becomes visible again do not ask a server that was asked this recently. */
-export const RECENT_MS = 30_000;
-export const MAX_AT_ONCE = 3;
+const RECENT_MS = 30_000;
+const MAX_AT_ONCE = 3;
 export const PATIENT_FAILURES = 3;
-export const LONGEST_MS = 60 * 60_000;
+const LONGEST_MS = 60 * 60_000;
 
 /** The wait after the newest read: the set one, doubled for each failure from the third on, up to an hour; a longer set one stays. */
 export function waitMs(refreshMs: number, failures: number): number {

@@ -19,7 +19,7 @@ import { TASK_NAMES, type RunReadName, type TaskName } from './verbs';
  */
 
 /** Why a call produced no answer to read: it could not be started here, or it ended without one. */
-export type NotAnswered =
+type NotAnswered =
   | { readonly kind: 'unavailable'; readonly reason: string }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -30,13 +30,13 @@ export interface StagingFolder {
   readonly why: string;
 }
 
-export interface TaskNumber {
+interface TaskNumber {
   readonly key: string;
   readonly value: number;
 }
 
 /** The Windows dry state of a render (`DryRunPeek`): the setting, the week, and one sentence. */
-export interface DryState {
+interface DryState {
   readonly dryRun: boolean;
   readonly setting: boolean;
   readonly week: string;
@@ -72,10 +72,10 @@ export type RenderResult =
   | { readonly kind: 'configurationInError'; readonly reason: string }
   | NotAnswered;
 
-export type StageOutcome = 'staged' | 'reused' | 'refused' | 'busy';
+type StageOutcome = 'staged' | 'reused' | 'refused' | 'busy';
 
 /** `tasks stage --json` (`StageReport`). */
-export interface StageReport {
+interface StageReport {
   readonly outcome: StageOutcome;
   readonly reason: string;
   readonly digest: string;
@@ -100,7 +100,7 @@ export type StageResult =
   | NotAnswered;
 
 /** `tasks stage --remove --json` (`StageRemoveReport`; its staging-folder member is not read — only what the person is told). */
-export interface RemoveReport {
+interface RemoveReport {
   readonly outcome: 'removed' | 'busy';
   readonly reason: string;
   readonly rootRemoved: boolean;
@@ -124,13 +124,13 @@ export type WindowsReadOutcome =
   | (NotAnswered & { readonly read: RunReadName });
 
 /** What the extension knows of the copy it asked the daemon to make: the SHA-256 of its bundled exe, as it computed it. */
-export interface Provenance {
+interface Provenance {
   readonly digest: string;
   /** The staged exe the client names for that digest (`WindowsCareClient.exe(staged(digest))`): the stage answer must report it. */
   readonly path: string;
 }
 
-export type ProvenanceVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+type ProvenanceVerdict = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 
 /** `text` made printable, clipped and quoted — for a sentence that names a value it was handed. */
 function quoted(text: string, max: number): string {
@@ -164,7 +164,7 @@ export function stagedDigest(text: string): string {
  * stage must never hand a task a copy of some other build. (Whether the staged BYTES are the staged digest's is the daemon's, at
  * every render: WR-D1.)
  */
-export function checkProvenance(report: StageReport, expected: Provenance): ProvenanceVerdict {
+function checkProvenance(report: StageReport, expected: Provenance): ProvenanceVerdict {
   const digest = stagedDigest(expected.digest);
   const problem = [digestProblem(report, digest), pathProblem(report, expected), versionProblem(report)].find((p) => p !== '');
 

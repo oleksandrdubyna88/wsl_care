@@ -3,18 +3,18 @@ import { blocksOf, plainText, spansOf, type Block, type Span } from './helpText'
 
 /** What the host posts to the help page (`media/help.js`): every article in one language, so the search and the links need no answer of the host. Pure. */
 
-export interface HelpPart {
+interface HelpPart {
   readonly title: string;
   readonly blocks: readonly Block[];
 }
 
-export interface HelpCaseView {
+interface HelpCaseView {
   readonly see: readonly Block[];
   readonly why: readonly Block[];
   readonly act: readonly Block[];
 }
 
-export interface HelpArticleView {
+interface HelpArticleView {
   readonly id: ArticleId;
   readonly title: string;
   readonly parts: readonly HelpPart[];
@@ -24,7 +24,7 @@ export interface HelpArticleView {
   readonly words: string;
 }
 
-export interface HelpView {
+interface HelpView {
   readonly words: HelpWords;
   readonly languages: readonly { readonly id: Language; readonly name: string; readonly chosen: boolean }[];
   readonly groups: readonly { readonly title: string; readonly articles: readonly HelpArticleView[] }[];
@@ -53,7 +53,7 @@ function articleView(id: ArticleId, { words, articles }: HelpTexts, urlOf: (file
 }
 
 /** What the page shows now: the texts of `language`, and the article to open. */
-export interface HelpPlace {
+interface HelpPlace {
   readonly texts: HelpTexts;
   readonly language: Language;
   readonly open: ArticleId | '';

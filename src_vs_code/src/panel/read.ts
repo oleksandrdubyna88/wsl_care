@@ -8,7 +8,7 @@ import { age, gb, gib, safeText } from './format';
 
 export type Json = Readonly<Record<string, unknown>>;
 
-export const UNAVAILABLE = 'unavailable — ';
+const UNAVAILABLE = 'unavailable — ';
 
 export function isJson(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
