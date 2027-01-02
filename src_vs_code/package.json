@@ -255,6 +255,22 @@
           "scope": "application",
           "markdownDescription": "Linux servers to show in the panel beside WSL: up to 10 `Host` aliases of your own OpenSSH configuration. The extension runs `wsl-care status --json` there with Windows' `ssh.exe`, and `logs`, `runs`, `runs show` and `preview` for the server you chose. *Check now* and *Clean…* act on a server only when you press them, and need an alias that logs in as root. The daemon must be installed on the server, the key must work without a question, and the host key must be known already. Application-wide: a workspace's `.vscode/settings.json` cannot change it."
         },
+        "wslCare.notifications": {
+          "type": "string",
+          "default": "critical",
+          "enum": [
+            "off",
+            "critical",
+            "criticalAndWarning"
+          ],
+          "enumDescriptions": [
+            "No notification",
+            "When a check becomes critical",
+            "When a check becomes critical or gets a warning"
+          ],
+          "scope": "application",
+          "description": "When AI OS Care shows a notification about a check of this WSL or of Windows. The window that you work in shows it one time, and again only after the check was calm for an hour. Servers are not included."
+        },
         "wslCare.helpLanguage": {
           "type": "string",
           "default": "auto",
