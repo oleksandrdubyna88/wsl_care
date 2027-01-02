@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runTests } from '@vscode/test-electron';
 
+import { crashedAfterPass, PASSED_FILE } from './host-result.mjs';
 import { removeFolder } from './remove-folder.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -51,7 +52,7 @@ async function launch(version, mode) {
   const folder = mkdtempSync(join(tmpdir(), 'wsl-care-host-'));
   const scenario = join(folder, 'scenario.json');
   writeFileSync(scenario, JSON.stringify({ distros: [{ name: 'Ubuntu', running: true }], defaultDistro: 'Ubuntu', answers: GOLDEN, log: join(folder, 'calls.jsonl') }));
-  const env = { WSL_CARE_HOST_MODE: mode, WSL_CARE_HOST_GOLDEN: GOLDEN, WSL_CARE_FAKE_SCENARIO: scenario };
+  const env = { WSL_CARE_HOST_MODE: mode, WSL_CARE_HOST_GOLDEN: GOLDEN, WSL_CARE_FAKE_SCENARIO: scenario, WSL_CARE_HOST_PASSED: join(folder, PASSED_FILE) };
   if (mode === 'fake') {
     env.WSL_CARE_TEST_FAKE_WSL = FAKE;
   }
@@ -68,6 +69,11 @@ async function launch(version, mode) {
       bounded(LAUNCH_MS, `VS Code ${version} (${mode})`),
     ]);
     console.log(`extension-host scenarios: VS Code ${version}, ${mode} — passed`);
+  } catch (error) {
+    if (!crashedAfterPass(error, folder)) {
+      throw error;
+    }
+    console.warn(`extension-host scenarios: VS Code ${version}, ${mode} — passed; VS Code itself crashed while it closed`);
   } finally {
     removeFolder(folder);
   }
