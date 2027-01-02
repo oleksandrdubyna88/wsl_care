@@ -2761,7 +2761,7 @@
       "level": "unknown",
       "value": "",
       "limit": "warn > 90 % of a unit's own memory limit (thresholds.selfMemoryPercentWarn)",
-      "reason": "no unit of wsl-care runs in system-wslcare.slice",
+      "reason": "no unit of wsl-care runs in system-wslcare.slice: the installed units are older than this version; install the daemon again",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",
@@ -2774,7 +2774,7 @@
       "level": "ok",
       "value": "0 MB",
       "limit": "warn > 500 MB (thresholds.selfStateMbWarn)",
-      "reason": "wsl-care's own records and logs",
+      "reason": "wsl-care's own records and logs, 0 MB of them in /golden-root/var/log/wsl-care",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",

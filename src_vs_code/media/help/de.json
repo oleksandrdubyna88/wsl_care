@@ -696,7 +696,7 @@
     {
      "see": "Eine Zeile, die mit `selfCost.` beginnt, hat die Stufe `warn`",
      "why": "wsl-care selbst verbraucht mehr, als es sollte. Bei `selfCost.calls` kann auch ein Skript der Grund sein, das es oft abfragt.",
-     "act": "Lesen Sie das Feld `reason` in `wsl-care status --json`. Schließen Sie VS-Code-Fenster, die Sie nicht brauchen, oder erhöhen Sie den Grenzwert in [Settings](#settings-page), Abschnitt **When to warn**."
+     "act": "Lesen Sie das Feld `reason` in `wsl-care status --json`: Es nennt den Dienst oder den Ordner. Bei `selfCost.calls` schließen Sie VS-Code-Fenster, die Sie nicht brauchen. Bei den anderen suchen Sie unter [Logs](#logs-history) nach Läufen, die fehlschlugen oder lange dauerten. Ist der Verbrauch für Sie normal, erhöhen Sie den Grenzwert in [Settings](#settings-page), Abschnitt **When to warn**."
     },
     {
      "see": "`eventsFollower` hat den Zustand `problem`",

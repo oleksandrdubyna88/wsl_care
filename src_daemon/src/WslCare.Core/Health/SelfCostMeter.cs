@@ -21,6 +21,10 @@ public sealed class SelfCostMeter : IAsyncDisposable
     /// <summary>Counters of <c>memory.stat</c> beside anon and shmem that no reclaim gives back; an older kernel may lack one.</summary>
     private static readonly string[] KernelCounters = ["slab_unreclaimable", "kernel_stack", "pagetables"];
 
+    private const long NoLimit = long.MaxValue;
+
+    private const string NoUnit = $"no unit of wsl-care runs in {SystemdCommands.OwnSlice}: the installed units are older than this version; install the daemon again";
+
     private static readonly TimeSpan Period = TimeSpan.FromSeconds(1);
 
     private readonly IHostPaths _paths;
@@ -30,8 +34,8 @@ public sealed class SelfCostMeter : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly object _gate = new();
     private readonly Task _loop;
+    private HashSet<string> _unreadBefore = [];
     private UnitMemory? _nearest;
-    private string _unread = string.Empty;
     private string _failure = string.Empty;
 
     public SelfCostMeter(IHostPaths paths, IFileSystem files, ICommandRunner commands, TimeProvider clock)
@@ -52,17 +56,12 @@ public sealed class SelfCostMeter : IAsyncDisposable
             return SelfCost.Unavailable(at, HealthCollector.WindowsSide);
         }
 
-        try
-        {
-            Sample(linux);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Keep(e);
-        }
-
+        Sample(linux);
         var cpu = (await ToolAnswers.RunAsync(_commands, SystemdCommands.ShowOwnSlice, cancellationToken).ConfigureAwait(false)).Bind(Cpu);
-        return new SelfCost(at, cpu, Nearest(), DiskBytes(_files, linux));
+        lock (_gate)
+        {
+            return new SelfCost(at, cpu, _nearest, _failure.Length > 0 ? _failure : _nearest is null ? NoUnit : string.Empty, DiskBytes(_files, linux));
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -70,16 +69,6 @@ public sealed class SelfCostMeter : IAsyncDisposable
         await _stop.CancelAsync().ConfigureAwait(false);
         await _loop.ConfigureAwait(false);
         _stop.Dispose();
-    }
-
-    private Reading<UnitMemory> Nearest()
-    {
-        lock (_gate)
-        {
-            return _failure.Length > 0 ? Reading.Missing<UnitMemory>(_failure)
-                : _nearest is { } nearest ? Reading.Of(nearest)
-                : Reading.Missing<UnitMemory>(_unread.Length > 0 ? _unread : $"no unit of wsl-care runs in {SystemdCommands.OwnSlice}");
-        }
     }
 
     private async Task LoopAsync(LinuxHostPaths linux)
@@ -112,25 +101,37 @@ public sealed class SelfCostMeter : IAsyncDisposable
         }
     }
 
-    /// <summary>One look at every unit in the slice. A unit that ended between the listing and the read is skipped, and so is one without a limit.</summary>
+    /// <summary>One look at every unit in the slice; a listing that fails is kept as the reason, and the next second looks again.</summary>
     private void Sample(LinuxHostPaths linux)
     {
-        var slice = linux.Rules.Join(linux.CgroupRoot, "system.slice", SystemdCommands.OwnSlice);
-        var units = _files.ListDirectories(slice).Select(unit => Unit(_files, unit)).ToList();
-        var nearest = units.OfType<Reading<UnitMemory>.Available>().Select(u => u.Value).MaxBy(u => u.Share);
         lock (_gate)
         {
-            _unread = units.Count > 0 ? units[0].ReasonOrEmpty : string.Empty;
-            _nearest = nearest is not null && (_nearest is null || nearest.Share > _nearest.Share) ? nearest : _nearest;
+            try
+            {
+                var units = _files.ListDirectories(linux.Rules.Join(linux.CgroupRoot, "system.slice", SystemdCommands.OwnSlice)).ToDictionary(unit => unit, unit => Unit(_files, unit));
+                _nearest = units.Values.OfType<Reading<UnitMemory?>.Available>().Select(u => u.Value).Append(_nearest).OfType<UnitMemory>().MaxBy(u => u.Share);
+                Unread(units.Where(u => u.Value is Reading<UnitMemory?>.Unavailable).ToDictionary(u => u.Key, u => u.Value.ReasonOrEmpty));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Keep(e);
+            }
         }
     }
 
-    private static Reading<UnitMemory> Unit(IFileSystem files, string folder)
+    /// <summary>A unit that ends while it is read looks unreadable once; one that is unreadable two times in a row hides what it holds.</summary>
+    private void Unread(Dictionary<string, string> units)
     {
-        var held = ProcText.Read(files, $"{folder}/memory.stat").Bind(text => Held(text, folder));
-        var limit = ProcText.Read(files, $"{folder}/memory.max").Bind(text => Bytes(text, folder));
-        return Reading.Combine(held, limit, (bytes, max) => new UnitMemory(ProcText.LastSegment(folder), bytes, max));
+        _failure = units.Where(u => _unreadBefore.Contains(u.Key)).Select(u => u.Value).FirstOrDefault(_failure);
+        _unreadBefore = [.. units.Keys];
     }
+
+    /// <summary>What one unit holds; <c>null</c> for a unit without a limit.</summary>
+    private static Reading<UnitMemory?> Unit(IFileSystem files, string folder) =>
+        Reading.Combine(
+            ProcText.Read(files, $"{folder}/memory.stat").Bind(text => Held(text, folder)),
+            ProcText.Read(files, $"{folder}/memory.max").Bind(text => Limit(text, folder)),
+            (held, limit) => limit == NoLimit ? null : new UnitMemory(ProcText.LastSegment(folder), held, limit));
 
     private static Reading<long> Held(string memoryStat, string folder) =>
         ContainerCgroups.AnonPlusShmem(memoryStat, folder).Map(bytes => bytes + ProcText.Lines(memoryStat)
@@ -138,11 +139,10 @@ public sealed class SelfCostMeter : IAsyncDisposable
             .Where(f => f.Length == 2 && KernelCounters.Contains(f[0], StringComparer.Ordinal))
             .Sum(f => long.TryParse(f[1], NumberStyles.None, CultureInfo.InvariantCulture, out var counted) ? counted : 0));
 
-    /// <summary>The limit; <c>max</c> is no limit, and a limit of 0 has no share to compare.</summary>
-    private static Reading<long> Bytes(string text, string folder) =>
-        long.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var bytes) && bytes > 0
-            ? Reading.Of(bytes)
-            : Reading.Missing<long>($"{folder} has no memory limit");
+    private static Reading<long> Limit(string text, string folder) =>
+        text.Trim() == "max" ? Reading.Of(NoLimit)
+        : long.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var bytes) && bytes > 0 ? Reading.Of(bytes)
+        : Reading.Missing<long>($"{folder}/memory.max is not a limit");
 
     /// <summary>The slice's CPU time and the instant its counter began. A slice that is not active means that the units were installed by an older release.</summary>
     private static Reading<SliceCpu> Cpu(string stdout)
@@ -150,7 +150,7 @@ public sealed class SelfCostMeter : IAsyncDisposable
         var values = SystemdText.KeyValues(stdout);
         return long.TryParse(values.GetValueOrDefault("CPUUsageNSec", string.Empty), NumberStyles.None, CultureInfo.InvariantCulture, out var nanoseconds)
             ? SystemdText.UnixTimestamp(values.GetValueOrDefault("ActiveEnterTimestamp", string.Empty)).Map(since => new SliceCpu(since, nanoseconds / 1e9))
-            : Reading.Missing<SliceCpu>($"no unit of wsl-care runs in {SystemdCommands.OwnSlice}: the installed units are older than this version");
+            : Reading.Missing<SliceCpu>(NoUnit);
     }
 
     /// <summary>This process's disk bytes and those of every command it started and waited for, as the kernel sums them.</summary>

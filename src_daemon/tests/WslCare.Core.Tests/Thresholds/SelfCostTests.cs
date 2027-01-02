@@ -36,9 +36,14 @@ public sealed class SelfCostTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "memory.max"), limitMib == 0 ? "max\n" : $"{limitMib * Mib}\n");
     }
 
-    private async Task<SelfCost> Read()
+    private async Task<SelfCost> Read(int times = 1)
     {
         await using var meter = new SelfCostMeter(_sandbox.Paths, _sandbox.Files, _runner, _clock);
+        for (var i = 1; i < times; i++)
+        {
+            await meter.ReadAsync(CancellationToken.None);
+        }
+
         return await meter.ReadAsync(CancellationToken.None);
     }
 
@@ -54,11 +59,16 @@ public sealed class SelfCostTests : IDisposable
         Unit("wsl-care-events.service", anonMib: 900, limitMib: 2048);
         Unit("no-limit.service", anonMib: 5000, limitMib: 0);
         var calm = await Read();
-        Of(SelfCostVerdicts.Memory, calm).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "831 MiB of 1024 MiB (81 %)" && v.Reason.StartsWith("wsl-care.service "));
+        Of(SelfCostVerdicts.Memory, calm).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "831 MiB of 1024 MiB (81.2 %)" && v.Reason.StartsWith("wsl-care.service "));
 
         Unit("wsl-care.service", anonMib: 949, limitMib: 1024);
         var high = await Read();
         Of(SelfCostVerdicts.Memory, high).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value.StartsWith("950 MiB"));
+
+        Directory.CreateDirectory(Path.Combine(Linux.CgroupRoot, "system.slice", SystemdCommands.OwnSlice, "unreadable.service"));
+        Of(SelfCostVerdicts.Memory, await Read(times: 2)).Level.Should().Be(Level.Warn, "a unit that can not be read does not hide one that came too near");
+        Unit("wsl-care.service", anonMib: 830, limitMib: 1024);
+        Of(SelfCostVerdicts.Memory, await Read(times: 2)).Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason.Contains("unreadable.service"));
 
         var hoursAgo = high.ToRecord()! with { At = Now.AddHours(-5) };
         Of(SelfCostVerdicts.Memory, calm with { Earlier = [hoursAgo] }).Level.Should().Be(Level.Warn, "an earlier run of this day came too near");
@@ -162,8 +172,9 @@ public sealed class SelfCostTests : IDisposable
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(folder).FullName, "data"), new string('x', 1000));
         }
 
+        File.WriteAllText(Path.Combine(Linux.StateDirectory, "more"), new string('x', 1000));
         var files = Files();
-        files.Should().Match<SelfFiles>(f => f.Bytes == 3000 && f.SizeNotRead.Count == 0);
+        files.Should().Match<SelfFiles>(f => f.Bytes == 4000 && f.Largest.Folder == Linux.StateDirectory && f.Largest.Bytes == 2000 && f.SizeNotRead.Count == 0);
 
         Verdict State(SelfFiles f) => Of(SelfCostVerdicts.State, SelfCost.Unavailable(Now, "-") with { Earlier = [new(Now.AddHours(-4), null, null, new DiskBytes(12_000_000, 3_000_000))] }, f);
         State(files with { Bytes = 500_000_000 }).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Reason.EndsWith("read 12 MB from the disk and wrote 3 MB"));

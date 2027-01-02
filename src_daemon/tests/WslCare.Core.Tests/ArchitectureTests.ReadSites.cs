@@ -137,9 +137,10 @@ public sealed partial class ArchitectureTests
         // #256: how many names stand directly in /tmp, everybody's folder — names only, nothing opened.
         ["WslCare.Core/Health/TempEntries.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         // #256: how many versions an agent CLI or an editor server keeps — names and kinds only, nothing opened.
+        ["WslCare.Core/Health/ToolVersions.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
+        // #230: the cgroups of wsl-care's own units and /proc/self/io; names and sizes in its own state and log folders.
         ["WslCare.Core/Health/SelfCostMeter.cs"] = new() { ["ListDirectories"] = (1, ReadClass.System), ["ProcText.Read"] = (3, ReadClass.System) },
         ["WslCare.Core/Health/SelfFiles.cs"] = new() { ["WalkTree"] = (1, ReadClass.TargetHomeMetadata), ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
-        ["WslCare.Core/Health/ToolVersions.cs"] = new() { ["ListEntries"] = (1, ReadClass.TargetHomeMetadata) },
         ["WslCare.Core/Hosting/HostKind.cs"] = new() { ["ProcText.Read"] = (1, ReadClass.System) },
         ["WslCare.Core/History/RunExport.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/History/RunRecords.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },

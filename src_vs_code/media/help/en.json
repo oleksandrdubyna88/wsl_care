@@ -696,7 +696,7 @@
     {
      "see": "A line that starts with `selfCost.` has the level `warn`",
      "why": "wsl-care itself uses more than it should. For `selfCost.calls` the reason can also be a script that asks it often.",
-     "act": "Read the field `reason` of `wsl-care status --json`. Close VS Code windows that you do not need, or raise the limit in [Settings](#settings-page), part **When to warn**."
+     "act": "Read the field `reason` of `wsl-care status --json`: it names the service or the folder. For `selfCost.calls`, close VS Code windows that you do not need. For the others, look for runs that failed or took long in [Logs](#logs-history). If the use is normal for you, raise the limit in [Settings](#settings-page), part **When to warn**."
     },
     {
      "see": "`eventsFollower` has the state `problem`",

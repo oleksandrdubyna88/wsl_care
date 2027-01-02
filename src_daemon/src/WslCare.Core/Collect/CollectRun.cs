@@ -433,7 +433,7 @@ public static class CollectRun
         var disk = Disk(c, health, sample, docker, newestFirst);
         var slow = new SlowParts { ContainerStats = stats, WindowsClock = health.WindowsClock, Folders = folders, Agents = agents, VirtualDisks = disk is Reading<DiskFacts>.Available { Value: var facts } ? facts.Sizes : null };
         var kind = HostKinds.Of(c.Paths, c.Files);
-        var cost = await CostAsync(c, cancellationToken).ConfigureAwait(false) with { Earlier = SelfCostRecord.In(newestFirst) };
+        var cost = await CostAsync(c, cancellationToken).ConfigureAwait(false) with { Earlier = [.. newestFirst.Select(r => r.SelfCost).OfType<SelfCostRecord>()] };
         var ownFiles = c.Paths is LinuxHostPaths ownPaths ? Reading.Of(SelfFiles.Read(c.Files, ownPaths, c.Clock, cancellationToken)) : Reading.Missing<SelfFiles>(HealthCollector.WindowsSide);
         IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind, SelfCost = cost, SelfFiles = ownFiles }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
         var ended = c.Clock.GetUtcNow();

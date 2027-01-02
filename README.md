@@ -405,7 +405,7 @@ Eight of those verdicts report what a person otherwise finds by hand; none of th
   - `selfCost.memory` warns when one service held more than `thresholds.selfMemoryPercentWarn` (1–100, 90) percent of its own memory
     limit. It is read once a second during a full run, without the cache that the kernel can take back.
   - `selfCost.state` warns when the records and logs of wsl-care hold more than `thresholds.selfStateMbWarn` (1–100000, 500) MB. The
-    reason also names how much the last full run read from the disk and wrote to it.
+    reason names the largest folder and, when a full run could read them, its disk reads and writes.
   - `selfCost.calls` warns when one account started the program more than `thresholds.selfCallsPerHourWarn` (1–100000, 120) times in
     any 60 minutes of the last day. The logs do not say who started a run: the extension, a timer or a person.
 

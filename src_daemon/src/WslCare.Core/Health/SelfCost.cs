@@ -1,5 +1,4 @@
 using WslCare.Core.Collectors;
-using WslCare.Core.Records;
 
 namespace WslCare.Core.Health;
 
@@ -18,18 +17,19 @@ public sealed record DiskBytes(long Read, long Written);
 
 /// <summary>What wsl-care itself costs, as one full run read it (#230).</summary>
 /// <param name="Memory">The unit that came nearest to its own limit while the run lasted.</param>
-public sealed record SelfCost(DateTimeOffset At, Reading<SliceCpu> Cpu, Reading<UnitMemory> Memory, Reading<DiskBytes> Disk)
+/// <param name="MemoryNotRead">Why <paramref name="Memory"/> may not be the nearest, or is not there; else empty.</param>
+public sealed record SelfCost(DateTimeOffset At, Reading<SliceCpu> Cpu, UnitMemory? Memory, string MemoryNotRead, Reading<DiskBytes> Disk)
 {
     /// <summary>The older records, in any order: a day's figure needs more than one run.</summary>
     public IReadOnlyList<SelfCostRecord> Earlier { get; init; } = [];
 
     public static SelfCost Unavailable(DateTimeOffset at, string reason) =>
-        new(at, Reading.Missing<SliceCpu>(reason), Reading.Missing<UnitMemory>(reason), Reading.Missing<DiskBytes>(reason));
+        new(at, Reading.Missing<SliceCpu>(reason), null, reason, Reading.Missing<DiskBytes>(reason));
 
     /// <summary>What the history line keeps; <c>null</c> when nothing was read.</summary>
     public SelfCostRecord? ToRecord()
     {
-        var record = new SelfCostRecord(At, OrNull(Cpu), OrNull(Memory), OrNull(Disk));
+        var record = new SelfCostRecord(At, OrNull(Cpu), Memory, OrNull(Disk));
         return record is { Cpu: null, Memory: null, Disk: null } ? null : record;
     }
 
@@ -37,10 +37,7 @@ public sealed record SelfCost(DateTimeOffset At, Reading<SliceCpu> Cpu, Reading<
 }
 
 /// <summary>The same on a history line. A member is absent when the figure was not read, never 0.</summary>
-public sealed record SelfCostRecord(DateTimeOffset At, SliceCpu? Cpu, UnitMemory? Memory, DiskBytes? Disk)
-{
-    public static IReadOnlyList<SelfCostRecord> In(IEnumerable<RunRecord> records) => [.. records.Select(r => r.SelfCost).OfType<SelfCostRecord>()];
-}
+public sealed record SelfCostRecord(DateTimeOffset At, SliceCpu? Cpu, UnitMemory? Memory, DiskBytes? Disk);
 
 /// <summary>The CPU seconds of the last day, and the hours of it that are covered.</summary>
 public sealed record CpuDay(double Seconds, TimeSpan Covered)

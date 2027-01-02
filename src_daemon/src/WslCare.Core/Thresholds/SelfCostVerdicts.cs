@@ -33,7 +33,7 @@ public static class SelfCostVerdicts
             Reading<CpuDay>.Available { Value: var day } => new(
                 Cpu,
                 day.Seconds > warn ? Level.Warn : Level.Ok,
-                Invariant($"{day.Seconds:0} s in {day.Covered.TotalHours:0.#} h"),
+                Invariant($"{day.Seconds:0.#} s in {day.Covered.TotalHours:0.#} h"),
                 limit,
                 "the CPU time of wsl-care's own units; commands that a person or the extension starts are not in it"),
             var unread => VerdictText.Unknown(Cpu, limit, unread.ReasonOrEmpty),
@@ -44,14 +44,14 @@ public static class SelfCostVerdicts
     {
         var limit = $"warn > {VerdictText.Number(warn)} % of a unit's own memory limit (thresholds.selfMemoryPercentWarn)";
         var earlier = cost.Earlier.Where(r => r.At > cost.At - Day && r.At <= cost.At).Select(r => r.Memory).OfType<UnitMemory>();
-        var nearest = (cost.Memory is Reading<UnitMemory>.Available { Value: var now } ? earlier.Append(now) : earlier).MaxBy(m => m.Share);
+        var nearest = earlier.Concat(cost.Memory is { } now ? [now] : []).MaxBy(m => m.Share);
         var above = nearest?.Share * 100 > warn;
-        return nearest is null || (!above && cost.Memory.ReasonOrEmpty.Length > 0) // an older calm reading says nothing about a sampling that fails now
-            ? VerdictText.Unknown(Memory, limit, cost.Memory.ReasonOrEmpty)
+        return nearest is null || (!above && cost.MemoryNotRead.Length > 0) // a calm reading says nothing about what was not read
+            ? VerdictText.Unknown(Memory, limit, cost.MemoryNotRead)
             : new(
                 Memory,
                 above ? Level.Warn : Level.Ok,
-                Invariant($"{nearest.Bytes / Mib:0} MiB of {nearest.LimitBytes / Mib:0} MiB ({nearest.Share * 100:0} %)"),
+                Invariant($"{nearest.Bytes / Mib:0} MiB of {nearest.LimitBytes / Mib:0} MiB ({nearest.Share * 100:0.#} %)"),
                 limit,
                 $"{nearest.Unit} came nearest to its limit in the last 24 h; read once a second during a full run, without the cache that the kernel gives back");
     }
@@ -60,10 +60,10 @@ public static class SelfCostVerdicts
     {
         var limit = $"warn > {VerdictText.Number(warn)} MB (thresholds.selfStateMbWarn)";
         var disk = earlier.Where(r => r.Disk is not null).MaxBy(r => r.At)?.Disk;
-        var traffic = disk is null ? string.Empty : Invariant($"; the last full run read {disk.Read / 1e6:0} MB from the disk and wrote {disk.Written / 1e6:0} MB");
+        var traffic = disk is null ? string.Empty : Invariant($"; the last full run with disk figures read {disk.Read / 1e6:0} MB from the disk and wrote {disk.Written / 1e6:0} MB");
         return files switch
         {
-            Reading<SelfFiles>.Available { Value: var f } => Judged(State, limit, f.Bytes > warn * 1e6, Invariant($"{f.Bytes / 1e6:0} MB"), $"wsl-care's own records and logs{traffic}", f.SizeNotRead),
+            Reading<SelfFiles>.Available { Value: var f } => Judged(State, limit, f.Bytes > warn * 1e6, Invariant($"{f.Bytes / 1e6:0.#} MB"), Invariant($"wsl-care's own records and logs, {f.Largest.Bytes / 1e6:0.#} MB of them in {f.Largest.Folder}") + traffic, f.SizeNotRead),
             var unread => VerdictText.Unknown(State, limit, unread.ReasonOrEmpty),
         };
     }
