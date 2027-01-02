@@ -10,7 +10,7 @@ using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Thresholds;
 
-/// <summary>#250: failures that come back in a day warn once they came three times, one failure is never counted twice, and the advice is the
+/// <summary>#250: failures met three times in a day warn, what the watch and the full runs met is never added together, and the advice is the
 /// step that is still open on this machine.</summary>
 public sealed class AllocationVerdictsTests
 {
@@ -52,13 +52,13 @@ public sealed class AllocationVerdictsTests
     [Theory]
     [Critical]
     [MemberData(nameof(Days))]
-    public void Failures_that_come_three_times_in_a_day_warn_and_one_failure_is_counted_once(string day, RunRecord[] earlier, int now, Level expected) =>
+    public void Failures_met_three_times_in_a_day_warn_and_the_two_witnesses_are_not_added_together(string day, RunRecord[] earlier, int now, Level expected) =>
         Recurring(Judge(earlier, now)).Level.Should().Be(expected, day);
 
     public static TheoryData<string, WslConfigAudit, HostKind, string, string> Machines => new()
     {
-        { "no file", File(string.Empty, present: false), HostKind.Wsl, string.Empty, "set autoMemoryReclaim=dropCache" },
-        { "switched off", File("disabled"), HostKind.Wsl, string.Empty, "set autoMemoryReclaim=dropCache" },
+        { "no file", File(string.Empty, present: false), HostKind.Wsl, string.Empty, "set autoMemoryReclaim=dropcache" },
+        { "switched off", File("disabled"), HostKind.Wsl, string.Empty, "set autoMemoryReclaim=dropcache" },
         { "already on, in small letters", File("dropcache"), HostKind.Wsl, string.Empty, "raise memory=" },
         { "a file that was not read", File(string.Empty, read: false), HostKind.Wsl, string.Empty, "the file could not be read" },
         { "a server", File(string.Empty), HostKind.Linux, string.Empty, "this machine needs more memory" },

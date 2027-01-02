@@ -581,11 +581,14 @@ example, a new connection between Windows and WSL. One WSL had 22 such failures 
 `watch --timer` asks the kernel log for a `page allocation failure`, and runs A2 as a recorded `act`. It asks from the later of two
 instants: the start of the timer's last completed full run, and the last failure check that A2 has answered
 (`/var/lib/wsl-care/memory-watch.json`). The watch does this at most once in `memory.allocationFailureCooldownMinutes` (30); a later
-failure waits and is not lost. The timer's full run looks from the same instant, so it does not compact again for a failure that A2 has answered. When A2 fails, the failure is not answered, and the watch tries again after that time. The watch needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
+failure waits and is not lost. The timer's full run looks from the same instant, so it does not compact again for a failure that A2 has answered. When A2 fails, the failure is not answered: the watch tries again after that time, or the timer's full run does, when it comes first. The watch needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
 nothing runs, and `watch --json` says so in `memory.reason`.
 
-Compaction is not always enough. When failures come three times in 24 hours, `kernel.allocationFailuresRecurring` warns and names the next
-step for this machine: let the timer run A2, or `autoMemoryReclaim=dropCache` in `.wslconfig`, or more memory. It counts the watch's
+A2 also runs at once in the timer's full run when fewer than `thresholds.order7ActBlocks` (4) free blocks of 512 KB or larger are left. Below
+the same number `memory.fragmentation` is critical; below `thresholds.order7WarnBlocks` (32) it warns.
+
+Compaction is not always enough. When failures are met three times in 24 hours, `kernel.allocationFailuresRecurring` warns, and its `reason`
+names the next step for this machine: let the timer run A2, or `autoMemoryReclaim=dropcache` in `.wslconfig`, or more memory. It counts the watch's
 compactions and the full runs that found failures, and takes the larger number, because both can speak of one failure.
 
 An `act`, also one of the watch, does not change since when a full run counts failed allocations, OOM kills and clock jumps: always since

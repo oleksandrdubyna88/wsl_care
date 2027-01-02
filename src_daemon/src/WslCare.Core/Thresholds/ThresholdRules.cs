@@ -214,7 +214,7 @@ public static class ThresholdRules
                 f.BlocksOrder7Plus < act ? Level.Critical : f.BlocksOrder7Plus < Order7WarnBlocks ? Level.Warn : Level.Ok,
                 $"{f.BlocksOrder7Plus} order-7 blocks, {f.BlocksOrder4Plus} order-4",
                 limit,
-                f.BlocksOrder7Plus < act ? $"almost no free 512 KiB block in zone {f.Zone}: a connection between Windows and WSL or a file request can fail (A2 at once)" : $"free high-order blocks in zone {f.Zone}"),
+                f.BlocksOrder7Plus < act ? $"almost no free 512 KiB block in zone {f.Zone}: a large request of the kernel can fail (A2 answers this at once when the timer may run it)" : $"free high-order blocks in zone {f.Zone}"),
             var unknown => Unknown("memory.fragmentation", limit, unknown.ReasonOrEmpty),
         };
     }

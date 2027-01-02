@@ -16,8 +16,8 @@ public sealed record AllocationHistory(DateTimeOffset At, Reading<IReadOnlyList<
 }
 
 /// <summary>
-/// The kernel's failed allocations, PURE (#250): that there were some since the last run, and that they keep coming back although the memory is
-/// compacted (A2) - then A2 is not enough, and the reason says what else helps. Shown only: <c>.wslconfig</c> is never written.
+/// The kernel's failed allocations, PURE (#250): that there were some since the last run, and that one check after another meets
+/// them - then the reason names the step that is still open: A2 when the timer may not run it, otherwise what helps beside it. Shown only: <c>.wslconfig</c> is never written.
 /// </summary>
 public static class AllocationVerdicts
 {
@@ -27,7 +27,7 @@ public static class AllocationVerdicts
     private const string Limit = "critical at 1 or more";
     private const string Compaction = "A2";
 
-    /// <summary>The first failure, and two more after it.</summary>
+    /// <summary>Met so often in <see cref="Window"/>, they are no single event (ARCHITECTURE.md, "Facts that were measured").</summary>
     private const int ComesBack = 3;
 
     private static readonly TimeSpan Window = TimeSpan.FromHours(24);
@@ -43,12 +43,13 @@ public static class AllocationVerdicts
     private static Verdict SinceTheLastRun(Reading<int> failures, AllocationHistory history, HostKind host) => failures switch
     {
         Reading<int>.Available { Value: 0 } => new(Id, Level.Ok, "0", Limit, "no failed allocation in the kernel log since the last run"),
-        Reading<int>.Available { Value: var n } => new(Id, Level.Critical, VerdictText.Number(n), Limit, $"the kernel found no large free block of memory since the last run, so {Refused(host)}{HeldSentence(history.Held)}"),
+        Reading<int>.Available { Value: var n } => new(Id, Level.Critical, VerdictText.Number(n), Limit, $"the kernel asked for memory in one large block and did not get it; {CanRefuse(host)}{HeldSentence(history.Held)}"),
         var unread => VerdictText.Unknown(Id, Limit, unread.ReasonOrEmpty),
     };
 
-    private static string Refused(HostKind host) =>
-        host == HostKind.Wsl ? "a connection between Windows and WSL or a file request under /mnt was refused" : "a device or a file request was refused";
+    /// <summary>What such a failure can cost. The count does not say which request it was.</summary>
+    private static string CanRefuse(HostKind host) =>
+        host == HostKind.Wsl ? "a connection between Windows and WSL or a file request under /mnt can fail from that" : "a device or a file request can fail from that";
 
     private static string HeldSentence(string held) => held.Length == 0 ? string.Empty : $"; the timer may not compact the memory (A2): {held}";
 
@@ -71,7 +72,7 @@ public static class AllocationVerdicts
         (_, HostKind.Linux, _) => "this machine needs more memory, or fewer programs at the same time",
         (_, _, Reading<WslConfigAudit>.Available { Value: { Read: false } audit }) => $"whether WSL gives its page cache back is not known: {string.Join("; ", audit.Warnings)}",
         (_, _, Reading<WslConfigAudit>.Available { Value: var audit }) when GivesCacheBack(audit) => "raise memory= in .wslconfig if Windows can spare it, or run fewer programs at the same time",
-        (_, _, Reading<WslConfigAudit>.Available) => "set autoMemoryReclaim=dropCache under [experimental] in .wslconfig, so WSL gives its page cache back",
+        (_, _, Reading<WslConfigAudit>.Available) => "set autoMemoryReclaim=dropcache under [experimental] in .wslconfig, so WSL gives its page cache back",
         _ => $"what .wslconfig sets is not known: {wslConfig.ReasonOrEmpty}",
     };
 

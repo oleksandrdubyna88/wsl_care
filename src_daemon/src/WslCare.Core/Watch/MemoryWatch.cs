@@ -95,10 +95,10 @@ public static class MemoryWatch
             return Nothing($"{Said(reaction.Failures)}; A2 did not run: {WatchRun.NotRun(act)}{Kept(c, reaction.Before)}");
         }
 
-        // An A2 that failed has answered nothing: the cooldown stays, and the look after it finds the failure again.
+        // An A2 that failed has answered nothing: the cooldown stays, and the look after it finds the failure again, unless the timer's full run came first and tried itself.
         return done.Detail.Actions.Any(a => a.Id == A2.Text && a.Status == ActionStatus.Ran)
             ? new MemoryWatchResult($"{Said(reaction.Failures)}; A2 ran{Kept(c, started with { AnsweredTo = reaction.LookedAt })}", [act])
-            : new MemoryWatchResult($"{Said(reaction.Failures)}; A2 was started and did not succeed, so the watch tries again after the cooldown", [act]);
+            : new MemoryWatchResult($"{Said(reaction.Failures)}; A2 was started and did not succeed, so the failure is not answered; the next look after the cooldown, or the timer's full run, tries again", [act]);
     }
 
     /// <summary>Writes the state; empty when it is written, otherwise the sentence that says it is not.</summary>

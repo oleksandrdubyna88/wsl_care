@@ -1051,7 +1051,7 @@ Checks of the system:
 - `journal.size` and `journal.history`: the system log is above 1 GiB, or it reaches back less than 7 days.
 - `host.rebootRequired`: updates wait for a restart.
 - `kernel.oomKills` and `kernel.allocationFailures`: Linux ran out of memory, or found no large block.
-- `kernel.allocationFailuresRecurring`: large blocks ran out three times or more in 24 hours. Joining free memory is not enough then, and the row says what helps next.
+- `kernel.allocationFailuresRecurring`: the checks met this three times or more in 24 hours. The field `reason` (see below) names the next step: let `A2` run, change `.wslconfig`, or give more memory.
 - `collectors.sysstat` and `collectors.atop`: two small tools that record the load. They wrote nothing for more than 30 minutes, or their files cannot be read.
 - `systemd.wslPro`: the service of Ubuntu Pro runs. Without Ubuntu Pro in Windows it does nothing useful and tries to connect again every 20 seconds.
 - `daemon.update`: a newer daemon exists, and this machine does not install it by itself.
