@@ -23,6 +23,15 @@ public static class StatusDisk
     /// <summary>The Windows binary's answer: unavailable, naming the side that reads them.</summary>
     public static DiskReport OnWindows => DiskReports.Unavailable(ReadByTheDistro);
 
+    /// <summary>The Windows binary's answer with its own lettered volumes (#239): the virtual disks stay the distro's, so the section stays
+    /// unavailable, but <c>lettered</c> carries what <c>disk.volumeFree</c> judged, absent when the table was not read.</summary>
+    public static DiskReport OnWindowsWith(VolumeFreeAssessment volumes, VerdictBasis basis) =>
+        OnWindows with
+        {
+            Lettered = volumes.Volumes.Count > 0 ? DiskReports.Lettered(volumes.Volumes) : null,
+            Basis = basis,
+        };
+
     private static DiskReport Carried(RecordedVerdicts run, DateTimeOffset now)
     {
         var basis = new VerdictBasis(VerdictSource.FullRun, run.RunId.Text, run.EvaluatedAt, Math.Round((now - run.EvaluatedAt).TotalSeconds));

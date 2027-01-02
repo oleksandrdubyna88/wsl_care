@@ -46,6 +46,9 @@ public sealed record WatchContext(
 
     /// <summary>Windows' boot counter and unbiased clock (WR-D4): what keys the Windows CPU ledger. The distro's watch never reads it.</summary>
     public IWindowsBoot WindowsBoot { get; init; } = new UnreadWindowsBoot("a watch built by a test reads no Windows boot counter");
+
+    /// <summary>The lettered Windows volumes (#239), what the Windows watch samples into <c>volumes.json</c>. The distro's watch never reads it.</summary>
+    public IWindowsVolumes WindowsVolumes { get; init; } = new UnreadWindowsVolumes("a watch built by a test reads no Windows volumes");
 }
 
 /// <summary>How one watch run ended.</summary>
@@ -76,6 +79,9 @@ public sealed record WatchResult(WatchOutcome Outcome, string Reason, McpCpuBase
 
     /// <summary>The run records' retention sweep, when this watch ran one (one: the Windows watch, WR-D4) — none otherwise.</summary>
     public IReadOnlyList<RetentionReport> Swept { get; init; } = [];
+
+    /// <summary>What the Windows watch did with the volume sample (#239); not taken on the distro and when the lock was busy.</summary>
+    public VolumeSampleOutcome Volumes { get; init; } = new VolumeSampleOutcome.NotTaken();
 }
 
 /// <summary>
@@ -332,7 +338,8 @@ public static class WatchTries
 /// <param name="Retention">The run records' retention sweep (the Windows watch, WR-D4): lines and details removed, problems; absent
 /// when the watch swept nothing (the distro's, whose full run sweeps).</param>
 /// <param name="Memory">What the watch did about failed allocations of the kernel (#250); absent on Windows and when it was busy.</param>
-public sealed record WatchReport(int SchemaVersion, string Outcome, string Reason, bool LedgerRecorded, string? LedgerReason, string? HistoryReason, IReadOnlyList<string> Tried, ActReport? Act, RetentionReport? Retention = null, MemoryWatchReport? Memory = null)
+/// <param name="Volumes">The Windows watch's volume sample (#239); absent when the run took none (the distro's watch, a busy lock).</param>
+public sealed record WatchReport(int SchemaVersion, string Outcome, string Reason, bool LedgerRecorded, string? LedgerReason, string? HistoryReason, IReadOnlyList<string> Tried, ActReport? Act, RetentionReport? Retention = null, MemoryWatchReport? Memory = null, VolumeSampleReport? Volumes = null)
 {
     public static WatchReport From(WatchResult result) => new(
         Core.SchemaVersion.Current,
@@ -349,7 +356,8 @@ public sealed record WatchReport(int SchemaVersion, string Outcome, string Reaso
         result.Tried,
         result.Acts.Count == 0 ? null : ActReport.From(result.Acts[0]),
         result.Swept.Count == 0 ? null : result.Swept[0],
-        result.Memory.Select(MemoryWatchReport.From).FirstOrDefault());
+        result.Memory.Select(MemoryWatchReport.From).FirstOrDefault(),
+        VolumeSampleReport.From(result.Volumes));
 }
 
 /// <summary>What the watch did about the kernel's failed allocations (#250).</summary>

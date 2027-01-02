@@ -285,11 +285,13 @@ administrator rights.
 
 | Task in `\wsl-care\` | When | What |
 |---|---|---|
-| `watch` | every 5 minutes | CPU history of MCP servers on Windows |
+| `watch` | every 5 minutes | free space of the Windows volumes (`volumes.json`), CPU history of MCP servers on Windows |
 | `archive` | every 4 hours | archive the Windows sessions |
 | `cleanup` | every 24 hours | A23. The daemon part is ready. The panel has no button for it yet |
 | `windows-time-guard` | start, logon, every 4 hours, clock events | start the Windows Time service. Runs as SYSTEM |
 
+- `wsl-care.exe status` judges `disk.volumeFree` from `volumes.json`, or reads the drives itself when the sample is too old. The distro's
+  full run judges the same volumes every 4 hours. The extension shows the newer of the two readings (`src/volumes/newestVolumes.ts`).
 - A person installs each task with a button. The first three run as this user.
 - The binary is first copied to `%LOCALAPPDATA%\wsl-care\bin\<digest>\`. So an update of the extension does not break a
   running task.

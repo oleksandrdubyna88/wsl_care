@@ -150,6 +150,8 @@ public static partial class ConfigKeys
         Disk.VolumeFreeCriticalPercent,
         Disk.VolumeFreeMinSizeGib,
         Disk.VolumeFreeAbsoluteMinSizeGib,
+        Disk.VolumeSampleMaxAgePeriods,
+        Disk.VolumeReadTimeoutSeconds,
         Health.SnapTimeoutSeconds,
         Health.OutputCapBytes,
         Health.KernelLinesKept,

@@ -469,10 +469,24 @@ recorded no distro is mapped, and the reason says how it becomes known. Seven ve
   reason still lists it. Across volumes critical beats warn beats `unknown` beats `ok`: a volume whose size or free space could not
   be read makes the verdict `unknown`, never `ok`, and never hides a critical one. The value names the worst volume first
   (`D: 4.1 GiB free (2.1 %) — critical; C: 988.8 GiB free (41.2 %) — ok`). `status --json`'s `disk.lettered` lists every volume with its
-  figures, level and the rule that judged it (`gib-or-percent`, `percent`, or `not judged: <why>`). The distro's full run reads the volumes
-  (every four hours by default), so the figure is as old as the run — the bar's tooltip says how old. **The status bar** gains a mark only
+  figures, level and the rule that judged it (`gib-or-percent`, `percent`, or `not judged: <why>`). Two programs read the volumes: the distro's full run (every four hours by default)
+  and the Windows program (next paragraph). The extension shows the NEWER of the two readings, and the bar's tooltip says how old it is. **The status bar** gains a mark only
   when this verdict is critical: ` · D: low space` and the error colour, the tooltip's first line giving the volume's free space, its share
   and the reading's age; a warn stays in the panel's *Disk* section (*Windows volumes: worst free*), and a mark never lowers the bar's level.
+- **`disk.volumeFree` on Windows** (#239). `wsl-care.exe status` judges the volumes itself, by the same rule and the same keys, and starts no
+  process for it. It takes the sample that the Windows watch wrote (`%LOCALAPPDATA%\wsl-care\volumes.json`, see *Watch*); `basis.ageSeconds` is
+  the age of that sample. When the sample is missing, can not be read, is dated in the future, or is older than
+  `disk.volumeSampleMaxAgePeriods` (1–12, 3) periods of `mcpWatchdog.periodMinutes` (so 15 minutes), `status` reads the drives itself, and the
+  reason starts with `read live by status`. Fixed and removable drives are read; network, CD and RAM drives are not. All drives together
+  have `disk.volumeReadTimeoutSeconds` (1–8, 5) to answer. A drive that does not, or an empty card reader, is listed without its size, and
+  the verdict is then `unknown` at best: `disk.volumeFreeIgnoreLetters` takes such a letter out.
+  - **How fast a full volume is seen.** In about 7 minutes with the watch task installed: at most 5 until the next sample, and at most
+    `wslCare.refreshSeconds` (120, and never less than 120 for the Windows program) until the extension asks. Without the task, in about 2
+    minutes, for each `status` then reads the drives. When the task stops, the last sample counts for 15 minutes, so about 17. A watch that
+    finds the run lock busy, or can not write, adds a period. The extension asks only while a VS Code window has the focus: with no window in
+    focus nothing is said. It also works while WSL is stopped.
+  - **Each program has its own settings file.** The Settings page writes the one in WSL. Limits or ignored letters that you changed there must
+    also be set for the Windows program, for example `wsl-care.exe config set disk.volumeFreeIgnoreLetters E`.
 
 - `disk.physical` (#230) is Windows' own health of every physical disk: `Warning` warns, `Unhealthy` is critical. `Unknown` counts only on a
   disk that holds, or may hold, a working volume: a lettered one of at least `disk.volumeFreeMinSizeGib`: a USB stick often has no health.
@@ -583,6 +597,11 @@ instants: the start of the timer's last completed full run, and the last failure
 (`/var/lib/wsl-care/memory-watch.json`). The watch does this at most once in `memory.allocationFailureCooldownMinutes` (30); a later
 failure waits and is not lost. The timer's full run looks for itself, so it can compact again for the same failure. It needs `auto.A2` and no dry run, and no switch of A19. When the kernel log can not be read,
 nothing runs, and `watch --json` says so in `memory.reason`.
+
+**The Windows watch** (the task `\wsl-care\watch`, through `wsl-care.exe tasks run watch`) takes its own run lock in the same way. First it writes
+the size and the free space of every fixed and removable lettered volume to `%LOCALAPPDATA%\wsl-care\volumes.json` (#239), one file,
+overwritten each period. Then it records the CPU ledger of the Windows MCP servers and sweeps old run records. A sample that can not be
+written is in `watch --json` (`volumes.reason`) and in the log, and the rest of the watch runs. The distro's watch reads no Windows volume.
 
 An `act`, also one of the watch, does not change since when a full run counts failed allocations, OOM kills and clock jumps: always since
 the last completed full run.
