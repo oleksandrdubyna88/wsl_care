@@ -108,6 +108,25 @@ public sealed class ThresholdRulesTests : IDisposable
         Find(verdicts, "kernel.allocationFailures").Level.Should().Be(Level.Critical);
     }
 
+    [Fact]
+    [Additional]
+    public void A_wslconfig_that_could_not_be_read_is_not_called_one_without_a_size()
+    {
+        var unread = new WslConfigAudit("C:/Users/x/.wslconfig", true, new WslConfigSettings(string.Empty, string.Empty, string.Empty, string.Empty), ["the file could not be read"]) { Read = false };
+
+        Find(Evaluate(Reading.Of(Memory(50)), Health() with { WslConfig = Reading.Of(unread) }), "wslconfig.memory").Value.Should().Contain("could not be read").And.NotContain("sets no memory=");
+    }
+
+    /// <summary>#250: the verdict is critical exactly where A2 compacts at once (<c>MemoryWatchTests</c> holds A2 to the same rows).</summary>
+    [Theory]
+    [Critical]
+    [InlineData("", 3, Level.Critical)]
+    [InlineData("", 4, Level.Warn)]
+    [InlineData("""{ "thresholds": { "order7ActBlocks": 2 } }""", 1, Level.Critical)]
+    [InlineData("""{ "thresholds": { "order7ActBlocks": 2 } }""", 2, Level.Warn)]
+    public void The_kernel_is_critically_short_of_large_blocks_below_the_limit_that_A2_acts_on(string config, long blocks, Level expected) =>
+        Find(Evaluate(Reading.Of(Memory(50, order7: blocks)), config: config), "memory.fragmentation").Level.Should().Be(expected);
+
     [Theory]
     [Additional]
     [InlineData(80.0, Level.Ok)]

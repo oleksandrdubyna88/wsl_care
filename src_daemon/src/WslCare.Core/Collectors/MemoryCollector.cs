@@ -13,7 +13,7 @@ public sealed record PressureSet(Reading<Pressure> Memory, Reading<Pressure> Io,
 /// </summary>
 /// <param name="PageCache"><c>Cached</c> + <c>Buffers</c> — what WSL never hands back to Windows by itself.</param>
 /// <param name="SwapUsed"><c>SwapTotal</c> − <c>SwapFree</c>.</param>
-/// <param name="Fragmentation">Free high-order blocks in zone Normal (<c>/proc/buddyinfo</c>).</param>
+/// <param name="Fragmentation">Free high-order blocks in the zones the kernel can use (<c>/proc/buddyinfo</c>).</param>
 public sealed record MemorySnapshot(
     Reading<long> Total,
     Reading<long> Available,
@@ -71,7 +71,7 @@ public sealed class MemoryCollector(IFileSystem files, LinuxHostPaths paths)
     {
         var buddy = ProcText.Read(files, $"{paths.ProcRoot}/buddyinfo").Map(BuddyInfo.Parse);
         return Reading.Combine(buddy, kernel, (zones, k) => (zones, k))
-            .Bind(x => Fragmentation.Of(x.zones, Fragmentation.ThresholdZone, x.k.PageSizeBytes));
+            .Bind(x => Fragmentation.Usable(x.zones, x.k.PageSizeBytes));
     }
 
     private PressureSet ReadPressures() => PressureFile.ReadSet(files, paths);

@@ -26,6 +26,9 @@ public static partial class ConfigKeys
         /// <summary>Order-7 free blocks warn below this. Default 32.</summary>
         public static readonly ConfigKey.IntKey Order7WarnBlocks = new("thresholds.order7WarnBlocks", 0, 10000) { Trust = KeyTrust.Display };
 
+        /// <summary>Order-7 free blocks are critical below this, and A2 compacts at once (#250). Default 4: 15 measured failures had 0 to 2.</summary>
+        public static readonly ConfigKey.IntKey Order7ActBlocks = new("thresholds.order7ActBlocks", 1, 10000) { Trust = KeyTrust.Lower };
+
         /// <summary>Memory pressure (PSI some avg10) warns above this. Default 10.</summary>
         public static readonly ConfigKey.IntKey MemoryPressureWarn = new("thresholds.memoryPressureWarn", 0, 100) { Trust = KeyTrust.Display };
 

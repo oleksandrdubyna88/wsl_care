@@ -17,7 +17,7 @@ public static class MemoryNow
             ? new MemoryCollector(context.Files, linux).Read(ProcText.Bytes(context.Files, $"{linux.ProcRoot}/self/auxv").Bind(bytes => KernelFacts.FromAuxVector(bytes)))
             : Reading.Missing<MemorySnapshot>("memory is the WSL distro's");
 
-    /// <summary>The free order-7 blocks of zone Normal (plan §4.1) — what A2 compacts for and measures.</summary>
+    /// <summary>The free order-7 blocks of the zones the kernel can use (plan §4.1) — what A2 compacts for and measures.</summary>
     public static Reading<long> Order7Blocks(ActionContext context) =>
         Read(context).Bind(m => m.Fragmentation).Map(f => f.BlocksOrder7Plus);
 }

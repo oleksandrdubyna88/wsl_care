@@ -413,7 +413,8 @@ public static class CollectRun
 
     private static async Task<RunDetail> MeasureAsync(CollectContext c, RunId runId, DateTimeOffset started, HousekeepingReport housekeeping, bool mayRecord, CancellationToken cancellationToken)
     {
-        var newestFirst = RunHistory.Read(c.Paths, c.Files).Records.Reverse().ToList();
+        var history = RunHistory.Read(c.Paths, c.Files);
+        var newestFirst = history.Records.Reverse().ToList();
         var since = HealthWindow.Since(newestFirst, started);
         var last = LastFullRun.FromRecords(newestFirst, started);
         var sample = c.Probe.Sample(cancellationToken);
@@ -435,7 +436,7 @@ public static class CollectRun
         var kind = HostKinds.Of(c.Paths, c.Files);
         var cost = await CostAsync(c, cancellationToken).ConfigureAwait(false) with { Earlier = [.. newestFirst.Select(r => r.SelfCost).OfType<SelfCostRecord>()] };
         var ownFiles = c.Paths is LinuxHostPaths ownPaths ? Reading.Of(SelfFiles.Read(c.Files, ownPaths, c.Clock, cancellationToken)) : Reading.Missing<SelfFiles>(HealthCollector.WindowsSide);
-        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind, SelfCost = cost, SelfFiles = ownFiles }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
+        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind, Allocations = Allocations(c, history, started), SelfCost = cost, SelfFiles = ownFiles }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
         var ended = c.Clock.GetUtcNow();
         var thisRun = LastFullRun.FromRecords([new RunRecord(Core.SchemaVersion.Current, runId, c.Trigger, started, ended, RunOutcome.Completed, [], RunKind.Collect) { Slow = slow }, .. newestFirst], ended);
         var folderReport = FoldersReports.From(foldersNow, foldersBefore, folders is not null);
@@ -492,6 +493,16 @@ public static class CollectRun
             .Concat(Agents.ExtraAgents.Discover(paths, c.Files, c.Loaded.Config, Actions.ActionRegistry.Product))
             .Where(p => p.Tracked).Select(p => p.Target).ToList();
         return new Agents.AgentWalk(c.Files, c.Clock, paths.Home).Measure(tracked, Agents.AgentWalk.CollectBudget, withNames: false, cancellationToken);
+    }
+
+    /// <summary>The dry run is peeked at, never decided: a check must not start the timer's first week (<see cref="DryRunWindow.Peek"/>).</summary>
+    private static AllocationHistory Allocations(CollectContext c, HistoryRead history, DateTimeOffset started)
+    {
+        var earlier = history.Problem.Length > 0 ? Reading.Missing<IReadOnlyList<RunRecord>>(history.Problem) : Reading.Of(history.Records);
+        var held = !c.Loaded.Config.Bool(ConfigKeys.Auto.A2) ? $"{ConfigKeys.Auto.A2.Name} is off"
+            : DryRunWindow.Peek(c.Paths, c.Files, c.Loaded.Config, started) is { DryRun: true } dry ? dry.Reason
+            : string.Empty;
+        return new AllocationHistory(started, earlier, held);
     }
 
     private static ThresholdInputs Inputs(ProbeSample sample, HealthSample health, TimeSpan sinceLastRun, LastSlowParts last, PreviewResult docker, Reading<AgedPart<FolderSizesSample>> folders) =>

@@ -60,7 +60,7 @@ public static class MemoryWatch
     private static DateTimeOffset Since(WatchContext c, MemoryWatchFile state, DateTimeOffset now)
     {
         var pass = HealthWindow.SinceTimerPass(RunHistory.Read(c.Paths, c.Files).Records.Reverse(), now);
-        return state.AnsweredTo is { } answered && answered <= now && answered > pass ? answered : pass;
+        return state.Unanswered(pass, now);
     }
 
     private static async Task<Reading<int>> FailuresAsync(WatchContext c, DateTimeOffset since, CancellationToken cancellationToken)
@@ -90,13 +90,20 @@ public static class MemoryWatch
         }
 
         var act = await engine.ExecuteAsync(new ActRequest([A2], RunTrigger.Timer, Execute: true), cancellationToken).ConfigureAwait(false);
-        var ran = act is ActResult.Done;
-        var problem = MemoryWatchState.Write(c.Paths, c.Files, ran ? started with { AnsweredTo = reaction.LookedAt } : reaction.Before);
-        var kept = problem.Length == 0 ? string.Empty : $"; the watch could not record that ({problem})";
-        return ran
-            ? new MemoryWatchResult($"{Said(reaction.Failures)}; A2 was started{kept}", [act])
-            : Nothing($"{Said(reaction.Failures)}; A2 did not run: {WatchRun.NotRun(act)}{kept}");
+        if (act is not ActResult.Done done)
+        {
+            return Nothing($"{Said(reaction.Failures)}; A2 did not run: {WatchRun.NotRun(act)}{Kept(c, reaction.Before)}");
+        }
+
+        // An A2 that failed has answered nothing: the cooldown stays, and the look after it finds the failure again, unless the timer's full run came first and tried itself.
+        return done.Detail.Actions.Any(a => a.Id == A2.Text && a.Status == ActionStatus.Ran)
+            ? new MemoryWatchResult($"{Said(reaction.Failures)}; A2 ran{Kept(c, started with { AnsweredTo = reaction.LookedAt })}", [act])
+            : new MemoryWatchResult($"{Said(reaction.Failures)}; A2 was started and did not succeed, so the failure is not answered; the next look after the cooldown, or the timer's full run, tries again", [act]);
     }
+
+    /// <summary>Writes the state; empty when it is written, otherwise the sentence that says it is not.</summary>
+    private static string Kept(WatchContext c, MemoryWatchFile state) =>
+        MemoryWatchState.Write(c.Paths, c.Files, state) is { Length: > 0 } problem ? $"; the watch could not record that ({problem})" : string.Empty;
 
     private static string Said(int failures) => string.Create(CultureInfo.InvariantCulture, $"{failures} failed allocation(s) in the kernel log since the last look");
 
@@ -108,6 +115,9 @@ public static class MemoryWatch
 public sealed record MemoryWatchFile(int SchemaVersion, DateTimeOffset? ReactedAt, DateTimeOffset? AnsweredTo)
 {
     public static readonly MemoryWatchFile Empty = new(Core.SchemaVersion.Current, null, null);
+
+    /// <summary>From when failures wait for an answer: the timer's last <paramref name="pass"/>, or the watch's later answer.</summary>
+    public DateTimeOffset Unanswered(DateTimeOffset pass, DateTimeOffset now) => AnsweredTo is { } answered && answered <= now && answered > pass ? answered : pass;
 }
 
 /// <summary>Root's state, written atomically and read back with the state rules; a missing, unreadable or malformed file is "no reaction yet".</summary>

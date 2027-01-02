@@ -31,6 +31,9 @@ public sealed record ThresholdInputs(
     /// <summary>What the run's machine is: it decides who can set its clock (<see cref="ClockVerdicts.Writers"/>).</summary>
     public Hosting.HostKind Host { get; init; } = Hosting.HostKind.Wsl;
 
+    /// <summary>The runs before this one and whether the timer may compact the memory (#250).</summary>
+    public AllocationHistory Allocations { get; init; } = AllocationHistory.NotRead;
+
     /// <summary>What wsl-care's own units cost (#230).</summary>
     public SelfCost SelfCost { get; init; } = SelfCost.Unavailable(DateTimeOffset.UnixEpoch, "not read");
 
@@ -69,7 +72,7 @@ public static class ThresholdRules
     /// <summary>Plan §4.1: inactive anonymous memory &gt; 15 GB warns.</summary>
     public static double InactiveAnonWarnGib => Tuning.Current.Int(ConfigKeys.Thresholds.InactiveAnonWarnGib);
 
-    /// <summary>Plan §4.1: fewer than 32 free order-7 blocks in zone Normal warns; none is critical (A2 at once).</summary>
+    /// <summary>Plan §4.1: fewer than 32 free order-7 blocks warns; fewer than <c>thresholds.order7ActBlocks</c> is critical (A2 at once).</summary>
     public static long Order7WarnBlocks => Tuning.Current.Int(ConfigKeys.Thresholds.Order7WarnBlocks);
 
     /// <summary>Plan §4.1: PSI memory <c>some</c> avg60 (and avg300) above 10 warns.</summary>
@@ -122,7 +125,7 @@ public static class ThresholdRules
         Above("memory.inactiveAnon", memory.Bind(m => m.InactiveAnon), InactiveAnonWarnGib * Gib, Gib, "GiB", "anonymous memory nobody touched lately (the top holders name the processes)"),
         SwapHolders.Named(Above("memory.swap", memory.Bind(m => m.SwapUsed), config.Int(ConfigKeys.Thresholds.SwapWarnGb) * Gib, Gib, "GiB", "swap in use (thresholds.swapWarnGb)"), processes),
         .. SwapAndCommit.Verdicts(memory, config),
-        Fragmentation(memory),
+        Fragmentation(memory, config),
         Pressure(memory),
         .. MachineBusy.Verdicts(memory, config),
         WslConfigMemory(memory, wslConfig),
@@ -153,7 +156,7 @@ public static class ThresholdRules
 
     private static IReadOnlyList<Verdict> FromFullRun(ThresholdInputs inputs, EffectiveConfig config) =>
     [
-        AtLeastOne("kernel.allocationFailures", inputs.Health.Kernel.Map(k => k.AllocationFailures), Level.Critical, "page allocation failures since the last run (the VMBus order-7 signature, plan §4.1)"),
+        .. AllocationVerdicts.Evaluate(inputs.Health, inputs.Allocations, inputs.Host),
         OomVerdict.Evaluate(inputs.Health.Kernel),
         Above("journal.size", inputs.Health.JournalBytes, JournalWarnGib * Gib, Gib, "GiB", "journal on disk (A10 vacuums it)"),
         JournalHistory(inputs.Health),
@@ -200,17 +203,18 @@ public static class ThresholdRules
         };
     }
 
-    private static Verdict Fragmentation(Reading<MemorySnapshot> memory)
+    private static Verdict Fragmentation(Reading<MemorySnapshot> memory, EffectiveConfig config)
     {
-        var limit = Invariant($"warn < {Order7WarnBlocks} free order-7 blocks, critical = 0 (zone Normal)");
+        var act = config.Int(ConfigKeys.Thresholds.Order7ActBlocks);
+        var limit = Invariant($"warn < {Order7WarnBlocks} free order-7 blocks, critical < {act}");
         return memory.Bind(m => m.Fragmentation) switch
         {
             Reading<Collectors.Procfs.Fragmentation>.Available { Value: var f } => new(
                 "memory.fragmentation",
-                f.BlocksOrder7Plus == 0 ? Level.Critical : f.BlocksOrder7Plus < Order7WarnBlocks ? Level.Warn : Level.Ok,
+                f.BlocksOrder7Plus < act ? Level.Critical : f.BlocksOrder7Plus < Order7WarnBlocks ? Level.Warn : Level.Ok,
                 $"{f.BlocksOrder7Plus} order-7 blocks, {f.BlocksOrder4Plus} order-4",
                 limit,
-                f.BlocksOrder7Plus == 0 ? "no free 512 KiB block: the next VMBus allocation fails (A2 at once)" : "free high-order blocks in zone Normal"),
+                f.BlocksOrder7Plus < act ? $"almost no free 512 KiB block in zone {f.Zone}: a large request of the kernel can fail (A2 answers this at once when the timer may run it)" : $"free high-order blocks in zone {f.Zone}"),
             var unknown => Unknown("memory.fragmentation", limit, unknown.ReasonOrEmpty),
         };
     }
@@ -239,6 +243,7 @@ public static class ThresholdRules
         var limit = Invariant($"critical > {WslMemoryCriticalPercent:0} % of the VM's ceiling{(chosen ? string.Empty : Invariant($"; recommended .wslconfig memory={RecommendedMemoryGb}GB (shown, never written)"))}");
         var configured = audit switch
         {
+            Reading<WslConfigAudit>.Available { Value: { Read: false } a } => string.Join("; ", a.Warnings),
             Reading<WslConfigAudit>.Available { Value: { Present: true, Settings.Memory.Length: > 0 } a } => $".wslconfig memory={a.Settings.Memory}",
             Reading<WslConfigAudit>.Available { Value.Present: true } => ".wslconfig sets no memory= (WSL takes half the host's RAM)",
             Reading<WslConfigAudit>.Available => "no .wslconfig (WSL takes half the host's RAM)",
@@ -450,12 +455,6 @@ public static class ThresholdRules
             Reading<long>.Available { Value: var v } => new(id, v > warnAbove ? Level.Warn : Level.Ok, Invariant($"{v / unit:0.00} {unitName}"), Invariant($"warn > {warnAbove / unit:0.##} {unitName}"), what),
             var unknown => Unknown(id, Invariant($"warn > {warnAbove / unit:0.##} {unitName}"), unknown.ReasonOrEmpty),
         };
-
-    private static Verdict AtLeastOne(string id, Reading<int> count, Level level, string what) => count switch
-    {
-        Reading<int>.Available { Value: var n } => new(id, n >= 1 ? level : Level.Ok, n.ToString(CultureInfo.InvariantCulture), $"{(level == Level.Critical ? "critical" : "warn")} at 1 or more", what),
-        var unknown => Unknown(id, $"{(level == Level.Critical ? "critical" : "warn")} at 1 or more", unknown.ReasonOrEmpty),
-    };
 
     private static Reading<RowFigures> Row(IReadOnlyList<CleanupRow> rows, string id) =>
         rows.FirstOrDefault(r => r.Id == id)?.Figures ?? Reading.Missing<RowFigures>($"no {id} row in this run");
