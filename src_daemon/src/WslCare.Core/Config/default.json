@@ -190,6 +190,7 @@
     "retentionDays": 14
   },
   "walk": {
+    "repositoryFolders": [],
     "intervalHours": 20,
     "maxExclusionsNamed": 20,
     "maxEntries": 2000000,

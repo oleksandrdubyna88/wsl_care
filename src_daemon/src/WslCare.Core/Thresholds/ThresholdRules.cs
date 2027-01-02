@@ -45,6 +45,9 @@ public sealed record ThresholdInputs(
 
     /// <summary>The newest folder sample's <c>bin</c> and <c>obj</c> under <c>~/git</c>.</summary>
     public Reading<FolderSize> BuildOutput { get; init; } = Reading.Missing<FolderSize>("not read");
+
+    /// <summary>The same of each folder that <c>walk.repositoryFolders</c> named when that sample was taken (#256).</summary>
+    public IReadOnlyList<FolderSize> NamedBuildOutput { get; init; } = [];
 }
 
 /// <summary>
@@ -175,7 +178,7 @@ public static class ThresholdRules
         DiskEventsVerdict.Evaluate(inputs.Health.WindowsDisk, config),
         AdapterVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Bind(f => f.Adapters)),
         WslcVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Map(f => f.Wslc), config),
-        BuildOutputVerdict.Evaluate(inputs.BuildOutput, config),
+        BuildOutputVerdict.Evaluate(inputs.BuildOutput, inputs.NamedBuildOutput, config),
         TempEntriesVerdict.Evaluate(inputs.Health.Temp, config),
         ToolVersionsVerdict.Evaluate(inputs.Health.Versions, config),
         .. HostRules.FullRunVerdicts(HostMemoryFacts.FromWindowsDisk(inputs.Health.WindowsDisk, inputs.Health.WslConfig), config),

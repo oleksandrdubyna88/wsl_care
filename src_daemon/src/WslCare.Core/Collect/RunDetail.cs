@@ -132,8 +132,8 @@ public static class FoldersReports
     {
         not { Measured: true } => Reading.Missing<long>($"{folder.Id} was not measured by the sample before"),
         _ when earlier.WithoutWorktrees != folder.WithoutWorktrees => Reading.Missing<long>("only one of the two walks counted the worktrees in this row"),
-        { Complete: false } => Reading.Missing<long>("the walk before was cut at its limit, so its size is only a lower bound"),
-        _ when !folder.Complete => Reading.Missing<long>("the walk was cut at its limit, so the size is only a lower bound"),
+        { Complete: false } => Reading.Missing<long>("the walk before did not read everything, so its size is only a lower bound"),
+        _ when !folder.Complete => Reading.Missing<long>("the walk did not read everything, so the size is only a lower bound"),
         _ => Reading.Of(earlier.Bytes),
     };
 }

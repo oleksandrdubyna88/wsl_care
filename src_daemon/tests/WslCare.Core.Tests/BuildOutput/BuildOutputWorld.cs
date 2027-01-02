@@ -19,6 +19,8 @@ internal sealed class BuildOutputWorld : IDisposable
 
     public Core.Files.PhysicalFileSystem Files => _sandbox.Files;
 
+    public Core.Hosting.LinuxHostPaths Paths => _sandbox.Paths;
+
     public BuildOutputWorld()
     {
         Assert.SkipUnless(OperatingSystem.IsLinux() && File.Exists("/usr/bin/git"), "the cleanup works inside Linux, with the system's git");
@@ -78,10 +80,30 @@ internal sealed class BuildOutputWorld : IDisposable
         }
     }
 
-    public BuildOutputScan Scan(Func<BuildOutputSettings, BuildOutputSettings>? change = null, Core.Files.IBuildFolderFiles? folders = null)
+    /// <summary>The same repository, as old and as built, in another folder.</summary>
+    public void CopyRepositoryTo(string folder)
+    {
+        const string repository = "/home/me/git/repo";
+        foreach (var inner in Directory.EnumerateDirectories(OnDisk(repository), "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(OnDisk(folder) + inner[OnDisk(repository).Length..]);
+        }
+
+        foreach (var file in Directory.EnumerateFiles(OnDisk(repository), "*", SearchOption.AllDirectories))
+        {
+            var copy = OnDisk(folder) + file[OnDisk(repository).Length..];
+            File.Copy(file, copy);
+            if (file.EndsWith("FileListAbsolute.txt", StringComparison.Ordinal))
+            {
+                File.WriteAllText(copy, File.ReadAllText(file).Replace(repository, folder, StringComparison.Ordinal));
+            }
+        }
+    }
+
+    public BuildOutputScan Scan(Func<BuildOutputSettings, BuildOutputSettings>? change = null, Core.Files.IBuildFolderFiles? folders = null, Core.Hosting.LinuxHostPaths? paths = null)
     {
         var settings = BuildOutputSettings.From(ConfigLoader.Load(_sandbox.Paths, _sandbox.Files).Config);
-        return new BuildOutputScan(_sandbox.Paths, _sandbox.Files, folders ?? _sandbox.Files, new ProcessCommandRunner(CommandPolicy.Product), change?.Invoke(settings) ?? settings, Now);
+        return new BuildOutputScan(paths ?? _sandbox.Paths, _sandbox.Files, folders ?? _sandbox.Files, new ProcessCommandRunner(CommandPolicy.Product), change?.Invoke(settings) ?? settings, Now);
     }
 
     /// <summary>Every file below the home but git's own, as the distribution spells it.</summary>

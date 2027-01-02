@@ -49,8 +49,8 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
     public const string Worktrees = "git-worktrees";
 
     private static readonly IReadOnlySet<string> None = new HashSet<string>(StringComparer.Ordinal);
-    private static readonly IReadOnlySet<string> BuildFolders = new HashSet<string>(["bin", "obj"], StringComparer.Ordinal);
-    private static readonly IReadOnlySet<string> NotBuilt = new HashSet<string>(["node_modules", ".git"], StringComparer.Ordinal);
+    internal static readonly IReadOnlySet<string> BuildFolders = new HashSet<string>(["bin", "obj"], StringComparer.Ordinal);
+    internal static readonly IReadOnlySet<string> NotBuilt = new HashSet<string>(["node_modules", ".git"], StringComparer.Ordinal);
 
     /// <summary>Whether a run at <paramref name="now"/> measures the folders, given the newest recorded sample.</summary>
     public static bool Due(Reading<AgedPart<FolderSizesSample>> last, DateTimeOffset now) =>
@@ -85,6 +85,10 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         ({ } own, _) => Reading.Of(own),
     };
 
+    /// <summary>The rows of the folders that <c>walk.repositoryFolders</c> named (#256), from the sample: what was really walked, not what is set now.</summary>
+    public static IReadOnlyList<FolderSize> NamedBuildOutput(FolderSizesSample sample) =>
+        [.. (sample.Folders ?? []).Where(f => f?.Id?.StartsWith(RepositoryFolders.RowPrefix, StringComparison.Ordinal) == true)];
+
     /// <summary>On a Linux server several accounts work, and the per-user folders above are one account's: there each home and the
     /// temp folder are measured whole (#255). A size and a count only; nothing in them is read, moved or deleted.</summary>
     public static IReadOnlyList<FolderTarget> ServerTargets(LinuxHostPaths paths) =>
@@ -93,9 +97,14 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         new("tmp", paths.TempDirectory, None, None),
     ];
 
-    public async Task<FolderSizesSample> MeasureAsync(LinuxHostPaths paths, CancellationToken cancellationToken)
+    /// <param name="repositoryFolders">More folders with repositories (<c>walk.repositoryFolders</c>, #256). They share the time limit of
+    /// <c>~/git</c>, so a run with them may take no longer than one without.</param>
+    public async Task<FolderSizesSample> MeasureAsync(LinuxHostPaths paths, IReadOnlyList<string> repositoryFolders, CancellationToken cancellationToken)
     {
-        var sizes = Targets(paths).Select(t => Measure(t, cancellationToken)).ToList();
+        var targets = Targets(paths);
+        var sizes = targets.Where(t => t.Id != BuildOutput).Select(t => Measure(t, cancellationToken)).ToList();
+        var repositories = new RepositoryFolders(paths, files, clock);
+        sizes.AddRange(repositories.Measure(Measure(targets.Single(t => t.Id == BuildOutput), cancellationToken), sizes.Single(s => s.Id == Worktrees), repositoryFolders, cancellationToken));
         if (HostKinds.Of(paths, files) == HostKind.Linux)
         {
             sizes.AddRange(MeasureServer(ServerTargets(paths), cancellationToken));
@@ -125,7 +134,7 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
         return Sized(target, files.WalkTree(target.Path, Limits, target.Except.Length == 0 ? rules : Without(rules, Path.GetFullPath(target.Except)), cancellationToken));
     }
 
-    private static TreeRules Without(TreeRules rules, string except)
+    internal static TreeRules Without(TreeRules rules, string except)
     {
         var leaf = Path.GetFileName(except);
         return rules with { SkipDirectory = (path, name) => name == leaf && Path.GetFullPath(path) == except };

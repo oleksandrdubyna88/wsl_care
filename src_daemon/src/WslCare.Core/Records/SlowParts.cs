@@ -49,7 +49,8 @@ public sealed record WindowsClockSample(DateTimeOffset SampledAt, double OffsetS
 
 /// <summary>One folder a full run measured (plan §4.4 and the A8 / A9 rows of §4.3) — or why not.</summary>
 /// <param name="Id">Stable: <c>npm-cache</c>, <c>apt-cache</c>, <c>snap-disabled</c>, <c>git-worktrees</c>,
-/// <c>nuget-packages</c>, <c>user-cache</c>, <c>vscode-server</c>, <c>git-build-output</c>.</param>
+/// <c>nuget-packages</c>, <c>user-cache</c>, <c>vscode-server</c>, <c>git-build-output</c>, and <c>git-build-output:&lt;folder&gt;</c> for
+/// each folder of <c>walk.repositoryFolders</c>.</param>
 /// <param name="Complete">The walk reached its end; <c>false</c> when a limit stopped it (a lower bound).</param>
 /// <param name="Unavailable">Empty when measured; otherwise the reason (missing, unreadable, a link).</param>
 public sealed record FolderSize(string Id, string Path, long Bytes, long Files, bool Complete, string Unavailable)
@@ -62,13 +63,22 @@ public sealed record FolderSize(string Id, string Path, long Bytes, long Files, 
     public long? BuildBytes { get; init; }
 
     /// <summary><c>git-build-output</c> only: the walk did not enter the worktrees folder, which has a row of its own (#219). Absent on a line
-    /// written before that, whose size holds the worktrees' part.</summary>
+    /// written before that, whose size holds the worktrees' part. A named folder's row has it when its walk left out <c>~/git</c>, which has
+    /// a row of its own too (#256).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? WithoutWorktrees { get; init; }
 
+    /// <summary>The measured folder that this one lies in (#256): its bytes are in that row, and <see cref="Unavailable"/> says so.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? CountedIn { get; init; }
+
+    /// <summary>How many folders in it could not be opened, so the size is a lower bound; only a walk that counts them says it (#256).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Denied { get; init; }
+
     /// <summary>There is no such folder: nothing is left to measure, so the answer is complete without a size.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool DoesNotExist => !Measured && Complete;
+    public bool DoesNotExist => !Measured && Complete && CountedIn is null;
 }
 
 /// <summary>The daily folder sizes of plan §4.4, as one full run measured them.</summary>
