@@ -1,0 +1,772 @@
+{
+  "schemaVersion": 1,
+  "side": "windows",
+  "sampledAt": "2000-01-01T00:00:00+00:00",
+  "sampleMilliseconds": 0,
+  "observeOnly": false,
+  "configError": [],
+  "vm": {
+    "available": false,
+    "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows"
+  },
+  "host": {
+    "available": true,
+    "memory": {
+      "available": true,
+      "totalBytes": 68719476736,
+      "availableBytes": 25769803776
+    },
+    "systemDrive": {
+      "available": true,
+      "path": "C:\\",
+      "totalBytes": 1073741824000,
+      "usedBytes": 644245094400,
+      "availableBytes": 429496729600,
+      "usedPercent": 60
+    },
+    "vmmemWorkingSet": {
+      "available": true,
+      "bytes": 12884901888
+    },
+    "vhdx": {
+      "available": false,
+      "reason": "the distro's full run reads the virtual disks (the Windows disk script runs from inside the distro); the distro's status --json carries them as disk"
+    }
+  },
+  "slow": {
+    "containerStats": {
+      "available": false,
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one"
+    },
+    "windowsClock": {
+      "available": false,
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one"
+    }
+  },
+  "containerStarts": {
+    "from": "1999-12-31T00:00:00+00:00",
+    "to": "2000-01-01T00:00:00+00:00",
+    "starts": 0,
+    "testcontainers": 0,
+    "topImages": [],
+    "complete": false,
+    "gaps": [
+      {
+        "from": "1999-12-31T00:00:00+00:00",
+        "to": "2000-01-01T00:00:00+00:00",
+        "reason": "no 24-hour summary has been written: the events follower has not recorded anything yet"
+      }
+    ]
+  },
+  "folders": {
+    "available": false,
+    "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+    "measuredThisRun": false
+  },
+  "verdicts": [
+    {
+      "id": "memory.available",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn < 25 %, critical < 15 %",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.pageCache",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 15 GiB",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.inactiveAnon",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 15 GiB",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.swap",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 4 GiB",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.swapFree",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn < 4 GiB of swap left (thresholds.swapFreeWarnGb)",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.committed",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 80 % of MemTotal promised (thresholds.committedWarnPercent)",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.fragmentation",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn < 32 free order-7 blocks, critical < 4",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "memory.pressure",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: memory some avg60 or avg300 > 10",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "pressure.cpu",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: some avg60 > 20 (thresholds.cpuPressureWarnPercent)",
+      "reason": "the memory sample was not read (the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows), so its PSI was not either",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "pressure.io",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: some avg60 > 10 (thresholds.ioPressureWarnPercent)",
+      "reason": "the memory sample was not read (the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows), so its PSI was not either",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "wslconfig.memory",
+      "level": "unknown",
+      "value": "",
+      "limit": "critical > 90 % of the VM's ceiling; recommended .wslconfig memory=36GB (shown, never written)",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows; .wslconfig not read: status does not read it; the full run (collect) does",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "disk.root",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 80 %",
+      "reason": "the VM's memory, processes and df / are read by wsl-care inside the distro (wsl.exe -d <distro> -- /opt/wsl-care/bin/wsl-care status --json), not from Windows",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "kernel.allocationFailures",
+      "level": "unknown",
+      "value": "",
+      "limit": "critical at 1 or more",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "kernel.allocationFailuresRecurring",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn at 3 or more times in 24 h",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "kernel.oomKills",
+      "level": "unknown",
+      "value": "",
+      "limit": "critical when the machine ran out of memory, warn when only a limited group did",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "journal.size",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 1 GiB",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "journal.history",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when the oldest entry is less than 7 days old",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "clock.jumps",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 100 per 4 h (thresholds.clockJumpsWarnPer4h), except up to 600 per 4 h (thresholds.clockJumpsStepperFloorPer4h) while clock.fight counts at most 10 backward jumps over the same window",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "clock.drift",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: |offset| > 5 s on two observations at least 5 minutes apart (clock.maxDriftSeconds)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "clock.timeService",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: not running, or StartType Manual (clock.manualStartWarns); critical: not running while clock.reference names Windows",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "clock.reference",
+      "level": "unknown",
+      "value": "",
+      "limit": "critical: Windows more than 30 s off the reference; warn: the distro (clock.referenceToleranceSeconds)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "clock.fight",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 10 in the last 4 h of this boot (thresholds.timeJumpsBackWarnPer4h)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "systemd.failedUnits",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn at 1 or more failed units not in systemd.ignoredFailedUnits",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "daemon.update",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a newer release is published and this machine does not install it by itself",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "host.rebootRequired",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when the system asks for a restart",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "processes.runaway",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn at 1 or more forgotten programs with 1 h of CPU or 7 days of age",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "containers.noMemoryLimit",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a container without a memory limit holds > 25 % of the memory (containers.noLimitWarnPercent)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "systemd.wslPro",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when wsl-pro.service is not masked and runs (plan 0.4)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "collectors.sysstat",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when the last sample is 30 minutes old or older",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "collectors.atop",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when the last sample is 30 minutes old or older",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.discard",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when / is mounted without discard and fstrim.timer is not enabled",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.vhdxGap",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 20 GiB of a virtual disk file its guest does not use (disk.vhdxGapWarnGib)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.vhdxGrowth",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 10 GiB/day between two measured sizes (disk.vhdxGrowthWarnGibPerDay)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.hostFree",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a volume holding virtual disks has less than 100 GiB free (disk.hostFreeWarnGib) or less than its files can still grow; unknown while any file's possible growth is unknown",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.volumeFree",
+      "level": "critical",
+      "value": "D: 5.0 GiB free (2.6 %) — critical; E: free not read — unknown; C: 400.0 GiB free (42.0 %) — ok",
+      "limit": "warn < 30 GiB or < 10 %, critical < 10 GiB or < 3 % (GiB floors only on volumes of 100 GiB or more; volumes under 8 GiB not judged)",
+      "reason": "C: judged by GiB or percent; D: judged by GiB or percent, below the critical floor; E: not judged: its size was not read: E: is not ready (no disk in the drive, or the volume is not mounted)",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "1999-12-31T23:58:00+00:00",
+        "ageSeconds": 120
+      }
+    },
+    {
+      "id": "disk.physical",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: Warning, critical: Unhealthy (Windows' own health of a disk)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.events",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: one bad block, hardware error or predicted failure, or 3 other errors (disk.eventsWarnCount), on one working disk in 7 days (disk.eventsWarnDays)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "gpu.adapters",
+      "level": "unknown",
+      "value": "",
+      "limit": "critical: a problem code other than 0",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.wslc",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn >= 200 GiB for one disk file (disk.wslcWarnGib)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.buildOutput",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 100 GB",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "tmp.entries",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 10000 entries (thresholds.tmpEntriesWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "tools.oldVersions",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 5 versions in one folder (thresholds.toolVersionsWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "host.commit",
+      "level": "ok",
+      "value": "50.0 of 80.0 GiB = 62.5 %",
+      "limit": "warn > 80 %, critical > 90 % of the commit limit (thresholds.hostCommitWarnPercent, thresholds.hostCommitCriticalPercent)",
+      "reason": "Windows' commit charge against its commit limit: when the charge reaches the limit, allocations fail",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "host.compression",
+      "level": "ok",
+      "value": "1.00 GiB",
+      "limit": "warn > 8 GiB (thresholds.hostCompressionWarnGb)",
+      "reason": "memory Windows compressed instead of paging it out (the Memory Compression process's working set)",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "docker.A4",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 100 volumes or > 20 GB (volumes.anonymousMaxCount / anonymousMaxGb, A4's trigger)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "docker.A6Unused",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 10 GB",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "docker.buildCache",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 20 GB",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "npm.cache",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 5 GB",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.cpu",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 600 s of CPU in 24 h (thresholds.selfCpuSecondsWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.memory",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 90 % of a unit's own memory limit (thresholds.selfMemoryPercentWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.state",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 500 MB (thresholds.selfStateMbWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.calls",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 300 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "host.vmmem",
+      "level": "ok",
+      "value": "12.00 GiB",
+      "limit": "warn > 24 GiB (wslConfig.vmmemAdviceGb)",
+      "reason": "the WSL VM's working set as Windows sees it (vmmemWSL)",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "mcp.instances",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 12 instances (mcpServers.warnInstances)",
+      "reason": "the Windows binary counts the Windows side's MCP servers (status --json: windowsMcpServers); the distro's are read by wsl-care inside the distro",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "mcp.cpu",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 100 % of one core in total (mcpServers.warnCpuPercent)",
+      "reason": "the Windows binary counts the Windows side's MCP servers (status --json: windowsMcpServers); the distro's are read by wsl-care inside the distro",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "mcp.starts",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn when a server started more than 10 times in the starts window (mcpServers.warnStarts)",
+      "reason": "the Windows binary counts the Windows side's MCP servers (status --json: windowsMcpServers); the distro's are read by wsl-care inside the distro",
+      "basis": {
+        "source": "sample",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "worktrees.reclaimable",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 20 GiB confirmed by git",
+      "reason": "no root configured — choose folders (wsl-care.exe worktrees roots set)",
+      "basis": {
+        "source": "scan"
+      }
+    }
+  ],
+  "productVersion": "unknown",
+  "actions": [
+    "A23"
+  ],
+  "capabilities": [
+    "act.shownList",
+    "runs.show",
+    "running.block",
+    "logs.instantRange",
+    "act.detach",
+    "act.onlyStdin",
+    "act.stop",
+    "config.contract",
+    "agents.list",
+    "agents.probe",
+    "config.agentsExtra",
+    "status.mcpServers",
+    "archive.checkBase",
+    "archive.preview",
+    "archive.run",
+    "archive.restore",
+    "archive.list",
+    "act.entryStdin",
+    "act.processList",
+    "status.interopRelays",
+    "update.self",
+    "runs.export",
+    "store"
+  ],
+  "source": {},
+  "running": {
+    "state": "none"
+  },
+  "lastCleanup": {
+    "available": false,
+    "reason": "no cleanup is recorded in the history yet (no action has removed or freed anything)"
+  },
+  "limits": {
+    "historyRetentionDays": 90,
+    "requestFutureSkewSeconds": 300,
+    "requestGraceSeconds": 60,
+    "maxShownNames": 10000,
+    "unitStopSeconds": 120,
+    "drainGraceMilliseconds": 2000,
+    "mcpCpuWindowMilliseconds": 1000,
+    "mcpLogListMilliseconds": 1000
+  },
+  "mcpServers": {
+    "available": false,
+    "reason": "the Windows binary counts the Windows side's MCP servers (status --json: windowsMcpServers); the distro's are read by wsl-care inside the distro"
+  },
+  "windowsMcpServers": {
+    "available": false,
+    "reason": "the Windows process table could not be read: a host built by a test reads no Windows process table"
+  },
+  "disk": {
+    "available": false,
+    "reason": "the distro's full run reads the virtual disks (the Windows disk script runs from inside the distro); the distro's status --json carries them as disk",
+    "basis": {
+      "source": "sample",
+      "evaluatedAt": "1999-12-31T23:58:00+00:00",
+      "ageSeconds": 120
+    },
+    "lettered": [
+      {
+        "letter": "C",
+        "sizeBytes": 1023275958272,
+        "freeBytes": 429496729600,
+        "freePercent": 42,
+        "level": "ok",
+        "judgedBy": "gib-or-percent"
+      },
+      {
+        "letter": "D",
+        "sizeBytes": 209379655680,
+        "freeBytes": 5368709120,
+        "freePercent": 2.6,
+        "level": "critical",
+        "judgedBy": "gib-or-percent"
+      },
+      {
+        "letter": "E",
+        "level": "unknown",
+        "judgedBy": "not judged: its size was not read: E: is not ready (no disk in the drive, or the volume is not mounted)"
+      }
+    ]
+  },
+  "worktrees": {
+    "available": false,
+    "reason": "no root configured — choose folders (wsl-care.exe worktrees roots set)",
+    "basis": {
+      "source": "scan"
+    },
+    "stale": false,
+    "roots": []
+  }
+}

@@ -36,6 +36,9 @@ export function goldenFile(name: string, set = 'head'): Body {
   return bodyOf(JSON.parse(fs.readFileSync(path.join(GOLDEN_ROOT, set, name), 'utf8')), `${set}/${name}`);
 }
 
+/** What the Windows program answers to `status`, parsed: made by the daemon's own verb over a Windows layout (#239). */
+export const WINDOWS_STATUS = path.join(GOLDEN_ROOT, 'windows-status.json');
+
 /** One golden answer by its verb, parsed. */
 export function golden(set: string, verb: 'status' | 'preview' | 'doctor'): Body {
   return goldenFile(`${verb}.json`, set);

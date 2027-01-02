@@ -11,7 +11,8 @@ namespace WslCare.Core.Watch;
 /// <summary>
 /// The Windows binary's watch (WR-D4 of PLAN_windows_runner.md §3.2), what the per-user task <c>\wsl-care\watch</c> runs every
 /// <c>mcpWatchdog.periodMinutes</c> through <c>tasks run watch</c>. An elevated process never gets here (<c>watch</c> refuses it, exit
-/// 81). Under THE run lock, taken without waiting (busy = exit 75, a normal answer): the Windows MCP servers sampled into this user's
+/// 81). Under THE run lock, taken without waiting (busy = exit 75, a normal answer): the lettered volumes
+/// read natively into <c>volumes.json</c> (#239, <see cref="VolumeSampleOutcome.Take"/>); the Windows MCP servers sampled into this user's
 /// own CPU ledger (<see cref="McpCpuLedgerPlace.ForWindowsStatus"/>, unelevated — written under the ledger lock,
 /// <see cref="McpCpuLedgerLock"/>), so the ledger advances every period; then the run records' retention sweep
 /// (<see cref="RunRetention.Sweep"/>, until now <c>collect</c>'s only). After the lock: with <c>--timer</c>, not observe-only, the A22
@@ -53,15 +54,17 @@ public static partial class WatchRun
         }
     }
 
-    /// <summary>Under the run lock: the Windows MCP servers into this user's ledger, then the run records' retention sweep.</summary>
+    /// <summary>Under the run lock: the lettered volumes into <c>volumes.json</c> first (#239), for they decide a warning and the rest is
+    /// evidence; the Windows MCP servers into this user's ledger; then the run records' retention sweep.</summary>
     private static async Task<WatchResult> SampleOnWindowsAsync(WatchContext c, WindowsHostPaths windows, CancellationToken cancellationToken)
     {
+        var volumes = VolumeSampleOutcome.Take(c.WindowsVolumes, new VolumeSampleStore(windows, c.Files), c.Loaded.Config, c.Clock.GetUtcNow(), cancellationToken);
         var place = McpCpuLedgerPlace.ForWindowsStatus(windows, elevated: false);
         var collector = new WindowsMcpCollector(c.WindowsProcesses, c.Clock, c.Wait, new WindowsCpuLedger.Kept(c.Files, place, c.WindowsBoot));
         var mcp = await collector.SampleAsync(c.Loaded.Config, cancellationToken).ConfigureAwait(false);
         var ledger = mcp is Reading<WindowsMcpSample>.Available { Value: var sample } ? sample.Baseline : McpCpuBaseline.NotRecorded(place.FileOrEmpty, mcp.ReasonOrEmpty);
         var swept = RunRetention.TrySweep(c.Paths, c.Files, c.Clock.GetUtcNow());
-        return new WatchResult(WatchOutcome.Sampled, string.Empty, ledger, NoAgentHistory) { Swept = [swept] };
+        return new WatchResult(WatchOutcome.Sampled, string.Empty, ledger, NoAgentHistory) { Swept = [swept], Volumes = volumes };
     }
 
     /// <summary>The <c>--timer</c> branch's gates, in order: the first that is closed says why; EMPTY when every gate is open (the A22

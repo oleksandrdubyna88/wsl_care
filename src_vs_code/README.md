@@ -103,6 +103,8 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
 - **A stopped WSL is never started.** Before each question it asks `wsl.exe` whether the distribution is running; when
   it is not, nothing is called in it. **Start WSL and check** in the panel is the one button that starts it.
 - Only the focused VS Code window polls, every `wslCare.refreshSeconds` seconds (default 120), and only for `status`.
+  The Windows program is asked too, at most every 120 seconds, also while WSL is stopped. The Windows drives are shown from the newer of the
+  two readings, so a full drive is seen in about 7 minutes with the watch task installed.
 - No telemetry and no network calls of its own.
 
 ## The Windows tasks
@@ -178,7 +180,7 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 | Setting | Default | Range | Meaning |
 |---|---|---|---|
 | `wslCare.timeouts.statusSeconds` | 20 | 12–600 | How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds. |
-| `wslCare.timeouts.windowsStatusSeconds` | 20 | 12–600 | How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window and starts no process. |
+| `wslCare.timeouts.windowsStatusSeconds` | 20 | 20–600 | How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window, can wait for a drive that does not answer, and starts no process. |
 | `wslCare.timeouts.serverStatusSeconds` | 20 | 12–120 | How long one read of a server may take, the connection included, before `ssh.exe` is stopped, in seconds. |
 | `wslCare.servers.refreshMinutes` | 5 | 1–1440 | How often the focused window reads each server, in minutes. A server that failed three times is asked less often: up to an hour apart, or at the set interval if that is longer. |
 | `wslCare.timeouts.versionSeconds` | 20 | 10–600 | How long `--version` may take (also the privileged check before a cleanup), in seconds. |

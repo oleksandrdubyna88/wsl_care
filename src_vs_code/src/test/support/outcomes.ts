@@ -1,9 +1,12 @@
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+
 import { parseAnswer, parseDaemonVersion } from '../../client/handshake';
 import type { Failure, VerbOutcome } from '../../client/outcome';
 import type { Verb } from '../../client/verbs';
 import type { DistroList } from '../../wsl/distroTarget';
-import type { Body } from './body';
-import { golden } from './paths';
+import { bodyOf, type Body } from './body';
+import { golden, WINDOWS_STATUS } from './paths';
 
 /**
  * Outcomes as the CLIENT produces them, for the view tests: a golden body (or an edited copy) read through the
@@ -18,6 +21,11 @@ export function headBody(verb: 'status' | 'preview' | 'doctor', set = 'head'): B
   return structuredClone(golden(set, verb));
 }
 
+/** The Windows program's `status`, to edit: D: is critical in a sample of two minutes ago, and E: is an empty card reader. */
+export function windowsBody(): Body {
+  return bodyOf(JSON.parse(fs.readFileSync(WINDOWS_STATUS, 'utf8')), 'windows-status.json');
+}
+
 /** The client's answered outcome for `verb` over `body`. */
 export function answered(verb: 'status' | 'preview' | 'doctor', body: Body, distro = 'Ubuntu'): VerbOutcome {
   const answer = parseAnswer(verb, JSON.stringify(body));
@@ -26,6 +34,24 @@ export function answered(verb: 'status' | 'preview' | 'doctor', body: Body, dist
   }
 
   return { kind: 'answered', verb, distro, answer, daemonVersion: parseDaemonVersion('0.1.0') };
+}
+
+export type Entry = Record<string, unknown>;
+
+/** `body` with its volumes read `age` seconds before the answer. D: is set to `level`, or to "not read". */
+export function volumesRead(body: Body, age: number, level?: 'ok' | 'critical' | 'unread'): VerbOutcome {
+  const verdict = (body.verdicts as Entry[]).find((v) => v.id === 'disk.volumeFree') ?? assert.fail();
+  const d = ((body.disk as Entry).lettered as Entry[]).find((v) => v.letter === 'D') ?? assert.fail();
+  verdict.basis = { ...(verdict.basis as Entry), ageSeconds: age };
+  if (level === 'unread') {
+    Object.assign(d, { level: 'unknown', judgedBy: 'not judged: its free space was not read', freeBytes: undefined, freePercent: undefined });
+    Object.assign(verdict, { level: 'unknown', value: 'D: free not read — unknown; C: 400.0 GiB free (42.0 %) — ok' });
+  } else if (level !== undefined) {
+    d.level = level;
+    Object.assign(verdict, { level, value: `D: 9.0 GiB free (5.0 %) — ${level}; C: 400.0 GiB free (42.0 %) — ok` });
+  }
+
+  return answered('status', body);
 }
 
 /** A failure outcome of `verb`. */

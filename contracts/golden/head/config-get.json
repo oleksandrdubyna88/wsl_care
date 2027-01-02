@@ -1179,6 +1179,16 @@
       "layer": "default"
     },
     {
+      "key": "disk.volumeSampleMaxAgePeriods",
+      "value": 3,
+      "layer": "default"
+    },
+    {
+      "key": "disk.volumeReadTimeoutSeconds",
+      "value": 5,
+      "layer": "default"
+    },
+    {
       "key": "health.snapTimeoutSeconds",
       "value": 30,
       "layer": "default"

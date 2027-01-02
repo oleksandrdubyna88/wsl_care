@@ -282,6 +282,8 @@
 {"name":"disk.volumeFreeCriticalPercent","shape":"int","default":3,"safeDirection":"none","min":1,"max":90},
 {"name":"disk.volumeFreeMinSizeGib","shape":"int","default":8,"safeDirection":"none","min":1,"max":1024},
 {"name":"disk.volumeFreeAbsoluteMinSizeGib","shape":"int","default":100,"safeDirection":"none","min":8,"max":10240},
+{"name":"disk.volumeSampleMaxAgePeriods","shape":"int","default":3,"safeDirection":"none","min":1,"max":12},
+{"name":"disk.volumeReadTimeoutSeconds","shape":"int","default":5,"safeDirection":"none","min":1,"max":8},
 {"name":"processes.runawayCpuHours","shape":"int","default":1,"safeDirection":"none","min":1,"max":8760},
 {"name":"processes.runawayAgeDays","shape":"int","default":7,"safeDirection":"none","min":1,"max":3650},
 {"name":"mcpServers.idleCpuPercent","shape":"int","default":2,"safeDirection":"higher","min":0,"max":100},

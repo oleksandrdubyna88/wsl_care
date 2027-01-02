@@ -7,6 +7,7 @@ import { findingsOf, ofServer } from '../servers/serversView';
 import { sizeText } from '../text/format';
 import type { SideFigure } from './sideView';
 import type { Totals } from './totalsHost';
+import type { VolumesReading } from '../volumes/newestVolumes';
 
 /**
  * The figures of the side panel, ten at most, from the last `status` of the chosen machine. Every machine has the same eight in the
@@ -24,9 +25,10 @@ interface Source {
   readonly body: unknown;
   readonly preview: unknown;
   readonly totals: Totals;
+  readonly volumes: VolumesReading | undefined;
 }
 
-function verdict(source: Source, id: string, show: (value: string) => string = (value) => value): Figure {
+function verdict(source: Pick<Source, 'verdicts'>, id: string, show: (value: string) => string = (value) => value): Figure {
   const found = source.verdicts.find((v) => v.id === id && v.value !== undefined && v.value !== '');
 
   return found === undefined ? { value: NOT_READ, level: 'unknown' } : { value: safeText(show(String(found.value))), level: found.level };
@@ -39,11 +41,19 @@ function waiting(value: string): string {
   return share === undefined ? value : `${Number(share).toFixed(1)} %, last minute`;
 }
 
-/** All the Windows volumes in ONE figure: those that are not ok, else the system volume's free space. */
-function volumes(source: Source): Figure {
-  const all = verdict(source, 'disk.volumeFree', (value) => value.split('; ').filter((part) => !part.endsWith('— ok')).join('; '));
+const OK = ' — ok';
 
-  return all.value === '' ? { ...verdict(source, 'disk.hostFree'), level: 'ok' } : all;
+/** Those that are not ok, else the fullest one, which the daemon names first. */
+function worstVolumes(value: string): string {
+  const all = value.split('; ');
+  const named = all.filter((part) => !part.endsWith(OK));
+
+  return named.length > 0 ? named.join('; ') : all.slice(0, 1).join('').slice(0, -OK.length);
+}
+
+/** All the Windows volumes in ONE figure. */
+function volumes({ volumes: newest }: Source): Figure {
+  return verdict({ verdicts: newest === undefined ? [] : [newest.verdict] }, 'disk.volumeFree', worstVolumes);
 }
 
 function containers(source: Source): Figure {
@@ -82,6 +92,8 @@ interface FigureRow {
   readonly id: string;
   readonly label: string;
   readonly of: (source: Source) => Figure;
+  /** Windows reads it too, so it can be known without an answer of this WSL. */
+  readonly known?: (input: FigureInput) => boolean;
 }
 
 const FIGURES: readonly FigureRow[] = [
@@ -96,7 +108,7 @@ const FIGURES: readonly FigureRow[] = [
 ];
 
 const OF_THIS_PC: readonly FigureRow[] = [
-  { id: 'volumes', label: 'Windows disks', of: volumes },
+  { id: 'volumes', label: 'Windows disks', of: volumes, known: (input) => input.volumes !== undefined },
   { id: 'vhdx', label: 'Empty space in the virtual disk', of: (s) => verdict(s, 'disk.vhdxGap', (value) => value.replace(/^.* = /, '')) },
 ];
 
@@ -104,22 +116,33 @@ const OF_THIS_PC: readonly FigureRow[] = [
 export interface FigureInput {
   readonly server: boolean;
   readonly status: StatusAnswer | undefined;
+  /** The newest reading of the Windows volumes. Windows itself can have made it, so it is there also without an answer of this WSL. */
+  readonly volumes: VolumesReading | undefined;
   readonly preview: VerbOutcome | undefined;
   readonly totals: Totals;
   /** The newest read failed: a figure that nobody has is not on its way. */
   readonly failed: boolean;
 }
 
+function verdictsOf({ server, status }: FigureInput): readonly Verdict[] {
+  const verdicts = status?.verdicts ?? [];
+
+  return server ? ofServer(verdicts) : verdicts;
+}
+
+function sourceOf(input: FigureInput): Source {
+  const { status, preview, totals, volumes } = input;
+
+  return { verdicts: verdictsOf(input), body: status?.body, preview: bodyOfPreview(preview), totals, volumes };
+}
+
 /** The rows are always there, also before the first answer, so nothing below them moves when it comes. */
 function rowsOf(rows: readonly FigureRow[], input: FigureInput): readonly SideFigure[] {
-  const { server, status, preview, totals, failed } = input;
-  if (status === undefined) {
-    return rows.map(({ id, label }) => ({ id, label, value: failed ? NOT_READ : ASKING, level: 'unknown' }));
-  }
-  const verdicts = status.verdicts ?? [];
-  const source: Source = { verdicts: server ? ofServer(verdicts) : verdicts, body: status.body, preview: bodyOfPreview(preview), totals };
+  const source = sourceOf(input);
+  const nothing: Figure = { value: input.failed ? NOT_READ : ASKING, level: 'unknown' };
+  const isKnown = ({ known }: FigureRow): boolean => input.status !== undefined || known?.(input) === true;
 
-  return rows.map(({ id, label, of }) => ({ id, label, ...of(source) }));
+  return rows.map((row) => ({ id: row.id, label: row.label, ...(isKnown(row) ? row.of(source) : nothing) }));
 }
 
 export function figuresOf(input: FigureInput): readonly SideFigure[] {

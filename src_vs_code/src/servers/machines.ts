@@ -1,7 +1,8 @@
-import type { StatusAnswer } from '../client/outcome';
+import type { StatusAnswer, Verdict } from '../client/outcome';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import type { ViewLevel } from '../panel/view';
 import { age } from '../panel/format';
+import { withNewest, type VolumesReading } from '../volumes/newestVolumes';
 import type { ServerState } from './serversHost';
 import { levelOf } from './serversView';
 
@@ -90,18 +91,20 @@ function lineOf(reading: Reading, now: number): string {
 }
 
 /** The last answer is the state now only while the newest read is good; `none` is a machine that is not read. */
-function levelNow({ last, failure }: Reading, server: boolean): ViewLevel {
-  return last === undefined || failure !== '' ? 'none' : levelOf(last.answer.verdicts ?? [], server);
+function levelNow({ last, failure }: Reading, levelIn: (verdicts: readonly Verdict[]) => ViewLevel): ViewLevel {
+  return last === undefined || failure !== '' ? 'none' : levelIn(last.answer.verdicts ?? []);
 }
 
 export function readingOf({ good, failure, reading }: ServerState): Reading {
   return { last: good && { answer: good.read.answer, at: good.at }, failure: failure === undefined ? '' : 'No answer', reading };
 }
 
-/** `wsl` is what is known of this WSL (`side/lastAnswers.ts`). */
-export function machinesOf(wsl: Reading, servers: readonly ServerState[], now: number): readonly Machine[] {
+/** `wsl` is what is known of this WSL (`side/lastAnswers.ts`), `volumes` the newest reading of the Windows volumes, which Windows itself can have made. */
+export function machinesOf(wsl: Reading, volumes: VolumesReading | undefined, servers: readonly ServerState[], now: number): readonly Machine[] {
+  const [ofWsl, ofAServer] = [(verdicts: readonly Verdict[]) => levelOf(withNewest(verdicts, volumes?.verdict)), (verdicts: readonly Verdict[]) => levelOf(verdicts, true)];
+
   return [
-    { key: THIS_WSL, name: WSL_NAME, kind: 'this PC', level: levelNow(wsl, false), line: lineOf(wsl, now) },
-    ...servers.map((state): Machine => ({ key: serverKey(state.alias), name: state.alias, kind: 'server', level: levelNow(readingOf(state), true), line: lineOf(readingOf(state), now) })),
+    { key: THIS_WSL, name: WSL_NAME, kind: 'this PC', level: levelNow(wsl, ofWsl), line: lineOf(wsl, now) },
+    ...servers.map((state): Machine => ({ key: serverKey(state.alias), name: state.alias, kind: 'server', level: levelNow(readingOf(state), ofAServer), line: lineOf(readingOf(state), now) })),
   ];
 }

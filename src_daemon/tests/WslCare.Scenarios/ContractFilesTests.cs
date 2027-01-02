@@ -141,7 +141,7 @@ public sealed class ContractFilesTests
     };
 
     public static IReadOnlyList<(string File, string Text)> Expected =>
-        [("actions.json", ActionsText()), ("exit-codes.json", ExitCodesText()), ("history-reasons.json", HistoryReasonsText()), ("config-keys.json", ConfigKeysText()), ("status-limits.json", StatusLimitsText()), ("gpu-problem-codes.json", GpuProblemCodesText()), (WindowsTasksGolden.File, WindowsTasksGolden.Text())];
+        [("actions.json", ActionsText()), ("exit-codes.json", ExitCodesText()), ("history-reasons.json", HistoryReasonsText()), ("config-keys.json", ConfigKeysText()), ("status-limits.json", StatusLimitsText()), ("gpu-problem-codes.json", GpuProblemCodesText()), (WindowsTasksGolden.File, WindowsTasksGolden.Text()), (WindowsStatusGolden.File, WindowsStatusGolden.Text())];
 
     /// <summary>§15o review O4: the reason texts the contract hands out are ALREADY ON DISK — every history line written with them
     /// stays for 90 days — so they are frozen here as literals, never read back from the constants they guard. Changing one is

@@ -3,6 +3,7 @@ import { failureText } from '../failureText';
 import type { Reading } from '../servers/machines';
 import type { Snapshot } from '../state/outcomeStore';
 import { capital } from '../text/format';
+import { newestVolumes, type VolumesReading } from '../volumes/newestVolumes';
 
 /**
  * The last `status` and `preview` that this WSL answered, kept while it does not answer: the side panel shows a machine's OWN old
@@ -14,6 +15,8 @@ type Answered = Extract<VerbOutcome, { kind: 'answered' }>;
 interface Kept {
   readonly answer: Answered & { readonly answer: StatusAnswer };
   readonly at: number;
+  /** When it was received, on the clock of the store. */
+  readonly statusAtMs: number | undefined;
 }
 
 /** The distribution is another one now, or the store forgot the former one. */
@@ -46,9 +49,9 @@ export class LastAnswers {
   }
 
   /** A change of the store; true when what was known is of another distribution, and nothing of it may be shown any more. */
-  take({ status, preview, checking }: Snapshot, now: number): boolean {
+  take({ status, statusAtMs, preview, checking }: Snapshot, now: number): boolean {
     const other = this.forget(status);
-    this.takeStatus(status, now);
+    this.takeStatus(status, statusAtMs, now);
     this.takePreview(preview);
     this.takeRound(checking);
 
@@ -58,6 +61,13 @@ export class LastAnswers {
   /** The last answers in place of the failures. */
   shown(): Pick<Snapshot, 'status' | 'preview'> {
     return { status: this.kept?.answer, preview: this.preview };
+  }
+
+  /** The newest reading of the Windows volumes (#239). The last one of this WSL counts also while it does not answer. */
+  volumes(snapshot: Snapshot): VolumesReading | undefined {
+    const { kept } = this;
+
+    return newestVolumes(kept === undefined ? snapshot : { ...snapshot, status: kept.answer, statusAtMs: kept.statusAtMs });
   }
 
   reading(): Reading {
@@ -76,9 +86,9 @@ export class LastAnswers {
     return other;
   }
 
-  private takeStatus(status: VerbOutcome | undefined, now: number): void {
+  private takeStatus(status: VerbOutcome | undefined, statusAtMs: number | undefined, now: number): void {
     if (status !== this.newest && isStatus(status)) {
-      this.kept = { answer: status, at: now };
+      this.kept = { answer: status, at: now, statusAtMs };
     }
     this.newest = status;
   }

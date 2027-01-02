@@ -82,6 +82,15 @@ public static partial class ConfigKeys
         /// 100 — a STARTING VALUE.</summary>
         public static readonly ConfigKey.IntKey VolumeFreeAbsoluteMinSizeGib = new("disk.volumeFreeAbsoluteMinSizeGib", 8, 10240) { Trust = KeyTrust.Display };
 
+        /// <summary>#239: the Windows <c>status</c> trusts the watch's <c>volumes.json</c> for this many <c>mcpWatchdog.periodMinutes</c>; an
+        /// older sample is replaced by a live read, and the reason says so. Default 3: one missed watch run does not send every status to
+        /// the drives.</summary>
+        public static readonly ConfigKey.IntKey VolumeSampleMaxAgePeriods = new("disk.volumeSampleMaxAgePeriods", 1, 12) { Trust = KeyTrust.Display };
+
+        /// <summary>#239: how long the Windows program waits for all its drives together before it calls the late ones unread. Default 5. At
+        /// most 8, so that the extension's ceiling for the whole Windows <c>status</c> (20 s) holds it (<c>worstCases.ts</c>).</summary>
+        public static readonly ConfigKey.IntKey VolumeReadTimeoutSeconds = new("disk.volumeReadTimeoutSeconds", 1, 8) { Trust = KeyTrust.Display };
+
         /// <summary>At most this many letters in <see cref="VolumeFreeIgnoreLetters"/> — one per drive letter A-Z, a schema limit, part of the
         /// contract other tools write against (<c>contracts/config-keys.json</c>).</summary>
         public const int MaxIgnoredLetters = 26;

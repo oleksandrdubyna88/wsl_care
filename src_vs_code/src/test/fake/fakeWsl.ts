@@ -37,6 +37,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { RUN_ID_SHAPE, UTC_INSTANT_SHAPE } from '../../shared/shapes';
+import { WINDOWS_STATUS } from '../support/paths';
 import { A20_PREVIEW_ACTION, pipedEntries, RESTORE_CAPABILITIES, restoreOpOf, restorePreviewLine, scenarioList } from './fakeRestore';
 
 export interface FakeDistro {
@@ -317,15 +318,15 @@ function decide(scenario: FakeScenario, argv: readonly string[], stdin: Buffer =
 }
 
 /**
- * What the bundled Windows exe answers: `--version` and `status --json` — the distro's `status.json` golden with the one field that
- * names the side set the way the Windows binary reports it. Everything else is refused, naming the argv.
+ * What the bundled Windows exe answers: `--version` and `status --json`, the daemon's own golden of the Windows side. Everything else is
+ * refused, naming the argv.
  */
 function windowsReply(scenario: FakeScenario, argv: readonly string[]): Reply {
   if (sameTail(argv, ['--version'])) {
     return { code: 0, stdout: Buffer.from(`${scenario.bundledVersion ?? '0.0.0+fake'}\r\n`, 'utf8') };
   }
   if (sameTail(argv, ['status', '--json'])) {
-    return { code: 0, stdout: Buffer.from(JSON.stringify({ ...readJson(path.join(scenario.answers, 'status.json')), side: 'windows' }), 'utf8') };
+    return { code: 0, stdout: fs.readFileSync(WINDOWS_STATUS) };
   }
 
   return { code: FAKE_EXIT.refused, stderr: `fake wsl-care.exe: not an argv the scenario answers: ${JSON.stringify(argv)}\n` };

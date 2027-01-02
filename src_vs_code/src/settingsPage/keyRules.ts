@@ -62,6 +62,7 @@ const WINDOWS_ONLY = 'Only the wsl-care program of Windows uses it, and that pro
 const ELSEWHERE: readonly (readonly [string, string])[] = [
   ['auto.A12', 'The timer never does it. It runs only from a terminal.'],
   ['auto.A23', WINDOWS_ONLY], ['temp.', WINDOWS_ONLY], ['windowsTasks.', WINDOWS_ONLY],
+  ['disk.volumeSampleMaxAgePeriods', WINDOWS_ONLY], ['disk.volumeReadTimeoutSeconds', WINDOWS_ONLY],
   [BASE_FOLDER, ''], ['worktrees.roots', 'It is not changed on this page.'],
 ];
 

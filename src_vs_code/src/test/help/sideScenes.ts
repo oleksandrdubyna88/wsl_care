@@ -11,6 +11,7 @@ import { answered, type Body } from '../support/outcomes';
 import { SSH_SETTING } from './drawnScenes';
 import { pageFrame, question, sideHead, type Frame, type Scene, type Show } from './stage';
 import { CLEAN_ROWS, key, memoryOf, NOW, snapshot, statusOutcome, VERDICTS } from './world';
+import { newestVolumes } from '../../volumes/newestVolumes';
 
 const GB = 1e9;
 
@@ -45,7 +46,7 @@ const NO_PROBLEM = { title: '', text: '', level: 'none', next: '' } as const;
 function sidePost({ controls, totals, machines: _machines, ...parts }: Parts): unknown {
   const answers = parts.snapshot ?? snapshot();
   const input: SideInput = {
-    problem: NO_PROBLEM, failed: false, old: 'no', reminders: [], actions: [], gpu: NO_GPU, server: false, snapshot: answers, shown: answers, wallNow: NOW,
+    problem: NO_PROBLEM, failed: false, old: 'no', reminders: [], actions: [], gpu: NO_GPU, server: false, snapshot: answers, shown: answers, volumes: newestVolumes(answers), wallNow: NOW,
     ...parts, controls: { ...CONTROLS, ...controls }, totals: { ...TOTALS, ...totals },
   };
 

@@ -3,9 +3,9 @@ import { failureText } from '../failureText';
 import type { GpuBarMark } from '../gpu/gpuState';
 import { at, unavailableAncestor } from '../panel/jsonPath';
 import { oldDaemonOf } from '../reminders/reminders';
-import type { VolumeBarMark } from './volumeMark';
-
-export { volumeMarkOfOutcome } from './volumeMark';
+import type { Snapshot } from '../state/outcomeStore';
+import { newestVolumes } from '../volumes/newestVolumes';
+import { volumeMarkOf, type VolumeBarMark } from './volumeMark';
 
 /**
  * The status bar (plan §7.2; §15g B1), as a pure function of the newest `status` outcome:
@@ -134,7 +134,7 @@ export function withGpuMark(view: BarView, mark: GpuBarMark): BarView {
 
 /**
  * The volume mark (E19.S1) beside the GPU's: ` · D: low space` and the error colour while `disk.volumeFree` is critical, the volume's
- * free space and the reading's age as the tooltip's first line (`volumeMark.ts` reads them from the status answer). A mark never
+ * free space and the reading's age as the tooltip's first line (`volumeMark.ts`). A mark never
  * LOWERS the bar's level. Pure.
  */
 export function withVolumeMark(view: BarView, mark: VolumeBarMark): BarView {
@@ -157,4 +157,9 @@ export function barView(status: VerbOutcome | undefined): BarView {
   }
 
   return status.answer.verb === 'status' ? withMark(answeredView(status.answer, status.distro), oldDaemonMark(status)) : CHECKING;
+}
+
+/** All that the bar shows: what WSL says, then the marks of the graphics card, of the Windows volumes and of the servers. */
+export function barOf(snapshot: Snapshot, gpu: GpuBarMark, servers: BarMark): BarView {
+  return withMark(withVolumeMark(withGpuMark(barView(snapshot.status), gpu), volumeMarkOf(newestVolumes(snapshot))), servers);
 }

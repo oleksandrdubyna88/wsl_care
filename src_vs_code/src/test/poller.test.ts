@@ -7,7 +7,7 @@ import type { RunOptions } from '../client/WslCareClient';
 import { DEFAULT_REFRESH_SECONDS, effectiveSeconds, Poller } from '../poll/poller';
 import { OutcomeStore } from '../state/outcomeStore';
 import { ManualClock } from './support/manualClock';
-import { answered, failed, headBody, NO_DISTRO_LIST } from './support/outcomes';
+import { answered, failed, headBody, NO_DISTRO_LIST, windowsBody } from './support/outcomes';
 import { additional, critical } from './support/suites';
 
 /**
@@ -89,9 +89,9 @@ additional('a huge interval is clamped to one day — above 2^31-1 ms setInterva
 
 const WINDOWS_DISTRO = WINDOWS_SIDE;
 
-/** The Windows reading as the bundled client hands it: the distro's golden with the side named, the way the fake answers it. */
+/** The Windows reading as the bundled client hands it. */
 function windowsAnswer(): VerbOutcome {
-  return answered('status', { ...headBody('status'), side: 'windows' }, WINDOWS_DISTRO);
+  return answered('status', windowsBody(), WINDOWS_DISTRO);
 }
 
 interface WindowsWorld extends World {

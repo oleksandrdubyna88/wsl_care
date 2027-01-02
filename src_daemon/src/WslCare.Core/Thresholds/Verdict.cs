@@ -38,7 +38,7 @@ public sealed record Verdict(string Id, Level Level, string Value, string Limit,
 [JsonConverter(typeof(JsonStringEnumConverter<VerdictSource>))]
 public enum VerdictSource
 {
-    /// <summary>Evaluated NOW, over this status sample and the effective configuration, by <see cref="ThresholdRules"/>.</summary>
+    /// <summary>Evaluated now, over this status sample or the Windows watch's newest one, and the effective configuration, by <see cref="ThresholdRules"/>.</summary>
     [JsonStringEnumMemberName("sample")]
     Sample,
 
@@ -57,5 +57,5 @@ public enum VerdictSource
 /// run's verdict could be read.</param>
 /// <param name="EvaluatedAt">When it was evaluated: this sample's instant, or the end of that full run; absent when
 /// there is no full run to name.</param>
-/// <param name="AgeSeconds">How old the evaluation is at the time of the answer (0 for a <c>sample</c> verdict).</param>
+/// <param name="AgeSeconds">How old the evaluation is at the time of the answer (0 for this answer's own sample; the real age of the sample that the Windows watch wrote).</param>
 public sealed record VerdictBasis(VerdictSource Source, string? RunId, DateTimeOffset? EvaluatedAt, double? AgeSeconds);

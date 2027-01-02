@@ -22,7 +22,7 @@ import { parseSwitchMessage, withRecorded } from '../servers/switchView';
 import { Pages } from '../side/pages';
 import { OutcomeStore } from '../state/outcomeStore';
 import { MapStore } from './support/memento';
-import { answered, failed, goldenOutcomes, headBody } from './support/outcomes';
+import { answered, failed, goldenOutcomes, headBody, volumesRead, windowsBody, type Entry } from './support/outcomes';
 import { Element, runPageScript, type Page } from './support/pageHarness';
 import { EXTENSION_ROOT, goldenFile } from './support/paths';
 import { exited } from './support/recordingRunner';
@@ -374,6 +374,35 @@ critical('this WSL does not answer: its last figures stay, paler and with their 
   w.store.clear();
   w.store.set('status', failed('status', { kind: 'stopped', distro: 'Other' }));
   assert.deepEqual([w.figure('memory'), w.pages.machines().line, w.pages.sideView().cleanup.totals[0]?.freed], ['not read', 'WSL stopped. No figures yet', 'not read']);
+});
+
+critical('the Windows disks and the state of this WSL take the newer reading of Windows; without an answer of WSL the figure is there and nothing else moves', () => {
+  const calm = headBody('status');
+  (calm.verdicts as Entry[]).forEach((v) => { v.level = 'ok'; });
+  const w = new World({});
+  const rows = (): (string | undefined)[][] => { const { figures, ofThisPc } = w.pages.sideView(); return [figures, ofThisPc].map((list) => list.map((f) => f.id)); };
+  const before = rows();
+  const level = (): string | undefined => w.pages.machines().machines[0]?.mark?.word;
+  assert.deepEqual([w.figure('volumes'), level()], ['…', 'not read']);
+  w.store.setWindowsStatus(volumesRead(windowsBody(), 120));
+  assert.match(w.figure('volumes') ?? '', /^D: 5\.0 GiB free .* critical/, 'before the first answer of WSL');
+  assert.deepEqual([w.figure('memory'), w.figure('vhdx'), level(), rows()], ['…', '…', 'not read', before]);
+  w.store.set('status', volumesRead(calm, 4 * 3600, 'ok'));
+  assert.deepEqual([w.figure('volumes')?.slice(0, 2), level()], ['D:', 'critical'], 'WSL read the volumes 4 hours ago');
+
+  const { page, elements } = script(...SIDE);
+  const post = (): void => { page.message({ type: 'side', view: structuredClone(w.pages.sideView()) }); };
+  post();
+  const drawn = elements.side?.one('button[data-full-check]');
+  w.store.setWindowsStatus(volumesRead(windowsBody(), 30));
+  post();
+  assert.equal(elements.side?.one('button[data-full-check]'), drawn, 'a new sample with the same words draws nothing again');
+
+  w.store.set('status', failed('status', { kind: 'stopped', distro: 'Ubuntu' }));
+  assert.match(w.figure('volumes') ?? '', /^D: 5\.0 GiB free .* critical/);
+  assert.deepEqual([level(), rows()], ['not read', before], 'the list says that this WSL is not read');
+  w.store.setWindowsStatus(failed('status', { kind: 'timedOut', timeoutMs: 1 }));
+  assert.equal(w.figure('volumes'), 'D: 9.0 GiB free (5.0 %)', 'the last reading of WSL stays when Windows does not answer');
 });
 
 critical('the alert of this PC stays above a chosen server, opens its whole text in place, and its button sends the newest check', () => {
