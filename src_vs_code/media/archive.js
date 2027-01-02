@@ -5,7 +5,9 @@
 // page lives in this ONE file, so it can move into the shared webview kit (todo/PLAN_disk_health.md E18) as a whole.
 // eslint.config.mjs refuses every HTML sink, timer and network call here.
 //
-// It sends the host only its closed set (src/archivePage/archiveMessages.ts): ready, rendered, refresh, showPaths / hidePaths,
+// The choice of a side looks like the list of machines on the Logs page (media/machines.js, the same style rules), with two rows.
+//
+// It sends the host only its closed set (src/archivePage/archiveMessages.ts): ready, rendered, refresh, showPaths / hidePaths, side,
 // expandMonth / collapseMonth / selectMonth with a month's INDEX and toggleEntry with an entry's INDEX — each with the view's
 // generation (E10.S2b) — and the bare clearSelection and restore. Never a month name, an agent, a session path or an entry id: the
 // selection a restore takes is the HOST's.
@@ -51,6 +53,33 @@
     notice.setAttribute('data-level', view.noticeLevel);
   }
 
+  // ---- The side on the page. Both parts are built once and only their words and marks change, so a choice keeps the focus. ----
+
+  const sideList = element('div', undefined, { part: 'machines' });
+  const sideRows = new Map();
+  const sideName = element('strong', '', { 'machine-name': '' });
+  const sideKind = element('span', '', { kind: '' });
+  const sideLine = element('p', '', { 'machine-line': '' });
+
+  function newSideRow(side) {
+    const row = button('', { machine: side.id }, function () { return { type: 'side', side: side.id }; });
+    row.appendChild(element('strong', side.name, {}));
+    row.appendChild(element('span', side.kind, { kind: '' }));
+    sideRows.set(side.id, row);
+    sideList.appendChild(row);
+    return row;
+  }
+
+  function renderSide(view) {
+    view.sides.forEach(function (side) {
+      (sideRows.get(side.id) || newSideRow(side)).setAttribute('aria-pressed', side.selected ? 'true' : 'false');
+    });
+    sideName.textContent = view.side.name;
+    sideKind.textContent = view.side.kind;
+    sideLine.textContent = view.side.line;
+    sideLine.setAttribute('title', view.side.line);
+  }
+
   function pathsButton(view) {
     const node = button(view.pathsLabel, { action: 'paths' }, function () { return { type: view.pathsShown ? 'hidePaths' : 'showPaths' }; });
     node.setAttribute('aria-pressed', view.pathsShown ? 'true' : 'false');
@@ -62,7 +91,6 @@
     top.appendChild(element('h1', view.heading, { heading: '' }));
     updateNotice(view);
     top.appendChild(notice);
-    top.appendChild(element('p', view.scope, { scope: '' }));
     const tools = element('div', undefined, { part: 'tools' });
     const refresh = button('Refresh', { action: 'refresh' }, function () { return { type: 'refresh' }; });
     refresh.disabled = !view.refreshEnabled;
@@ -122,18 +150,20 @@
     return cell;
   }
 
-  function entryRow(row, generation) {
+  function entryRow(row, view) {
     const line = element('tr', undefined, { entry: '' });
     row.cells.forEach(function (value) { line.appendChild(element('td', value, { cell: '' })); });
-    line.appendChild(selectCell(row, generation));
+    if (view.restorable) {
+      line.appendChild(selectCell(row, view.generation));
+    }
     return line;
   }
 
-  function entriesTable(month, headers, generation) {
+  function entriesTable(month, view) {
     const table = element('table', undefined, { entries: String(month.index) });
-    table.appendChild(headerRow(headers));
+    table.appendChild(headerRow(view.headers));
     const body = element('tbody');
-    month.rows.forEach(function (row) { body.appendChild(entryRow(row, generation)); });
+    month.rows.forEach(function (row) { body.appendChild(entryRow(row, view)); });
     table.appendChild(body);
     return table;
   }
@@ -154,24 +184,26 @@
     return node;
   }
 
-  function monthPart(month, headers, generation) {
+  function monthPart(month, view) {
     const box = element('div', undefined, { 'month-of': String(month.index) });
     box.appendChild(element('h3', month.month, { title: '' }));
     box.appendChild(element('p', month.summary, { summary: '' }));
-    box.appendChild(monthButton(month, generation));
-    box.appendChild(selectMonthButton(month, generation));
+    box.appendChild(monthButton(month, view.generation));
+    if (view.restorable) {
+      box.appendChild(selectMonthButton(month, view.generation));
+    }
     if (month.expanded) {
-      box.appendChild(entriesTable(month, headers, generation));
+      box.appendChild(entriesTable(month, view));
     }
     return box;
   }
 
-  function agentSection(agent, headers, generation) {
+  function agentSection(agent, view) {
     const node = element('section', undefined, { agent: agent.agent });
     node.setAttribute('aria-label', agent.agent);
     node.appendChild(element('h2', agent.agent, { title: '' }));
     node.appendChild(element('p', agent.summary, { summary: '' }));
-    agent.months.forEach(function (month) { node.appendChild(monthPart(month, headers, generation)); });
+    agent.months.forEach(function (month) { node.appendChild(monthPart(month, view)); });
     return node;
   }
 
@@ -200,16 +232,17 @@
   }
 
   function hasLists(view) {
-    return Array.isArray(view.agents) && Array.isArray(view.lines) && Array.isArray(view.notes);
+    return [view.agents, view.lines, view.notes, view.sides].every(Array.isArray);
   }
 
   function isArchiveView(view) {
-    return isObject(view) && hasLists(view) && isObject(view.selection);
+    return isObject(view) && hasLists(view) && isObject(view.selection) && isObject(view.side);
   }
 
   function render(view) {
-    const agents = view.agents.map(function (agent) { return agentSection(agent, view.headers, view.generation); });
-    const bar = view.state === 'answered' ? [selectionBar(view.selection)] : [];
+    const agents = view.agents.map(function (agent) { return agentSection(agent, view); });
+    const bar = view.restorable && view.state === 'answered' ? [selectionBar(view.selection)] : [];
+    renderSide(view);
     root.replaceChildren(header(view), summary(view), ...bar, ...agents);
     vscode.postMessage({ type: 'rendered', blocks: agents.length });
   }
@@ -219,6 +252,15 @@
       render(event.data.view);
     }
   });
+
+  const choice = document.getElementById('machines');
+  choice.appendChild(element('h2', 'Archive of', {}));
+  choice.appendChild(sideList);
+  const chosen = element('p', undefined, { part: 'chosen' });
+  chosen.appendChild(sideName);
+  chosen.appendChild(sideKind);
+  document.getElementById('machine').appendChild(chosen);
+  document.getElementById('machine').appendChild(sideLine);
 
   vscode.postMessage({ type: 'ready' });
 })();

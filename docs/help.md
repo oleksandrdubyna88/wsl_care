@@ -1689,7 +1689,7 @@ The section **Health** has one line for the copy and one for each task, for exam
 
 The tasks run as you, and only while you are logged on to Windows. The first run comes some time after you log on: 60 seconds for the watch, 20 minutes for the archive.
 
-The page [Archive](#archive-of-ai-sessions) shows the archive of WSL, not the one of Windows.
+The page [Archive](#page-archive-look-and-restore) shows the sessions that the task archived. Choose **Windows** there.
 
 ### When something goes wrong
 
@@ -1927,7 +1927,7 @@ Sessions of agents on Windows have their own archive. See [Windows tasks](#windo
 
 The page **Archive** lists the sessions that were archived, by agent and by month. From here you bring them back into the folder of their agent.
 
-It shows the archive of this WSL distribution only. Sessions that were archived on Windows are not in it.
+It shows one side at a time: the archive of this WSL distribution, or the one of Windows on this PC. The sessions of Windows you can only look at here. To restore them, use a terminal, as described below.
 
 ### Why you need it
 
@@ -1936,9 +1936,12 @@ You want to continue or read an old session, and the agent no longer lists it.
 ### How to use it
 
 - Open **Logs**, **Now**, section **AI agents**, and press **Open archive…**.
+- Choose in the list **Archive of** whose archive you want to see: **This WSL** or **Windows**. The name at the top always says which one it is. **Select** and **Restore** are there only for **This WSL**.
 - Find the agent and the month, and press **Show entries**.
 - Press **Select** on each session that you want. **Select month** takes the newest ones of a month that fit into one restore.
 - Press **Restore**, read the question, and press **Restore** there.
+
+**Windows** opens also while WSL is stopped. The page tells you when the archive task of Windows only counts and moves nothing, and how the last archive run ended. An empty list is normal until the task has moved a session.
 
 The page has no search field. Use the month and the column **Archived** to find a session.
 
@@ -1967,11 +1970,22 @@ $care = (Get-ChildItem "$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl
 & $care archive restore --entry <id>
 ```
 
+For a session that is not verified, add `--accept-unverified` to the last line.
+
 ### When something goes wrong
 
 - **You see** `Nothing is archived here yet.`
   - **Why** The archive is off, or no session was old enough, or the timer still only counts.
-  - **What to do** Look at the section **AI agents** in **Logs**, **Now**. See [Archive](#archive-of-ai-sessions).
+  - **What to do** Look at the section **AI agents** in **Logs**, **Now**. See [Archive](#archive-of-ai-sessions). For Windows, see [Windows tasks](#windows-tasks-watch-and-archive).
+- **You see** `Dry run: the Windows archive task only previews`
+  - **Why** The archive task of Windows counts what it would move. In this mode it moves nothing.
+  - **What to do** Nothing. Or end the dry run, see [Windows tasks](#windows-tasks-watch-and-archive).
+- **You see** `There is no staged copy of this version of the Windows program`
+  - **Why** The copy of the Windows program that the tasks start is missing for this version of the extension. So the page cannot ask whether the task only counts. The list of the sessions is right.
+  - **What to do** If you want to archive the sessions of Windows, press **Install the Windows archive task**. See [Windows tasks](#windows-tasks-watch-and-archive).
+- **You see** `No archive folder is set for Windows`
+  - **Why** Windows has its own setting for the folder, and it is empty. This is the normal start.
+  - **What to do** Set the folder, see [Windows tasks](#windows-tasks-watch-and-archive).
 - **You see** `no — restore it in a terminal with --accept-unverified`
   - **Why** The list of the archive has a line for this session that this machine did not write, or a scan found the file.
   - **What to do** Check that you know the session. Then use the command above with its id.

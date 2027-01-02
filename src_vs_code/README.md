@@ -41,9 +41,11 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is
   shortened to its file name until you press **Show full session paths** — it holds a project's folder name. An unverified
-  session removed at its source says how to restore it in a terminal (`--accept-unverified`). Browsing changes nothing; the
-  Windows archive is shown by a later version.
-- **Restore** (on the Archive page) — **Select** verified sessions removed at their source (or **Select month**: the
+  session removed at its source says how to restore it in a terminal (`--accept-unverified`). Browsing changes nothing.
+  The list **Archive of** chooses the side, **This WSL** or **Windows**, and the page always names it. Windows also opens while WSL
+  is stopped; it shows its sessions, its last run, and whether its archive task only previews (then nothing was moved). Its
+  sessions are restored in a terminal, not from the page.
+- **Restore** (on the Archive page, for this WSL) — **Select** verified sessions removed at their source (or **Select month**: the
   newest that fit) and press **Restore**. The page says how many one restore takes. A modal first names what comes back,
   and nothing is restored before you press **Restore**; the daemon copies the files back into the agent's folder as your
   user and never overwrites one. The page shows *Restoring…* while it runs — also after a reload — and reads the archive

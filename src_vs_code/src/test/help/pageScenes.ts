@@ -135,13 +135,26 @@ function archive(step: 0 | 1 | 2): ArchivePageView {
   const body = { schemaVersion: 1, outcome: 'done', baseFolder: '/srv/archive/sessions', side: 'wsl', sideFolder: 'wsl-Ubuntu', entries };
 
   return buildArchiveView({
-    list: { kind: 'read', distro: 'Ubuntu', body }, generation: 1, selection: new Set(step === 1 ? CHOSEN.map(entryId) : []), ceiling: 200, restore: { inFlight: false, state: '', blocker: '' }, starting: false,
+    side: 'wsl', windows: { status: undefined, copy: { kind: 'unavailable' } }, list: { kind: 'read', distro: 'Ubuntu', body }, generation: 1, selection: new Set(step === 1 ? CHOSEN.map(entryId) : []), ceiling: 200, restore: { inFlight: false, state: '', blocker: '' }, starting: false,
     expanded: new Set(step === 0 ? [] : [monthKey('claude', '2026/12')]), pathsShown: false, notice: '', noticeLevel: 'none',
   });
 }
 
 function archiveFrame(step: 0 | 1 | 2, ms: number, lit: readonly string[] = []): Frame {
   return pageFrame('archive', [{ type: 'view', view: archive(step) }], { head: tabHead('AI OS Care — Archive'), lit }, ms);
+}
+
+/** The side of Windows in its first week: nothing is moved yet, and the page says why. */
+function archiveOfWindows(): ArchivePageView {
+  const own = { schemaVersion: 1, baseFolder: 'N:\\archive\\sessions', side: 'windows', sideFolder: 'windows-office-pc' };
+  const dry = { dryRun: true, setting: true, week: 'running', reason: 'the setting dryRun is on; the first 7 days run dry: until 2027-01-20 09:00Z' };
+  const answer = { task: 'archive', taskPath: '', registrable: true, reason: '', userSid: '', command: '', digest: '', version: NEWEST, numbers: [], executionTimeLimitMinutes: 60, summary: [], xml: '', dry } as const;
+
+  return buildArchiveView({
+    side: 'windows', list: { kind: 'read', body: { ...own, outcome: 'done', entries: [] } }, generation: 2, selection: new Set(), ceiling: undefined, restore: { inFlight: false, state: '', blocker: '' }, starting: false,
+    windows: { status: { kind: 'read', read: 'archiveStatus', body: { ...own, lock: { state: 'free' }, lastRun: null } }, copy: { kind: 'staged', digest: '', renders: { archive: { kind: 'registrable', answer } } } },
+    expanded: new Set(), pathsShown: false, notice: '', noticeLevel: 'none',
+  });
 }
 
 const ALONE = { type: 'machines', view: buildMachinesView([facts('This WSL (Ubuntu)', 'wsl', undefined)], NOTHING) };
@@ -177,4 +190,5 @@ export const PAGE_SCENES: readonly Scene[] = [
   now('windows-tasks', ['health'], { rows: [] }),
   now('archive', ['aiAgents'], { rows: [] }),
   { name: 'archive-restore', width: 900, frames: [archiveFrame(0, 2400), archiveFrame(1, 3000, ['button[data-action="restore"]']), archiveFrame(2, 3200)] },
+  { name: 'archive-windows', width: 900, frames: [pageFrame('archive', [{ type: 'view', view: archiveOfWindows() }], { head: tabHead('AI OS Care — Archive'), lit: ['button[data-machine="windows"]'] })] },
 ];

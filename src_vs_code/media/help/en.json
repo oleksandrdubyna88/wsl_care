@@ -1074,7 +1074,7 @@
    "what": "The `wsl-care` in WSL does not clean Windows. For Windows the extension brings its own program, `wsl-care.exe`. Two optional tasks in the Task Scheduler of Windows can start it:\n\n- The **watch** measures the free space of the drives and the MCP servers that run on Windows, every 5 minutes. It measures and deletes its own old records. It stops no program. MCP servers are the helper programs of AI agents.\n- The **archive** moves old sessions of AI agents on Windows into your archive folder, every 4 hours.",
    "why": "The watch records over time how much processor time the MCP servers on Windows use. One look cannot tell you that. The archive keeps old sessions before the agent deletes them.",
    "setup": "Open **Logs**, **Now**, section [Health](#health). Press **Install the Windows watch task** or **Install the Windows archive task**. The script opens, so you can read it. Then press **Install it (one PowerShell, not elevated)**. No administrator is needed.\n\nThe program is first copied into the folder `wsl-care` in `%LOCALAPPDATA%` and checked. The task starts this copy, so an update of the extension does not break it.\n\nThe archive needs two settings of the Windows program. They are not the settings of WSL, and no page changes them. Use PowerShell, and put your own folder in the second line. It must exist already:\n\n```\n$care = (Get-ChildItem \"$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName\n& $care config set archive.baseFolder \"<your archive folder>\"\n& $care config set dryRun false\n```\n\nUntil `dryRun` is off, and in the 7 days after its first run, the archive only counts.",
-   "use": "The section **Health** has one line for the copy and one for each task, for example `Windows watch task: installed, last run` with the time and `succeeded`.\n\n- **Run the Windows watch now** and **Archive Windows sessions now** start a task at once. Press **Start it now (one PowerShell, not elevated)** in the question.\n- After an update of the extension, press the install button again. The line tells you when that is needed.\n- **Remove the Windows tasks** deletes both tasks and the copies. A copy that runs at that moment stays until the next time. Press **Remove them (one PowerShell, not elevated)**.\n\nThe tasks run as you, and only while you are logged on to Windows. The first run comes some time after you log on: 60 seconds for the watch, 20 minutes for the archive.\n\nThe page [Archive](#archive) shows the archive of WSL, not the one of Windows.",
+   "use": "The section **Health** has one line for the copy and one for each task, for example `Windows watch task: installed, last run` with the time and `succeeded`.\n\n- **Run the Windows watch now** and **Archive Windows sessions now** start a task at once. Press **Start it now (one PowerShell, not elevated)** in the question.\n- After an update of the extension, press the install button again. The line tells you when that is needed.\n- **Remove the Windows tasks** deletes both tasks and the copies. A copy that runs at that moment stays until the next time. Press **Remove them (one PowerShell, not elevated)**.\n\nThe tasks run as you, and only while you are logged on to Windows. The first run comes some time after you log on: 60 seconds for the watch, 20 minutes for the archive.\n\nThe page [Archive](#archive-restore) shows the sessions that the task archived. Choose **Windows** there.",
    "cases": [
     {
      "see": "`installed — this version's copy is not staged, install again to update`",
@@ -1219,15 +1219,30 @@
   },
   "archive-restore": {
    "title": "Page Archive: look and restore",
-   "what": "The page **Archive** lists the sessions that were archived, by agent and by month. From here you bring them back into the folder of their agent.\n\nIt shows the archive of this WSL distribution only. Sessions that were archived on Windows are not in it.",
+   "what": "The page **Archive** lists the sessions that were archived, by agent and by month. From here you bring them back into the folder of their agent.\n\nIt shows one side at a time: the archive of this WSL distribution, or the one of Windows on this PC. The sessions of Windows you can only look at here. To restore them, use a terminal, as described below.",
    "why": "You want to continue or read an old session, and the agent no longer lists it.",
    "setup": "",
-   "use": "- Open **Logs**, **Now**, section **AI agents**, and press **Open archive…**.\n- Find the agent and the month, and press **Show entries**.\n- Press **Select** on each session that you want. **Select month** takes the newest ones of a month that fit into one restore.\n- Press **Restore**, read the question, and press **Restore** there.\n\nThe page has no search field. Use the month and the column **Archived** to find a session.\n\nA session shows only its file name, because the path holds the name of your project folder. **Show full session paths** shows all of it. It is off again each time you open the page.\n\nWhat a restore does:\n\n- It copies the files back under their old names, as your own user.\n- It never replaces a file. A session that is already back is skipped. One whose file is there with another content is refused. There is one exception. When the archive could remove only a part of a session, the missing files come back, and changed files stay as they are.\n- The copy in the archive stays.\n\nYou can select a session only when its copy is verified and its original was removed, as a whole or in part. Verified means that this machine can prove that it archived the session itself. Others, for example recovered ones, you restore in a terminal. First look for the id of the session at the start of its line, then restore that one:\n\n```\nwsl-care archive list\nwsl-care archive restore --entry <id> --accept-unverified\n```\n\nDo that only when you know where the file comes from.\n\nFor Windows, open PowerShell as yourself, not as an administrator, and run:\n\n```\n$care = (Get-ChildItem \"$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName\n& $care archive list\n& $care archive restore --entry <id>\n```",
+   "use": "- Open **Logs**, **Now**, section **AI agents**, and press **Open archive…**.\n- Choose in the list **Archive of** whose archive you want to see: **This WSL** or **Windows**. The name at the top always says which one it is. **Select** and **Restore** are there only for **This WSL**.\n- Find the agent and the month, and press **Show entries**.\n- Press **Select** on each session that you want. **Select month** takes the newest ones of a month that fit into one restore.\n- Press **Restore**, read the question, and press **Restore** there.\n\n**Windows** opens also while WSL is stopped. The page tells you when the archive task of Windows only counts and moves nothing, and how the last archive run ended. An empty list is normal until the task has moved a session.\n\nThe page has no search field. Use the month and the column **Archived** to find a session.\n\nA session shows only its file name, because the path holds the name of your project folder. **Show full session paths** shows all of it. It is off again each time you open the page.\n\nWhat a restore does:\n\n- It copies the files back under their old names, as your own user.\n- It never replaces a file. A session that is already back is skipped. One whose file is there with another content is refused. There is one exception. When the archive could remove only a part of a session, the missing files come back, and changed files stay as they are.\n- The copy in the archive stays.\n\nYou can select a session only when its copy is verified and its original was removed, as a whole or in part. Verified means that this machine can prove that it archived the session itself. Others, for example recovered ones, you restore in a terminal. First look for the id of the session at the start of its line, then restore that one:\n\n```\nwsl-care archive list\nwsl-care archive restore --entry <id> --accept-unverified\n```\n\nDo that only when you know where the file comes from.\n\nFor Windows, open PowerShell as yourself, not as an administrator, and run:\n\n```\n$care = (Get-ChildItem \"$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe\" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName\n& $care archive list\n& $care archive restore --entry <id>\n```\n\nFor a session that is not verified, add `--accept-unverified` to the last line.",
    "cases": [
     {
      "see": "`Nothing is archived here yet.`",
      "why": "The archive is off, or no session was old enough, or the timer still only counts.",
-     "act": "Look at the section **AI agents** in **Logs**, **Now**. See [Archive](#archive)."
+     "act": "Look at the section **AI agents** in **Logs**, **Now**. See [Archive](#archive). For Windows, see [Windows tasks](#windows-tasks)."
+    },
+    {
+     "see": "`Dry run: the Windows archive task only previews`",
+     "why": "The archive task of Windows counts what it would move. In this mode it moves nothing.",
+     "act": "Nothing. Or end the dry run, see [Windows tasks](#windows-tasks)."
+    },
+    {
+     "see": "`There is no staged copy of this version of the Windows program`",
+     "why": "The copy of the Windows program that the tasks start is missing for this version of the extension. So the page cannot ask whether the task only counts. The list of the sessions is right.",
+     "act": "If you want to archive the sessions of Windows, press **Install the Windows archive task**. See [Windows tasks](#windows-tasks)."
+    },
+    {
+     "see": "`No archive folder is set for Windows`",
+     "why": "Windows has its own setting for the folder, and it is empty. This is the normal start.",
+     "act": "Set the folder, see [Windows tasks](#windows-tasks)."
     },
     {
      "see": "`no — restore it in a terminal with --accept-unverified`",
@@ -1256,7 +1271,8 @@
     }
    ],
    "pictures": [
-    "First the months on the page **Archive**, then two selected sessions with the button **Restore**, then the same two with the status `restored`."
+    "First the months on the page **Archive**, then two selected sessions with the button **Restore**, then the same two with the status `restored`.",
+    "The side **Windows** in its dry run: the list is empty, and the page says that nothing was moved."
    ]
   },
   "busy": {

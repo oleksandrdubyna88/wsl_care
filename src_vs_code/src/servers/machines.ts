@@ -62,7 +62,7 @@ export function serverKey(alias: string): MachineKey {
   return `ssh:${alias}`;
 }
 
-const WSL_NAME = 'This WSL';
+export const WSL_NAME = 'This WSL';
 
 /** As `age`, where "just now" does not fit the sentence. */
 function figuresFrom(last: Reading['last'], now: number): string {
