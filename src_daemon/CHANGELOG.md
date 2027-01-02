@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.14.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.13.0...daemon-v0.14.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** judge the large blocks the kernel can really use, and say when failed allocations keep coming back ([#340](https://github.com/oleksandrdubyna88/wsl_care/issues/340)) ([f90b44b](https://github.com/oleksandrdubyna88/wsl_care/commit/f90b44b48c369f9908ba61eb87192f3b025f1423))
+* **daemon:** name more folders with repositories for the report of build output ([#342](https://github.com/oleksandrdubyna88/wsl_care/issues/342)) ([14d07e6](https://github.com/oleksandrdubyna88/wsl_care/commit/14d07e643130c944f324c9b7cc63d861f1b9ed95))
+* **daemon:** the Windows program notices a full volume within minutes ([#343](https://github.com/oleksandrdubyna88/wsl_care/issues/343)) ([f2044f5](https://github.com/oleksandrdubyna88/wsl_care/commit/f2044f5949821bbbd44cf23019df5c6f71294a59))
+* **extension:** install and bundle daemon 0.13.0, and record its installation ([#338](https://github.com/oleksandrdubyna88/wsl_care/issues/338)) ([4d95011](https://github.com/oleksandrdubyna88/wsl_care/commit/4d95011f81ad78bff837248601e7b7bf38f96baf))
+
 ## [0.13.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.12.0...daemon-v0.13.0) (2027-01-02)
 
 
