@@ -1,4 +1,5 @@
 import type { VerbOutcome } from '../client/outcome';
+import { measuredByWindows, type DatedNewest } from '../readings/newest';
 import type { DistroName } from '../wsl/distroTarget';
 
 /**
@@ -25,7 +26,9 @@ export interface Snapshot {
   readonly windowsStatus?: VerbOutcome | undefined;
   /** When `status` and `windowsStatus` were received, on ONE clock that no time correction moves: what tells which reading is newer (#239). */
   readonly statusAtMs?: number | undefined;
-  readonly windowsStatusAtMs?: number;
+  readonly windowsStatusAtMs?: number | undefined;
+  /** What the Windows program measured before `windowsStatus`: a read that fails takes no figure away (#358). */
+  readonly windowsKept?: DatedNewest | undefined;
   /** A panel refresh is in flight. */
   readonly checking: boolean;
 }
@@ -52,7 +55,7 @@ export class OutcomeStore {
 
   /** The newest Windows `status` reading — its own slot, so a distribution's outcome is never replaced by it nor it by that. */
   setWindowsStatus(outcome: VerbOutcome): void {
-    this.replace({ ...this.current, windowsStatus: outcome, windowsStatusAtMs: this.nowMs() });
+    this.replace({ ...this.current, windowsStatus: outcome, windowsStatusAtMs: this.nowMs(), windowsKept: measuredByWindows(this.current) });
   }
 
   setChecking(checking: boolean): void {
@@ -64,8 +67,8 @@ export class OutcomeStore {
    * the Windows side, not a distribution, so a changed target keeps it.
    */
   clear(): void {
-    const { windowsStatus, windowsStatusAtMs } = this.current;
-    this.replace(windowsStatus === undefined ? EMPTY : { ...EMPTY, windowsStatus, ...(windowsStatusAtMs === undefined ? {} : { windowsStatusAtMs }) });
+    const { windowsStatus, windowsStatusAtMs, windowsKept } = this.current;
+    this.replace(windowsStatus === undefined ? EMPTY : { ...EMPTY, windowsStatus, windowsStatusAtMs, windowsKept });
   }
 
   /**

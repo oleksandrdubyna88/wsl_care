@@ -3,7 +3,8 @@ import { age } from '../panel/format';
 import { list, num } from '../panel/read';
 import { worstVolumes } from '../side/figures';
 import type { Snapshot } from '../state/outcomeStore';
-import { datedVolumes, VOLUME_FREE, type DatedVolumes } from '../volumes/newestVolumes';
+import { datedNewest, TWICE_READ } from '../readings/newest';
+import type { Dated, VerdictReading } from '../readings/newestReading';
 
 /** What the newest answers say about each check, and WHEN it was measured (#221). A check that was not read says nothing here. Pure. */
 
@@ -45,9 +46,11 @@ function onWall(storeMs: number, now: Now): number {
   return now.wall - Math.max(0, now.store - storeMs);
 }
 
-function volumes(dated: DatedVolumes | undefined, now: Now): readonly Finding[] {
-  return dated === undefined ? [] : findingOf(dated.reading.verdict, [worstVolumes(dated.reading.verdict.value ?? '')], onWall(dated.readAtMs, now), now);
+function ofReading(dated: Dated<VerdictReading> | undefined, wordsOf: (verdict: Verdict) => readonly (string | undefined)[], now: Now): readonly Finding[] {
+  return dated === undefined ? [] : findingOf(dated.reading.verdict, wordsOf(dated.reading.verdict), onWall(dated.readAtMs, now), now);
 }
+
+const words = ({ value, reason }: Verdict): readonly (string | undefined)[] => [value, reason];
 
 /** How old each verdict was when the daemon answered: a full check measures some of them, and every answer until the next one repeats them. */
 function agesOf(body: unknown): ReadonlyMap<unknown, number | undefined> {
@@ -57,7 +60,7 @@ function agesOf(body: unknown): ReadonlyMap<unknown, number | undefined> {
 function ofAnswer({ verdicts = [], body }: Pick<StatusAnswer, 'verdicts' | 'body'>, receivedAt: number, now: Now): readonly Finding[] {
   const ages = agesOf(body);
 
-  return verdicts.filter(({ id }) => id !== VOLUME_FREE).flatMap((verdict) => findingOf(verdict, [verdict.value, verdict.reason], onWall(receivedAt - (ages.get(verdict.id) ?? 0) * 1000, now), now));
+  return verdicts.filter(({ id }) => !TWICE_READ.has(id)).flatMap((verdict) => findingOf(verdict, words(verdict), onWall(receivedAt - (ages.get(verdict.id) ?? 0) * 1000, now), now));
 }
 
 const NO_ANSWER = { verdicts: [], body: {} };
@@ -67,11 +70,12 @@ function answerOf(status: VerbOutcome | undefined): StatusAnswer | undefined {
 }
 
 /**
- * The Windows volumes come from the newer of their two readings, like in every view, so they are there while WSL is stopped. All
- * other checks are the daemon's in WSL.
+ * The Windows volumes and the commit charge come from the newer of their two readings, like in every view, so they are there while WSL is
+ * stopped. All other checks are the daemon's in WSL.
  */
 export function findingsOf(snapshot: Snapshot, now: Now): readonly Finding[] {
   const { status, statusAtMs = now.store } = snapshot;
+  const { volumes, commit } = datedNewest(snapshot);
 
-  return [...ofAnswer(answerOf(status) ?? NO_ANSWER, statusAtMs, now), ...volumes(datedVolumes(snapshot), now)];
+  return [...ofAnswer(answerOf(status) ?? NO_ANSWER, statusAtMs, now), ...ofReading(volumes, ({ value = '' }) => [worstVolumes(value)], now), ...ofReading(commit, words, now)];
 }

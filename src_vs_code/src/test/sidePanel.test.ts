@@ -402,7 +402,7 @@ critical('the Windows disks and the state of this WSL take the newer reading of 
   assert.match(w.figure('volumes') ?? '', /^D: 5\.0 GiB free .* critical/);
   assert.deepEqual([level(), rows()], ['not read', before], 'the list says that this WSL is not read');
   w.store.setWindowsStatus(failed('status', { kind: 'timedOut', timeoutMs: 1 }));
-  assert.equal(w.figure('volumes'), 'D: 9.0 GiB free (5.0 %)', 'the last reading of WSL stays when Windows does not answer');
+  assert.match(w.figure('volumes') ?? '', /^D: 5\.0 GiB free .* critical/, 'one read that failed does not bring the reading of 4 hours ago back');
 });
 
 critical('the alert of this PC stays above a chosen server, opens its whole text in place, and its button sends the newest check', () => {
