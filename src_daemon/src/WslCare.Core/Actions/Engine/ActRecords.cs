@@ -234,9 +234,9 @@ public static class ActionRecords
         _ => new ActionRecord(o.Id, 0, 0) { Status = o.Status },
     };
 
-    /// <summary>What a run measured: its count and freed bytes (none recorded when it has no run).</summary>
+    /// <summary>What a run measured: its count, its freed bytes and what it kept in use (none recorded when it has no run).</summary>
     private static ActionRecord Measured(ActionOutcome o) =>
-        o.Run is { } run ? new ActionRecord(o.Id, run.Count, run.FreedBytes ?? 0) { Status = o.Status } : new ActionRecord(o.Id, 0, 0) { Status = o.Status };
+        o.Run is { } run ? new ActionRecord(o.Id, run.Count, run.FreedBytes ?? 0) { Status = o.Status, KeptInUse = run.KeptInUse } : new ActionRecord(o.Id, 0, 0) { Status = o.Status };
 
     /// <summary>A dry run: the preview's count and its bytes as would-free.</summary>
     private static ActionRecord WouldFree(ActionOutcome o) =>

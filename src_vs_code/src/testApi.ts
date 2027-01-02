@@ -70,6 +70,8 @@ export interface WslCareTestApi {
   cleanupHost(): CleanupHost;
   /** E6.S3: the cleanup flow's recorded modals and notifications — and the answers they give. */
   cleanRecorder(): CleanRecorder;
+  /** The texts of the notifications about a check that became critical (#221). */
+  healthNotices(): readonly string[];
   /** E6.S4: the Logs page — its controller (period, rendered blocks) as the page's messages reach it. */
   logs(): LogsPanel;
   /** E10.S2a: the Archive page — its controller (the list, the open months, rendered blocks) as the page's messages reach it. */

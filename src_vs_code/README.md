@@ -20,6 +20,9 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   into, per agent what is old enough to be archived, and a warning when an agent's own cleanup deletes its sessions sooner
   than the archive would take them — with **Choose archive folder…**, **Stop archiving** and **Archive now…**. A figure the daemon could not read says
   why ("unavailable — reason"); a row this version cannot fill yet says so; nothing is shown as a made-up 0. A server shows its rows without buttons.
+- **A notification when a check becomes critical** — one message with the daemon's own text, in the window that you work in, with
+  **Open panel** and **Do not show for today** (for that one check). A change is told one time, also with several windows and after a reload, and
+  the same check is told again only after it was calm for an hour. It uses the answers of the regular poll and changes nothing. Servers are not included.
 - **The Log database** (the button with the database in the panel's title) — one database on your PC with the runs of this WSL, of
   Windows and of every server, also of runs that the machine itself no longer keeps. It is filled by itself while you use VS Code. You
   can move it, restore it from a backup, and share it with your other PCs in a folder, for example on a NAS.
@@ -172,6 +175,7 @@ All are user settings only (`"scope": "application"`), so a repository's `.vscod
 | `wslCare.distro` | empty | The distribution to show. Empty means WSL's default distribution. A name `wsl.exe --list` does not report is refused before anything starts. |
 | `wslCare.sshHosts` | empty | Up to 10 `Host` aliases of your own OpenSSH configuration: Linux servers to show beside WSL. See *Servers*. |
 | `wslCare.refreshSeconds` | 120 | How often the focused window asks for `status`, in seconds (at least 30). |
+| `wslCare.notifications` | critical | When a notification tells about a check of this WSL or of Windows: `off`, `critical` (a check becomes critical) or `criticalAndWarning` (also when it gets a warning). |
 | `wslCare.helpLanguage` | auto | The language of the Help page: `auto` (the language of VS Code, else English), `en`, `ru`, `uk`, `de` or `es`. |
 
 `wslCare.timeouts.windowsTasksSeconds` (60, 10–600) bounds the ONE PowerShell of an install or removal of the Windows tasks, and `wslCare.windowsTasks.busyRetrySeconds` (3, 1–60) is the wait before the ONE retry when the daemon's run lock is busy.

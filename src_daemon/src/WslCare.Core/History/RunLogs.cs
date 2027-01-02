@@ -103,7 +103,7 @@ public static class RunLogs
     /// <summary>One history line as <c>runs</c> (and <c>runs show</c>) answer it.</summary>
     internal static RunLine Line(RunRecord r, DetailState detail)
     {
-        var actions = r.Actions.Select(a => new RunActionLine(a.Id, a.Status, a.Count, a.FreedBytes, a.WouldFreeBytes, a.Failure)).ToList();
+        var actions = r.Actions.Select(a => new RunActionLine(a.Id, a.Status, a.Count, a.FreedBytes, a.WouldFreeBytes, a.Failure) { KeptInUse = a.KeptInUse }).ToList();
         var acted = actions.Where(Acted).ToList();
         var dry = actions.Where(a => a.Status == ActionStatus.DryRun).ToList();
         return new RunLine(

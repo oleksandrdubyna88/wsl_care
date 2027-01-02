@@ -139,6 +139,8 @@ The colours come from your theme. Without figures the bar shows a short reason, 
 
 Only the VS Code window that you work in asks for new figures, every 120 seconds. You can change this in `wslCare.refreshSeconds`.
 
+**Notifications.** When a check becomes critical, for example the memory or a full Windows drive, VS Code shows one message with the words of the daemon. **Open panel** shows This WSL here. **Do not show for today** hides this one check until midnight. Each change is told one time, also with several windows open and after a restart of VS Code. The check is told again only after it was not critical for an hour, so a value that moves around its limit makes one message. The message changes nothing on your machine. Servers are not told this way: the status bar and the list **Machines** show them. To switch the messages off, or to get them for warnings too, change `wslCare.notifications`.
+
 ### When something goes wrong
 
 - **You see** `WSL stopped`
@@ -1449,6 +1451,10 @@ Press the gear in the title of the side panel, then **Settings of the extension*
 - `wslCare.sshHosts` (empty): your [servers](#servers), up to 10 `Host` names from your SSH configuration.
 - `wslCare.refreshSeconds` (120): how often this WSL is read while you use the window.
 - `wslCare.servers.refreshMinutes` (5): how often the servers are read.
+
+**Notifications**
+
+- `wslCare.notifications` (critical): when a message about a check of This WSL or of Windows appears: `off` is never, `critical` is when a check becomes critical, and `criticalAndWarning` is also when it gets a warning. See [the status bar](#the-side-panel-and-the-status-bar).
 
 **Help**
 

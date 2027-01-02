@@ -176,6 +176,11 @@ public sealed record ActionRecord(string Id, int Count, long FreedBytes)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? WouldFreeBytes { get; init; }
 
+    /// <summary>How many entries stayed because a program holds a file in them open (A23, #355); absent for an action that does not count
+    /// it, for a dry run, and on lines written before it existed — never 0 for "not known".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? KeptInUse { get; init; }
+
     /// <summary>Why a <c>failed</c> action failed, shortened to <see cref="FailureLimit"/> characters — so <c>logs</c> can show
     /// it beside the figures without opening the run's detail; absent otherwise and on lines written before it existed.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

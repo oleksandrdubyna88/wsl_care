@@ -64,7 +64,8 @@ import { sweepPending } from './windowsTime/guardPending';
 import type { GuardOptions } from './windowsTime/guardTask';
 import { QUERY_SCRIPT } from './windowsTime/guardScripts';
 import { guardUiFor, newGuardRecorder, recordingQuery, type GuardRecorder } from './windowsTime/guardUi';
-import { RemindersHost } from './reminders/remindersHost';
+import type { RemindersHost } from './reminders/remindersHost';
+import { followHealth, remindersOf } from './reminders/remindersWiring';
 import { startWindowsTime } from './windowsTime/windowsTimeFix';
 import { newWindowsTimeRecorder, windowsTimeUiFor, type WindowsTimeRecorder } from './windowsTime/windowsTimeUi';
 import { distroSettingText } from './wsl/distros';
@@ -171,6 +172,8 @@ interface Parts {
   /** Brings the run logs of every machine into the log database. */
   readonly logDatabase: LogDatabase;
   readonly focus: { override: boolean | undefined };
+  readonly focused: () => boolean;
+  readonly healthNotices: string[];
   readonly log: vscode.LogOutputChannel;
 }
 
@@ -217,7 +220,7 @@ function build(context: vscode.ExtensionContext): Parts {
   const archive = archiveHostOf(testMode, client, runner, store, host, archiveRecorder, log);
 
   return {
-    testMode, client, windowsClient, runner, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, log,
+    testMode, client, windowsClient, runner, cleanup, install: newInstallRecorder(), windowsTime: newWindowsTimeRecorder(), guardRecorder, guard, scheduler, engine, engineRecorder, tasksRecorder, cleanRecorder, host, archive, archiveRecorder, choice, calls, store, poller, focus, focused: () => focus.override ?? vscode.window.state.focused, healthNotices: [], log,
     ssh, servers, sessions: sessionsOf(context, { ssh, servers, runner, focus, log, ui: cleanUiFor(testMode, cleanRecorder) }), logDatabase: logDatabaseOf({ runner, wsl: client, windows: windowsClient, ssh, store, servers, numbers, focused: () => focus.override ?? vscode.window.state.focused, every: REAL_TIMERS.every, log: (line) => { log.error(line); } }),
     bundled: new BundledHost({ version: () => windowsClient.version(), pin: BUNDLED_DAEMON }),
     tasks: tasksHostOf(context, { testMode, recorder: tasksRecorder, scheduler, windowsClient, engine, log: (line) => log.error(line) }),
@@ -563,18 +566,6 @@ function sidePanel(context: vscode.ExtensionContext, pages: Pages, choice: Machi
   });
 }
 
-/** The reminders (#216): an old daemon and dry run left on. In Test mode the notification is not shown and counts as dismissed. */
-function remindersOf(context: vscode.ExtensionContext, parts: Parts, update: () => void): RemindersHost {
-  const host = new RemindersHost({
-    read: (request) => parts.client.read(request, DEFAULT_TARGET), status: () => parts.store.snapshot().status, wallNow: () => Date.now(), seen: context.globalState, update,
-    offer: async (old) => !parts.testMode
-      && (await vscode.window.showInformationMessage(`AI OS Care: daemon ${old.installed} is installed, ${old.available} is available.`, 'Update', 'Later')) === 'Update',
-  });
-  context.subscriptions.push({ dispose: parts.store.onChange(() => { void host.statusChanged().catch((e: unknown) => { parts.log.error(`reminders: ${String(e)}`); }); }) });
-
-  return host;
-}
-
 /**
  * The panel's refresh: the ONE shared Task Scheduler read — the guard host and the Windows tasks' host both FOLLOW its change, neither
  * asks it itself (WR-E2, the coai code round finding 0) — and the tasks' probe of the staged copy, the panel round (`status`,
@@ -680,6 +671,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const archivePage = archivePanel(context, parts);
   const bar = new StatusBar(store, OPEN_PANEL, { mark: () => parts.gpu.host.barMark(), onChange: (listener) => parts.gpu.host.onChange(listener) }, { mark: () => serversMark(parts.servers.view()), onChange: (listener) => parts.servers.onChange(listener) });
   const reminders = remindersOf(context, parts, install);
+  followHealth(context, parts, choice, OPEN_PANEL);
   const refreshAll = panelRefresh(parts, reminders);
   const settingsPage = settingsPanel(context, parts, choice);
   const { page: machines, machinesHost } = machinesPanel(context, parts, refreshAll);
@@ -755,6 +747,7 @@ function testApi(parts: Parts, { bar, panel, logs, archivePage, settingsPage, ma
     cleanup: () => parts.cleanup,
     cleanupHost: () => parts.host,
     cleanRecorder: () => parts.cleanRecorder,
+    healthNotices: () => parts.healthNotices,
     logs: () => logs,
     archivePage: () => archivePage,
     settingsPage: () => settingsPage,

@@ -378,6 +378,22 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       assert.equal(api.statusBar().text.includes('GPU'), false, 'Windows now reports code 0: the mark is gone');
     },
   },
+  {
+    name: 'a check that is critical is told ONE time over many polls, and the message opens no process',
+    run: async (api) => {
+      scenario(RUNNING);
+      api.setFocused(true);
+      const told = (): number => api.healthNotices().filter((text) => text.startsWith('AI OS Care: gpu.adapters is critical: ')).length;
+      await until('the message about the graphics card of the golden status', () => told() > 0);
+      await api.settled();
+      api.resetCalls();
+      await api.tick();
+      await api.tick();
+      await pause(500);
+      assert.equal(told(), 1, JSON.stringify(api.healthNotices()));
+      assert.ok(daemonCalls(api).every((call) => call.endsWith('status --json')), JSON.stringify(api.calls()));
+    },
+  },
 ];
 
 const WINDOWS_CLOSED: readonly Scenario[] = [
