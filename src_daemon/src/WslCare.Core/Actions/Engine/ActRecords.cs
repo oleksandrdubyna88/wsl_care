@@ -82,6 +82,10 @@ public sealed record ActionOutcome(string Id, string Summary, string Status, str
     /// <summary>In an <c>act A27 --preview</c> answer: every file that may go, each with its key, and what the person must know about each
     /// volume. Absent for every other action and in every run detail.</summary>
     public WslContainers.VolumeFileList? VolumeFiles { get; init; }
+
+    /// <summary>In an <c>act A26 --preview</c> answer: every image that may go, each with its key and its last known use, and what the person
+    /// must know. Absent for every other action and in every run detail.</summary>
+    public WslContainers.ImageList? Images { get; init; }
 }
 
 /// <summary>Who the run's user-scoped actions were for (plan §15c #2), as the run detail keeps it.</summary>

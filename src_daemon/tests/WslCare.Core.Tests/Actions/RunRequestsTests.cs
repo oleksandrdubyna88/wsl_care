@@ -50,6 +50,7 @@ public sealed class RunRequestsTests : IDisposable
     [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"rm -rf","actions":["A4"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00"}""", "kind")]
     [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"act","actions":["A99"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00"}""", "action")]
     [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"act","actions":["A4"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00","shown":["../../etc/passwd"]}""", "shown")]
+    [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"act","actions":["A26","A27"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00","shown":["0000000000000000000000000000000000000000000000000000000000000001"]}""", "more than one of A4, A26, A27")]
     [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"act","actions":["A18"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00","shownProcesses":["10;kill"]}""", "shown process")]
     [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"act","actions":["A20"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00","shownEntries":["../../etc"]}""", "shown entry")]
     [InlineData("""{"schemaVersion":1,"runId":"20261002T120000Z-11","kind":"collect","actions":["A4"],"trigger":"manual","createdAt":"2026-10-02T12:00:00+00:00"}""", "collect")]

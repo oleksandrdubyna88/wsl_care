@@ -68,9 +68,12 @@ public sealed record ActionId
     /// A-H1), A19 (plan E14 S2a) and A21 (plan E14 S7b.2). The one place the parser and the docs ask.</summary>
     public static IReadOnlyList<ActionId> ShownProcessIds { get; } = [.. new[] { "A18", "A19", "A21" }.Select(text => All.Single(id => id.Text == text))];
 
-    /// <summary>Whether <paramref name="ids"/> hold both actions whose shown list is one of 64-hex names: A4's volumes and the keys of A27's
-    /// files. One run carries one such list, so they never share a run that has one.</summary>
-    public static bool ShareOneList(IEnumerable<ActionId> ids) => ids.Count(id => id.Text is "A4" or "A27") > 1;
+    /// <summary>The ids whose shown list is one of 64-hex names (<c>--only</c>): A4's volumes, the keys of A26's images and of A27's files.</summary>
+    public static IReadOnlyList<ActionId> ShownNameIds { get; } = [.. new[] { "A4", "A26", "A27" }.Select(text => All.Single(id => id.Text == text))];
+
+    /// <summary>Whether <paramref name="ids"/> hold more than one of <see cref="ShownNameIds"/>. One run carries one such list, so they never
+    /// share a run that has one.</summary>
+    public static bool ShareOneList(IEnumerable<ActionId> ids) => ids.Count(ShownNameIds.Contains) > 1;
 
     /// <summary>The id <paramref name="text"/> names exactly, or <c>null</c>.</summary>
     public static ActionId? Find(string text) => All.FirstOrDefault(id => string.Equals(id.Text, text, StringComparison.Ordinal));

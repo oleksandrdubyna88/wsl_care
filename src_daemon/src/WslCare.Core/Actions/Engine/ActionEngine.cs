@@ -510,6 +510,7 @@ public sealed class ActionEngine(EngineContext c)
             Shown = ShownOf(action, preview),
             ShownTruncated = ShownTruncatedOf(action, preview),
             VolumeFiles = preview.VolumeFiles,
+            Images = preview.Images,
         };
     }
 

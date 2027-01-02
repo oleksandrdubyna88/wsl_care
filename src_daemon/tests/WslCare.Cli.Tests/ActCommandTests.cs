@@ -102,7 +102,10 @@ public sealed class ActCommandTests : IDisposable
 
     [Theory]
     [Critical]
-    [InlineData("A27,A4", "--only", "/x", "two runs")]
+    [InlineData("A27,A4", "--only", "/x", "separate runs")]
+    [InlineData("A26,A27", "--only", "/x", "separate runs")]
+    [InlineData("A4,A26", "--only", "/x", "separate runs")]
+    [InlineData("A26", "--volume", "0000000000000000000000000000000000000000000000000000000000000001", "need A4")]
     [InlineData("A27", "--volume", "0000000000000000000000000000000000000000000000000000000000000001", "need A4")]
     [InlineData("A25", "--only", "/x", "need A4")]
     public void A_shown_list_goes_to_the_one_action_that_showed_it(string ids, string flag, string value, string words) =>
@@ -126,6 +129,27 @@ public sealed class ActCommandTests : IDisposable
 
         Report(done).Actions.Single().Run!.Count.Should().Be(1);
         world.Files["models"].Select(f => f.Path).Should().Equal("a.bin");
+    }
+
+    [Fact]
+    [Critical]
+    public void A26_takes_back_the_keys_that_its_preview_gave_and_removes_only_those_images()
+    {
+        var world = new WslcWorld(_runner);
+        world.Image(1, 60);
+        world.Image(2, 60);
+        _sandbox.Write("/home/me/.config/wsl-care/config.json", WslcWorld.Options);
+        var (exit, preview, stderr) = CliRun.Over(Host(Root), "act", "A26", "--preview", "--json");
+        exit.Should().Be((int)ExitCode.Ok, stderr);
+        var line = Report(preview).Actions.Single();
+        line.Images!.Images.Select(i => i.Key).Should().Equal(line.Shown);
+
+        CliRun.Over(Host(Root), "act", "A26", "--confirm", "--manual", "--json").Stdout.Should().Contain("must pass the images");
+        world.Images.Should().HaveCount(2, "nothing goes without the list");
+        var (_, done, _) = CliRun.Over(Host(Root), "act", "A26", "--confirm", "--manual", "--only", _sandbox.Write("/tmp/keys", line.Shown![0] + "\n"), "--json");
+
+        Report(done).Actions.Single().Run!.Count.Should().Be(1);
+        world.Images.Select(i => i.Id).Should().Equal(WslcWorld.ImageId(1));
     }
 
     [Fact]

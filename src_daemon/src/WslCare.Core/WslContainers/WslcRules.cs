@@ -106,6 +106,14 @@ public static class WslcRules
             last);
     }
 
+    /// <summary>Whether a person may choose an image that the timer keeps: everything else lets it go, only later uses of it are not known, and
+    /// it has a place to be downloaded from again.</summary>
+    public static bool AskPerson(WslcImage image, WslcJudgement judgement) => judgement.Kept == Why.NotWatched && image.Digests.Count > 0;
+
+    /// <summary>What a person's yes to one image is bound to: the image as it was shown, its last known use, and whether later ones are known.</summary>
+    public static string Key(WslcImage image, WslcJudgement judgement) =>
+        Hash("image", image.Id, image.Shown, Text(judgement.LastUse.UtcTicks), judgement.Goes ? "watched" : "not watched");
+
     /// <summary>Why no file of <paramref name="volume"/> may go, for the timer and for a person; empty when files may.</summary>
     public static string Volume(WslcVolume volume, IReadOnlyList<MountEntry> mounts, IReadOnlyList<WslcContainer> containers, WslcState state) =>
         Keeps(volume.Labels) ? Why.Labelled
@@ -203,9 +211,10 @@ public static class WslcRules
         path[(path.LastIndexOf('/') + 1)..] is var name && DatabaseNames.Any(pattern => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true));
 
     /// <summary>What a person's yes to one file is bound to: the file as it was shown, and what was known about the reads of its volume.</summary>
-    public static string Key(string volume, WslcFile file, VolumeReads reads) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(
-        '\0',
-        volume, file.Path, Text(file.Inode), Text(file.Bytes), Text(file.Read.UtcTicks), Text(file.Written.UtcTicks), Text(file.Changed.UtcTicks), reads.Known.ToString(), reads.Mark))));
+    public static string Key(string volume, WslcFile file, VolumeReads reads) =>
+        Hash(volume, file.Path, Text(file.Inode), Text(file.Bytes), Text(file.Read.UtcTicks), Text(file.Written.UtcTicks), Text(file.Changed.UtcTicks), reads.Known.ToString(), reads.Mark);
+
+    private static string Hash(params string[] parts) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', parts))));
 
     public static bool Has(IReadOnlyList<WslcMount> mounts, string volume) => mounts.Any(m => m.Holds(volume));
 

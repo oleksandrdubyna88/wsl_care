@@ -213,7 +213,7 @@ archive. Memory (A1, A2) is last.
 | A23 | on | Windows: remove old entries of `%TEMP%` that are in an allow-list | run elevated; touch other names, links, git trees or `claude` |
 | A24 | off | remove the old `bin` and `obj` of .NET projects under `~/git`, as the user | touch any other folder there, a tracked file, or a file that nothing proves a build writes again |
 | A25 | off | remove old stopped containers of WSL containers (`wslc`) | force one; touch its volumes, a compose project, or one that runs |
-| A26 | off | remove unused images of WSL containers | remove one whose last use is not known, or one that was built here unless the setting says so |
+| A26 | off | remove unused images of WSL containers | remove one whose last use is not known, or one that was built here unless the setting says so; by the timer, one that was not watched for long enough |
 | A27 | off | remove large files with an old read date in the volumes that the user named | touch a volume that is not named, is in use, is recognised as a database or holds an agent's folder; by the timer, one that may have been read without a date |
 
 A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6, and an object of WSL containers from A25, A26 and A27.
@@ -236,7 +236,7 @@ A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6, and an
   It works on open folders, compares each file with what it judged, and stops when one is new or different.
 - **Processes.** A signal goes to a pid and its start time, through a pidfd. Idle is measured. No history means "not idle".
 - **Lists.** Where a preview shows a list, the run acts only on objects that are in the shown list and that are still
-  allowed now. A27 binds the yes to the file as it was shown: its size, its dates, and what was known about its volume. One exception: A24 shows the 20 largest projects and its run judges all of them afresh. The preview says so.
+  allowed now. A27 binds the yes to the file as it was shown: its size, its dates, and what was known about its volume; A26 binds it to the image, its name, its last known use, and whether later uses are known. One exception: A24 shows the 20 largest projects and its run judges all of them afresh. The preview says so.
 - **Limits.** Each child process has a time limit and an output limit. On a timeout its whole process tree is ended.
 
 ### Which user

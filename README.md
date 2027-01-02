@@ -762,7 +762,7 @@ otherwise only on a defect — so `Restart=always` does not cycle while Docker i
 sudo wsl-care act A4,A5 --preview --json       # what they would do, from LIVE state; nothing run but reads, nothing written
 sudo wsl-care act A5,A4 --confirm --json       # do it (in the fixed order A5 -> A4): one run at a time, recorded
 sudo wsl-care act A4 --confirm --manual --only shown.txt --json   # the panel's button: only the volumes its preview SHOWED
-sudo wsl-care act A27 --confirm --only keys.txt                    # the same for A27: only the files with these keys
+sudo wsl-care act A27 --confirm --only keys.txt                    # the same for A27 (files) and A26 (images): only those with these keys
 wsl-care act A10 --preview                     # as yourself: refused whole ("needs root", exit 77) - nothing read, nothing written
 ```
 
@@ -798,7 +798,7 @@ counts an object already gone as *already gone* (not a failure), and MEASURES wh
 | `A17` | `pnpm store prune`, `uv cache prune`, `pip cache purge` as the target user | each cache before/after | `cargo sweep` is not run (it would delete under `~/git`); Gradle prunes its own caches |
 | `A24` | `runuser -u <you> -- /opt/wsl-care/bin/wsl-care build-output scan / clean --run-id <runId> --budget-seconds <n> --json`: the product's own binary as you, never root in your folders | the size of each file, counted when it was removed | **off by default**: the one cleanup that deletes under `~/git`. It takes the `bin` and `obj` of a .NET project together, when the newest file in both is at least `buildOutput.olderThanDays` old and **every** file is proven to be one a build writes again: named by the SDK's own record of the build and not later than the last write of that configuration, or the same bytes as a tracked source, a package or the SDK, or, in `obj`, one of the names that only the SDK gives (such as `App.AssemblyInfo.cs` or `project.assets.json`). Any other text in `bin` than the SDK's own manifests needs the same bytes. An edit by hand of a file that only a build writes is not noticed when a later build of that configuration covered it. It keeps a project when git tracks a file there, when no `.gitignore` of the repository covers the folder, when there is a database, a key, an `.env` file, a link or a `publish` folder inside, when a process of yours is seen to use it, or when a service file, one of the usual shell start-up files or an MCP setting of a known agent names it. Processes that hide their files are counted in the preview. A run judges afresh, once more right before each removal, and is not bound to the list its preview showed. Linux removes by name, so a file that another program puts in the place of an old one in that very moment is lost. Programs of other accounts and of containers are not seen. The timer: above `buildOutput.minGb`, on an idle machine. Not built for the Windows side |
 | `A25` | `wslc.exe --session <your session> container remove <64-hex>`, one at a time, never forced | the used space on the disk of WSL containers before and after | **off by default**. Containers of WSL containers (`wslc`, without Docker) that stopped, and were not used for `wslContainers.unusedDays` (7–3650, 30) days. Files that exist only inside them are lost; their volumes stay. Kept: the label `wsl-care.keep=true`, a compose project, every state but stopped and created. Each is asked about again right before |
-| `A26` | `wslc.exe --session <your session> image remove --no-prune sha256:<64-hex>`, one at a time, never forced | the same | **off by default**. Images that no container has and from which none was made for `wslContainers.unusedDays` days. Kept: an image with the label, with more than one name, one whose last use is not known or was not watched for so long, and one that was built here (it may exist nowhere else) unless `wslContainers.removeLocalImages` is on |
+| `A26` | `wslc.exe --session <your session> image remove --no-prune sha256:<64-hex>`, one at a time, never forced | the same | **off by default**. Images that no container has and from which none was made for `wslContainers.unusedDays` days. Kept: an image with the label, with more than one name, one whose last use is not known or was not watched for so long, and one that was built here (it may exist nowhere else) unless `wslContainers.removeLocalImages` is on. A run that is not the timer's removes only images of the shown list (`--only`), and there you may choose an image that was not watched for so long |
 | `A27` | inside your session, one fixed `find <volume>/_data -xdev -type f -links 1 -size +… -atime +… -mtime +… -ctime +… ( -inum … -path … -o … ) -delete` | the sizes of the files that it printed as removed | **off by default**, and without work until you name a volume in `wslContainers.volumes` (none). Files of `wslContainers.minFileMb` (10–100000, 100) MB or more that were not read and not changed for `wslContainers.unreadDays` (7–3650, 30) days, at most `wslContainers.maxFiles` (1000) in one run, the largest first. See [WSL containers](#wsl-containers) |
 | `A1` | `sync`, then `sysctl -w vm.drop_caches=1` (never another value) | memory, not disk: the page cache and `MemAvailable` before/after | the timer: `MemAvailable` below `thresholds.memAvailableActPercent`, or a page cache above 12 GiB with less than 30 % available; waits for an idle machine on the timer |
 | `A2` | `sysctl -w vm.compact_memory=1` | the free 512 KiB (order-7) blocks before/after | the timer: after A1 ran, or AT ONCE — without waiting for idle — when no order-7 block is left or the kernel logged a `page allocation failure` since the timer's last full run. The five-minute watch asks the kernel log too |
@@ -821,8 +821,9 @@ distro; an elevated one is refused, because it has other containers.
   that is cleaned already. The week begins again when the switch was off, when the timer did not ask for 14 days, or on another disk.
 - **What is known about the last use.** Docker keeps none for an image and none for a container that is gone. wsl-care takes what the disk
   still says and what its own looks saw (`/var/lib/wsl-care/wsl-containers.json`). **What was before the first look is not known**, so `A26`
-  and the timer's `A27` remove nothing until `unusedDays` or `unreadDays` (and one) have passed since it; the same after that file was lost or damaged, and
-  on another disk. The preview says from when on they can judge.
+  and `A27` of the timer remove nothing until `unusedDays` or `unreadDays` (and one) have passed since it; the same after that file was lost
+  or damaged, and on another disk. You can still choose images and files yourself: the preview lists them with their last known date and says
+  that later uses are not known. Images that you remove must be downloaded again, so one that has no registry to come from is not offered.
 - **The date of a read can be wrong**, and wsl-care then counts the later date:
   - Linux writes it about once in a day, so one day is added to the limit.
   - **A container that mounts the volume read-only (`:ro`) reads without leaving a date.** The timer leaves a volume alone for
@@ -844,9 +845,10 @@ distro; an elevated one is refused, because it has other containers.
     other names is not.
   - A link from another volume or from inside an image; a program that asks Linux not to write the date (`O_NOATIME`); a container that was
     given the folder of the volume by its path and is gone before a look.
-- **A run that is not the timer's** removes only files from the list that it gets: `act A27 --preview --json` answers each file with a `key`,
-  and `act A27 --confirm --only <file>` takes the keys, one per line. A file that was read, changed or moved after the preview has another key
-  and stays.
+- **A run of `A26` or `A27` that is not the timer's** removes only images or files from the list that it gets, and refuses without one:
+  `act A27 --preview --json` answers each file with a `key`, and `act A27 --confirm --only <file>` takes the keys, one per line; the same for
+  `A26`. A file that was read, changed or moved after the preview has another key and stays, and so does an image that got another name or
+  another last known use. `A4`, `A26` and `A27` each need a run of their own when it carries such a list.
 - When the clock in the session differs by more than 5 minutes, or one answer cannot be read, nothing is removed.
 
 As root, every per-user path — the daily folder walk, the caches above, the user configuration layer — is the

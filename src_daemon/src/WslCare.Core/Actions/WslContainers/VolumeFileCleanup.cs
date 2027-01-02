@@ -20,9 +20,6 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
 {
     public const string NeedsShownList = "a run of A27 that is not the timer's must pass the files that its preview showed (--only): A27 removes only those, judged again";
 
-    /// <summary>How many files of the shown list are not what they were any more, or may not go.</summary>
-    public const string ShownNotCandidatesFact = "shownNotCandidates";
-
     private const long Mb = 1_000_000;
 
     public IReadOnlyList<string> Shown(ActionPreview preview) => [.. preview.Targets.Select(t => t.Key).Take(ShownList.MaxNames)];
@@ -43,9 +40,7 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
             return ActionPreview.NotHere("large files with an old read date in volumes of WSL containers", $"no volume is named in {ConfigKeys.WslContainers.Volumes.Name}");
         }
 
-        return context.RunId.Length > 0 && context.Trigger != RunTrigger.Timer && context.ShownVolumes.Names.Count == 0
-            ? ActionPreview.Of(what, 0, null, string.Empty, new Dictionary<string, long>(StringComparer.Ordinal), NeedsShownList, [])
-            : null;
+        return WithoutShownList(context, what, NeedsShownList);
     }
 
     private protected override async Task<ActionPreview> SelectAsync(ActionContext context, string what, WslcEntry.Open open, ActionCommands commands, CancellationToken cancellationToken)

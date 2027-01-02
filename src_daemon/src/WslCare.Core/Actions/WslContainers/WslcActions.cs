@@ -41,6 +41,15 @@ public abstract class WslcAction(string id, string summary, IReadOnlyList<Comman
     /// <summary>The action in words, with the limits in force.</summary>
     protected abstract string What(EffectiveConfig config);
 
+    /// <summary>How many of the shown list are not what they were any more, or may not go.</summary>
+    public const string ShownNotCandidatesFact = "shownNotCandidates";
+
+    /// <summary>The refusal of a run by a person that names nothing of what was shown; <c>null</c> for every other run.</summary>
+    protected static ActionPreview? WithoutShownList(ActionContext context, string what, string refusal) =>
+        context.RunId.Length > 0 && context.Trigger != RunTrigger.Timer && context.ShownVolumes.Names.Count == 0
+            ? ActionPreview.Of(what, 0, null, string.Empty, new Dictionary<string, long>(StringComparer.Ordinal), refusal, [])
+            : null;
+
     /// <summary>The preview of an action that has nothing to ask; <c>null</c> when it goes on.</summary>
     protected virtual ActionPreview? Stopped(ActionContext context, string what) => null;
 

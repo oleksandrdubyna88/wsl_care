@@ -359,7 +359,7 @@ internal static class CommandLine
         new([["update", "recover"]], "update recover", "as root: put the previous release back when an update was cut (wsl-care-recover.service)", ["update", "recover"], NoMore("update recover", new Request.UpdateRecover())),
         new([["update", "auto"]], "update auto <on or off>", "as root: whether this machine installs new releases of the daemon by itself (update.auto in the machine layer)", ["update", "auto", "on"], ParseUpdateAuto),
         new([["events", "follow"]], "events follow [--once]", "record every container start under the state directory (the wsl-care-events unit); --once catches up and stops", ["events", "follow", "--once"], ParseEventsFollow),
-        new([["act"]], "act <A#>[,<A#>...] (--preview or --confirm) [--manual or --timer] [--detach] [--volume <name>]... [--only <file or ->] [--process <pid:start>]... [--entry <id>]... [--json]", "as root: preview the actions from live state, or run them (--confirm), one run at a time, recorded; --manual marks the panel's button, --timer the systemd timer, --detach runs a confirm in its own unit and answers accepted at once, --volume / --only (- = stdin) the volumes A4's preview showed, --process the processes A18's or A19's preview showed", ["act", "A10", "--preview", "--json"], ParseAct),
+        new([["act"]], "act <A#>[,<A#>...] (--preview or --confirm) [--manual or --timer] [--detach] [--volume <name>]... [--only <file or ->] [--process <pid:start>]... [--entry <id>]... [--json]", "as root: preview the actions from live state, or run them (--confirm), one run at a time, recorded; --manual marks the panel's button, --timer the systemd timer, --detach runs a confirm in its own unit and answers accepted at once, --volume / --only (- = stdin) the volumes A4's preview showed, --only also the images of A26's or the files of A27's, --process the processes A18's or A19's preview showed", ["act", "A10", "--preview", "--json"], ParseAct),
         new([["act", "--request"]], "act --request <runId>", "as root, the template unit's start: run the request --detach wrote, recorded under its run id (refused, recorded, when another run holds the lock)", ["act", "--request", "20261002T120000Z-123"], ParseActFromRequest),
         new([["act", "--stop"]], "act --stop <runId> [--json]", "as root: stop a WEDGED run through systemd, only when its process lives in wsl-care.service or that run's own unit", ["act", "--stop", "20261002T120000Z-123", "--json"], ParseActStop),
         new([["logs"]], "logs [--period <today, yesterday, yyyy-MM-dd or from..to> or --from <instant> --to <instant>] [--action <A#>] [--detail] [--json]", "what the runs of a period freed, per action; runs with and without a cleanup; max and min; every object removed with --detail or one --action (read-only; UTC days, or two RFC 3339 instants with their offsets)", ["logs", "--period", "today", "--json"], ParseLogs),
@@ -695,12 +695,12 @@ internal static class CommandLine
             ? new Request.Failed($"\"{BinaryName} act\" takes {ManualFlag} (the panel's button) or {TimerFlag} (the systemd timer), not both.")
             : null;
 
-    /// <summary>A shown list belongs to A4 (its volumes) or, by <c>--only</c>, to A27 (the keys of its files) — never to both, because they
-    /// would share one list. Every <c>--volume</c> is an anonymous volume's 64-hex name.</summary>
+    /// <summary>A shown list belongs to A4 (its volumes) or, by <c>--only</c>, to A26 or A27 (the keys of its images or files) — never to two of
+    /// them, because they would share one list. Every <c>--volume</c> is an anonymous volume's 64-hex name.</summary>
     private static Request.Failed? ShownListFailure(IReadOnlyList<Core.Actions.ActionId> ids, IReadOnlyList<string> volumes, string only) => volumes switch
     {
-        _ when ShownWithoutItsAction(ids, volumes, only) => new Request.Failed($"\"{BinaryName} act\": {VolumeFlag} and {OnlyFlag} name the volumes A4's preview showed; they need A4 among the actions. {OnlyFlag} also takes the files A27's preview showed."),
-        _ when (volumes.Count > 0 || only.Length > 0) && Core.Actions.ActionId.ShareOneList(ids) => new Request.Failed($"\"{BinaryName} act\" takes A4 and A27 in two runs: each needs a shown list of its own."),
+        _ when ShownWithoutItsAction(ids, volumes, only) => new Request.Failed($"\"{BinaryName} act\": {VolumeFlag} and {OnlyFlag} name the volumes A4's preview showed; they need A4 among the actions. {OnlyFlag} also takes the images A26's preview showed, or the files A27's preview showed."),
+        _ when (volumes.Count > 0 || only.Length > 0) && Core.Actions.ActionId.ShareOneList(ids) => new Request.Failed($"\"{BinaryName} act\" takes {string.Join(", ", Core.Actions.ActionId.ShownNameIds)} in separate runs: each needs a shown list of its own."),
         _ when volumes.FirstOrDefault(v => !Core.Docker.DockerJson.IsFullId(v)) is { } bad => new Request.Failed($"\"{BinaryName} act\": {VolumeFlag} \"{Printable(bad)}\" is not an anonymous volume's name (64 lowercase hex digits)."),
         _ when volumes.Count > MaxShownVolumes => new Request.Failed($"\"{BinaryName} act\" takes at most {MaxShownVolumes} volumes."),
         _ => null,
@@ -718,7 +718,7 @@ internal static class CommandLine
     };
 
     private static bool ShownWithoutItsAction(IReadOnlyList<Core.Actions.ActionId> ids, IReadOnlyList<string> volumes, string only) =>
-        (volumes.Count > 0 && !ids.Any(id => id.Text == "A4")) || (only.Length > 0 && !ids.Any(id => id.Text is "A4" or "A27"));
+        (volumes.Count > 0 && !ids.Any(id => id.Text == "A4")) || (only.Length > 0 && !ids.Any(Core.Actions.ActionId.ShownNameIds.Contains));
 
     /// <summary>The names of an <c>--only</c> file: one 64-hex name per non-empty line (a trailing CR tolerated), at most
     /// <see cref="MaxShownVolumes"/> — or why not, naming the LINE, never echoing what is on it.</summary>
@@ -727,11 +727,11 @@ internal static class CommandLine
         var (lines, bad) = StdinList.Lines(text, Core.Docker.DockerJson.IsFullId);
         if (bad > 0)
         {
-            return ([], $"line {bad} of the {OnlyFlag} file is not an anonymous volume's name, nor a file's key (64 lowercase hex digits)");
+            return ([], $"line {bad} of the {OnlyFlag} file is not an anonymous volume's name, nor the key of a file or an image (64 lowercase hex digits)");
         }
 
         var names = lines.Distinct(StringComparer.Ordinal).ToList();
-        return names.Count > MaxShownVolumes ? ([], $"the {OnlyFlag} file names more than {MaxShownVolumes} volumes or files") : (names, string.Empty);
+        return names.Count > MaxShownVolumes ? ([], $"the {OnlyFlag} file names more than {MaxShownVolumes} volumes, images or files") : (names, string.Empty);
     }
 
     internal static Request ParseLogs(IReadOnlyList<string> rest) =>

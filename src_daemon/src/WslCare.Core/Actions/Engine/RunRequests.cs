@@ -248,8 +248,8 @@ public static class RunRequests
         : file.Kind is not ("act" or "collect") ? "names a kind that is neither act nor collect"
         : !KnownTrigger(file) ? $"names the trigger {file.Trigger}, which root never writes for a {file.Kind} request"
         : !KnownActions(file) ? $"names an action this daemon does not know for a {file.Kind} request"
-        : !ValidShown(file.Shown) ? $"carries a shown list that is not at most {ShownList.MaxNames} anonymous volume names or file keys (64 lowercase hex digits)"
-        : file.Shown.Count > 0 && ActionId.ShareOneList(file.Actions.Select(ActionId.Find).OfType<ActionId>()) ? "carries one shown list for A4 and A27"
+        : !ValidShown(file.Shown) ? $"carries a shown list that is not at most {ShownList.MaxNames} anonymous volume names or keys of files or images (64 lowercase hex digits)"
+        : file.Shown.Count > 0 && ActionId.ShareOneList(file.Actions.Select(ActionId.Find).OfType<ActionId>()) ? $"carries one shown list for more than one of {string.Join(", ", ActionId.ShownNameIds)}"
         : !ValidShownProcesses(file.ShownProcesses) ? $"carries a shown process list that is not at most {ShownList.MaxNames} pid:start keys"
         : !ValidShownEntries(file.ShownEntries) ? $"carries a shown entry list that is not at most {ShownList.MaxNames} archived entry ids (16 lowercase hex digits)"
         : string.Empty;

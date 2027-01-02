@@ -160,6 +160,10 @@ public sealed record ActionPreview(
     [JsonIgnore]
     public WslContainers.VolumeFileList? VolumeFiles { get; init; }
 
+    /// <summary>A26's images, for a person to choose from; <c>null</c> for every other action.</summary>
+    [JsonIgnore]
+    public WslContainers.ImageList? Images { get; init; }
+
     public static ActionPreview Unavailable(string what, string reason) =>
         new(what, false, reason, 0, null, string.Empty, new Dictionary<string, long>(), string.Empty, []);
 
