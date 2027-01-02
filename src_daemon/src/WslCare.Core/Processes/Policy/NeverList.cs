@@ -169,12 +169,16 @@ public static class NeverList
     /// <summary>
     /// A path — absolute, <c>~</c>-relative, or after an <c>=</c> — at or under a protected place, recognised by its
     /// SEGMENTS so it holds for any account's home: <c>&lt;home&gt;/git</c>, an AI agent's folder, Claude's temp folder.
+    /// A name may hold an <c>=</c> itself (<c>/x/.claude/a=b</c>), so the argument is judged whole AND after each <c>=</c>.
     /// </summary>
     internal static bool IsProtectedPath(string argument)
     {
-        var path = argument[(argument.LastIndexOf('=') + 1)..].Replace('\\', '/');
-        return IsRooted(path) && IsProtected([.. path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(s => s.ToLowerInvariant())]);
+        var text = argument.Replace('\\', '/');
+        return IsAProtectedPlace(text) || Enumerable.Range(0, text.Length).Any(i => text[i] == '=' && IsAProtectedPlace(text[(i + 1)..]));
     }
+
+    private static bool IsAProtectedPlace(string path) =>
+        IsRooted(path) && IsProtected([.. path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(s => s.ToLowerInvariant())]);
 
     /// <summary>Absolute, <c>~</c>-relative, or a Windows drive path.</summary>
     private static bool IsRooted(string path) => path.StartsWith('/') || path.StartsWith('~') || IsDrivePath(path);

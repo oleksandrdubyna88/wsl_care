@@ -95,6 +95,27 @@ public sealed partial class CommandPolicyTests
         verdict.Should().BeOfType<CommandVerdict.Refused>().Which.Reason.Should().Contain("delete-by-command", "the wrapped command is judged by the never-list a second time");
     }
 
+    [Theory]
+    [Critical]
+    [InlineData("/home/me/.claude/projects/a=b")]
+    [InlineData("/home/me/git/repo/x=y/z")]
+    [InlineData("--out=/home/me/.codex/a=b=c")]
+    [InlineData("--mount=type=bind,src=/root/.claude")]
+    [InlineData("C:\\Users\\me\\.claude\\a=b")]
+    public void A_protected_path_with_an_equals_sign_in_it_is_still_protected(string argument)
+    {
+        (NeverList.FirstBroken(["du", argument])?.Id).Should().Be("protected-path");
+    }
+
+    [Theory]
+    [InlineData("/var/tmp/a=b")]
+    [InlineData("--unit=wsl-care.service")]
+    [InlineData("--git-dir=D:/repo/.git")]
+    public void A_path_that_is_not_protected_stays_allowed_with_or_without_an_equals_sign(string argument)
+    {
+        NeverList.FirstBroken(["du", argument]).Should().BeNull();
+    }
+
     /// <summary>Every read command the collectors build, from their own factories.</summary>
     private static IReadOnlyList<ToolCommand> AllCollectorCommands()
     {
