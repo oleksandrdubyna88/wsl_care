@@ -26,6 +26,9 @@ export const CLEANING: readonly KeyText[] = texts([
   ['auto.A14', 'Old editor servers', 'Removes old servers of VS Code, Cursor and Windsurf, and old extensions.'],
   ['auto.A13', 'AI session archive', 'Moves old AI sessions to the archive folder.'],
   ['auto.A24', 'Old build folders', 'Removes old bin and obj folders of .NET projects under ~/git that a build writes again.'],
+  // These two stand here, because the button below them uses the first one.
+  ['buildOutput.olderThanDays', 'Old build folders: older than', 'days'],
+  ['buildOutput.minGb', 'Old build folders, for the timer: together above', 'GB'],
   ['auto.A23', 'Old Windows temp files', 'Removes old files with known names from the Windows temp folder.'],
   ['auto.A11', 'Orphaned dev processes', 'Ends build and test programs that nobody uses any more.'],
   ['auto.A3', '.NET build servers', 'Stops build servers that do nothing.'],
@@ -52,8 +55,6 @@ export const LIMITS: readonly KeyText[] = texts([
   ['journal.keepDays', 'Journal: keep the last', 'days'],
   ['journal.maxGb', 'Journal: above', 'GB'],
   ['editorServers.keepNewest', 'Editor servers: keep the newest', 'versions'],
-  ['buildOutput.olderThanDays', 'Old build folders: older than', 'days'],
-  ['buildOutput.minGb', 'Old build folders: together above', 'GB'],
   ['archive.olderThanDays', 'AI sessions: older than', 'days'],
   ['processes.idleOlderThanHours', 'Dev processes: started more than', 'hours ago'],
   ['buildServers.idleHours', '.NET build servers: started more than', 'hours ago'],

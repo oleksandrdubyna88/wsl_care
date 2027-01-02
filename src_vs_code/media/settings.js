@@ -49,6 +49,9 @@
     return [labelled(node, row)];
   }
 
+  /** What the person typed over a setting and did not apply, by the key of the setting. */
+  let drafts = new Set();
+
   /** A typed value, sent with Enter or with *Apply*. The button shows only while the field holds something else than the setting. */
   function field(row, value, type) {
     const node = labelled(element('input', '', { control: row.key }), row);
@@ -59,7 +62,11 @@
     }
     const apply = button('Apply', { apply: row.key }, view.editable, commit);
     apply.hidden = true;
-    node.addEventListener('input', function () { apply.hidden = node.value === value; });
+    node.addEventListener('input', function () {
+      apply.hidden = node.value === value;
+      drafts[apply.hidden ? 'delete' : 'add'](row.key);
+      foldersButton();
+    });
     node.setAttribute('type', type);
     node.value = value;
     node.disabled = !view.editable;
@@ -163,9 +170,62 @@
     return box('p', {}, [element('span', 'Search: ', { hint: '' }), input]);
   }
 
+  /** The old build folders: the button that looks and cleans now, and what it does or said. Its parts are drawn anew alone. */
+  let folders;
+
+  /** The age that the button uses must be the one that the person sees, so a typed one is applied first. */
+  function foldersButton() {
+    const button = foldersPart('button');
+    if (button !== null) {
+      const typed = drafts.has(view.buildFolders.key);
+      button.disabled = !view.buildFolders.button.enabled || typed;
+      foldersPart('draft').hidden = !typed;
+    }
+  }
+
+  function foldersPart(name) {
+    return folders === undefined ? null : folders.querySelector('[data-folders-' + name + ']');
+  }
+
+  function startButton(block) {
+    return button(block.button.label, { 'folders-button': '' }, false, function () { vscode.postMessage({ type: 'buildFolders', days: block.days, generation: view.generation }); });
+  }
+
+  function foldersParts(block) {
+    const title = element('strong', block.title, { 'folders-title': '' });
+    title.setAttribute('tabindex', '-1');
+    const draft = element('p', 'Apply the new age first, or type the old one again.', { 'folders-draft': '' });
+    draft.hidden = true;
+    const lines = block.lines.map(function (line) { return element('p', line, { 'folders-line': block.level }); });
+    return [title].concat(lines, block.button ? [startButton(block)] : [], [draft]);
+  }
+
+  /** Empty for a daemon that can not clean them. */
+  function drawFolders() {
+    const parts = view.buildFolders ? foldersParts(view.buildFolders) : [];
+    folders.replaceChildren.apply(folders, parts);
+    folders.hidden = parts.length === 0;
+    foldersButton();
+  }
+
+  function foldersLine() {
+    folders = element('td', '', { folders: '' });
+    folders.setAttribute('colspan', '3');
+    folders.setAttribute('aria-live', 'polite');
+    drawFolders();
+    return box('tr', {}, [folders]);
+  }
+
+  /** Below the settings of the old build folders: the age that the button uses stands above it. */
+  function withFolders(rows) {
+    const last = rows.map(function (row) { return row.key.startsWith('buildOutput.'); }).lastIndexOf(true);
+    const nodes = rows.map(function (row) { return row.node; });
+    return last < 0 ? nodes : nodes.slice(0, last + 1).concat([foldersLine()], nodes.slice(last + 1));
+  }
+
   function section(part) {
     const rows = part.rows.map(function (row) { return { key: row.key, node: line(row) }; });
-    const table = box('table', { settings: part.id }, [box('tbody', {}, rows.map(function (row) { return row.node; }))]);
+    const table = box('table', { settings: part.id }, [box('tbody', {}, part.id === 'cleaning' ? withFolders(rows) : rows.map(function (row) { return row.node; }))]);
     return box('section', { section: part.id }, [heading(part)].concat(part.search ? [searchBox(rows)] : [], [table]));
   }
 
@@ -200,13 +260,17 @@
       .concat(view.stops.map(function (stop) { return element('p', stop, { stop: '' }); })));
   }
 
-  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database'];
+  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database', 'foldersButton', 'foldersTitle'];
+
+  function dashed(key) {
+    return key.replace(/[A-Z]/g, function (letter) { return '-' + letter.toLowerCase(); });
+  }
 
   /** The selector of what has the focus, or ''. A render replaces every element, and the focus must stay where it was. */
   function focused() {
     const data = document.activeElement === null ? {} : document.activeElement.dataset;
     const key = HELD.find(function (known) { return typeof data[known] === 'string'; });
-    return key === undefined ? '' : '[data-' + key + '="' + data[key] + '"]';
+    return key === undefined ? '' : '[data-' + dashed(key) + '="' + data[key] + '"]';
   }
 
   /** The setting whose control it is: a reset is gone after the reset, and a chosen option is greyed. */
@@ -244,15 +308,40 @@
     const selector = focused();
     last = selector === '' ? last : { selector: selector, setting: settingOf(selector) };
     view = next;
+    drafts = new Set();
+    folders = undefined;
     const body = box('div', { part: 'body' }, [box('div', { part: 'jumps' }, view.parts.map(jump)), box('div', { part: 'settings' }, view.parts.map(section))]);
     root.replaceChildren(header(), box('div', {}, view.timer === undefined ? [] : [timer(view.timer)]), body);
     restoreFocus();
     vscode.postMessage({ type: 'rendered', rows: view.parts.reduce(function (sum, part) { return sum + part.rows.length; }, 0) });
   }
 
+  /** A new state of the old build folders: nothing else is drawn, so what the person types stays. */
+  function renderFolders(next) {
+    view = Object.assign({}, view, { buildFolders: next });
+    if (folders !== undefined) {
+      const held = focused().startsWith('[data-folders-');
+      drawFolders();
+      if (held) {
+        showFolders();
+      }
+    }
+  }
+
+  /** The button, or the heading while it can not be pressed. */
+  function showFolders() {
+    const place = [foldersPart('button'), foldersPart('title')].find(isFree);
+    if (place !== undefined) {
+      place.focus();
+    }
+  }
+
+  const MESSAGES = { settings: function (data) { render(data.view); }, buildFolders: function (data) { renderFolders(data.view); }, showBuildFolders: showFolders };
+
   window.addEventListener('message', function (event) {
-    if (event.data !== null && typeof event.data === 'object' && event.data.type === 'settings') {
-      render(event.data.view);
+    const data = event.data;
+    if (data !== null && typeof data === 'object' && Object.hasOwn(MESSAGES, data.type)) {
+      MESSAGES[data.type](data);
     }
   });
   vscode.postMessage({ type: 'ready' });

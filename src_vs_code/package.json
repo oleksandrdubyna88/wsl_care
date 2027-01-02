@@ -165,6 +165,11 @@
         "category": "AI OS Care"
       },
       {
+        "command": "wslCare.cleanBuildFolders",
+        "title": "Old build folders: look and clean now…",
+        "category": "AI OS Care"
+      },
+      {
         "command": "wslCare.openSettings",
         "title": "Settings",
         "category": "AI OS Care",
@@ -500,7 +505,7 @@
           "minimum": 5,
           "maximum": 1440,
           "scope": "application",
-          "markdownDescription": "How long a cleanup is followed before it reads \"state unknown\" with its run id, in minutes (after one last read of its record)."
+          "markdownDescription": "How long a cleanup is followed, while the daemon does not say that it still works, before it reads \"state unknown\" with its run id, in minutes (after one last read of its record)."
         },
         "wslCare.cleanup.requestGraceSeconds": {
           "type": "integer",

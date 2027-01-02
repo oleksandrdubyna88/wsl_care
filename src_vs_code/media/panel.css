@@ -627,6 +627,28 @@ div[data-timer-box] p[data-warning] {
   color: var(--vscode-editorWarning-foreground);
 }
 
+table[data-settings] td[data-folders] {
+  border-left: 3px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
+  padding-left: 12px;
+}
+
+td[data-folders] p {
+  margin: 4px 0;
+}
+
+td[data-folders] button {
+  margin: 4px 0;
+}
+
+p[data-folders-line="warn"],
+p[data-folders-draft] {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+p[data-folders-line="critical"] {
+  color: var(--vscode-errorForeground);
+}
+
 div[data-timer-box] {
   border: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
   padding: 8px;

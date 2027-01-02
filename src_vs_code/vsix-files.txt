@@ -13,6 +13,7 @@ media/help/ai-agents.png
 media/help/archive-restore.gif
 media/help/archive.png
 media/help/ask-ai.png
+media/help/build-folders.gif
 media/help/busy.png
 media/help/check.gif
 media/help/clean-stuck.png

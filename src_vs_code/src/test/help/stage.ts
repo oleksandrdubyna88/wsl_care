@@ -41,7 +41,7 @@ const STAGE_CSS = `
   .titlebar svg { width: 16px; height: 16px; display: block; }
   .tab { display: inline-block; font-size: 13px; padding: 7px 14px; margin: -10px 0 10px -14px; border-top: 2px solid #0078d4; background: #1f1f1f; color: #fff; }
   .lit { outline: 2px solid #e3b341; outline-offset: 2px; border-radius: 3px; }
-  .veil { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  .veil { position: absolute; inset: 0; z-index: 9; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
   .modal { background: #252526; border: 1px solid #454545; border-radius: 6px; box-shadow: 0 8px 30px #000; width: min(470px, 86%); padding: 18px 20px 16px; font-size: 13px; }
   .modal p { white-space: pre-line; color: #b9b9b9; margin: 8px 0 16px; }
   .modal div { display: flex; justify-content: flex-end; gap: 8px; }

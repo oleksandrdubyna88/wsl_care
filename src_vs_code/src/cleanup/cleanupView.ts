@@ -29,6 +29,8 @@ export interface CleanupState {
   readonly entries: readonly JournalEntry[];
   readonly results: readonly Notice[];
   readonly flowBusy: boolean;
+  /** That flow is a look for old build folders, which takes minutes. */
+  readonly looking?: boolean;
 }
 
 interface DerivedCleanup {
@@ -126,8 +128,20 @@ function entryLabel(entry: JournalEntry): string {
   return entry.kind === 'run' ? `run ${entry.runId} (${what})` : what;
 }
 
+const CONFIRMING: InFlight = { state: 'Confirming…', level: 'none', reason: 'a cleanup is being confirmed' };
+const LOOKING: InFlight = { state: 'Looking for old build folders…', level: 'none', reason: 'old build folders are being looked for' };
+
+/** What this window does before it hands a cleanup to the daemon. */
+function inWindow({ flowBusy, looking }: CleanupState): InFlight | undefined {
+  if (!flowBusy) {
+    return undefined;
+  }
+
+  return looking === true ? LOOKING : CONFIRMING;
+}
+
 /** The daemon's word first; then this distribution's journal; then the window's optimistic flag. */
-function inFlightOf(running: RunningBlock | undefined, entries: readonly JournalEntry[], flowBusy: boolean): InFlight {
+function inFlightOf(running: RunningBlock | undefined, entries: readonly JournalEntry[], window: InFlight | undefined): InFlight {
   const daemon = fromDaemon(running);
   if (daemon.reason !== '') {
     return daemon;
@@ -137,7 +151,7 @@ function inFlightOf(running: RunningBlock | undefined, entries: readonly Journal
     return { state: `Waiting for the result of ${entryLabel(pending)}…`, level: 'none', reason: 'a cleanup is being followed' };
   }
 
-  return flowBusy ? { state: 'Confirming…', level: 'none', reason: 'a cleanup is being confirmed' } : daemon;
+  return window ?? daemon;
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -286,7 +300,7 @@ function blockedBy(status: Answered, flight: InFlight, capabilities: readonly st
 function derived(snapshot: Snapshot, status: Answered, state: CleanupState): DerivedCleanup {
   const running = runningOf(status.body);
   const capabilities = strings(status.body.capabilities);
-  const flight = inFlightOf(running, state.entries.filter((e) => e.distro === status.distro), state.flowBusy);
+  const flight = inFlightOf(running, state.entries.filter((e) => e.distro === status.distro), inWindow(state));
   const reason = blockedBy(status, flight, capabilities);
   const preview = previewBody(snapshot);
   const stoppable = stoppableOf(running, capabilities);

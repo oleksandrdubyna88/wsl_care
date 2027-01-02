@@ -1,7 +1,7 @@
 import { sizeText } from '../text/format';
 
 /**
- * The words of a run of ONE named action (E10.S2b) — *Archive now*'s A13, *Restore*'s A20 and *Stop client-gone relays*' A21 — in ONE table, so a single-action run
+ * The words of a run of ONE named action (E10.S2b) — *Archive now*'s A13, *Restore*'s A20, *Stop client-gone relays*' A21 and the old build folders' A24 — in ONE table, so a single-action run
  * is told in its own words everywhere a cleanup would be: the modal's confirm label, the hand-off and terminal notices, the in-flight
  * state of the cleanup controls, and the Logs page's run rows (E10.S2c). Before this table the A13 words were chosen by an
  * `isArchiveOnly` check at three sites (`modalText.ts`, `resultText.ts`, `cleanupView.ts`), and S7b.2b had added an `isRelayOnly` beside
@@ -10,7 +10,7 @@ import { sizeText } from '../text/format';
 
 export interface RunWords {
   /** The one action id the run holds. */
-  readonly id: 'A13' | 'A20' | 'A21';
+  readonly id: 'A13' | 'A20' | 'A21' | 'A24';
   /** "the archive run" — inside a sentence. */
   readonly label: string;
   /** "The archive run" — at a sentence's start. */
@@ -77,6 +77,15 @@ const WORDS: { readonly [K in RunWords['id']]: RunWords } = {
     // A21 frees no disk (S7b.2b): its figure is the relays it ended; the relay stop's own sentence adds what follows from it.
     done: (_bytes, count) => `ended ${plural(count, 'relay')}`,
     logs: 'stop of client-gone relays',
+  },
+  A24: {
+    id: 'A24',
+    label: 'the cleaning of old build folders',
+    name: 'The cleaning of old build folders',
+    inFlight: 'Cleaning… old build folders',
+    confirm: 'Clean',
+    done: (bytes, count) => `freed ${bytes === undefined ? 'an unknown amount' : sizeText(bytes)} from ${plural(count, 'project')}`,
+    logs: 'old build folders',
   },
 };
 

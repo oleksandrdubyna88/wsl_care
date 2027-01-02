@@ -35,6 +35,8 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   Each shows where its value comes from, and your own can be reset. A change that lets more be removed is asked first. A cleanup that is
   on and that the timer of a server leaves out says why. The settings
   of a server are shown and not changed, and so are the few that only the Windows program uses. **Settings of the extension** opens the table under *Settings* below in VS Code.
+  **Look and clean now…** in *Cleaning* looks for old `bin` and `obj` folders of .NET projects under `~/git` of that machine, with the age shown above it, and asks before it removes them
+  (`act A24`, always alone). The command *AI OS Care: Old build folders: look and clean now…* opens the page at this button.
 - **The Archive page** (**Open archive…** in *AI agents*, or *AI OS Care: Open the AI-session archive*) — what this
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is
@@ -80,10 +82,9 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   (`act A13 --preview`, then `act A13 --confirm --manual --detach`): a modal first names each agent's sessions and bytes,
   and nothing is moved before you press **Archive**. The daemon moves the sessions as your user with its own binary, and a
   session leaves its agent's folder only after its archived copy was verified. The panel follows the run to its result,
-  across a reload, as it follows a cleanup. A first archive over a slow network folder can take longer than
-  `wslCare.cleanup.followCeilingMinutes` (30 by default): the notice then says the run's state is unknown and names the
-  daemon's `runs show`, while the section keeps reading **Archiving…** from the daemon's own status until the run ends — the run
-  goes on in the daemon's unit; nothing is stuck.
+  across a reload, as it follows a cleanup. A first archive over a slow network folder can take long: the section reads **Archiving…** until
+  the run ends. Only when the daemon does not say for `wslCare.cleanup.followCeilingMinutes` (30 by default) that it still works, the notice says that
+  the run's state is unknown and names the daemon's `runs show`.
 - **Cleaning — only after you confirm, and only through seven calls.** A cleanup needs root inside the distribution, so
   the extension has exactly seven root calls, all built in one place and nowhere else: a cleanup's preview
   (`act <ids> --preview`), its run once you confirmed (`act <ids> --confirm --manual --detach`, with the list of volumes
@@ -195,7 +196,7 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 | `wslCare.timeouts.stopSeconds` | 150 | 134–3600 | How long *Stop* (`act --stop`, one `systemctl stop`) may take, in seconds. |
 | `wslCare.cleanup.followPollSeconds` | 4 | 2–60 | While a cleanup is in flight, how often the focused window asks `status`, in seconds. |
 | `wslCare.cleanup.unknownDetachFollowSeconds` | 60 | 10–600 | A detach whose outcome is unknown and named no run id: how long the panel looks for its run in `status.running` before it hands the question to the durable poll, in seconds. |
-| `wslCare.cleanup.followCeilingMinutes` | 30 | 5–1440 | How long a cleanup is followed before it reads "state unknown" with its run id, in minutes (after one last read of its record). |
+| `wslCare.cleanup.followCeilingMinutes` | 30 | 5–1440 | How long a cleanup is followed, while the daemon does not say that it still works, before it reads "state unknown" with its run id, in minutes (after one last read of its record). |
 | `wslCare.cleanup.requestGraceSeconds` | 90 | 70–900 | How long a confirm whose run id was never seen waits before it is resolved from the run history, in seconds (above the daemon's own 60 s request grace). |
 | `wslCare.cleanup.previewRounds` | 3 | 1–10 | How many times a preview that expired before the last confirmation is taken again before the cleanup is given up, saying so. |
 | `wslCare.cleanup.previewExpiryMinutes` | 5 | 1–60 | A preview older than this when you confirm is taken again first, in minutes. |
