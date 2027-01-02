@@ -54,7 +54,6 @@ table[data-items] th {
   font-weight: 600;
 }
 
-tr[data-state="arrives"] td,
 tr[data-state="missing"] td,
 tr[data-state="checking"] td {
   color: var(--vscode-disabledForeground);

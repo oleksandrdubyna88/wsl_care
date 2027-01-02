@@ -796,9 +796,6 @@ A server is asked every 5 minutes (`wslCare.servers.refreshMinutes`). Its page s
 - **You see** `unavailable — ` and a reason
   - **Why** The daemon could not measure this figure. It is not zero. Zero is shown as a number, such as `0.0 GiB`.
   - **What to do** Read the reason. Often Docker does not run, or the first full check is not done yet.
-- **You see** `arrives in E6 — needs the logs / runs verbs`, or another row with `arrives in`
-  - **Why** This row is reserved for a figure that the extension does not have yet. Nothing is broken.
-  - **What to do** Ignore the row. No setting turns it on.
 - **You see** `update the daemon to see this`
   - **Why** The daemon on this machine is older than the extension and does not send this figure.
   - **What to do** [Update the daemon](#machines-install-and-update-the-daemon).

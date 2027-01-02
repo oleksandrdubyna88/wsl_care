@@ -19,8 +19,6 @@ export type RowState =
   | 'value'
   /** The daemon answered `available: false` — "unavailable — <reason>". */
   | 'unavailable'
-  /** Not in the E5 verbs — "arrives in E#". */
-  | 'arrives'
   /** The answering daemon predates the field — "update the daemon to see this" (plan §6 compatibility rule). */
   | 'missing'
   /** The verb itself failed (stopped, not installed, a newer schema …) — its short state. */
