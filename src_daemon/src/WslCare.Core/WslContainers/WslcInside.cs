@@ -43,7 +43,7 @@ public sealed record WslcInside(WslcDiskSample? Sample, string NotNow)
         }
 
         var ask = new WslcQuestions(runner, caller.Session);
-        var seen = await WslcLook.ReadAsync(ask, caller.Session, clock, before, cancellationToken).ConfigureAwait(false);
+        var seen = await WslcLook.ReadAsync(ask, caller.Session, clock, before, WslcMemory.Keep(config), cancellationToken).ConfigureAwait(false);
         if (seen is not Reading<WslcLook>.Available { Value: var look })
         {
             return new WslcInside(before.State.Disk, seen.ReasonOrEmpty);

@@ -38,7 +38,8 @@ public static partial class ConfigKeys
         public static readonly ConfigKey.TextListKey Volumes = new("wslContainers.volumes", [], VolumeName, MaxVolumes) { Trust = new(SafeDirection.Subset) };
 
         /// <summary>The volumes among <see cref="Volumes"/> of which the person says that no container mounts them read-only: a read through a
-        /// read-only mount leaves no date, so the timer keeps the files of every other volume when it cannot rule one out. Default none.</summary>
+        /// read-only mount leaves no date, and any new container can have one. So on a PC where new containers are made the timer cleans only
+        /// these volumes; the others are for the person. Default none.</summary>
         public static readonly ConfigKey.TextListKey WritableVolumes = new("wslContainers.writableVolumes", [], VolumeName, MaxVolumes) { Trust = new(SafeDirection.Subset) };
 
         /// <summary>A27 never removes a file that one of these patterns matches, by its name, by a folder above it, by its path, or by a link

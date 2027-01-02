@@ -22,25 +22,31 @@ public sealed record WslcLook(
     /// <summary>How far the clock inside may be from ours: every age compares the two. Not configurable.</summary>
     public static readonly TimeSpan ClockGap = TimeSpan.FromMinutes(5);
 
-    public static async Task<Reading<WslcLook>> ReadAsync(WslcQuestions ask, string session, TimeProvider clock, WslcStateLoad before, CancellationToken cancellationToken)
+    /// <param name="ask">The session's questions.</param>
+    /// <param name="session">Its name.</param>
+    /// <param name="clock">Our clock.</param>
+    /// <param name="before">What the looks before this one left.</param>
+    /// <param name="keep">The longest age that the settings ask for (<see cref="WslcMemory.Keep"/>).</param>
+    /// <param name="cancellationToken">A signal.</param>
+    public static async Task<Reading<WslcLook>> ReadAsync(WslcQuestions ask, string session, TimeProvider clock, WslcStateLoad before, TimeSpan keep, CancellationToken cancellationToken)
     {
+        // First: what comes or goes while the rest is read then has a date that the next look does not know.
+        var changed = await ask.AskAsync(WslcCommands.ContainersChanged, [], WslcAnswers.ContainersChanged, cancellationToken).ConfigureAwait(false);
         var inside = (await ask.AskAsync(WslcCommands.Clock, [], WslcAnswers.Clock, cancellationToken).ConfigureAwait(false)).Bind(at => Agreed(at, clock.GetUtcNow()));
         if (inside is not Reading<DateTimeOffset>.Available { Value: var now })
         {
             return Reading.Missing<WslcLook>(inside.ReasonOrEmpty);
         }
 
-        var until = now.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
         var engine = await ask.AskAsync(WslcCommands.Engine, [], WslcAnswers.Engine, cancellationToken).ConfigureAwait(false);
         var mounts = await ask.AskAsync(WslcCommands.Mounts, [], text => Reading.Of(MountTable.Parse(text)), cancellationToken).ConfigureAwait(false);
         var containers = await ContainersAsync(ask, cancellationToken).ConfigureAwait(false);
-        var changed = await ask.AskAsync(WslcCommands.ContainersChanged, [], WslcAnswers.ContainersChanged, cancellationToken).ConfigureAwait(false);
-        var events = await ask.AskAsync(WslcCommands.Events, [until], WslcAnswers.Events, cancellationToken).ConfigureAwait(false);
+        var events = await ask.AskAsync(WslcCommands.Events, [], WslcAnswers.Events, cancellationToken).ConfigureAwait(false);
         var images = await ImagesAsync(ask, cancellationToken).ConfigureAwait(false);
         var layers = await ask.AskAsync(WslcCommands.LayerUses, [], WslcAnswers.LayerUses, cancellationToken).ConfigureAwait(false);
         var space = await ask.AskAsync(WslcCommands.FreeSpace, [], WslcAnswers.Space, cancellationToken).ConfigureAwait(false);
         return engine.Bind(id => mounts.Bind(m => containers.Bind(c => changed.Bind(d => events.Bind(e => images.Bind(i => layers.Bind(l => space.Map(s =>
-            new WslcLook(now, session, c, i, l, s, m, before.Known(now).For(id, now).Observe(new WslcSight(c, e, i, l, d), now))))))))));
+            new WslcLook(now, session, c, i, l, s, m, before.Known(now).For(id, now).Observe(new WslcSight(c, e, i, l, d), now, keep))))))))));
     }
 
     /// <summary>Every container, running or not.</summary>

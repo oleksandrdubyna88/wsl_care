@@ -26,16 +26,31 @@ public enum ReadsKnown
     SeenReadOnly,
 }
 
-/// <param name="Newest">The date behind the state: of the unseen use, or of the last use of the container with the read-only mount.</param>
-/// <param name="Images">The images that were used unseen.</param>
-/// <param name="Mark">All that the state rests on, in one text: it changes when something new is seen.</param>
-public sealed record VolumeReads(ReadsKnown Known, DateTimeOffset? Newest, IReadOnlyList<string> Images, string Mark)
+/// <param name="Mark">All that the answer rests on, in one text: it changes when something new is seen.</param>
+public sealed record VolumeReads(ReadsKnown Known, string Mark)
 {
-    /// <summary>Whether something that nobody saw ran.</summary>
-    public bool Ran { get; init; }
+    /// <summary>The last use of a container with the read-only mount.</summary>
+    public DateTimeOffset? OpenedReadOnly { get; init; }
+
+    /// <summary>The images that were used unseen, by what a person knows them by, and when the newest of them was.</summary>
+    public IReadOnlyList<string> Images { get; init; } = [];
+
+    public DateTimeOffset? ImagesUsed { get; init; }
+
+    /// <summary>After this date a container came or went that nobody saw; <c>null</c> when a used image tells of a later one.</summary>
+    public DateTimeOffset? RanAfter { get; init; }
 
     /// <summary>Nothing is known of the time before this date; <c>null</c> when that is long enough ago.</summary>
     public DateTimeOffset? UnknownBefore { get; init; }
+
+    /// <summary>The volume is never mounted read-only, but something unseen may have held one of its files open.</summary>
+    public bool MayBeOpen { get; init; }
+
+    /// <summary>Whether something that nobody saw ran.</summary>
+    public bool Ran => ImagesUsed is not null || RanAfter is not null;
+
+    /// <summary>The date behind the answer.</summary>
+    public DateTimeOffset? Newest => Known switch { ReadsKnown.Yes => null, ReadsKnown.SeenReadOnly => OpenedReadOnly, _ => RanAfter ?? ImagesUsed ?? UnknownBefore };
 }
 
 /// <summary>
@@ -74,6 +89,7 @@ public static class WslcRules
         public const string NotWatched = "not watched for long enough to know its last use";
         public const string NoReadDates = "the dates of reads are not recorded there";
         public const string MayBeOpen = "was open in a container, or may have been, until not long ago";
+        public const string Database = "in the folder of a database, or below it";
         public const string ManyLinks = "has too many names through links";
     }
 
@@ -88,10 +104,11 @@ public static class WslcRules
     public static WslcJudgement Image(WslcImage image, WslcLook look, int unusedDays, bool removeLocal)
     {
         var use = look.Layers.GetValueOrDefault(image.Layer);
-        var containers = look.State.Containers.Where(c => c.Image == image.Id).Select(c => c.LastUse);
+        var containers = look.State.Containers.Where(c => c.Image == image.Id).Select(c => c.LastUse).Concat(look.State.ImageUses.Where(u => u.Image == image.Id).Select(u => u.LastUse));
         var last = new[] { use?.Read, use?.Written, image.Tagged }.OfType<DateTimeOffset>().Concat(containers).DefaultIfEmpty(look.At).Max();
-        // A container that nobody saw can have lasted until the look that noticed its beginning.
-        var unknown = look.State.Unseen.Where(u => u.Of == image.Layer).Select(u => (DateTimeOffset?)u.Until).Append(look.State.ForgottenUntil).Max();
+        // A container that nobody saw can have lasted until the look that noticed its beginning. It gave the image a date at its start, or that
+        // was one of the day before.
+        var unknown = look.State.Unseen.Where(u => u.Of == image.Layer || (u.Of == WslcState.AnyContainer && use?.Read >= u.Made - ReadTimeError)).Select(u => (DateTimeOffset?)u.Until).Append(look.State.ForgottenUntil).Max();
         bool Near(DateTimeOffset? at) => look.At - at <= TimeSpan.FromDays(unusedDays) + ReadTimeError;
         return new(
             Keeps(image.Labels) ? Why.Labelled
@@ -135,31 +152,40 @@ public static class WslcRules
     public static VolumeReads Reads(string volume, WslcLook look, int unreadDays, bool writable)
     {
         var since = look.At - TimeSpan.FromDays(unreadDays) - ReadTimeError;
-        var readOnly = look.State.Containers.Where(c => c.LastUse >= since && c.Mounts.Any(m => m.ReadOnly && m.Holds(volume))).ToList();
+        var readOnly = look.State.RunsOf(volume).Where(r => r.ReadOnly && r.Until >= since).ToList();
         var forgotten = look.State.ForgottenUntil is { } until && until >= since ? until : (DateTimeOffset?)null;
         var blind = !RecordsReads(look.Mounts, WslcCommands.LayersFolder);
-        var unseen = look.State.Unseen.Where(u => u.Until >= since).OrderByDescending(u => u.Made).ToList();
+        var unseen = look.State.Unseen.Where(u => u.Until >= since).ToList();
+        var images = unseen.Where(u => u.Of != WslcState.AnyContainer).OrderByDescending(u => u.Last).ToList();
+        var (used, ran) = (images.Select(u => (DateTimeOffset?)u.Last).FirstOrDefault(), unseen.Except(images).Select(u => (DateTimeOffset?)u.Last).Max());
         // Everything of it, whatever the answer is: a yes is bound to all that was known. No time of a look: that is another one each time.
-        var mark = Mark(
+        string[] mark =
         [
-            .. readOnly.Select(c => (c.Id, c.LastSign)), .. unseen.Select(u => (u.Of, u.Made)),
-            .. forgotten is null ? [] : (IEnumerable<(string, DateTimeOffset)>)[("forgotten", NoTime)], .. blind ? (IEnumerable<(string, DateTimeOffset)>)[("blind", NoTime)] : [],
-        ]);
-        return readOnly.Count > 0 ? new(ReadsKnown.SeenReadOnly, readOnly.Max(c => c.LastSign), [], mark)
-            : forgotten is not null || (!writable && (unseen.Count > 0 || blind))
-                ? new(ReadsKnown.No, unseen.Select(u => (DateTimeOffset?)u.Made).FirstOrDefault(), [.. unseen.Select(u => u.Name).Where(n => n.Length > 0).Distinct(StringComparer.Ordinal)], mark)
-                { Ran = unseen.Count > 0, UnknownBefore = forgotten }
-            : new(ReadsKnown.Yes, null, [], mark);
+            .. readOnly.Count > 0 ? [Mark("read-only", readOnly.Max(r => r.Sign))] : Array.Empty<string>(),
+            .. unseen.GroupBy(u => u.Of, StringComparer.Ordinal).Select(g => Mark(g.Key, g.Max(u => u.Last))).Order(StringComparer.Ordinal),
+            .. forgotten is null ? Array.Empty<string>() : ["forgotten"],
+            .. blind ? ["blind"] : Array.Empty<string>(),
+        ];
+        var known = readOnly.Count > 0 ? ReadsKnown.SeenReadOnly : forgotten is not null || (!writable && (unseen.Count > 0 || blind)) ? ReadsKnown.No : ReadsKnown.Yes;
+        return new VolumeReads(known, string.Join(',', mark))
+        {
+            OpenedReadOnly = readOnly.Select(r => (DateTimeOffset?)r.Sign).Max(),
+            Images = [.. images.Select(u => u.Name).Where(n => n.Length > 0).Distinct(StringComparer.Ordinal)],
+            ImagesUsed = used,
+            RanAfter = used >= ran ? null : ran,
+            UnknownBefore = forgotten,
+        };
     }
 
-    private static string Mark(IEnumerable<(string Of, DateTimeOffset At)> signs) => string.Join(',', signs.Select(s => $"{s.Of}@{Text(s.At.UtcTicks)}").Order(StringComparer.Ordinal));
+    private static string Mark(string of, DateTimeOffset at) => $"{of}@{Text(at.UtcTicks)}";
 
     /// <summary>What the judgement of one volume's files rests on.</summary>
     /// <param name="Name">The volume.</param>
     /// <param name="Links">The links in it: a file has the names that they give it too.</param>
     /// <param name="State">What is known of its containers.</param>
     /// <param name="Unseen">The uses by containers that nobody saw, when they count against a file: for the timer. A person is told of them.</param>
-    public sealed record VolumeFacts(string Name, VolumeLinks Links, WslcState State, IReadOnlyList<WslcUnseenUse> Unseen);
+    /// <param name="Databases">The folders that stay with all below them, because of a database.</param>
+    public sealed record VolumeFacts(string Name, VolumeLinks Links, WslcState State, IReadOnlyList<WslcUnseenUse> Unseen, IReadOnlyList<string> Databases);
 
     public static WslcJudgement File(WslcFile file, VolumeFacts volume, DateTimeOffset now, int unreadDays, long minBytes, KeepPatterns keep)
     {
@@ -168,6 +194,7 @@ public static class WslcRules
         {
             null => Why.ManyLinks,
             var names when names.Any(keep.Keep) => Why.KeptByPattern,
+            var names when names.Any(n => volume.Databases.Any(d => n.StartsWith(d + "/", StringComparison.Ordinal))) => Why.Database,
             var names when names.Any(n => Destinations(volume.State, volume.Name).Append(WslcPlaces.FolderOf(volume.Name)).Any(d => NeverList.IsProtectedPath($"{d.TrimEnd('/')}/{n}"))) => Why.AgentFolder,
             _ => string.Empty,
         };
@@ -183,32 +210,10 @@ public static class WslcRules
             file.Newest);
     }
 
-    /// <summary>Until when a container may have held a file open that was last read at <paramref name="read"/> (<see cref="SeenContainer.HeldUntil"/>).</summary>
+    /// <summary>Until when a container may have held a file open that was last read at <paramref name="read"/>; <c>null</c> when none can
+    /// (<see cref="WslcRun"/>).</summary>
     private static DateTimeOffset? HeldUntil(DateTimeOffset read, VolumeFacts volume) =>
-        volume.State.Containers.Where(c => Has(c.Mounts, volume.Name)).Select(c => c.HeldUntil(read))
-            .Concat(volume.Unseen.Where(u => read >= u.Made - ReadTimeError).Select(u => (DateTimeOffset?)u.Until))
-            .Max();
-
-    /// <summary>Names of files that databases and search indexes have. A volume with one of them is not touched: the files of a database belong
-    /// together, and it reads an old one without a date. It is a list of names, so a database with other names is not recognised.</summary>
-    public static readonly IReadOnlyList<string> DatabaseNames =
-    [
-        // PostgreSQL; MySQL and MariaDB; MongoDB
-        "PG_VERSION", "ibdata*", "ib_logfile*", "*.ibd", "*.frm", "*.myd", "*.myi", "WiredTiger*", "*.wt",
-        // SQLite, LMDB, BoltDB, DuckDB and others with one file
-        "*.db", "*.db3", "*.db-wal", "*.sqlite*", "*.s3db", "*.mdb", "*.accdb", "*.bolt", "*.duckdb", "*.fdb", "*.mdf", "*.ldf",
-        // Redis
-        "*.rdb", "*.aof",
-        // RocksDB and LevelDB
-        "MANIFEST-*", "*.sst", "*.ldb",
-        // Lucene: Elasticsearch, OpenSearch, Solr
-        "segments_*", "*.cfs", "*.cfe", "*.fdt", "*.tim", "*.si",
-        // ClickHouse, InfluxDB, Kafka, Neo4j
-        "*.mrk*", "*.tsm", "*.timeindex", "neostore*",
-    ];
-
-    public static bool IsDatabase(string path) =>
-        path[(path.LastIndexOf('/') + 1)..] is var name && DatabaseNames.Any(pattern => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(pattern, name, ignoreCase: true));
+        volume.State.RunsOf(volume.Name).Concat<IWslcStretch>(volume.Unseen).Where(s => read >= s.Made - ReadTimeError).Select(s => (DateTimeOffset?)s.Until).Max();
 
     /// <summary>What a person's yes to one file is bound to: the file as it was shown, and what was known about the reads of its volume.</summary>
     public static string Key(string volume, WslcFile file, VolumeReads reads) =>
@@ -220,7 +225,7 @@ public static class WslcRules
 
     /// <summary>The folders at which containers had <paramref name="volume"/>.</summary>
     public static IEnumerable<string> Destinations(WslcState state, string volume) =>
-        state.Containers.SelectMany(c => c.Mounts).Where(m => m.Volume == volume && m.Destination.Length > 0).Select(m => m.Destination).Distinct(StringComparer.Ordinal);
+        state.Places.Concat(state.Containers.SelectMany(c => c.Mounts).Select(m => new WslcPlace(m.Volume, m.Destination))).Where(p => p.Volume == volume && p.Destination.Length > 0).Select(p => p.Destination).Distinct(StringComparer.Ordinal);
 
     private static bool Keeps(IReadOnlyDictionary<string, string> labels) => labels.TryGetValue(KeepLabel, out var value) && value == "true";
 

@@ -222,7 +222,7 @@ public static class WslcAnswers
         var at = DateTimeOffset.UnixEpoch.AddTicks(e.GetProperty("timeNano").GetInt64() / 100);
         return (type, action) switch
         {
-            ("container", _) => new WslcEventContainer(Text(actor.GetProperty("ID")), Attribute(attributes, "image"), action == "create" ? at : null, at, []),
+            ("container", _) => new WslcEventContainer(Text(actor.GetProperty("ID")), Attribute(attributes, "image"), action == "create" ? at : null, at, []) { Removed = action == "destroy" },
             ("volume", "mount") => new WslcEventContainer(
                 Text(attributes.GetProperty("container")), string.Empty, null, at,
                 [new WslcMount(Text(actor.GetProperty("ID")), Attribute(attributes, "destination"), Attribute(attributes, "read/write") != "true")]),
@@ -237,5 +237,5 @@ public static class WslcAnswers
         a.ImageName.Length > 0 ? a.ImageName : b.ImageName,
         a.Created ?? b.Created,
         a.LastSeen > b.LastSeen ? a.LastSeen : b.LastSeen,
-        [.. a.Mounts.Concat(b.Mounts).Distinct()]);
+        [.. a.Mounts.Concat(b.Mounts).Distinct()]) { Removed = a.Removed || b.Removed };
 }

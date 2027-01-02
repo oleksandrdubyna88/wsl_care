@@ -67,10 +67,11 @@ public static class WslcCommands
     public static CommandTemplate VolumeDetails { get; } = Inside(
         "wslc-volume-inspect", L(Docker), L("volume"), L("inspect"), L("--format"), L(VolumeFormat), new ArgPart.Repeat("volume", new SlotKind.VolumeName(), 1, ConfigKeys.WslContainers.MaxVolumes));
 
-    /// <summary>The containers' events that Docker still has in memory (its last 256), and it ends at once.</summary>
+    /// <summary>The containers' events that Docker still has in memory (its last 256), until its own now: a date of ours would cut off the end of
+    /// a container when our clock is behind.</summary>
     public static CommandTemplate Events { get; } = Inside(
         "wslc-events",
-        L(Docker), L("events"), L("--since"), L("1"), L("--until"), new ArgPart.Slot("until", new SlotKind.Number(1, 99_999_999_999)), L("--filter"), L("type=container"), L("--filter"), L("type=volume"), L("--format"), L("{{json .}}"));
+        L(Docker), L("events"), L("--since"), L("1"), L("--until"), L("0s"), L("--filter"), L("type=container"), L("--filter"), L("type=volume"), L("--format"), L("{{json .}}"));
 
     /// <summary>What images and volumes take. 3.3 s for 179 volumes (measured 2027-01-02).</summary>
     public static CommandTemplate DiskUse { get; } = Inside("wslc-disk-use", L(Docker), L("system"), L("df"), L("--verbose"), L("--format"), L("{{json .}}"));

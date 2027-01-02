@@ -28,7 +28,7 @@ public static class WslcCleanupCommands
         [
             L(VolumeFileRemoval.Find), new ArgPart.Slot("folder", new SlotKind.VolumeFolder()), L("-xdev"), L("-type"), L("f"), L("("),
             L("-size"), new ArgPart.Slot("size", new SlotKind.Prefixed("+", new SlotKind.Number(ConfigKeys.WslContainers.SmallestFileBytes - 1, long.MaxValue, "c"))),
-            .. WslcRules.DatabaseNames.SelectMany(n => new[] { L("-o"), L("-iname"), L(n) }),
+            .. WslcDatabases.Names.SelectMany(n => new[] { L("-o"), L("-iname"), L(n) }),
             L(")"), L("-printf"), L("f|%i|%n|%s|%A@|%T@|%C@|%P\\0"),
             L("-o"), L("-type"), L("l"), L("-printf"), L("l|%P\\0%l\\0"),
         ]),

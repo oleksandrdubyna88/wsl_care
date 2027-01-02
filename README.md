@@ -822,27 +822,30 @@ distro; an elevated one is refused, because it has other containers.
 - **What is known about the last use.** Docker keeps none for an image and none for a container that is gone. wsl-care takes what the disk
   still says and what its own looks saw (`/var/lib/wsl-care/wsl-containers.json`). **What was before the first look is not known**, so `A26`
   and `A27` of the timer remove nothing until `unusedDays` or `unreadDays` (and one) have passed since it; the same after that file was lost
-  or damaged, and on another disk. You can still choose images and files yourself: the preview lists them with their last known date and says
-  that later uses are not known. Images that you remove must be downloaded again, so one that has no registry to come from is not offered.
+  or damaged, on another disk, and after you set a longer age than before. For a volume the preview names the first day on which the timer can
+  remove something, as long as no container runs there unseen until then; for images it only counts those that were not watched for long enough.
+  You can still choose images and files yourself: the preview lists them with their last known date and says that later uses are not known. Images that you remove must be downloaded again, so one that has no registry to come from is not offered.
 - **The date of a read can be wrong**, and wsl-care then counts the later date:
   - Linux writes it about once in a day, so one day is added to the limit.
   - **A container that mounts the volume read-only (`:ro`) reads without leaving a date.** The timer leaves a volume alone for
     `unreadDays` after such a mount was seen, and after **any** container came or went that nobody can account for: then any volume may have
-    been read. Docker's own events account for it only while the virtual machine goes on running, so on most PCs a container that you start
-    between two looks holds the timer's `A27` back. `wslContainers.writableVolumes` names the volumes that you never mount read-only, and the
-    timer cleans those all the same; a read-only mount that is seen counts more than this setting.
+    been read. Docker's own events account for it only while the virtual machine goes on running. So **on a PC where new containers are made,
+    the timer cleans only the volumes in `wslContainers.writableVolumes`; the others are for you to clean by hand**. That setting names the
+    volumes, among `wslContainers.volumes`, that you never mount read-only. A read-only mount that is seen counts more than the setting.
   - A program that maps a file, as model servers do, leaves one date at the start and none after it. A file that was read after a container
     with its volume started counts as used until that container ended.
   - You can still choose files yourself: the preview says what is not known.
-- **What A27 never touches:** a volume that is not named, one that a running container uses, one that is recognised as a database, one that a
-  container has as the folder of an AI agent, one where reads leave no date, and files that `wslContainers.keepFiles` matches (`*` and `?`; by
+- **What A27 never touches:** a volume that is not named, one that a running container uses, one that a container has as the folder of an AI
+  agent, one where reads leave no date, what is recognised as a database, and files that `wslContainers.keepFiles` matches (`*` and `?`; by
   the name of the file, of a folder above it, by its path, or by the name of a link in the volume that leads to it). Name there what you made
   yourself: a volume may be the only copy.
 - **What A27 cannot see**, so do not name such a volume, or keep its files by a pattern:
   - A store that names its models only inside a list file, as Ollama does (`manifests/…` names `blobs/sha256-…`): a pattern with the name of
     the model matches nothing there. Keep `blobs`, or a single `sha256-…`.
-  - A database is recognised by the names of its files (PostgreSQL, MySQL, MongoDB, SQLite, Redis, RocksDB, Lucene and others). One with
-    other names is not.
+  - A database is recognised by the names of its files. Names that only a database server uses, such as `PG_VERSION`, `ibdata1` or `*.db-wal`
+    (PostgreSQL, MySQL, MongoDB, RocksDB, Lucene and others), keep the whole volume. Names that many programs use, such as `*.db` or `*.sqlite`,
+    keep the folder of that file and all below it, and at the top of the volume that is the whole volume; the preview names the file and the
+    folder. `Thumbs.db` counts as nothing. A database with other names is not recognised.
   - A link from another volume or from inside an image; a program that asks Linux not to write the date (`O_NOATIME`); a container that was
     given the folder of the volume by its path and is gone before a look.
 - **A run of `A26` or `A27` that is not the timer's** removes only images or files from the list that it gets, and refuses without one:

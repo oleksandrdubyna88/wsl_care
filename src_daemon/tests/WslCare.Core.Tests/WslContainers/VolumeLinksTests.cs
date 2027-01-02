@@ -29,6 +29,19 @@ public sealed class VolumeLinksTests
         Names("blobs/abc", ("latest", "store/abc"), ("store", "blobs")).Should().Equal("blobs/abc", "store/abc", "latest");
     }
 
+    [Theory]
+    [Critical]
+    [InlineData("mine", "dir/../x", "dir", "store/deep")]
+    [InlineData("mine", "/data/dir/../x", "dir", "store/deep")]
+    [InlineData("mine", "dir/sub/../../x", "dir", "store/deep/one")]
+    public void Behind_a_folder_that_is_a_link_every_file_with_that_end_has_the_name(string link, string target, string folder, string real)
+    {
+        // For Linux ".." is the folder above the real one.
+        Names("store/x", (link, target), (folder, real)).Should().Contain("mine");
+        Names("store/other", (link, target), (folder, real)).Should().NotContain("mine");
+        Names("store/a.bin", ("mine", "dir/.."), (folder, real)).Should().Contain("mine/a.bin");
+    }
+
     [Fact]
     [Critical]
     public void A_link_to_its_own_folder_ends_and_too_many_names_are_not_looked_at()

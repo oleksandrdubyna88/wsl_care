@@ -80,6 +80,12 @@ public sealed class WslcWorld
     /// <summary>The clock inside the session, against <see cref="Now"/>.</summary>
     public TimeSpan ClockGap { get; set; }
 
+    /// <summary>How much time passed inside since the run began: <see cref="Before"/> moves it on.</summary>
+    public TimeSpan Elapsed { get; set; }
+
+    /// <summary>The time inside the session.</summary>
+    public DateTimeOffset Inside => Now + ClockGap + Elapsed;
+
     /// <summary>Called with the name of each template before its answer.</summary>
     public Action<string> Before { get; set; } = static _ => { };
 
@@ -148,7 +154,8 @@ public sealed class WslcWorld
     /// <summary>As if a look had noticed every unseen use of the images on the day of it.</summary>
     public void Noticed(LinuxSandbox sandbox) => new WslcStateStore(sandbox.Paths, sandbox.Files).Write(State(sandbox) with
     {
-        Unseen = [.. Images.Select(i => (Image: i, Layers[i.Layer].Read)).Select(u => new WslcUnseenUse(u.Image.Layer, u.Image.Shown, u.Read, u.Read.AddHours(1)))],
+        Unseen = [.. Images.Select(i => (Image: i, Layers[i.Layer].Read)).Select(u => new WslcUnseenUse(u.Image.Layer, u.Image.Shown, u.Read, u.Read.AddHours(1), u.Read))],
+        Accounted = [.. Layers.Select(l => new WslcLayerDate(l.Key, l.Value.Read))],
     });
 
     public static WslcState State(LinuxSandbox sandbox) => new WslcStateStore(sandbox.Paths, sandbox.Files).Read().State;
@@ -169,7 +176,7 @@ public sealed class WslcWorld
             WslcHostCommands.Name => Said($"wslc.program={Installed}\nwslc.elevated={Elevated}\nwslc.account={Account}\n{(MachineRuns ? "wslc.machine=vmmem" + Session + "\n" : string.Empty)}end=1\n"),
             "wslc-sessions" => Said("ID  Creator PID  Display Name\r\n" + string.Concat(Sessions.Select((s, i) => $"{i + 1}   {100 + i}          {s}\r\n"))),
             "wslc-open-default" => Opened(),
-            "wslc-clock" => Said((Now + ClockGap).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + "\n"),
+            "wslc-clock" => Said(Inside.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture) + "\n"),
             "wslc-engine" => Said(Engine + "\n"),
             "wslc-containers-changed" => Said(Time(ContainersChanged)),
             "wslc-mounts" => Said($"22 1 8:0 / / ro,relatime - ext4 /dev/sda ro\n30 22 8:16 / /var/lib/docker {MountOptions} - ext4 /dev/sdb rw,discard\n"),
@@ -181,7 +188,7 @@ public sealed class WslcWorld
             "wslc-layer-uses" => Said(string.Concat(Layers.Select(l => $"{Time(l.Value.Read)}|{Time(l.Value.Written)}|{l.Key}/link\0"))),
             "wslc-volumes" => Lines(Volumes.Select(v => v.Name)),
             "wslc-volume-inspect" => Inspected(request, Volumes.Select(v => (v.Name, Row(v)))),
-            "wslc-events" => Lines(Events.SelectMany(Rows)),
+            "wslc-events" => Lines(Events.SelectMany(Rows).Where(e => e.At <= Until(request)).Select(e => e.Line)),
             "wslc-disk-use" => Said(DiskUse()),
             "wslc-volume-files" => Said(string.Concat(Files[VolumeOf(request)].Select(Listed).Concat(Links[VolumeOf(request)].Select(l => $"l|{l.Path}\0{l.Target}\0")))),
             "wslc-volume-file-remove" => RemoveFiles(request),
@@ -199,7 +206,8 @@ public sealed class WslcWorld
 
     private CommandOutcome RemoveContainer(string id)
     {
-        ContainersChanged = Now + ClockGap;
+        ContainersChanged = Inside;
+        Events.Add(new WslcEventContainer(id, string.Empty, null, Inside, []));
         return Remove(Containers.RemoveAll(c => c.Id == id), id);
     }
 
@@ -215,7 +223,7 @@ public sealed class WslcWorld
         var (argv, volume) = (request.Argv, VolumeOf(request));
         var (size, days) = (Number(argv, "-size"), Number(argv, "-atime"));
         var gone = Files[volume].Where(f =>
-            f.Links == 1 && f.Bytes > size && new[] { f.Read, f.Written, f.Changed }.All(t => Math.Floor((Now + ClockGap - t).TotalDays) > days)
+            f.Links == 1 && f.Bytes > size && new[] { f.Read, f.Written, f.Changed }.All(t => Math.Floor((Inside - t).TotalDays) > days)
             && Enumerable.Range(0, argv.Count - 3).Any(i => argv[i] == "-inum" && argv[i + 1] == f.Inode.ToString(CultureInfo.InvariantCulture) && argv[i + 3] == WslcPlaces.PatternOf(volume, f.Path))).ToList();
         Files[volume].RemoveAll(gone.Contains);
         return Said(string.Concat(gone.Select(f => $"{f.Inode}|{f.Bytes}|{f.Path}\0")));
@@ -246,10 +254,17 @@ public sealed class WslcWorld
 
     private static string Row(WslcVolume v) => Array(Json(v.Name), Json(v.Driver), Json(v.Folder), Labels(v.Labels), v.HasOptions ? """{"type":"nfs"}""" : "null");
 
-    private static IEnumerable<string> Rows(WslcEventContainer e)
+    /// <summary>As Docker reads it: a second of the epoch, or a duration before its own now.</summary>
+    private DateTimeOffset Until(CommandRequest request) => request.Argv[request.Argv.ToList().IndexOf("--until") + 1] switch
     {
-        string Event(string type, string action, string id, DateTimeOffset at, string attributes) =>
-            $$"""{"Type":"{{type}}","Action":"{{action}}","Actor":{"ID":{{Json(id)}},"Attributes":{{attributes}}},"timeNano":{{(at - DateTimeOffset.UnixEpoch).Ticks * 100}}}""";
+        var text when text.EndsWith('s') => Inside.AddSeconds(-long.Parse(text[..^1], CultureInfo.InvariantCulture)),
+        var text => DateTimeOffset.FromUnixTimeSeconds(long.Parse(text, CultureInfo.InvariantCulture)),
+    };
+
+    private IEnumerable<(DateTimeOffset At, string Line)> Rows(WslcEventContainer e)
+    {
+        (DateTimeOffset, string) Event(string type, string action, string id, DateTimeOffset at, string attributes) =>
+            (at, $$"""{"Type":"{{type}}","Action":"{{action}}","Actor":{"ID":{{Json(id)}},"Attributes":{{attributes}}},"timeNano":{{(at - DateTimeOffset.UnixEpoch).Ticks * 100}}}""");
         var image = $$"""{"image":{{Json(e.ImageName)}}}""";
         if (e.Created is { } created)
         {
@@ -261,7 +276,7 @@ public sealed class WslcWorld
             yield return Event("volume", "mount", mount.Volume, e.LastSeen, $$"""{"container":{{Json(e.Id)}},"destination":{{Json(mount.Destination)}},"read/write":"{{(mount.ReadOnly ? "false" : "true")}}"}""");
         }
 
-        yield return Event("container", "destroy", e.Id, e.LastSeen, image);
+        yield return Event("container", Containers.Any(c => c.Id == e.Id) ? "start" : "destroy", e.Id, e.LastSeen, image);
     }
 
     private string DiskUse()

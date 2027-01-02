@@ -67,7 +67,6 @@ public sealed class WslcPolicyTests
                 "wslc-container-inspect" => [new string('a', 64)],
                 "wslc-image-inspect" => ["sha256:" + new string('a', 64)],
                 "wslc-volume-inspect" => ["models"],
-                "wslc-events" => ["1700000000"],
                 _ => [],
             });
             var argv = template.Bind(values).Should().BeOfType<TemplateBinding.Bound>().Subject.Arguments;

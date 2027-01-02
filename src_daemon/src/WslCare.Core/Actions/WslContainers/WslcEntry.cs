@@ -84,7 +84,7 @@ internal abstract record WslcEntry
         }
 
         var ask = new WslcQuestions(runner, caller.Session);
-        return await WslcLook.ReadAsync(ask, caller.Session, context.Clock, load, cancellationToken).ConfigureAwait(false) switch
+        return await WslcLook.ReadAsync(ask, caller.Session, context.Clock, load, WslcMemory.Keep(context.Config), cancellationToken).ConfigureAwait(false) switch
         {
             Reading<WslcLook>.Available { Value: var look } => new Open(look, ask),
             var failed => Refused(what, failed.ReasonOrEmpty),

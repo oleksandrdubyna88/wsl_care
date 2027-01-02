@@ -71,7 +71,7 @@ public sealed class WslcImageRemoval() : WslcAction("A26", "images of WSL contai
 
     /// <summary>A whole look before each image: one removal can change another image, and a container may have been made meanwhile.</summary>
     private static Task<Reading<WslcLook>> LookAgainAsync(ActionContext context, ActionCommands commands, string session, CancellationToken cancellationToken) =>
-        WslcLook.ReadAsync(new WslcQuestions(commands.AsRunner(), session), session, context.Clock, new WslcStateStore(context.Paths, context.Files).Read(), cancellationToken);
+        WslcLook.ReadAsync(new WslcQuestions(commands.AsRunner(), session), session, context.Clock, new WslcStateStore(context.Paths, context.Files).Read(), WslcMemory.Keep(context.Config), cancellationToken);
 
     /// <summary>Whether the image is there, may still go, and has the key it was shown with.</summary>
     private static bool IsStill(ActionContext context, ListedImage listed, WslcLook look) =>

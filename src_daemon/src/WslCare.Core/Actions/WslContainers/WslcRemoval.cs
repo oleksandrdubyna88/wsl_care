@@ -112,8 +112,8 @@ internal sealed class WslcRemoval(ActionContext context, ActionCommands commands
         () => new WslcQuestions(commands.AsRunner(), session).AskAsync(WslcCommands.ContainersChanged, [], WslcAnswers.ContainersChanged, cancellationToken), Reading.Missing<DateTimeOffset>("interrupted"), cancellationToken);
 
     /// <summary>Writes down that A25 itself removed these containers: their removal is no use of their images and volumes. Not when another
-    /// container came or went since the look (<paramref name="before"/> is not what the look saw), or without an answer: the next look then
-    /// counts it as a use.</summary>
+    /// container came or went since the look (<paramref name="before"/> is not what the look saw, or Docker's events name one), or when the
+    /// events do not tell of each removal: the next look then counts it as a use.</summary>
     public async Task RememberAsync(Reading<DateTimeOffset> before, CancellationToken cancellationToken)
     {
         if (_interrupted || _removed.Count == 0)
@@ -122,13 +122,19 @@ internal sealed class WslcRemoval(ActionContext context, ActionCommands commands
         }
 
         var changed = await ContainersChangedAsync(cancellationToken).ConfigureAwait(false);
+        var events = await AskAsync(
+            () => new WslcQuestions(commands.AsRunner(), session).AskAsync(WslcCommands.Events, [], WslcAnswers.Events, cancellationToken), Reading.Missing<IReadOnlyList<WslcEventContainer>>("interrupted"), cancellationToken).ConfigureAwait(false);
         var store = new WslcStateStore(context.Paths, context.Files);
-        if (Reading.Combine(before, changed, (b, c) => (Before: b, After: c)) is Reading<(DateTimeOffset Before, DateTimeOffset After)>.Available { Value: var (was, at) }
-            && store.Read() is { Problem.Length: 0, State: var state } && state.ContainersChanged == was)
+        var ids = _removed.Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+        if (before.Bind(b => changed.Bind(c => events.Map(e => (Before: b, After: c, Events: e)))) is Reading<(DateTimeOffset Before, DateTimeOffset After, IReadOnlyList<WslcEventContainer> Events)>.Available { Value: var (was, at, told) }
+            && store.Read() is { Problem.Length: 0, State: { LookedAt: { } look } state } && state.ContainersChanged == was && OnlyThese(told, ids, look))
         {
-            store.Write(state.Removed(_removed.Select(r => r.Key).ToHashSet(StringComparer.Ordinal), at));
+            store.Write(state.Removed(ids, at));
         }
     }
+
+    private static bool OnlyThese(IReadOnlyList<WslcEventContainer> events, IReadOnlySet<string> ids, DateTimeOffset since) =>
+        events.Count(e => e.Removed && ids.Contains(e.Id)) == ids.Count && !events.Any(e => !ids.Contains(e.Id) && (e.Created >= since || (e.Removed && e.LastSeen >= since)));
 
     /// <summary>The whole run, with the used space of the session's disk before and after. <paramref name="bytes"/>: what the removed objects
     /// held when that is known; otherwise the difference of the used space.</summary>

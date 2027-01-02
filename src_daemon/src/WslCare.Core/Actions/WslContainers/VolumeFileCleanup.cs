@@ -77,9 +77,9 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
     private static string FirstLookOf(string volume) => "A27:" + volume;
 
     /// <summary>One listed volume: why none of its files may go, or its files as they were judged.</summary>
-    private sealed record VolumeLook(string Name, bool Existed, string Stop, VolumeReads Reads, IReadOnlyList<WslcFile> Files, string Kept)
+    private sealed record VolumeLook(string Name, bool Existed, string Stop, VolumeReads Reads, IReadOnlyList<WslcFile> Files, string Kept, string Databases = "")
     {
-        public static VolumeLook Left(string name, string why, bool existed = false) => new(name, existed, why, new VolumeReads(ReadsKnown.Yes, null, [], string.Empty), [], string.Empty);
+        public static VolumeLook Left(string name, string why, bool existed = false) => new(name, existed, why, new VolumeReads(ReadsKnown.Yes, string.Empty), [], string.Empty);
     }
 
     private static async Task<VolumeLook> LookAsync(ActionContext context, WslcLook look, WslcVolume volume, ActionCommands commands, CancellationToken cancellationToken)
@@ -99,16 +99,34 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
             return VolumeLook.Left(volume.Name, listed.ReasonOrEmpty, existed: true);
         }
 
-        if (files.Select(f => f.Path).Concat(links.Select(l => l.Path)).FirstOrDefault(WslcRules.IsDatabase) is { } database)
+        var databases = files.Select(f => f.Path).Concat(links.Select(l => l.Path)).Select(p => (File: p, Folder: WslcDatabases.KeptBy(p))).Where(d => d.Folder is not null).Select(d => (d.File, Folder: d.Folder!)).ToList();
+        if (databases.FirstOrDefault(d => d.Folder.Length == 0) is { File: { } database })
         {
             return VolumeLook.Left(volume.Name, $"it is recognised as a database, by {database}", existed: true);
         }
 
         var keep = new KeepPatterns(context.Config.TextList(ConfigKeys.WslContainers.KeepFiles));
-        // A person is told of a use that nobody saw; the timer counts it against each file that it can have held open.
-        var facts = new WslcRules.VolumeFacts(volume.Name, new VolumeLinks(links, WslcRules.Destinations(look.State, volume.Name)), look.State, context.Trigger == RunTrigger.Timer ? look.State.Unseen : []);
-        var judged = files.Select(f => (File: f, Judgement: WslcRules.File(f, facts, look.At, days, least, keep))).ToList();
-        return new VolumeLook(volume.Name, true, string.Empty, reads, [.. judged.Where(j => j.Judgement.Goes).Select(j => j.File)], Counted(judged.Select(j => j.Judgement.Kept)));
+        var facts = new WslcRules.VolumeFacts(
+            volume.Name, new VolumeLinks(links, WslcRules.Destinations(look.State, volume.Name)), look.State, look.State.Unseen, [.. databases.Select(d => d.Folder).Distinct(StringComparer.Ordinal)]);
+        List<(WslcFile File, WslcJudgement Judgement)> Judged(WslcRules.VolumeFacts by) => [.. files.Select(f => (f, WslcRules.File(f, by, look.At, days, least, keep)))];
+        var judged = Judged(facts);
+        if (context.Trigger != RunTrigger.Timer)
+        {
+            // The timer counts a use that nobody saw against each file that it can have held open. A person is told of it.
+            var strict = judged.Count(j => j.Judgement.Goes);
+            judged = Judged(facts with { Unseen = [] });
+            reads = reads.Known == ReadsKnown.Yes && judged.Count(j => j.Judgement.Goes) > strict ? reads with { Known = ReadsKnown.No, MayBeOpen = true } : reads;
+        }
+
+        return new VolumeLook(volume.Name, true, string.Empty, reads, [.. judged.Where(j => j.Judgement.Goes).Select(j => j.File)], Counted(judged.Select(j => j.Judgement.Kept)), Stays(databases));
+    }
+
+    /// <summary>The folders that stay because of a database, each with one file that says so.</summary>
+    private static string Stays(IReadOnlyList<(string File, string Folder)> databases)
+    {
+        var folders = databases.GroupBy(d => d.Folder, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
+        return string.Join(", ", folders.Take(3).Select(g => $"all in {g.Key} stays, because {g.First().File} has the name of a database"))
+            + (folders.Count > 3 ? string.Create(CultureInfo.InvariantCulture, $", and the same in {folders.Count - 3} more folder(s)") : string.Empty);
     }
 
     private static ActionPreview Preview(ActionContext context, string what, WslcLook look, IReadOnlyList<VolumeLook> looks)
@@ -134,6 +152,7 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
             .. looks.Where(v => v.Stop.Length > 0).Select(v => $"volume {v.Name} is left alone: {v.Stop}"),
             .. open.Where(v => v.Why.Length > 0).Select(v => $"volume {v.Look.Name} is left alone: {v.Why}"),
             .. onlyRecords ? [] : dry.Select(v => $"volume {v.Look.Name}: {DryWeek(v.Dry!.Value)}: {Named(v.Look.Files)}"),
+            .. looks.Where(v => v.Databases.Length > 0).Select(v => $"in volume {v.Name} {v.Databases}"),
             .. looks.Where(v => v.Kept.Length > 0).Select(v => $"kept in {v.Name}: {v.Kept}"),
         ]);
         return ActionPreview.Of(what, files.Count, files.Sum(f => f.Bytes), basis, facts, string.Empty, [.. files.Select(Item)]) with
@@ -157,35 +176,47 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
     /// <summary>Why the timer leaves a volume: some read of it may have left no date.</summary>
     private static string TimerStop(ActionContext context, WslcLook look, VolumeLook volume) => volume.Reads switch
     {
-        { Known: ReadsKnown.SeenReadOnly, Newest: var at } => $"a container opened it read-only{On(at)}, so the dates of its files may be too old; the timer does not remove files there, you can choose them yourself",
-        { Known: ReadsKnown.No, UnknownBefore: { } day } =>
-            $"{Unknown(volume.Reads)}, so a read without a date is possible; the timer can judge it from {Day(day + TimeSpan.FromDays(context.Config.Int(ConfigKeys.WslContainers.UnreadDays) + 1))} on, and you can choose the files yourself",
-        { Known: ReadsKnown.No } =>
-            $"{Unknown(volume.Reads)}, so a read without a date is possible; choose the files yourself, or mount the volume writable and name it in {ConfigKeys.WslContainers.WritableVolumes.Name}",
+        { Known: ReadsKnown.SeenReadOnly } reads => $"a container opened it read-only{On(reads.OpenedReadOnly)}{Also(reads)}, so the dates of its files may be too old; the timer does not remove files there, you can choose them yourself",
+        { Known: ReadsKnown.No, Ran: false, UnknownBefore: { } day } reads =>
+            $"{Unknown(reads)}, so a read without a date is possible; if no container runs unseen until then, the timer can remove files there from {Day(Earliest(context, look, volume.Name, day))} on, and you can choose the files yourself",
+        { Known: ReadsKnown.No } reads =>
+            $"{Unknown(reads)}, so a read without a date is possible; there is no date from which the timer can remove files there: on a PC where new containers are made, it cleans only volumes in {ConfigKeys.WslContainers.WritableVolumes.Name}; choose the files yourself, or name the volume there when no container mounts it read-only",
         _ => string.Empty,
     };
+
+    /// <summary>When the timer can remove files of a volume that was not watched before <paramref name="day"/>: the age, and the first week, which
+    /// begins when there is something to show.</summary>
+    private static DateTimeOffset Earliest(ActionContext context, WslcLook look, string volume, DateTimeOffset day)
+    {
+        var known = day + TimeSpan.FromDays(context.Config.Int(ConfigKeys.WslContainers.UnreadDays)) + WslcRules.ReadTimeError;
+        var first = look.State.FirstLook(FirstLookOf(volume), look.At);
+        return WslcState.Later(known, (first < look.At ? first : known) + TimeSpan.FromDays(context.Config.Int(ConfigKeys.Timer.FirstDryWindowDays)));
+    }
 
     /// <summary>What a person must read before choosing files of a volume; empty when its reads are known.</summary>
     private static string Warning(string volume, VolumeReads reads) => reads switch
     {
-        { Known: ReadsKnown.SeenReadOnly, Newest: var at } =>
-            $"A container opened volume {volume} read-only{On(at)}. Files that it read then kept their old dates. Delete only files that you know you do not need.",
+        { Known: ReadsKnown.SeenReadOnly } =>
+            $"A container opened volume {volume} read-only{On(reads.OpenedReadOnly)}{Also(reads)}. Files that were read then kept their old dates. Delete only files that you know you do not need.",
+        { MayBeOpen: true } =>
+            $"AI OS Care cannot tell whether a container used files of volume {volume} after their recorded dates: {Unknown(reads)}. A program that holds a file open reads it without a new date. Delete only files that you know you do not need.",
         { Known: ReadsKnown.No } =>
             $"AI OS Care cannot tell whether a container read the files of volume {volume}: {Unknown(reads)}. If it was opened read-only, the recorded dates may be too old. Delete only files that you know you do not need.",
         _ => string.Empty,
     };
 
+    private static string Also(VolumeReads reads) => reads.Ran || reads.UnknownBefore is not null ? ", and " + Unknown(reads) : string.Empty;
+
     /// <summary>What is not known about the reads of a volume.</summary>
     private static string Unknown(VolumeReads reads)
     {
-        var ran = reads switch
-        {
-            { Ran: false } => string.Empty,
-            { Images: { Count: > 0 } images } => $"{Named(images)} was used{On(reads.Newest)} by a container or a build that nobody saw",
-            _ => $"a container that nobody saw ran{(reads.Newest is { } day ? " after " + Day(day) : string.Empty)}",
-        };
-        var before = reads.UnknownBefore is { } since ? $"what used it before {Day(since)} is not known, because it was not watched" : string.Empty;
-        return ran.Length + before.Length == 0 ? "the uses of images leave no dates there" : string.Join(", and ", new[] { ran, before }.Where(t => t.Length > 0));
+        string[] parts =
+        [
+            reads.ImagesUsed is null ? string.Empty : $"{(reads.Images.Count > 0 ? Named(reads.Images) : "an image")} was used{On(reads.ImagesUsed)} by a container or a build that nobody saw",
+            reads.RanAfter is { } day ? $"a container that nobody saw may have run after {Day(day)}" : string.Empty,
+            reads.UnknownBefore is { } since ? $"what used it before {Day(since)} is not known, because it was not watched" : string.Empty,
+        ];
+        return parts.All(p => p.Length == 0) ? "the uses of images leave no dates there" : string.Join(", and ", parts.Where(p => p.Length > 0));
     }
 
     private static string On(DateTimeOffset? at) => at is { } day ? " on " + Day(day) : string.Empty;
@@ -196,8 +227,8 @@ public sealed class VolumeFileCleanup() : WslcAction("A27", "large files with an
     private static ListedVolume Listed(string name, VolumeReads reads) => new(
         name,
         reads.Known switch { ReadsKnown.Yes => "known", ReadsKnown.No => "unknown", _ => "seenReadOnly" },
-        reads.Newest ?? reads.UnknownBefore,
-        reads.Images,
+        reads.Newest,
+        reads.Known == ReadsKnown.Yes ? [] : reads.Images,
         Warning(name, reads));
 
     private static ListedFile Listed(VolumeLook volume, WslcFile file) =>

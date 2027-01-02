@@ -59,7 +59,11 @@ public sealed record WslcVolume(string Name, string Driver, string Folder, bool 
 /// <summary>What Docker's events still say about one container: also of one that is gone.</summary>
 /// <param name="ImageName">The image as it was typed; empty when no event names it.</param>
 /// <param name="Created">When it was created; <c>null</c> when that event is gone.</param>
-public sealed record WslcEventContainer(string Id, string ImageName, DateTimeOffset? Created, DateTimeOffset LastSeen, IReadOnlyList<WslcMount> Mounts);
+public sealed record WslcEventContainer(string Id, string ImageName, DateTimeOffset? Created, DateTimeOffset LastSeen, IReadOnlyList<WslcMount> Mounts)
+{
+    /// <summary>Whether its removal is among them.</summary>
+    public bool Removed { get; init; }
+}
 
 /// <summary>The disk of a session, as <c>df</c> counts it.</summary>
 public sealed record WslcSpace(long Total, long Used, long Free);
