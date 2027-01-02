@@ -20,7 +20,7 @@ export { newGuardRecorder, recordingQuery, type GuardRecorder } from './guardRec
  *   no PowerShell is started (the elevated one would raise UAC, and the tripwire refuses both shapes besides).
  */
 
-export const GUARD_SCHEME = 'wslcare-guard';
+const GUARD_SCHEME = 'wslcare-guard';
 
 function realUi(runner: Runner, subscriptions: vscode.Disposable[]): GuardUi {
   const provider = new ReadOnlyDocuments(GUARD_SCHEME, 'windows-time-guard');

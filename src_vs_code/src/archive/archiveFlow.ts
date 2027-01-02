@@ -66,12 +66,12 @@ function saidList(report: JsonObject, key: string): string[] {
 }
 
 /** `showOpenDialog`'s `fsPath` writes the drive letter in lower case (`v:\…`); the folder is asked about as Windows spells it. Pure. */
-export function pickedPath(fsPath: string): string {
+function pickedPath(fsPath: string): string {
   return /^[a-z]:/.test(fsPath) ? fsPath.charAt(0).toUpperCase() + fsPath.slice(1) : fsPath;
 }
 
 /** The modal of an ACCEPTED folder: where it is, how the daemon will write it, and its warnings. Pure. */
-export function useFolderModal(report: JsonObject, folder: JudgedFolder): Modal {
+function useFolderModal(report: JsonObject, folder: JudgedFolder): Modal {
   const warnings = saidList(report, 'warnings').map((w) => `Warning: ${w}`);
   const notes = saidList(report, 'notes');
 
@@ -82,14 +82,14 @@ export function useFolderModal(report: JsonObject, folder: JudgedFolder): Modal 
   };
 }
 
-export const STOP_MODAL: Modal = {
+const STOP_MODAL: Modal = {
   message: 'Stop archiving AI sessions?',
   detail: 'The archive folder setting is cleared. Nothing already archived is touched or moved back.',
   confirm: STOP_LABEL,
 };
 
 /** A refused folder's sentence: the daemon's rule and its words. Pure. */
-export function refusedSentence(report: JsonObject): string {
+function refusedSentence(report: JsonObject): string {
   return `That folder cannot hold the archive (${said(report, 'rule') || 'refused'}): ${said(report, 'refusal') || 'the daemon gave no reason'}. Nothing was written.`;
 }
 

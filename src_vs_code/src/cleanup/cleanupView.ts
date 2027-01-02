@@ -31,7 +31,7 @@ export interface CleanupState {
   readonly flowBusy: boolean;
 }
 
-export interface DerivedCleanup {
+interface DerivedCleanup {
   readonly controls: CleanupControls;
   /** The runs a `stop` message's index names — what the host checks before it calls. */
   readonly stoppable: readonly StopTarget[];

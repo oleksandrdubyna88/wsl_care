@@ -37,7 +37,7 @@ import { periodOf, readsFor, retainedDays, windowOf, type Period, type PeriodWin
  */
 
 /** The `globalState` key of the selected period. Versioned: a later shape is a new key, never a reinterpretation. */
-export const LOGS_PERIOD_KEY = 'wslCare.logs.period.v1';
+const LOGS_PERIOD_KEY = 'wslCare.logs.period.v1';
 
 export interface LogsControllerOptions {
   readonly durable: DurableStore;

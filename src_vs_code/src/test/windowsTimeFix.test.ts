@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import type { ProcessRequest, ProcessResult } from '../process/runner';
 import { CONFIRM_LABEL, EXIT, innerScript, startWindowsTime, type FixDeps, type FixPrompt } from '../windowsTime/windowsTimeFix';
-import type { EngineRead } from '../powershell/engineHost';
+import type { EngineRead } from '../powershell/engineSource';
 import { fixedEngine, PS51_READ, STORE_READ } from './support/engines';
 import { additional, critical } from './support/suites';
 

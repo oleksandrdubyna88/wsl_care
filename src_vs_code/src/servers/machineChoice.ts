@@ -4,9 +4,9 @@ import type { ServerState } from './serversHost';
 
 /** Which machine the side panel and the Logs page show: one choice for both, kept over a reload. */
 
-export const MACHINE_CHOICE_KEY = 'wslCare.machine.v1';
+const MACHINE_CHOICE_KEY = 'wslCare.machine.v1';
 
-export interface MachineChoiceOptions {
+interface MachineChoiceOptions {
   readonly durable: DurableStore;
   readonly servers: () => readonly ServerState[];
   readonly log: (line: string) => void;

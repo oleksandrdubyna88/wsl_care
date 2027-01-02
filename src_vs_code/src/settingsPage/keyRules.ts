@@ -7,7 +7,7 @@ import table from './settingKeys.json';
 
 export type SettingValue = boolean | number | string | readonly string[];
 
-export type SafeDirection = 'none' | 'higher' | 'lower' | 'on' | 'off' | 'subset';
+type SafeDirection = 'none' | 'higher' | 'lower' | 'on' | 'off' | 'subset';
 
 export interface KeyRule {
   readonly name: string;
@@ -54,7 +54,7 @@ export function isUnusedKey(key: string): boolean {
   return UNUSED.has(key);
 }
 
-export type Edit = { readonly value: SettingValue; readonly text: string } | { readonly problem: string };
+type Edit = { readonly value: SettingValue; readonly text: string } | { readonly problem: string };
 
 const WINDOWS_ONLY = 'Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.';
 

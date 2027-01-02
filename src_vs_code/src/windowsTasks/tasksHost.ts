@@ -32,7 +32,7 @@ import { windowsTasksView, type WindowsTasksView } from './tasksView';
  */
 
 /** The calls of the client the probe and the flows make. */
-export type TasksClient = Pick<WindowsCareClient, 'bundledDigest' | 'tasksRender' | 'tasksStage' | 'tasksStageRemove' | 'exe'>;
+type TasksClient = Pick<WindowsCareClient, 'bundledDigest' | 'tasksRender' | 'tasksStage' | 'tasksStageRemove' | 'exe'>;
 
 export interface TasksHostDeps {
   /** The ONE Task Scheduler read — the guard's too. */

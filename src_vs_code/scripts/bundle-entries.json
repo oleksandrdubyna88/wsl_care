@@ -10,16 +10,5 @@
     "target": "node18",
     "sourcemap": false,
     "minify": false
-  },
-  {
-    "kind": "webview",
-    "entryPoints": ["src/webview/fullView.ts"],
-    "outfile": "dist/webview/full.js",
-    "bundle": true,
-    "format": "iife",
-    "platform": "browser",
-    "target": "chrome114",
-    "sourcemap": false,
-    "minify": false
   }
 ]

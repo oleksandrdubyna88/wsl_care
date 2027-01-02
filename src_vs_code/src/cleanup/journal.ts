@@ -43,26 +43,18 @@ import { DEFAULT_TARGET, persistedNameOf, pickedTarget, type DistroTarget } from
 /** The `globalState` key. The `.v2` is the shape `{ entries, removed }`: the `.v1` array of E6.S3's first build is read as nothing. */
 export const JOURNAL_KEY = 'wslCare.cleanup.journal.v2';
 
-/** The daemon accepts at most 32 waiting requests (plan §15k #8); more entries than that cannot all be real. */
-/** The DEFAULT budget (`wslCare.cleanup.journalEntries`); a journal reads the setting at each add. */
-export const MAX_ENTRIES = DEFAULT_NUMBERS.journalEntries;
-
 /** The most actions one entry may name: every id of the compiled registry once (review C9). */
-export const MAX_ACTIONS_PER_ENTRY = ACTION_IDS.length;
+const MAX_ACTIONS_PER_ENTRY = ACTION_IDS.length;
 
 /** How far ahead of this window's clock an instant may lie and still be read — the daemon's `RequestSweep.FutureSkew`. */
 /** The clock-skew allowance's FALLBACK — the daemon's own value (`shared/daemonLimits.ts`) wins when it answers one. */
-export const FUTURE_SKEW_MS = FALLBACK_LIMITS.futureSkewMs;
-
-/** How long a removal's tombstone is kept and merged. */
-/** The DEFAULT of `wslCare.cleanup.tombstoneMinutes`. */
-export const TOMBSTONE_TTL_MS = DEFAULT_NUMBERS.tombstoneMinutes * 60_000;
+const FUTURE_SKEW_MS = FALLBACK_LIMITS.futureSkewMs;
 
 /** Tombstones kept per entry of the budget. */
 const TOMBSTONES_PER_ENTRY = 2;
 
 /** What started the run: a cleanup's confirm, *Run full check now*, or a stop. */
-export const JOURNAL_OPS = ['clean', 'fullCheck', 'stop'] as const;
+const JOURNAL_OPS = ['clean', 'fullCheck', 'stop'] as const;
 
 export type JournalOp = (typeof JOURNAL_OPS)[number];
 

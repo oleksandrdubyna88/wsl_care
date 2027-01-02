@@ -37,7 +37,7 @@ const SECONDS_PER = { day: 86_400, hour: 3_600, minute: 60 } as const;
  * them). Task Scheduler stores a registered trigger's `PT60S` as `PT1M` (measured on the owner's machine, 2026-10-10), so the
  * summary's duration fields are compared by this VALUE, never by their spelling (`summariesMatch`).
  */
-export function durationSeconds(text: string): number | undefined {
+function durationSeconds(text: string): number | undefined {
   const match = DURATION.exec(text);
   if (match === null || text === 'P' || text.endsWith('T')) {
     return undefined;

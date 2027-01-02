@@ -2,11 +2,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { powerShellOf, quotablePath } from './commandLine';
-import { engineChangedSentence, NO_ENGINE, programLine, byProgram, withUnelevatedStoreNote, type Engine } from './engineTypes';
+import { engineChangedSentence, NO_ENGINE, type Engine } from './engineTypes';
 import { MODULES } from './modulePath';
 
 /** The vocabulary moved to `engineTypes.ts` and `modulePath.ts`; re-exported here: this module was its first home and its consumers still import it from here. */
-export { byProgram, engineChangedSentence, MODULES, NO_ENGINE, programLine, withUnelevatedStoreNote, type Engine };
+export { engineChangedSentence, MODULES, NO_ENGINE, type Engine };
 
 /**
  * The ONE resolver of the PowerShell that runs ELEVATED (PLAN_pwsh_engine_windows_time.md D1) — built by story G1 for
@@ -42,7 +42,7 @@ export const TAG_HELPER = "function tag($n, $v) { $n + '=' + (([string]$v) -repl
  * a real file with bytes, no link type, and `Get-AuthenticodeSignature` says Valid from `CN=Microsoft Corporation`;
  * `unsigned` anything else that is there; `absent` nothing.
  */
-export const SIGNED_HELPER = "function verdict($i, $s) { if ($null -eq $i) { 'absent' } elseif ($i.Length -gt 0 -and [string]::IsNullOrEmpty($i.LinkType) -and $null -ne $s -and $s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -like 'CN=Microsoft Corporation,*') { 'signed' } else { 'unsigned' } }";
+const SIGNED_HELPER = "function verdict($i, $s) { if ($null -eq $i) { 'absent' } elseif ($i.Length -gt 0 -and [string]::IsNullOrEmpty($i.LinkType) -and $null -ne $s -and $s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -like 'CN=Microsoft Corporation,*') { 'signed' } else { 'unsigned' } }";
 
 /**
  * The query's look at the two PowerShell 7 installs, as WINDOWS resolves and verifies them. The Store package:
@@ -207,11 +207,6 @@ function sevenOf(env: Readonly<Record<string, string | undefined>>, fileInfo: Fi
   const store = storeCandidate(env, facts);
 
   return store === undefined ? undefined : { file: store, kind: 'store' };
-}
-
-/** The PowerShell 7 that runs the enable elevated (the MSI one, else the verified Store package), or `undefined` for 5.1. */
-export function elevatedPowerShellFor(env: Readonly<Record<string, string | undefined>>, fileInfo: FileInfoOf, facts: PwshFacts | undefined): string | undefined {
-  return sevenOf(env, fileInfo, facts ?? NO_FACTS)?.file;
 }
 
 /** The engine an elevated run starts, named: PowerShell 7 when one is chosen, else Windows PowerShell 5.1 (or {@link NO_ENGINE}). */

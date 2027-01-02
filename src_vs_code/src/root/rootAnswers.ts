@@ -13,7 +13,7 @@ import { RUNNING_STATES, type HeldPreview, type PreviewedAction, type PreviewIte
  */
 
 /** The `result` values a detach / stop answer may carry (E6.S1's `HandOffReport`). */
-export const HAND_OFF_RESULTS = ['accepted', 'unknown', 'stopping'] as const;
+const HAND_OFF_RESULTS = ['accepted', 'unknown', 'stopping'] as const;
 
 export type HandOffResult = (typeof HAND_OFF_RESULTS)[number];
 

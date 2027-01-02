@@ -7,7 +7,7 @@ import { windowsDaemonView, type WindowsDaemonView } from './bundledView';
  * included), because nothing is started unasked.
  */
 
-export interface BundledHostDeps {
+interface BundledHostDeps {
   /** `WindowsCareClient.version` — the bundled exe, through the client's seam. */
   readonly version: () => Promise<BundledRead>;
   /** `BUNDLED_DAEMON`, the build this extension was packaged with. */

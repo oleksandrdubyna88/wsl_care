@@ -11,7 +11,7 @@ import type { StoreClient, StoreFailure } from './storeClient';
  * loses nothing: each page that was stored stays, and the next pass asks for the rest.
  */
 
-export interface PassParts {
+interface PassParts {
   readonly id: SourceId;
   readonly name: string;
   readonly exportRuns: (request: Buffer) => Promise<Exported>;

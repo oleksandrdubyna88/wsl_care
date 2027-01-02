@@ -49,9 +49,7 @@ export interface ViewSection {
 }
 
 /** The buttons the page may show; each posts its own id back, and the host accepts only these (`messages.ts`). */
-export const PAGE_ACTIONS = ['refresh', 'openSettings', 'startWsl', 'installDaemon', 'startWindowsTime'] as const;
-
-export type PageAction = (typeof PAGE_ACTIONS)[number];
+export type PageAction = 'refresh' | 'openSettings' | 'startWsl' | 'installDaemon' | 'startWindowsTime';
 
 /** One cleanup row's button (E6.S3): the row id of the closed enum, its label, and why it is greyed when it is. */
 export interface CleanRow {
@@ -100,12 +98,6 @@ export type { GuardView } from '../windowsTime/guardState';
 export type { ArchiveControls } from '../archive/archiveView';
 /** The GPU alerts (PLAN_gpu_health.md D6): derived by the host from what Windows answered — shown FIRST, above the sections. */
 export type { GpuView } from '../gpu/gpuState';
-
-/**
- * The client-gone relays' line and button (S7b.2b): derived by the cleanup host from the daemon's `status.interopRelays` and its
- * own controls (`relays/relaysView.ts`) — never a page flag.
- */
-export type { RelaysControls } from '../relays/relaysView';
 
 /**
  * The Windows tasks' lines on the *Health* section (WR-E2, PLAN_windows_runner.md §3.8): derived by the host from the ONE Task

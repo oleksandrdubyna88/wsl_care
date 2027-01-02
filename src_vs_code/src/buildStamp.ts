@@ -11,7 +11,7 @@
 declare const WSL_CARE_BUILD_STAMP: string | undefined;
 
 /** The marker the stamp starts with — what the `.vsix` check looks for. */
-export const BUILD_STAMP_MARKER = 'wsl-care-build';
+const BUILD_STAMP_MARKER = 'wsl-care-build';
 
 function stamp(): string {
   return typeof WSL_CARE_BUILD_STAMP === 'string' ? WSL_CARE_BUILD_STAMP : 'unbundled';

@@ -59,7 +59,7 @@ function statusBody(status: VerbOutcome | undefined): JsonObject | undefined {
 }
 
 /** Whether the newest `status` says the daemon cannot list — `false` while no status answered (the daemon is then asked). */
-export function cannotList(status: VerbOutcome | undefined): boolean {
+function cannotList(status: VerbOutcome | undefined): boolean {
   const capabilities = statusBody(status)?.capabilities;
 
   return Array.isArray(capabilities) && !capabilities.includes(ARCHIVE_LIST_CAPABILITY);

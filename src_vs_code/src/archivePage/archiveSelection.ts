@@ -75,7 +75,7 @@ function archivedAt(entry: Body): string {
 }
 
 /** The newest-archived first, ties in the daemon's order — what *Select month* takes when the month does not fit the room left. */
-export function newestFirst(entries: readonly Body[]): readonly Body[] {
+function newestFirst(entries: readonly Body[]): readonly Body[] {
   const placed = entries.map((entry, i) => ({ entry, i, at: instantOf(entry) }));
 
   return [...placed].sort((a, b) => (a.at === b.at ? a.i - b.i : b.at - a.at)).map((x) => x.entry);

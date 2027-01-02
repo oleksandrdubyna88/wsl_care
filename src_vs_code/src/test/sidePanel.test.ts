@@ -5,8 +5,8 @@ import * as path from 'node:path';
 import type { ReadOutcome, VerbOutcome } from '../client/outcome';
 import type { HistoryRead } from '../client/verbs';
 import { LogsController } from '../logsPage/logsController';
-import { LOGS_MESSAGE_TYPES } from '../logsPage/logsMessages';
-import { PAGE_MESSAGE_TYPES } from '../panel/messages';
+import { parseLogsMessage, type LogsMessage } from '../logsPage/logsMessages';
+import { parsePageMessage } from '../panel/messages';
 import { panelShell } from '../panel/panelHtml';
 import type { PanelActions } from '../panel/panelPart';
 import type { CleanupControls } from '../panel/view';
@@ -336,11 +336,29 @@ critical('the switch is drawn again without a scroll, and Open in Logs keeps the
   assert.equal(page.focusScrolls, 0);
 });
 
+/** One message of each type the Logs page's own script sends. */
+const LOGS_MESSAGES: { readonly [K in LogsMessage['type']]: Extract<LogsMessage, { readonly type: K }> } = {
+  historyReady: { type: 'historyReady' },
+  historyRefresh: { type: 'historyRefresh' },
+  openLogDatabase: { type: 'openLogDatabase' },
+  today: { type: 'today' },
+  yesterday: { type: 'yesterday' },
+  thisRun: { type: 'thisRun' },
+  day: { type: 'day', day: '2026-10-05' },
+  range: { type: 'range', from: '2026-10-05', to: '2026-10-06' },
+  expand: { type: 'expand', index: 0 },
+  collapse: { type: 'collapse', index: 0 },
+  historyRendered: { type: 'historyRendered', blocks: 1 },
+};
+
 additional('the side panel and the Logs page load the switch first, then their own scripts, all by the nonce; the two halves of Logs share no message', () => {
   const scripts = (page: 'side' | 'logs'): (string | undefined)[] => {
     const html = panelShell({ nonce: '0123456789abcdef0123456789abcdef', media: (file) => `https://x/media/${file}`, page });
     return [...html.matchAll(/<script nonce="0123456789abcdef0123456789abcdef" src="https:\/\/x\/media\/([a-z]+\.js)">/g)].map((m) => m[1]);
   };
   assert.deepEqual([scripts('side'), scripts('logs')], [['machines.js', 'side.js'], ['machines.js', 'panel.js', 'logs.js']]);
-  assert.deepEqual(LOGS_MESSAGE_TYPES.filter((type) => (PAGE_MESSAGE_TYPES as readonly string[]).includes(type)), []);
+  for (const message of Object.values(LOGS_MESSAGES)) {
+    assert.deepEqual(parseLogsMessage(message), message);
+    assert.equal(parsePageMessage(message), undefined, message.type);
+  }
 });

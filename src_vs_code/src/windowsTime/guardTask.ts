@@ -39,7 +39,7 @@ export const GUARD_NAME = 'windows-time-guard';
 /** Where the rate limit's stamp lives: HKLM\SOFTWARE, which only administrators and SYSTEM may write (D2). */
 export const STAMP_PARENT = 'HKLM:\\SOFTWARE\\wsl-care';
 export const STAMP_KEY = `${STAMP_PARENT}\\${GUARD_NAME}`;
-export const STAMP_VALUE = 'lastStartUtcTicks';
+const STAMP_VALUE = 'lastStartUtcTicks';
 
 /**
  * The task's security descriptor: SYSTEM and administrators full, Authenticated Users READ. Measured (research T21):
@@ -64,19 +64,19 @@ export const GUARD_EXIT = {
 } as const;
 
 export const TIME_SERVICE_CHANNEL = 'Microsoft-Windows-Time-Service/Operational';
-export const TIME_SERVICE_PROVIDER = 'Microsoft-Windows-Time-Service';
+const TIME_SERVICE_PROVIDER = 'Microsoft-Windows-Time-Service';
 /** *"W32time service is stopping"* — measured to match by provider and number alone (research T8). */
-export const STOP_EVENT = 258;
+const STOP_EVENT = 258;
 
 /** The event trigger's subscription, exactly the `QueryList` measured against the recorded stops (research T8). */
 export const STOP_QUERY = `<QueryList><Query Id="0" Path="${TIME_SERVICE_CHANNEL}"><Select Path="${TIME_SERVICE_CHANNEL}">*[System[Provider[@Name='${TIME_SERVICE_PROVIDER}'] and EventID=${STOP_EVENT}]]</Select></Query></QueryList>`;
 
-export const SYSTEM_CHANNEL = 'System';
-export const SCM_PROVIDER = 'Service Control Manager';
+const SYSTEM_CHANNEL = 'System';
+const SCM_PROVIDER = 'Service Control Manager';
 /** *"The start type of the … service was changed from … to …"* — its `param1`..`param3` are localised text. */
-export const START_TYPE_EVENT = 7040;
+const START_TYPE_EVENT = 7040;
 /** `param4` of 7040: the service's KEY name, not localised; the event log compares it case-insensitively (research §6). */
-export const TIME_SERVICE_KEY = 'W32Time';
+const TIME_SERVICE_KEY = 'W32Time';
 
 /**
  * The fifth trigger's subscription: a start-type change of the Windows Time service — exactly the `QueryList` measured
@@ -143,22 +143,6 @@ export function guardArguments(options: GuardOptions): string {
   return `-NoProfile -NonInteractive -Command ${guardScript(options)}`;
 }
 
-/**
- * What `powershell.exe` makes of an argument text with NO double quote: `CommandLineToArgvW` splits it on whitespace (a
- * backslash is literal unless a quote follows it) and PowerShell joins everything after `-Command` with single spaces. A
- * script survives the trip byte for byte only if it has no double quote, no tab, no newline and no run of two spaces —
- * `guardScript` is held to that (and to no `%`, which Task Scheduler would expand) by its tests.
- */
-export function commandAfterArgv(argumentText: string): string {
-  const words = argumentText.split(/[ \t]+/).filter((w) => w !== '');
-  const at = words.indexOf('-Command');
-
-  return at < 0 ? '' : words.slice(at + 1).join(' ');
-}
-
-/** Text content for an XML element — the peer's (`scheduler/xmlText.ts`), re-exported for the guard's own consumers and tests. */
-export { xmlText };
-
 function delayElement(seconds: number): string {
   return seconds > 0 ? `<Delay>PT${seconds}S</Delay>` : '';
 }
@@ -200,13 +184,6 @@ export function guardTaskXml(options: GuardOptions): string {
     '</Task>',
   ].join('\n');
 }
-
-/**
- * The canonical summary's PowerShell and duration reading live in the peer both the guard and the Windows tasks consume (scheduler/taskSummary.ts):
- * ONE text for what Task Scheduler reads back of a registered task, so guardSummary below cannot drift from it. Re-exported here for the
- * guard's own consumers and tests.
- */
-export { durationSeconds, SUMMARY_FUNCTION } from '../scheduler/taskSummary';
 
 /** The summary `SUMMARY_FUNCTION` prints for `guardTaskXml(options)` — what "this version, these settings" reads as. */
 export function guardSummary(options: GuardOptions): readonly string[] {

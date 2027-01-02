@@ -113,7 +113,7 @@ export function serverPage(state: ServerState, now: number, preview: VerbOutcome
   return buildServerPage(state.alias, pageNotice(state, now, preview), { ...EMPTY, status: outcomeOf(state), preview }, findings);
 }
 
-export interface ServersBarMark {
+interface ServersBarMark {
   readonly text: string;
   readonly level: 'none' | 'critical';
   readonly lines: readonly string[];

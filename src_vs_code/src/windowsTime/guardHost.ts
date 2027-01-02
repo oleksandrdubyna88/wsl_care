@@ -32,7 +32,7 @@ export interface GuardUi {
   readonly report: (message: string, failed: boolean) => void;
 }
 
-export interface GuardHostDeps {
+interface GuardHostDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly options: () => GuardOptions;
   readonly opTimeoutMs: () => number;

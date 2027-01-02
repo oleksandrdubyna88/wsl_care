@@ -24,9 +24,9 @@ export const ARCHIVE_LABELS: { readonly [K in ArchiveAction]: string } = {
   openArchive: 'Open archive…',
 };
 
-export type ArchiveLevel = 'none' | 'ok' | 'warn' | 'critical' | 'unknown';
+type ArchiveLevel = 'none' | 'ok' | 'warn' | 'critical' | 'unknown';
 
-export interface ArchiveAgentLine {
+interface ArchiveAgentLine {
   readonly name: string;
   /** "1 session · 2 files · 0.0 GB older than 14 d", or "nothing older than 14 d". */
   readonly due: string;
@@ -156,7 +156,7 @@ function figure(body: Body, key: string): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-export const UNKNOWN_DUE = 'what is due is unknown — update the daemon to see this';
+const UNKNOWN_DUE = 'what is due is unknown — update the daemon to see this';
 
 function dueText(agent: Body): string {
   const due = dueFigures(agent);
@@ -242,7 +242,7 @@ function buttons(state: ArchiveState): ArchiveControls['buttons'] {
  * What *Archive now* needs advertised (E10.S1b): exactly what the controller's preview and confirm of A13 need — ONE definition,
  * the controller's (`previewNeeds` / `confirmNeeds`; the second code round #2), so a capability A13 gains there greys the button here.
  */
-export const ARCHIVE_NOW_CAPABILITIES: readonly string[] = [...new Set([...previewNeeds(['A13']), ...confirmNeeds(['A13'])])];
+const ARCHIVE_NOW_CAPABILITIES: readonly string[] = [...new Set([...previewNeeds(['A13']), ...confirmNeeds(['A13'])])];
 
 /** The capabilities *Archive now* needs that the daemon does not advertise — the archive's own first. */
 function missingOf(state: ArchiveState): readonly string[] {
@@ -277,7 +277,7 @@ function previewNote(preview: ReadOutcome | undefined): string {
   return preview.kind === 'read' ? '' : `What is due: ${failureText(preview).label}`;
 }
 
-export const READING = 'Asking the daemon about the archive again — the lines below are its previous answer';
+const READING = 'Asking the daemon about the archive again — the lines below are its previous answer';
 
 /** The archive's controls. Pure. */
 export function deriveArchive(state: ArchiveState): ArchiveControls {

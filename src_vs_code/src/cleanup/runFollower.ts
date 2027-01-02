@@ -18,14 +18,14 @@ import { MARGIN_S } from '../client/worstCases';
  * - it polls ONLY while something is in flight: a journal entry this window may follow (its own always, another window's
  *   only while focused — the same predicate decides which entries a tick SETTLES, review C5), or — focused — a run the
  *   daemon reports queued / live, read from the store's newest status so the poll starts from idle (review C4);
- * - every `FOLLOW_POLL.intervalMs` (4 s), `status` only — and, when a followed run is no longer in flight, ONE `runs show`; a
+ * - every `FollowPoll.intervalMs` (4 s), `status` only — and, when a followed run is no longer in flight, ONE `runs show`; a
  *   non-terminal answer is not asked again until status names the run in flight once more (review C16);
  * - a terminal state is shown ONCE — the journal re-read first, so a result another window showed is not shown again
  *   (review C6) — and the entry removed; a tick that ended anything re-reads the panel ONCE (review C14);
  * - an unresolved confirm is adopted from `status.running` (trigger `manual`, exactly its actions, queued / live / wedged),
  *   WAITED on while a matching run may still be in flight or the block cannot be read (review B4), and otherwise — after the
  *   request grace — resolved from `runs` over its window, both ends widened by the clock skew (review B3);
- * - it NEVER sticks, and never ends an entry on no evidence: past `FOLLOW_POLL.ceilingMs` an entry ends "state unknown" with
+ * - it NEVER sticks, and never ends an entry on no evidence: past `FollowPoll.ceilingMs` an entry ends "state unknown" with
  *   its run id — but only once a status has answered for its distribution AND its record was read once (review B1); a record
  *   that cannot be read is tried `wslCare.cleanup.recordReadTries` times with a growing backoff, then ends "the record could not be read" (review C8);
  * - entries are settled concurrently, at most `wslCare.cleanup.settleAtOnce` at a time (review C13), each in its own `try` (review A5: one
@@ -35,7 +35,7 @@ import { MARGIN_S } from '../client/worstCases';
  */
 
 /** The durable poll's numbers, in milliseconds — from the number settings (`settings/numbers.ts`). */
-export interface FollowPoll {
+interface FollowPoll {
   /** M6: every 3–5 s (`wslCare.cleanup.followPollSeconds`). */
   readonly intervalMs: number;
   /** §15k #4: the hard ceiling of one entry, then "state unknown" (`wslCare.cleanup.followCeilingMinutes`). */
@@ -44,20 +44,9 @@ export interface FollowPoll {
   readonly graceMs: number;
 }
 
-export function followPollOf(numbers: Numbers): FollowPoll {
+function followPollOf(numbers: Numbers): FollowPoll {
   return { intervalMs: numbers.followPollSeconds * 1000, ceilingMs: numbers.followCeilingMinutes * 60_000, graceMs: numbers.requestGraceSeconds * 1000 };
 }
-
-/** The DEFAULTS (4 s, 30 min, 90 s) — what a test that sets nothing sees. */
-export const FOLLOW_POLL: FollowPoll = followPollOf(DEFAULT_NUMBERS);
-
-/** How often a record read that fails is tried (review C8), and the waits before the second and the third try. */
-/** The DEFAULT of `wslCare.cleanup.recordReadTries`. */
-export const READ_TRIES = DEFAULT_NUMBERS.recordReadTries;
-
-/** At most this many entries are settled at once (review C13). */
-/** The DEFAULT of `wslCare.cleanup.settleAtOnce`. */
-export const SETTLE_AT_ONCE = DEFAULT_NUMBERS.settleAtOnce;
 
 /** A terminal answer the follower SHOWS — after which the entry is gone. */
 export type RunResult =
@@ -72,7 +61,7 @@ export interface OneShot {
   after(ms: number, run: () => void): () => void;
 }
 
-export interface FollowerOptions {
+interface FollowerOptions {
   readonly journal: CleanupJournal;
   /** Asks `status` — through the store, so the bar and the panel see the same answer. */
   readonly status: (target: DistroTarget) => Promise<VerbOutcome>;

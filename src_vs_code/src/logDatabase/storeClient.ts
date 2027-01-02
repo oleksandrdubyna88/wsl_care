@@ -23,7 +23,7 @@ export interface StoreFailure {
   readonly reason: string;
 }
 
-export interface StoreClientOptions {
+interface StoreClientOptions {
   readonly runner: Runner;
   /** The bundled exe, or why none is started here. */
   readonly exe: () => string | { readonly reason: string };

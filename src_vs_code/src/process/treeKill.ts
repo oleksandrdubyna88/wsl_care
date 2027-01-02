@@ -25,7 +25,7 @@ export interface TreeKillRequest {
 }
 
 /** What the tree kill needs of the process it ends: its pid and whether it is still ours and running. */
-export interface TreeRoot {
+interface TreeRoot {
   readonly pid?: number | undefined;
   readonly exitCode: number | null;
   readonly signalCode: NodeJS.Signals | null;

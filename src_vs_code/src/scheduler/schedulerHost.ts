@@ -17,7 +17,7 @@ import { NOT_ASKED_READ, schedulerReadOf, type SchedulerRead } from './scheduler
  * says it timed out.
  */
 
-export interface SchedulerHostDeps {
+interface SchedulerHostDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** `wslCare.timeouts.windowsTimeGuardQuerySeconds`, in milliseconds, read at every query. */
   readonly queryTimeoutMs: () => number;

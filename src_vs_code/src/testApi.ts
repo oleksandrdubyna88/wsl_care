@@ -100,7 +100,7 @@ export function clientRunner(testMode: boolean, inner: Runner, log: string[]): R
 }
 
 /** The runner wrapped so every request is logged before it is handed on — the test API's call log. */
-export function loggedRunner(inner: Runner, log: string[]): Runner {
+function loggedRunner(inner: Runner, log: string[]): Runner {
   return (request: ProcessRequest) => {
     log.push(request.args.join(' '));
     return inner(request);

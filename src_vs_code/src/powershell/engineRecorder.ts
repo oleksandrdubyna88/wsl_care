@@ -16,7 +16,7 @@ export interface EngineRecorder {
  * The probe's two verdicts on a machine without PowerShell 7. No path rides along: the shipped bundle holds no drive path
  * (`vsixCheck`), and an `absent` verdict needs none.
  */
-export const NO_PWSH_ANSWER = ['pwsh.store=absent', 'pwsh.path=', 'pwsh.msi=absent', 'pwsh.msiPath=', ''].join('\r\n');
+const NO_PWSH_ANSWER = ['pwsh.store=absent', 'pwsh.path=', 'pwsh.msi=absent', 'pwsh.msiPath=', ''].join('\r\n');
 
 export function newEngineRecorder(): EngineRecorder {
   return { queries: [], result: { kind: 'exited', code: 0, stdout: Buffer.from(NO_PWSH_ANSWER), stderr: Buffer.alloc(0) } };

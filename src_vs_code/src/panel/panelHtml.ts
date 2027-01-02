@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
  * default and scripts / styles only by that nonce: no inline handler, no `eval`, no remote load.</p>
  */
 
-export interface ShellParts {
+interface ShellParts {
   readonly nonce: string;
   /** The webview's URI of a file under `media/`. */
   readonly media: (file: string) => string;

@@ -12,7 +12,7 @@ import type { ActionId, ActionIds, EntryId, RunId, ShownProcess, VolumeName } fr
 /** The `running.state` values of the E6.S0 contract; another value reads as "unknown (<value>)" (`readEnum`). */
 export const RUNNING_STATES = ['none', 'queued', 'live', 'wedged', 'dead', 'unknown', 'unreadable'] as const;
 
-export type RunningState = (typeof RUNNING_STATES)[number];
+type RunningState = (typeof RUNNING_STATES)[number];
 
 /** `status.running`, as far as the root paths read it. */
 export interface RunningBlock {
@@ -163,7 +163,7 @@ export type HandOffOutcome =
   | RootFailure;
 
 /** How a follow went: the status polls made, and how many answered for this distribution. */
-export interface FollowCount {
+interface FollowCount {
   readonly polls: number;
   readonly answered: number;
 }

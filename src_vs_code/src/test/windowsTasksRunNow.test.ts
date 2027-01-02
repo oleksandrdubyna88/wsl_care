@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 
 import { TASK_NAMES } from '../client/verbs';
 import type { SchedulerFixture, TaskFixture } from './support/schedulerAnswers';
-import { runTasksOp, RUN_CONFIRM, type TasksOp, type TasksOutcome } from '../windowsTasks/tasksFlow';
+import { runTasksOp, type TasksOp, type TasksOutcome } from '../windowsTasks/tasksFlow';
 import { PENDING_KEY } from '../windowsTasks/tasksPending';
+import { RUN_CONFIRM } from '../windowsTasks/tasksPrompts';
 import { runNowScript } from '../windowsTasks/tasksScripts';
 import { decoded, tasksWorld, type World, type WorldOptions } from './support/tasksWorld';
 import { USER_SID } from './support/schedulerAnswers';

@@ -12,7 +12,7 @@ import { barView, volumeMarkOfOutcome, withGpuMark, withMark, withVolumeMark, ty
  */
 
 /** Where the bar reads a mark from (the GPU host, the servers), and how it hears that it changed. */
-export interface BarMarkSource {
+interface BarMarkSource {
   readonly mark: () => BarMark;
   readonly onChange: (listener: () => void) => () => void;
 }

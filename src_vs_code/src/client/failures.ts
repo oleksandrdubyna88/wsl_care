@@ -18,7 +18,7 @@ import type { Failure } from './outcome';
 /** The dynamic loader's refusal of a binary built against a newer glibc than the distribution has (the Ubuntu ≥ 24.04 /
  * glibc 2.39 floor, plan §15f #5). Its documented shape — NOT measured here: no distribution on this machine is old
  * enough. */
-export const GLIBC_MISSING = /version [`'"]?GLIBC_[0-9.]+['"]? not found/;
+const GLIBC_MISSING = /version [`'"]?GLIBC_[0-9.]+['"]? not found/;
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -104,7 +104,7 @@ export function classifyExit(code: number, stdout: Buffer, stderr: Buffer, distr
 type NotExited = Exclude<ProcessResult, { kind: 'exited' }>;
 
 /** How a timeout of the launcher reads: a WSL question that did not answer is WSL failing; a daemon call is its own timeout. */
-export type TimeoutReading = 'wslQuestion' | 'daemonCall';
+type TimeoutReading = 'wslQuestion' | 'daemonCall';
 
 /**
  * THE reading of a launcher ending that is not an exit (E6.S2 review L1: one reader, where the client and the root paths

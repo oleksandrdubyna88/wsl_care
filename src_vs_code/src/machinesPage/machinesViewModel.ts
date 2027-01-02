@@ -56,7 +56,7 @@ export function newestOf(machines: readonly MachineFacts[]): string {
   return machines.flatMap(verdictReleases).reduce((best, one) => (versionAtLeast(best, one) ? best : one), INSTALL_VERSION);
 }
 
-export function updatesItself({ status }: MachineFacts): boolean {
+function updatesItself({ status }: MachineFacts): boolean {
   const capabilities = status?.body.capabilities;
 
   return Array.isArray(capabilities) && capabilities.includes(UPDATE_CAPABILITY);

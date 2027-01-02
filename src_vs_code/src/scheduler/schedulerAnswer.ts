@@ -17,13 +17,13 @@ import { signed32 } from '../process/runner';
 export type Channel = 'enabled' | 'disabled' | 'unknown';
 
 /** One task's section of the answer, raw: its tags (`enabled`, `state`, `lastRunUtc`, `lastResult`, `read`, `hresult`) and summary lines. */
-export interface TaskSection {
+interface TaskSection {
   readonly name: string;
   readonly tags: ReadonlyMap<string, string>;
   readonly summary: readonly string[];
 }
 
-export type FolderState =
+type FolderState =
   | { readonly kind: 'present' }
   /** `0x80070002`: the folder does not exist — a machine nothing was ever installed on. An EMPTY task set, not a failure. */
   | { readonly kind: 'absent' }
