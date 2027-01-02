@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 using WslCare.Core.History;
@@ -27,6 +28,7 @@ public sealed class HistoryStore : IDisposable
     private const int MaxHeld = 4000;
 
     private static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Again = TimeSpan.FromMilliseconds(20);
 
     private static readonly string[] Schema =
     [
@@ -356,8 +358,26 @@ public sealed class HistoryStore : IDisposable
 
         Recognise();
 
-        // Only now, because it changes the file. The write-ahead log lets the Logs page read while a collection writes.
-        _db.Run("PRAGMA journal_mode = WAL");
+        WriteAhead();
+    }
+
+    /// <summary>The write-ahead log lets the Logs page read while a collection writes. It changes the file, so it comes after the look at
+    /// whose file it is. SQLite does not wait for this one statement: with another program in the same moment it says "locked" at once,
+    /// whatever wait is set (8 of 9301 first openings by four at once, 2027-01-02).</summary>
+    private void WriteAhead()
+    {
+        for (var started = Stopwatch.GetTimestamp(); ; Thread.Sleep(Again))
+        {
+            try
+            {
+                _db.Run("PRAGMA journal_mode = WAL");
+                return;
+            }
+            catch (SqliteException e) when (e.IsBusy && Stopwatch.GetElapsedTime(started) < BusyWait)
+            {
+                // The other one is done in a moment.
+            }
+        }
     }
 
     private bool Create()
