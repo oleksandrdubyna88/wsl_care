@@ -1,6 +1,7 @@
 using FluentAssertions;
 
 using WslCare.Core.Actions;
+using WslCare.Core.Actions.Engine;
 using WslCare.Core.Actions.WindowsTemp;
 
 namespace WslCare.Core.Tests.Actions.WindowsTemp;
@@ -104,7 +105,30 @@ public sealed class WindowsTempRunTests : IDisposable
         run.Count.Should().Be(0, "the folder was not empty when it came to be removed");
         _world.Exists(@"coai-a\fresh.txt").Should().BeTrue("the removal is never recursive: what appeared after the listing is not deleted unjudged");
         _world.Exists("coai-a").Should().BeTrue();
-        run.Notes.Should().Contain(n => n.Contains("kept in use 1", StringComparison.Ordinal));
+        run.KeptInUse.Should().Be(0, "no program held a file: a new one appeared");
+        run.NotRemoved.Should().ContainSingle().Which.Note.Should().StartWith("not deleted completely:");
+    }
+
+    [Fact]
+    [Critical]
+    public async Task The_record_counts_every_entry_with_a_held_file_once_also_past_the_list_of_kept_entries()
+    {
+        var held = ActionPreview.MaxItems + 3;
+        for (var i = 0; i < held; i++)
+        {
+            _world.Dir($"coai-{i}", Old).File($@"coai-{i}\a", Old).File($@"coai-{i}\b", Old).File($@"coai-{i}\free", Old).Hold($@"coai-{i}\a").Hold($@"coai-{i}\b");
+        }
+
+        _world.File("coai-file", Old).Hold("coai-file");
+        _world.Dir("coai-denied", Old).File(@"coai-denied\f", Old).Deny(@"coai-denied\f");
+        _world.Dir("coai-free", Old).File(@"coai-free\f", Old);
+
+        var (_, run) = await Both();
+
+        run.Count.Should().Be(1, "only coai-free went completely");
+        run.NotRemoved.Should().HaveCount(ActionPreview.MaxItems, "the list stays capped");
+        run.KeptInUse.Should().Be(held + 1, "each folder once although two files in it are held, and the held file; access denied does not say that a program uses it");
+        ActionRecords.Of(new ActionOutcome("A23", "s", ActionStatus.Ran, "ran", null, run)).KeptInUse.Should().Be(held + 1, "the history line has the same count");
     }
 
     // ---------- recovery after a kill ----------

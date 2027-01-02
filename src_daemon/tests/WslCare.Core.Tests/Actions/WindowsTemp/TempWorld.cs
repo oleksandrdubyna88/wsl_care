@@ -36,6 +36,7 @@ internal sealed class TempWorld : DelegatingFileSystem, IDisposable
     private Dictionary<string, List<Node>>? _children;
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _denied = new(StringComparer.OrdinalIgnoreCase);
 
     public TempWorld() : this(new SandboxHost("fake-temp"))
     {
@@ -137,6 +138,13 @@ internal sealed class TempWorld : DelegatingFileSystem, IDisposable
         return this;
     }
 
+    /// <summary>A file Windows answers "access denied" for: a read-only one, for example.</summary>
+    public TempWorld Deny(string relative)
+    {
+        _denied.Add(Rules.Normalize(Full(relative)));
+        return this;
+    }
+
     public void BecomeLink(string relative) => _nodes[Rules.Normalize(Full(relative))].Kind = EntryKind.Link;
 
     public bool Exists(string relative) => _nodes.ContainsKey(Rules.Normalize(Full(relative)));
@@ -235,7 +243,7 @@ internal sealed class TempWorld : DelegatingFileSystem, IDisposable
         if (_nodes.Keys.Any(k => Rules.IsStrictlyUnder(k, key)))
         {
             DeleteAsked.Add(key);
-            throw new IOException($"The directory is not empty : '{path}'");
+            throw new IOException($"The directory is not empty : '{path}'", unchecked((int)0x80070091));
         }
 
         return Delete(path, scope, folder: false);
@@ -254,7 +262,12 @@ internal sealed class TempWorld : DelegatingFileSystem, IDisposable
         var key = Rules.Normalize(path);
         if (_held.Contains(key))
         {
-            throw new IOException($"The process cannot access the file '{path}' because it is being used by another process.");
+            throw new IOException($"The process cannot access the file '{path}' because it is being used by another process.", unchecked((int)0x80070020));
+        }
+
+        if (_denied.Contains(key))
+        {
+            throw new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
         }
 
         foreach (var gone in _nodes.Keys.Where(k => k == key || (folder && Rules.IsStrictlyUnder(k, key))).ToList())
