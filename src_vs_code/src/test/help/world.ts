@@ -69,6 +69,7 @@ export const VERDICTS: readonly Body[] = [
   verdict('systemd.failedUnits', 'warn', '1', 'warn at 1 or more failed units', 'failed units: shop-sync.service'),
   verdict('host.rebootRequired', 'ok', 'no', 'warn when the system asks for a restart'),
   verdict('processes.runaway', 'ok', '0', 'warn at 1 or more forgotten programs'),
+  verdict('host.commit', 'ok', '41.6 of 64.0 GiB = 65.0 %', 'warn > 80 %, critical > 90 % of the commit limit', "Windows' commit charge against its commit limit: when the charge reaches the limit, allocations fail", 'sample'),
   verdict('disk.hostFree', 'ok', 'C: 212.0 GiB free', 'warn < 100 GiB'),
   verdict('disk.volumeFree', 'warn', 'D: 26.4 GiB free (9.1 %) — warn; C: 212.0 GiB free (44.6 %) — ok', 'warn < 30 GiB or < 10 %', 'D: below the warn limit'),
   verdict('disk.vhdxGap', 'warn', 'Ubuntu: 198.5 − 155.0 = 43.5 GiB', 'warn > 20 GiB', 'the file holds more than its guest uses'),

@@ -2,7 +2,7 @@ import type { StatusAnswer, Verdict } from '../client/outcome';
 import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import type { ViewLevel } from '../panel/view';
 import { age } from '../panel/format';
-import { withNewest, type VolumesReading } from '../volumes/newestVolumes';
+import { withNewest, type Newest } from '../readings/newest';
 import type { ServerState } from './serversHost';
 import { levelOf } from './serversView';
 
@@ -99,9 +99,9 @@ export function readingOf({ good, failure, reading }: ServerState): Reading {
   return { last: good && { answer: good.read.answer, at: good.at }, failure: failure === undefined ? '' : 'No answer', reading };
 }
 
-/** `wsl` is what is known of this WSL (`side/lastAnswers.ts`), `volumes` the newest reading of the Windows volumes, which Windows itself can have made. */
-export function machinesOf(wsl: Reading, volumes: VolumesReading | undefined, servers: readonly ServerState[], now: number): readonly Machine[] {
-  const [ofWsl, ofAServer] = [(verdicts: readonly Verdict[]) => levelOf(withNewest(verdicts, volumes?.verdict)), (verdicts: readonly Verdict[]) => levelOf(verdicts, true)];
+/** `wsl` is what is known of this WSL (`side/lastAnswers.ts`), `newest` the newest readings of Windows, which Windows itself can have made. */
+export function machinesOf(wsl: Reading, newest: Newest | undefined, servers: readonly ServerState[], now: number): readonly Machine[] {
+  const [ofWsl, ofAServer] = [(verdicts: readonly Verdict[]) => levelOf(withNewest(verdicts, newest)), (verdicts: readonly Verdict[]) => levelOf(verdicts, true)];
 
   return [
     { key: THIS_WSL, name: WSL_NAME, kind: 'this PC', level: levelNow(wsl, ofWsl), line: lineOf(wsl, now) },

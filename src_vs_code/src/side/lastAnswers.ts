@@ -1,9 +1,9 @@
 import type { StatusAnswer, VerbOutcome } from '../client/outcome';
 import { failureText } from '../failureText';
 import type { Reading } from '../servers/machines';
+import { newestReadings, type Newest } from '../readings/newest';
 import type { Snapshot } from '../state/outcomeStore';
 import { capital } from '../text/format';
-import { newestVolumes, type VolumesReading } from '../volumes/newestVolumes';
 
 /**
  * The last `status` and `preview` that this WSL answered, kept while it does not answer: the side panel shows a machine's OWN old
@@ -63,11 +63,11 @@ export class LastAnswers {
     return { status: this.kept?.answer, preview: this.preview };
   }
 
-  /** The newest reading of the Windows volumes (#239). The last one of this WSL counts also while it does not answer. */
-  volumes(snapshot: Snapshot): VolumesReading | undefined {
+  /** The newest readings of Windows (#239, #358). The last one of this WSL counts also while it does not answer. */
+  newestReadings(snapshot: Snapshot): Newest {
     const { kept } = this;
 
-    return newestVolumes(kept === undefined ? snapshot : { ...snapshot, status: kept.answer, statusAtMs: kept.statusAtMs });
+    return newestReadings(kept === undefined ? snapshot : { ...snapshot, status: kept.answer, statusAtMs: kept.statusAtMs });
   }
 
   reading(): Reading {

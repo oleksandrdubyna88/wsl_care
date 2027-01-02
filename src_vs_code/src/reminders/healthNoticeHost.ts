@@ -44,8 +44,8 @@ export interface HealthNoticeOptions {
 export class HealthNoticeHost {
   private work: Promise<void> = Promise.resolve();
   /**
-   * The newest measurement of each check that this window judged. When the Windows program does not answer one time, the volumes come
-   * from the full check again, which can be hours old: an older figure is no change.
+   * The newest measurement of each check that this window judged. A reading of the full check can stand in for the one of the Windows
+   * program, for a drive that it could not read, and can be hours old: an older figure is no change.
    */
   private newest: ReadonlyMap<string, number> = new Map();
 

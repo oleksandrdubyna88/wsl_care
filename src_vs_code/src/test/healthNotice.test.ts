@@ -5,7 +5,7 @@ import { HealthNoticeHost, MUTE, OPEN_PANEL } from '../reminders/healthNoticeHos
 import { findingsOf } from '../reminders/healthFindings';
 import type { Snapshot } from '../state/outcomeStore';
 import { OutcomeStore } from '../state/outcomeStore';
-import { answered, failed, headBody, volumesRead, windowsBody, type Entry } from './support/outcomes';
+import { answered, commitRead, failed, headBody, volumesRead, windowsBody, type Entry } from './support/outcomes';
 import { MapStore } from './support/memento';
 import { critical } from './support/suites';
 
@@ -165,6 +165,28 @@ critical('a full Windows disk is told while WSL is stopped, and an old reading o
   const reloaded = new Window(pc);
   await reloaded.poll(2 * HOUR, wsl({}, 3 * 3600), NO_ANSWER);
   assert.equal(await reloaded.poll(2 * MINUTE, STOPPED, windows('critical')), 0, 'a new window knows when it became critical');
+});
+
+critical('a commit charge that becomes critical between two full checks is told at the next poll, also while WSL is stopped, and a read that fails tells nothing', async () => {
+  const windows = (level: 'ok' | 'critical' | 'unknown'): VerbOutcome => { const body = windowsBody(); volumesRead(body, 0, 'ok'); return commitRead(body, 0, level); };
+  const full = (age: number, level: 'ok' | 'critical'): VerbOutcome => { const body = headBody('status'); (body.verdicts as Entry[]).forEach((v) => { v.level = 'ok'; }); return commitRead(body, age, level); };
+  const said = 'AI OS Care: host.commit is critical: 76.0 of 80.0 GiB = 95.0 %. Windows\' commit charge against its commit limit: when the charge reaches the limit, allocations fail';
+  const window = new Window(new Pc());
+  assert.equal(await window.poll(0, full(3600, 'ok'), windows('ok')), 0);
+  await window.poll(2 * MINUTE, full(3720, 'ok'), windows('critical'));
+  assert.deepEqual(window.shown, [said]);
+  for (const [hours, silent] of [NO_ANSWER, windows('unknown'), NO_ANSWER, windows('critical')].entries()) {
+    assert.equal(await window.poll(HOUR, full(3720 + (hours + 1) * 3600, 'ok'), silent), 1, 'it was critical all the time');
+  }
+
+  const stopped = new Window(new Pc());
+  await stopped.poll(0, STOPPED, windows('ok'));
+  await stopped.poll(2 * MINUTE, STOPPED, windows('critical'));
+  assert.deepEqual(stopped.shown, [said]);
+
+  const calm = new Window(new Pc());
+  await calm.poll(0, full(4 * 3600, 'critical'), windows('ok'));
+  assert.equal(await calm.poll(2 * MINUTE, full(4 * 3600 + 120, 'critical'), NO_ANSWER), 0, 'a critical reading of 4 hours ago is no news');
 });
 
 critical('the button mutes one check until the next day, and the other one opens the panel', async () => {

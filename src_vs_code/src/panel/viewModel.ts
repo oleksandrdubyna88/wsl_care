@@ -3,7 +3,7 @@ import { failureText } from '../failureText';
 import type { Snapshot } from '../state/outcomeStore';
 import { FIELD_MAP, SECTIONS, type FieldRow } from './fieldMap';
 import { at, unavailableAncestor } from './jsonPath';
-import { isUnavailable, list, unavailableText, type Json } from './read';
+import { isUnavailable, list, unavailableText } from './read';
 import { RENDERERS, type Rendered } from './rowRenderers';
 import type { CleanupControls, PanelView, ViewLevel, ViewRow, ViewSection } from './view';
 import { NO_ARCHIVE, type ArchiveControls } from '../archive/archiveView';
@@ -14,7 +14,7 @@ import { NO_WINDOWS_TASKS, type WindowsTasksView } from '../windowsTasks/tasksVi
 import type { Reminder } from '../reminders/reminders';
 import type { GuardView } from '../windowsTime/guardState';
 import { windowsTimeNeedsFix } from '../windowsTime/windowsTimeNeed';
-import { newestVolumes, withNewest } from '../volumes/newestVolumes';
+import { newestReadings, rawWithNewest, type Newest } from '../readings/newest';
 
 /**
  * The panel's view, a pure function of the store's snapshot and `FIELD_MAP` — so what the page shows is exactly what
@@ -28,8 +28,8 @@ import { newestVolumes, withNewest } from '../volumes/newestVolumes';
  * 4. the figure is `available: false` → "unavailable — <reason>";
  * 5. otherwise its kind's renderer.
  *
- * The Windows volumes are the exception (#239): WSL and the Windows program both read them, and the newer reading is shown, also while WSL
- * is stopped.
+ * The Windows volumes (#239) and the commit charge of Windows (#358) are the exception: WSL and the Windows program both read them, and the
+ * newer reading is shown, also while WSL is stopped.
  */
 
 const MISSING = 'update the daemon to see this';
@@ -70,19 +70,19 @@ function rowFor(field: FieldRow, snapshot: Snapshot): ViewRow {
   return row(field, fromNewest(field, snapshot) ?? fromOutcome(field, snapshot[field.verb]));
 }
 
-/** The two rows that show `disk.volumeFree`: its own, and its line in the list of all verdicts. Nothing when there is nothing to show. */
-const NEWEST: Readonly<Record<string, (newest: Json, snapshot: Snapshot) => unknown>> = {
-  'disk.volumes': (newest) => newest,
+/** The rows that show what Windows reads too: one of each check, and the list of all verdicts. Nothing when there is nothing to show. */
+const NEWEST: Readonly<Record<string, (newest: Newest, snapshot: Snapshot) => unknown>> = {
+  'memory.windows': ({ commit }) => commit?.raw,
+  'disk.volumes': ({ volumes }) => volumes?.raw,
   'health.verdicts': (newest, { status }) => {
     const verdicts = list(statusBody(status), 'verdicts');
 
-    return verdicts.length === 0 ? undefined : withNewest(verdicts, newest);
+    return verdicts.length === 0 ? undefined : rawWithNewest(verdicts, newest);
   },
 };
 
 function fromNewest(field: FieldRow, snapshot: Snapshot): Rendered | undefined {
-  const newest = newestVolumes(snapshot);
-  const value = newest && NEWEST[field.id]?.(newest.raw, snapshot);
+  const value = NEWEST[field.id]?.(newestReadings(snapshot), snapshot);
 
   return value === undefined ? undefined : RENDERERS[field.kind](value);
 }
@@ -177,7 +177,7 @@ function relaysOr(relays: RelaysControls | undefined): RelaysControls {
 }
 
 /** Rows about Windows' side of WSL: a server has none of them. */
-const WSL_ROWS: ReadonlySet<string> = new Set(['disk.volumes', 'disk.vhdx', 'holders.mnt']);
+const WSL_ROWS: ReadonlySet<string> = new Set(['memory.windows', 'disk.volumes', 'disk.vhdx', 'holders.mnt']);
 
 /** The rows that a server's `status` and `preview` answer; its `doctor` is asked on the Machines page. Their section ids are their own, so the page hangs no button of this WSL on them. */
 function serverSections(snapshot: Snapshot): ViewSection[] {
