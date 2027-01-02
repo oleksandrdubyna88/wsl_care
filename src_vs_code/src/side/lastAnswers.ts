@@ -25,6 +25,10 @@ function isStatus(outcome: VerbOutcome | undefined): outcome is Kept['answer'] {
   return outcome?.kind === 'answered' && outcome.answer.verb === 'status';
 }
 
+function isAnswerOf(outcome: VerbOutcome | undefined, distro: string): boolean {
+  return outcome?.kind === 'answered' && outcome.distro === distro;
+}
+
 /** Why the newest read has no answer, in a word or two. */
 function failureOf(status: VerbOutcome | undefined): string {
   return status === undefined || status.kind === 'answered' ? '' : capital(failureText(status).label);
@@ -79,8 +83,12 @@ export class LastAnswers {
     this.newest = status;
   }
 
+  /** Only a preview of the distribution whose status is kept. */
   private takePreview(preview: VerbOutcome | undefined): void {
-    this.preview = preview?.kind === 'answered' ? preview : this.preview;
+    const { kept } = this;
+    if (kept !== undefined && isAnswerOf(preview, kept.answer.distro)) {
+      this.preview = preview;
+    }
   }
 
   private takeRound(checking: boolean): void {

@@ -101,13 +101,18 @@ function markOf(status: VerbOutcome | undefined): string | undefined {
 /** One machine's totals. Another object under the same key is another machine: an alias can name a new server. */
 interface Entry {
   generation: number;
+  /** When the newest round began. */
+  askedAt: number;
   mark: string | undefined;
   totals: Totals;
   /** The newest ones with an answer in them: a machine that does not answer now shows these. */
   answered: Totals;
 }
 
-const NO_ENTRY: Readonly<Entry> = { generation: 0, mark: undefined, totals: NO_TOTALS, answered: NO_TOTALS };
+/** Totals of periods: without a new run they change only because the time goes on. */
+const FRESH_MS = 5 * 60_000;
+
+const NO_ENTRY: Readonly<Entry> = { generation: 0, askedAt: 0, mark: undefined, totals: NO_TOTALS, answered: NO_TOTALS };
 
 function hasAnswer({ day, week, month, lastCheck }: Totals): boolean {
   return [day, week, month, lastCheck].some((part) => part !== undefined && part !== 'notRead');
@@ -136,6 +141,7 @@ export class TotalsHost {
   async refresh(): Promise<void> {
     const entry = this.entryOf(this.options.machine());
     const generation = ++entry.generation;
+    entry.askedAt = this.options.wallNow();
     entry.mark = markOf(this.options.status());
     if (entry.mark === undefined) {
       return;
@@ -152,6 +158,16 @@ export class TotalsHost {
   async statusChanged(): Promise<void> {
     if (this.options.wanted() && markOf(this.options.status()) !== this.entries.get(this.options.machine())?.mark) {
       await this.refresh();
+    }
+  }
+
+  /** The machine was just chosen: its totals are read again only when they are old, or a part of them was not read. */
+  async chosen(): Promise<void> {
+    const { askedAt, totals } = this.entries.get(this.options.machine()) ?? NO_ENTRY;
+    if (this.options.wallNow() - askedAt > FRESH_MS || Object.values(totals).includes('notRead')) {
+      await this.refresh();
+    } else {
+      await this.statusChanged();
     }
   }
 

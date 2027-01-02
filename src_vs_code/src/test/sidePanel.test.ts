@@ -278,8 +278,15 @@ critical('the list of machines: each row says what it is and how it is, a choice
   page.click(web);
   w.choice.choose('ssh:web-1');
   page.message({ type: 'machines', view: structuredClone(w.pages.machines()) });
+  const [first] = web.children;
+  page.message({ type: 'machines', view: structuredClone(w.pages.machines()) });
+  assert.equal(web.children[0], first, 'an equal view is not drawn again');
   assert.deepEqual([words(), nav.all('button[data-machine]'), page.activeElement], [before, rows, web], 'the same rows at the same places, and the focus stays');
   assert.deepEqual([rows.map((row) => row.attributes['aria-pressed']), head.one('strong[data-machine-name]').textContent, head.one('p[data-machine-line]').textContent], [['false', 'true', 'false'], 'web-1', 'Read just now']);
+  w.servers = [...w.servers, server('office')];
+  page.message({ type: 'machines', view: structuredClone(w.pages.machines()) });
+  assert.equal(page.focusScrolls, 0);
+  assert.equal(page.activeElement, web, 'also when a machine comes');
   page.click(head.one('button[data-open-logs]'));
   assert.deepEqual(page.posted.map(parseSwitchMessage), [{ type: 'machine', key: 'ssh:web-1' }, { type: 'openLogs' }]);
   for (const bad of [{ type: 'machine', key: 'ssh:-oProxyCommand=x' }, { type: 'machine', key: 'ssh:web-1', more: 1 }, { type: 'tab', tab: 'x' }, { type: 'openLogs', key: 'wsl' }, { type: 'constructor' }, null]) {
@@ -333,8 +340,9 @@ critical('a machine keeps its own last totals: they are there at once when it is
   await settle();
   const freed = (): string | undefined => w.pages.sideView().cleanup.totals[0]?.freed;
   w.answer = () => new Promise(() => undefined);
+  w.asked.length = 0;
   w.choice.choose('wsl');
-  assert.equal(freed(), '308.0 MB');
+  assert.deepEqual([freed(), w.asked], ['308.0 MB', []], 'no new run and read just now: nothing is asked again');
   w.choice.choose('ssh:web-1');
   const good = w.servers;
   w.servers = [{ ...server('web-1'), failure: 'the server can not be reached' }];
@@ -358,6 +366,12 @@ critical('this WSL does not answer: its last figures stay, paler and with their 
   const { old, problem, cleanup } = w.pages.sideView();
   assert.deepEqual([w.figure('memory'), old, w.pages.machines().line, cleanup.totals[0]?.freed], [memory, 'failed', 'WSL stopped. Figures from 7 min ago', '308.0 MB']);
   assert.deepEqual([problem.title, cleanup.line, cleanup.cleanRows], ['WSL stopped', 'Cleaning needs an answer from the daemon', []]);
+  w.store.set('status', failed('status', { kind: 'stopped', distro: 'Other' }));
+  assert.equal(w.figure('canFree'), 'not read');
+  w.store.set('status', answered('status', headBody('status'), 'Other'));
+  w.store.set('status', failed('status', { kind: 'stopped', distro: 'Other' }));
+  assert.equal(w.figure('canFree'), 'not read', 'the preview is still the one of the former distribution');
+  w.store.clear();
   w.store.set('status', failed('status', { kind: 'stopped', distro: 'Other' }));
   assert.deepEqual([w.figure('memory'), w.pages.machines().line, w.pages.sideView().cleanup.totals[0]?.freed], ['not read', 'WSL stopped. No figures yet', 'not read']);
 });

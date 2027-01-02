@@ -1102,8 +1102,8 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   it uncoloured and says so in the tooltip. A click opens the panel.
 - **The panel** (the *AI OS Care* icon in the activity bar) is short: the list *Machines* (this WSL and each server of
   `wslCare.sshHosts`, with its state), and for the chosen one *Check now*, *Clean…*, at most ten figures, the last check, the last cleanup,
-  and the runs, the cleanups and the bytes freed of 24 hours, 7 and 30 days. A choice moves no row and no button: every line above the
-  figures is always there. A line under the name says how old the figures are, and a machine that does not answer keeps its own last ones, paler.
+  and the runs, the cleanups and the bytes freed of 24 hours, 7 and 30 days. A choice moves no row and no button: every line down to
+  the buttons, and the one below them, is always there. A line under the name says how old the figures are, and a machine that does not answer keeps its own last ones, paler.
   *Clean…* takes only what the timer may clean too. Its title bar has *Refresh*, *Machines*, *Settings*, *Logs*, *Log database* and *Help*. An alert of this PC's
   graphics card stands above the list for every machine. What needs you (an old daemon, dry run left on, a stopped distribution) shows
   below the buttons, with its own. A figure that could not be read says so; nothing is ever shown as a made-up 0.

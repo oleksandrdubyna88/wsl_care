@@ -140,7 +140,9 @@ export class Pages {
   /** *Refresh* asks the chosen machine again, and the servers whose last read is not recent. The totals do not wait for the slow parts. */
   refresh(): void {
     this.refreshMachine();
-    this.refreshTotals();
+    if (this.options.visible()) {
+      this.follow(this.totals.refresh());
+    }
   }
 
   machines(tab?: LogsTab): SwitchView {
@@ -200,15 +202,11 @@ export class Pages {
     }
   }
 
-  private refreshTotals(): void {
-    if (this.options.visible()) {
-      this.follow(this.totals.refresh());
-    }
-  }
-
   /** A machine that was just chosen: this WSL is asked only when its slow parts were never read. */
   private readChosen(): void {
-    this.refreshTotals();
+    if (this.options.visible()) {
+      this.follow(this.totals.chosen());
+    }
     if (this.options.choice.server() !== undefined || this.options.store.snapshot().preview === undefined) {
       this.refreshMachine();
     }

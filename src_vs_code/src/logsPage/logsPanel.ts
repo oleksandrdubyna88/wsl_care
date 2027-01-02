@@ -94,7 +94,9 @@ export class LogsPanel implements vscode.Disposable {
 
   /** Only the age of the figures changed. */
   aged(): void {
-    this.posts.put('machines', () => this.now.machines(this.tab));
+    if (this.isOpen()) {
+      this.posts.put('machines', () => this.now.machines(this.tab));
+    }
   }
 
   isOpen(): boolean {

@@ -8,6 +8,8 @@
 
   // A page loads several scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
   const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
+  // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
+  let shown = '';
   const SIGNS = { neutral: '•', ok: '✓', warning: '⚠', critical: '✕' };
 
   function element(tag, text, data) {
@@ -64,13 +66,20 @@
   let listed = '';
   let chosen = '';
 
+  /** The row that has the focus: to place a row again takes the focus from it. */
+  function place(nodes) {
+    const held = document.hasFocus() ? nodes.filter(function (node) { return node === document.activeElement; }) : [];
+    list.replaceChildren(...nodes);
+    held.forEach(function (node) { node.focus({ preventScroll: true }); });
+  }
+
   function renderList(machines) {
     const nodes = machines.map(rowOf);
     const keys = machines.map(function (machine) { return machine.key; });
     if (keys.join('\n') !== listed) {
       listed = keys.join('\n');
       Array.from(rows.keys()).filter(function (key) { return !keys.includes(key); }).forEach(function (key) { rows.delete(key); });
-      list.replaceChildren(...nodes);
+      place(nodes);
     }
     const at = machines.findIndex(function (machine) { return machine.selected; });
     if (at >= 0 && keys[at] !== chosen) {
@@ -120,6 +129,7 @@
     cutText(line, view.line);
     openLogs.hidden = view.tab !== '';
     renderTabs(view);
+    shown = JSON.stringify(view);
   }
 
   function isObject(value) {
@@ -132,7 +142,11 @@
   }
 
   window.addEventListener('message', function (event) {
-    postsIn(event.data).filter(function (post) { return isObject(post) && post.type === 'machines'; }).forEach(function (post) { render(post.view); });
+    postsIn(event.data).filter(function (post) { return isObject(post) && post.type === 'machines'; }).forEach(function (post) {
+      if (JSON.stringify(post.view) !== shown) {
+        render(post.view);
+      }
+    });
   });
 
   openLogs.hidden = true;

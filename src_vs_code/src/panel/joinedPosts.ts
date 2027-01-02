@@ -24,8 +24,9 @@ export class JoinedPosts {
   }
 
   private flush(): void {
-    const posts = [...this.posts].map(([type, view]) => ({ type, view: view() }));
+    // Emptied first: a view that can not be built must not hold back the later ones.
+    const waiting = [...this.posts];
     this.dispose();
-    this.send({ type: 'together', posts });
+    this.send({ type: 'together', posts: waiting.map(([type, view]) => ({ type, view: view() })) });
   }
 }

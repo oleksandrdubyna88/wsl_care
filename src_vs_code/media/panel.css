@@ -225,8 +225,8 @@ p[data-gpu-ok] {
   margin: 2px 0;
 }
 
-/* The list of machines and the chosen one (media/machines.js). Everything above the figures has a fixed height, so a choice moves
-   nothing under the pointer: a text that has no room is cut, and its title has all of it. */
+/* The list of machines and the chosen one (media/machines.js). Everything down to the buttons and the line below them has a fixed
+   height, so a choice moves nothing under the pointer: a text that has no room is cut, and its title has all of it. */
 nav#machines h2 {
   margin-top: 8px;
 }

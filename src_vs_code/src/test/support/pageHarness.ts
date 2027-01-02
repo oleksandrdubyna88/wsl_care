@@ -197,6 +197,13 @@ class Membrane {
     }
   }
 
+  /** As in a browser, an element that is taken out of the page loses the focus, also when it is placed again at once. */
+  removed(element: Element): void {
+    if (this.active !== undefined && [element, ...element.descendants()].includes(this.active)) {
+      this.active = undefined;
+    }
+  }
+
   view(element: Element): object {
     const known = this.toProxy.get(element);
     if (known !== undefined) {
@@ -325,6 +332,7 @@ function treeMembers(element: Element, membrane: Membrane): Members {
       const adopted = children.map((c) => membrane.element(c, 'replaceChildren'));
       for (const old of element.children.splice(0)) {
         old.parent = undefined;
+        membrane.removed(old);
       }
       adopted.forEach((c) => adopt(element, c));
     }),
