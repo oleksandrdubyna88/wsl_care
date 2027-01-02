@@ -949,7 +949,7 @@ Your repositories are not in `~/git`, or not all of them? Name their folders in 
 { "walk": { "repositoryFolders": ["/srv/repos"] } }
 ```
 
-You see the new figure after the next daily measurement. A folder that does not exist or can not be read makes the check `disk.buildOutput` `unknown`, and its reason names the folder. The setting is for the measurement only. It gives no cleanup a new folder.
+You see the new figure after the next daily measurement. When a folder does not exist or can not be read, the check `disk.buildOutput` is `unknown` and its reason names the folder. Only when the other folders are above the limit already, it warns, with `at least` before the size. The setting is for the measurement only. It gives no cleanup a new folder.
 
 To make the virtual disk file smaller, first [clean](#clean). Then close your work, because the next command ends everything in WSL:
 

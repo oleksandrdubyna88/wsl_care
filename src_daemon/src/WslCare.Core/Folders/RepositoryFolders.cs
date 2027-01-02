@@ -10,22 +10,22 @@ namespace WslCare.Core.Folders;
 /// outside the homes. For the report only; nothing here is read, moved or deleted, and no cleanup knows these folders.
 /// </summary>
 /// <remarks>
-/// <para>One instance is one measurement. Its clock starts when it is made, and the walk of <c>~/git</c> is on it too: together they
-/// take at most the time of one folder (<see cref="FolderSizes.Limits"/>).</para>
+/// <para>One instance is one measurement. <paramref name="started"/> is when the walk of <c>~/git</c> began: that walk and everything
+/// done here share the time of one folder (<see cref="FolderSizes.Limits"/>).</para>
 /// <para>Each byte counts once. What lies in a folder is judged by real paths, as the distribution spells them, and only a folder that
 /// WAS measured can hold another one: <c>~/git</c> may itself be a link, which no walk follows.</para>
 /// </remarks>
-public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, TimeProvider clock)
+public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, TimeProvider clock, long started)
 {
     /// <summary>What the id of each named folder's row starts with; the folder follows.</summary>
     public const string RowPrefix = FolderSizes.BuildOutput + ":";
 
     /// <summary>Enough to learn whether a folder is there and opens.</summary>
     private const int FirstEntry = 1;
+    private const string NoTimeLeft = "not measured: the repositories before it used the whole time limit";
 
     private static readonly TextRule.LinuxFolder Rule = new();
 
-    private readonly long _started = clock.GetTimestamp();
     private readonly List<Root> _measured = [];
 
     /// <summary>A folder that was walked, by its real path, without <paramref name="Except"/>, which that walk left out.</summary>
@@ -36,14 +36,15 @@ public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, T
             PathRules.Linux.IsSameOrUnder(real, Real) && !(Except.Length > 0 && PathRules.Linux.IsSameOrUnder(real, Except)) && !real[Real.Length..].Split('/').Any(FolderSizes.NotBuilt.Contains);
     }
 
-    /// <summary>A named folder: its real path, or the row that says why it is not walked.</summary>
+    /// <summary>A named folder: its real path as this process sees it and as the distribution spells it, and its row, which says why when it
+    /// is not walked.</summary>
     private sealed record Named(string Path, string Real, FolderSize Row);
 
     /// <summary>The row of <c>~/git</c>, and one row for each named folder.</summary>
     public IReadOnlyList<FolderSize> Measure(FolderSize git, FolderSize worktrees, IReadOnlyList<string> named, CancellationToken cancellationToken)
     {
-        var folders = named.Select(TextRule.LinuxFolder.Named).Distinct(StringComparer.Ordinal).Select(folder => Look(folder, cancellationToken)).ToLookup(f => f.Row.Measured);
-        var realGit = folders.Count > 0 ? RealPathOf(git.Path) : string.Empty;
+        IReadOnlyList<Named> folders = [.. named.Select(TextRule.LinuxFolder.Named).Distinct(StringComparer.Ordinal).Select(folder => Look(folder, cancellationToken))];
+        var realGit = folders.Count > 0 ? RealPathOf(git.Path).Distro : string.Empty;
         if (git.Measured && realGit.Length > 0)
         {
             var realWorktrees = realGit + "/" + Path.GetFileName(worktrees.Path);
@@ -51,10 +52,16 @@ public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, T
             _measured.AddRange(worktrees.Measured ? [new Root(realWorktrees, worktrees)] : []);
         }
 
-        // The outer folder first, so that one inside it is known to be counted.
-        List<FolderSize> rows = [.. folders[false].Select(f => f.Row), .. folders[true].OrderBy(f => f.Real.Length).Select(f => Walk(f, git.Measured ? realGit : string.Empty, cancellationToken))];
-        return [git.Measured || realGit.Length == 0 || Holding(realGit) is not { } holder ? git : In(git, holder), .. rows];
+        var walked = InOrder([.. folders.Where(f => f.Row.Measured)]).ToDictionary(f => f.Row.Id, f => Walk(f, git.Measured ? realGit : string.Empty, cancellationToken), StringComparer.Ordinal);
+        return [git.Measured || realGit.Length == 0 || Holding(realGit) is not { } holder ? git : In(git, holder), .. folders.Select(f => walked.GetValueOrDefault(f.Row.Id, f.Row))];
     }
+
+    /// <summary>The order of the setting, for it decides who gets the time; only a folder that holds another one comes before it, so that the
+    /// inner one is known to be counted.</summary>
+    private static IEnumerable<Named> InOrder(IReadOnlyList<Named> folders) =>
+        folders.SelectMany(f => folders.Where(outer => PathRules.Linux.IsSameOrUnder(f.Real, outer.Real)).OrderBy(outer => outer.Real.Length)).Distinct();
+
+    private TimeSpan Left => FolderSizes.Limits.MaxDuration - clock.GetElapsedTime(started);
 
     private FolderSize Walk(Named folder, string git, CancellationToken cancellationToken)
     {
@@ -63,10 +70,10 @@ public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, T
             return In(folder.Row, holder);
         }
 
-        var left = FolderSizes.Limits.MaxDuration - clock.GetElapsedTime(_started);
+        var left = Left;
         if (left <= TimeSpan.Zero)
         {
-            return Unmeasured(folder.Row, "not measured: the repositories before it used the whole time limit");
+            return Unmeasured(folder.Row, NoTimeLeft);
         }
 
         var holdsGit = git.Length > 0 && PathRules.Linux.IsSameOrUnder(git, folder.Real);
@@ -74,7 +81,7 @@ public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, T
         var row = Sized(folder.Row, files.WalkTree(folder.Path, FolderSizes.Limits with { MaxDuration = left }, rules, cancellationToken));
         if (row.Measured)
         {
-            _measured.Add(new(folder.Real, row));
+            _measured.Add(new(folder.Real, row, holdsGit ? git : string.Empty));
         }
 
         return holdsGit ? row with { WithoutWorktrees = true } : row;
@@ -83,24 +90,27 @@ public sealed class RepositoryFolders(LinuxHostPaths paths, IFileSystem files, T
     /// <summary>The rules of <c>~/git</c>'s row, and a folder that can not be opened is counted instead of passed over in silence.</summary>
     private static TreeRules Rules => new(FolderSizes.BuildFolders, FolderSizes.NotBuilt) { CountDenied = true };
 
-    /// <summary>Opens the folder itself, whatever it lies in, and follows the links on the way to it: one may lead into a system folder.</summary>
+    /// <summary>Follows the links on the way to the folder, for one may lead into a system folder, and only then opens the folder itself,
+    /// whatever it lies in. What is walked later is the real path, so a link that is changed meanwhile changes nothing.</summary>
     private Named Look(string folder, CancellationToken cancellationToken)
     {
         var path = paths.DistroPath(folder);
-        var row = Sized(new FolderSize(RowPrefix + folder, path, 0, 0, true, string.Empty), files.WalkTree(path, FolderSizes.Limits with { MaxEntries = FirstEntry }, Rules, cancellationToken));
-        if (!row.Measured)
+        var row = new FolderSize(RowPrefix + folder, path, 0, 0, true, string.Empty);
+        var left = Left;
+        if (left <= TimeSpan.Zero)
         {
-            return new(path, string.Empty, row);
+            return new(path, path, Unmeasured(row, NoTimeLeft));
         }
 
-        var real = RealPathOf(path);
-        return real.Length == 0 ? new(path, real, Unmeasured(row, $"{path}: its real place could not be found"))
-            : Rule.Problem(real) is { Length: > 0 } problem ? new(path, real, Unmeasured(row, $"{path} is really {real}, which is not measured: {problem}"))
-            : new(path, real, row);
+        var (onDisk, real) = RealPathOf(path);
+        return new(onDisk, real, real.Length == 0 ? Unmeasured(row, $"{path}: its real place could not be found")
+            : Rule.Problem(real) is { Length: > 0 } problem ? Unmeasured(row, $"{path} is really {real}, which is not measured: {problem}")
+            : Sized(row, files.WalkTree(path, FolderSizes.Limits with { MaxEntries = FirstEntry, MaxDuration = left }, Rules, cancellationToken)));
     }
 
-    /// <summary>The real path as the distribution spells it; empty when it can not be found.</summary>
-    private string RealPathOf(string path) => files.ResolvePath(path) is RealPathResult.Resolved real ? paths.ToDistro(real.Path) : string.Empty;
+    /// <summary>The real path, as this process sees it and as the distribution spells it; both empty when it can not be found.</summary>
+    private (string OnDisk, string Distro) RealPathOf(string path) =>
+        files.ResolvePath(path) is RealPathResult.Resolved real ? (real.Path, paths.ToDistro(real.Path)) : (string.Empty, string.Empty);
 
     private Root? Holding(string real) => _measured.FirstOrDefault(root => root.Covers(real));
 

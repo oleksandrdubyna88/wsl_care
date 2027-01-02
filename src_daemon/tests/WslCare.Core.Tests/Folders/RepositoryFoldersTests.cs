@@ -148,9 +148,12 @@ public sealed class RepositoryFoldersTests : IDisposable
         Verdict(sample).Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason.Contains(reason));
     }
 
-    [Fact]
+    /// <summary>First a look at each of them, then the walks, in the order of the setting.</summary>
+    [Theory]
     [Critical]
-    public async Task The_named_folders_get_only_the_time_that_the_git_folder_left()
+    [InlineData(80, "/home/me/git 120, /srv/bb 40, /srv/a 40, /srv/bb 40")]
+    [InlineData(120, "/home/me/git 120")]
+    public async Task The_named_folders_get_only_the_time_that_the_git_folder_left(int git, string given)
     {
         foreach (var folder in new[] { Git, "/srv/a", "/srv/bb" })
         {
@@ -158,12 +161,12 @@ public sealed class RepositoryFoldersTests : IDisposable
         }
 
         var clock = new ManualTimeProvider(Now) { SteppedTimestamps = true };
-        var files = new SlowWalks(_sandbox, clock, (Git, 80), ("/srv/a", 45), ("/srv/bb", 45));
+        var files = new SlowWalks(_sandbox, clock, (Git, git), ("/srv/a", 45), ("/srv/bb", 45));
 
         var sample = await new FolderSizes(files, new RecordingCommandRunner(), clock).MeasureAsync(_sandbox.Paths, ["/srv/bb", "/srv/a"], TestContext.Current.CancellationToken);
 
-        files.Given.Should().Equal((Git, 120), ("/srv/a", 40));
-        FolderSizes.NamedBuildOutput(sample).Single(f => f.Id.EndsWith("/srv/bb", StringComparison.Ordinal)).Should().Match<FolderSize>(f => !f.Measured && f.Unavailable.Contains("used the whole time limit"));
+        string.Join(", ", files.Given).Should().Be(given);
+        FolderSizes.NamedBuildOutput(sample).Single(f => f.Id.EndsWith("/srv/a", StringComparison.Ordinal)).Should().Match<FolderSize>(f => !f.Measured && f.Unavailable.Contains("used the whole time limit"));
     }
 
     [Fact]
@@ -176,10 +179,10 @@ public sealed class RepositoryFoldersTests : IDisposable
         var noGit = git with { Bytes = 0, Unavailable = "~/git does not exist" };
 
         Judge(git, repos).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "110.0 GB" && v.Reason.Contains("~/git, /srv/repos"));
-        Judge(git, repos with { Complete = false, Denied = 2 }).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 110.0 GB");
+        Judge(git, repos with { Complete = false, Denied = 2 }).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 110.0 GB" && v.Reason.Contains("2 of its folders could not be opened"));
         Judge(noGit, repos).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "50.0 GB" && v.Reason.Contains("under /srv/repos"));
         Judge(noGit, repos with { Complete = false }).Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason.Contains("/srv/repos was not read to its end"));
-        Judge(noGit, repos with { Bytes = 0, Unavailable = "/srv/repos does not exist" }).Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason == "/srv/repos does not exist");
+        Judge(noGit, repos with { Bytes = 0, Unavailable = "/srv/repos does not exist" }).Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason.Contains("/srv/repos does not exist"));
     }
 
     [Theory]
@@ -237,15 +240,15 @@ public sealed class RepositoryFoldersTests : IDisposable
     /// <summary>The walks of these folders take this many seconds; a look at one entry takes none.</summary>
     private sealed class SlowWalks(LinuxSandbox sandbox, ManualTimeProvider clock, params (string Folder, int Seconds)[] walks) : DelegatingFileSystem(sandbox.Files)
     {
-        /// <summary>The time each of them was given.</summary>
-        public List<(string Folder, int Seconds)> Given { get; } = [];
+        /// <summary>Each call for one of them, with the time it was given.</summary>
+        public List<string> Given { get; } = [];
 
         public override TreeMeasure WalkTree(string path, TreeLimits limits, TreeRules rules, CancellationToken cancellationToken)
         {
-            foreach (var (folder, seconds) in walks.Where(w => sandbox.Paths.DistroPath(w.Folder) == path && limits.MaxEntries > 1))
+            foreach (var (folder, seconds) in walks.Where(w => sandbox.Paths.DistroPath(w.Folder) == path))
             {
-                Given.Add((folder, (int)limits.MaxDuration.TotalSeconds));
-                clock.Advance(TimeSpan.FromSeconds(seconds));
+                Given.Add($"{folder} {limits.MaxDuration.TotalSeconds}");
+                clock.Advance(TimeSpan.FromSeconds(limits.MaxEntries > 1 ? seconds : 0));
             }
 
             return base.WalkTree(path, limits, rules, cancellationToken);

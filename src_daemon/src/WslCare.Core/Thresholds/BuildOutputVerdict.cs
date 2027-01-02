@@ -31,10 +31,11 @@ public static class BuildOutputVerdict
         IReadOnlyList<string> gaps = [.. new[] { git.ReasonOrEmpty }.Concat(own.Where(g => !g.DoesNotExist).Concat(named).Select(Gap)).Where(gap => gap.Length > 0)];
         IReadOnlyList<FolderSize> measured = [.. own.Concat(named).Where(f => f.Measured)];
         var (limit, unknown) = ($"warn > {VerdictText.Number(warn)} GB", VerdictText.Shown(gaps, MostNamed, gap => gap));
+        var what = $"bin and obj folders under {VerdictText.Shown(measured, MostNamed, f => f.Path)} (thresholds.buildOutputWarnGb)";
         var size = new FolderSize(Id, string.Empty, measured.Sum(f => f.Bytes), 0, gaps.Count == 0, string.Empty);
         return measured.Count == 0
             ? VerdictText.Unknown(Id, limit, unknown)
-            : Judged(size, size.Bytes > warn * Gb, limit, $"bin and obj folders under {VerdictText.Shown(measured, MostNamed, f => f.Path)} (thresholds.buildOutputWarnGb)", $"{unknown}: so the whole size is not known");
+            : Judged(size, size.Bytes > warn * Gb, limit, gaps.Count == 0 ? what : $"{unknown}; {what}", $"the whole size is not known: {unknown}");
     }
 
     /// <summary>What is not known of a folder; empty for one that was read to its end, or whose bytes are in another one's row.</summary>

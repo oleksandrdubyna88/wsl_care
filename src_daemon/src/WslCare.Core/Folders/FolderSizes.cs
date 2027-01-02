@@ -103,8 +103,9 @@ public sealed class FolderSizes(IFileSystem files, ICommandRunner commands, Time
     {
         var targets = Targets(paths);
         var sizes = targets.Where(t => t.Id != BuildOutput).Select(t => Measure(t, cancellationToken)).ToList();
-        var repositories = new RepositoryFolders(paths, files, clock);
-        sizes.AddRange(repositories.Measure(Measure(targets.Single(t => t.Id == BuildOutput), cancellationToken), sizes.Single(s => s.Id == Worktrees), repositoryFolders, cancellationToken));
+        var started = clock.GetTimestamp();
+        var git = Measure(targets.Single(t => t.Id == BuildOutput), cancellationToken);
+        sizes.AddRange(new RepositoryFolders(paths, files, clock, started).Measure(git, sizes.Single(s => s.Id == Worktrees), repositoryFolders, cancellationToken));
         if (HostKinds.Of(paths, files) == HostKind.Linux)
         {
             sizes.AddRange(MeasureServer(ServerTargets(paths), cancellationToken));

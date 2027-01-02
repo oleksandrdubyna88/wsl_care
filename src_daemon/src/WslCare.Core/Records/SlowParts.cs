@@ -62,13 +62,13 @@ public sealed record FolderSize(string Id, string Path, long Bytes, long Files, 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public long? BuildBytes { get; init; }
 
-    /// <summary><c>git-build-output</c> only: the walk did not enter the worktrees folder, which has a row of its own (#219). Absent on a line
-    /// written before that, whose size holds the worktrees' part. A named folder's row has it when its walk left out <c>~/git</c>, which has
-    /// a row of its own too (#256).</summary>
+    /// <summary>The walk left out a folder that has a row of its own: <c>git-build-output</c> the worktrees folder (#219). Absent on a line
+    /// written before that, whose size holds the worktrees' part. A named folder's row has it when its walk left out <c>~/git</c> (#256).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? WithoutWorktrees { get; init; }
 
-    /// <summary>The measured folder that this one lies in (#256): its bytes are in that row, and <see cref="Unavailable"/> says so.</summary>
+    /// <summary>The measured folder that this one lies in (#256), so it is not walked again: its bytes are in that row, or are missing there when
+    /// that walk did not reach its end. <see cref="Unavailable"/> says which.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? CountedIn { get; init; }
 
