@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.12.0...daemon-v0.13.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** compact the memory within five minutes of a failed kernel allocation ([#329](https://github.com/oleksandrdubyna88/wsl_care/issues/329)) ([8b4ccc6](https://github.com/oleksandrdubyna88/wsl_care/commit/8b4ccc68c45098eb16a1d76384ed7d7a64345525))
+* **daemon:** judge disk health, disk errors and the display adapters ([#332](https://github.com/oleksandrdubyna88/wsl_care/issues/332)) ([f1aa7f6](https://github.com/oleksandrdubyna88/wsl_care/commit/f1aa7f66b3bb58759d5a16731a7a8e184694c0df))
+* **daemon:** the daemon reports what wsl-care itself costs ([#335](https://github.com/oleksandrdubyna88/wsl_care/issues/335)) ([339a5b1](https://github.com/oleksandrdubyna88/wsl_care/commit/339a5b13781df15b5553fd8cda99086d95878f9a))
+* **extension:** install and bundle daemon 0.12.0, and record its installation ([#330](https://github.com/oleksandrdubyna88/wsl_care/issues/330)) ([7d08ab8](https://github.com/oleksandrdubyna88/wsl_care/commit/7d08ab8fb1affe34bf26585d37c2085174706242))
+
+
+### Bug Fixes
+
+* **daemon:** the build folder check says when there is no folder to measure ([#334](https://github.com/oleksandrdubyna88/wsl_care/issues/334)) ([087ff23](https://github.com/oleksandrdubyna88/wsl_care/commit/087ff2379bdd97f1130e10423016f5a7685e4032))
+* **daemon:** the first opening of the log database waits for another program ([#336](https://github.com/oleksandrdubyna88/wsl_care/issues/336)) ([0566f89](https://github.com/oleksandrdubyna88/wsl_care/commit/0566f896812f6ab6636e8753a6418bd394883462))
+
 ## [0.12.0](https://github.com/oleksandrdubyna88/wsl_care/compare/daemon-v0.11.0...daemon-v0.12.0) (2027-01-02)
 
 
