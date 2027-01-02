@@ -59,6 +59,7 @@ public sealed class WslcInsideTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task A_run_without_root_writes_nothing()
     {
         await Read(mayRecord: false);
@@ -86,6 +87,7 @@ public sealed class WslcInsideTests : IDisposable
     public void Free_space_is_judged_in_percent(long free, Level level) => Judge(Now(free)).Level.Should().Be(level);
 
     [Fact]
+    [Additional]
     public void The_verdict_names_what_is_large_and_what_can_help()
     {
         var verdict = Judge(new WslcInside(new WslcDiskSample(WslcWorld.Now, 1000 * Gib, 12 * Gib, 40 * Gib, [new WslcVolumeSize("models", 774 * Gib)]), string.Empty));
@@ -95,9 +97,11 @@ public sealed class WslcInsideTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public void Without_a_disk_of_wsl_containers_there_is_nothing_to_judge() => Judge(new WslcInside(null, "x"), disks: 0).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Value == "none");
 
     [Fact]
+    [Additional]
     public async Task A_look_that_fails_says_why()
     {
         _world.Broken["wslc-free-space"] = new CommandOutcome.Exited(124, CapturedText.Empty, CapturedText.Empty, TimeSpan.Zero);

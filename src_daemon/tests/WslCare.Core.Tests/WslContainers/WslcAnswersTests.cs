@@ -12,6 +12,7 @@ public sealed class WslcAnswersTests
     private static T Read<T>(Reading<T> reading) => reading.Should().BeOfType<Reading<T>.Available>().Subject.Value;
 
     [Theory]
+    [Additional]
     [InlineData("ID  Creator PID  Display Name\r\n1   4711         wslc-cli-me\r\n2   4712         wslc-cli-J. Doe\r\n")]
     [InlineData("I\0D\0  Creator PID  Display Name\r\n1   4711         wslc-cli-\0me\r\n2   4712         wslc-cli-J. Doe\r\n")]
     public void Sessions_are_read_with_their_carriage_returns_and_nuls(string text) => Read(WslcAnswers.Sessions(text)).Should().Equal("wslc-cli-me", "wslc-cli-J. Doe");
@@ -57,6 +58,7 @@ public sealed class WslcAnswersTests
         WslcAnswers.Removed("11|500|a.bin\012|600|b.b").Should().Equal((new FileToRemove(11, "a.bin"), 500L));
 
     [Fact]
+    [Additional]
     public void Free_space_and_disk_use_are_read_in_bytes_the_three_largest_volumes_first()
     {
         Read(WslcAnswers.Space("  1B-blocks         Used        Avail\n1081101176832 1013612281856 12498026496\n")).Should().Be(new WslcSpace(1081101176832, 1013612281856, 12498026496));

@@ -92,6 +92,7 @@ public sealed class WslcActionsTests : IDisposable
     }
 
     [Fact]
+    [Additional]
     public async Task Without_wsl_containers_there_is_nothing_to_do_and_wslc_is_not_started()
     {
         _world.Installed = false;

@@ -110,6 +110,7 @@ public sealed partial class CommandPolicyTests
     }
 
     [Theory]
+    [Additional]
     [InlineData("/var/tmp/a=b")]
     [InlineData("--unit=wsl-care.service")]
     [InlineData("--git-dir=D:/repo/.git")]
