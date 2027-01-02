@@ -433,6 +433,36 @@
       }
     },
     {
+      "id": "disk.physical",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: Warning, critical: Unhealthy (Windows' own health of a disk)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "disk.events",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn: one bad block, hardware error or predicted failure, or 3 other errors (disk.eventsWarnCount), on one working disk in 7 days (disk.eventsWarnDays)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "gpu.adapters",
+      "level": "unknown",
+      "value": "",
+      "limit": "critical: a problem code other than 0",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
       "id": "disk.wslc",
       "level": "unknown",
       "value": "",

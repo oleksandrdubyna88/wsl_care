@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "description": "What the problem codes of Windows' Device Manager mean for a display adapter. Generated from DeviceProblems by ContractFilesTests.",
+  "codes": [
+    {
+      "code": 1,
+      "meaning": "not configured correctly"
+    },
+    {
+      "code": 3,
+      "meaning": "its driver may be corrupted, or Windows ran low on memory"
+    },
+    {
+      "code": 10,
+      "meaning": "it cannot start"
+    },
+    {
+      "code": 12,
+      "meaning": "it cannot find enough free resources"
+    },
+    {
+      "code": 14,
+      "meaning": "it cannot work until Windows is restarted"
+    },
+    {
+      "code": 18,
+      "meaning": "its driver must be reinstalled"
+    },
+    {
+      "code": 19,
+      "meaning": "its configuration in the registry is incomplete or damaged"
+    },
+    {
+      "code": 21,
+      "meaning": "Windows is removing it"
+    },
+    {
+      "code": 22,
+      "meaning": "it is disabled"
+    },
+    {
+      "code": 24,
+      "meaning": "it is not present, not working, or has no driver installed"
+    },
+    {
+      "code": 28,
+      "meaning": "it has no driver"
+    },
+    {
+      "code": 29,
+      "meaning": "the firmware did not give it the resources it needs"
+    },
+    {
+      "code": 31,
+      "meaning": "Windows cannot load its driver"
+    },
+    {
+      "code": 32,
+      "meaning": "its driver service is disabled"
+    },
+    {
+      "code": 37,
+      "meaning": "its driver failed to initialise"
+    },
+    {
+      "code": 38,
+      "meaning": "a previous instance of its driver is still in memory"
+    },
+    {
+      "code": 39,
+      "meaning": "its driver is corrupted or missing"
+    },
+    {
+      "code": 40,
+      "meaning": "its driver's registry entry is missing or wrong"
+    },
+    {
+      "code": 41,
+      "meaning": "its driver loaded, but Windows cannot find the hardware"
+    },
+    {
+      "code": 43,
+      "meaning": "Windows stopped it because it reported problems"
+    },
+    {
+      "code": 44,
+      "meaning": "an application or service shut it down"
+    },
+    {
+      "code": 45,
+      "meaning": "it is not connected to the computer"
+    },
+    {
+      "code": 46,
+      "meaning": "Windows is shutting down"
+    },
+    {
+      "code": 47,
+      "meaning": "it was prepared for safe removal"
+    },
+    {
+      "code": 48,
+      "meaning": "its driver was blocked from starting"
+    },
+    {
+      "code": 49,
+      "meaning": "the system registry is too large"
+    },
+    {
+      "code": 52,
+      "meaning": "Windows cannot verify its driver's digital signature"
+    },
+    {
+      "code": 54,
+      "meaning": "it failed and is being reset"
+    }
+  ]
+}

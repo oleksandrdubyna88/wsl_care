@@ -39,6 +39,9 @@ public static class HostKinds
         "disk.hostFree",
         "disk.wslc",
         "disk.volumeFree",
+        "disk.physical",
+        "disk.events",
+        "gpu.adapters",
         "host.commit",
         "host.compression",
     };

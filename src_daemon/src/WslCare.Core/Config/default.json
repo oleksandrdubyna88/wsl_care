@@ -332,6 +332,8 @@
     "eventsSinceDays": 60,
     "eventsMaxRead": 5000,
     "eventGroupsMax": 500,
+    "eventsWarnDays": 7,
+    "eventsWarnCount": 3,
     "vhdxGapWarnGib": 20,
     "vhdxGrowthWarnGibPerDay": 10,
     "hostFreeWarnGib": 100,

@@ -52,6 +52,15 @@ public sealed class ContractFilesTests
         ["notAFullCheckWithoutKind"] = new JsonArray([.. Core.Records.HistoryReasons.NotAFullCheckWithoutKind.Select(p => (JsonNode)new JsonObject { ["writer"] = p.Writer, ["prefix"] = p.Prefix })]),
     });
 
+    /// <summary>The text <c>contracts/gpu-problem-codes.json</c> must hold: the one table of a display adapter's problem codes, which the
+    /// extension's own table is tested against.</summary>
+    internal static string GpuProblemCodesText() => Indented(new JsonObject
+    {
+        ["schemaVersion"] = 1,
+        ["description"] = "What the problem codes of Windows' Device Manager mean for a display adapter. Generated from DeviceProblems by ContractFilesTests.",
+        ["codes"] = new JsonArray([.. Core.Health.DeviceProblems.Meanings.Select(m => (JsonNode)new JsonObject { ["code"] = m.Key, ["meaning"] = m.Value })]),
+    });
+
     /// <summary>The text <c>contracts/config-keys.json</c> must hold (plan §15q D5, R1): every configuration key with its shape,
     /// range or allowed values, its default from the embedded <c>default.json</c>, and what it means to a root run — the safe
     /// direction the loader applies and the extension's loosening modal keys on — from <see cref="ConfigKeys.All"/>.</summary>
@@ -130,7 +139,7 @@ public sealed class ContractFilesTests
     };
 
     public static IReadOnlyList<(string File, string Text)> Expected =>
-        [("actions.json", ActionsText()), ("exit-codes.json", ExitCodesText()), ("history-reasons.json", HistoryReasonsText()), ("config-keys.json", ConfigKeysText()), ("status-limits.json", StatusLimitsText()), (WindowsTasksGolden.File, WindowsTasksGolden.Text())];
+        [("actions.json", ActionsText()), ("exit-codes.json", ExitCodesText()), ("history-reasons.json", HistoryReasonsText()), ("config-keys.json", ConfigKeysText()), ("status-limits.json", StatusLimitsText()), ("gpu-problem-codes.json", GpuProblemCodesText()), (WindowsTasksGolden.File, WindowsTasksGolden.Text())];
 
     /// <summary>§15o review O4: the reason texts the contract hands out are ALREADY ON DISK — every history line written with them
     /// stays for 90 days — so they are frozen here as literals, never read back from the constants they guard. Changing one is

@@ -137,6 +137,8 @@ public static partial class ConfigKeys
         Disk.EventsSinceDays,
         Disk.EventsMaxRead,
         Disk.EventGroupsMax,
+        Disk.EventsWarnDays,
+        Disk.EventsWarnCount,
         Disk.VhdxGapWarnGib,
         Disk.VhdxGrowthWarnGibPerDay,
         Disk.HostFreeWarnGib,
