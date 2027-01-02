@@ -2,7 +2,7 @@
   "name": "ai-os-care",
   "displayName": "AI OS Care",
   "description": "Shows what the wsl-care daemon measures inside WSL — memory, swap, disk, containers and the cleanup candidates — and runs a cleanup only after you confirm it. Windows with WSL only; the daemon is installed separately.",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "publisher": "remsoftdev",
   "preview": true,
   "license": "MIT",
@@ -253,8 +253,22 @@
         "wslCare.helpLanguage": {
           "type": "string",
           "default": "auto",
-          "enum": ["auto", "en", "ru", "uk", "de", "es"],
-          "enumDescriptions": ["The language of VS Code, or English when the help does not have it", "English", "Русский", "Українська", "Deutsch", "Español"],
+          "enum": [
+            "auto",
+            "en",
+            "ru",
+            "uk",
+            "de",
+            "es"
+          ],
+          "enumDescriptions": [
+            "The language of VS Code, or English when the help does not have it",
+            "English",
+            "Русский",
+            "Українська",
+            "Deutsch",
+            "Español"
+          ],
           "scope": "application",
           "description": "The language of the Help page. The list at the top of that page writes the same setting."
         },

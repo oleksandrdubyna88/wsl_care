@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.12.0...extension-v0.13.0) (2027-01-02)
+
+
+### Features
+
+* a help page in five languages, with pictures and a search by the text of an error ([#321](https://github.com/oleksandrdubyna88/wsl_care/issues/321)) ([971cce7](https://github.com/oleksandrdubyna88/wsl_care/commit/971cce76d6a94bbe242d42a8a1d753a7809fa67d))
+* **daemon:** clean old bin and obj folders under ~/git (A24, off by default) ([#318](https://github.com/oleksandrdubyna88/wsl_care/issues/318)) ([66874a0](https://github.com/oleksandrdubyna88/wsl_care/commit/66874a03716f675a743c9a3b58eb9a7bf3278043))
+* **extension:** install and bundle daemon 0.12.0, and record its installation ([#330](https://github.com/oleksandrdubyna88/wsl_care/issues/330)) ([7d08ab8](https://github.com/oleksandrdubyna88/wsl_care/commit/7d08ab8fb1affe34bf26585d37c2085174706242))
+
+
+### Bug Fixes
+
+* a copy of the log database to a NAS waits out a short refusal and never publishes an incomplete database ([#323](https://github.com/oleksandrdubyna88/wsl_care/issues/323)) ([5270085](https://github.com/oleksandrdubyna88/wsl_care/commit/5270085b697197dfddd675a75df2ab47c8314c39))
+* **extension:** the history of another PC's machine starts at its first collection, and a server's settings name the file to change ([#325](https://github.com/oleksandrdubyna88/wsl_care/issues/325)) ([bb84981](https://github.com/oleksandrdubyna88/wsl_care/commit/bb849812832083388d7f65fade51d44b48e7a846))
+* the side panel keeps its focus, its scroll position and its machine buttons in place ([#320](https://github.com/oleksandrdubyna88/wsl_care/issues/320)) ([f59884c](https://github.com/oleksandrdubyna88/wsl_care/commit/f59884c182550a15b74aa663034084d265a92dc0))
+
 ## [0.12.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.11.0...extension-v0.12.0) (2027-01-01)
 
 
