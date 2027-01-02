@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.14.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.13.0...extension-v0.14.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** compact the memory within five minutes of a failed kernel allocation ([#329](https://github.com/oleksandrdubyna88/wsl_care/issues/329)) ([8b4ccc6](https://github.com/oleksandrdubyna88/wsl_care/commit/8b4ccc68c45098eb16a1d76384ed7d7a64345525))
+* **daemon:** judge disk health, disk errors and the display adapters ([#332](https://github.com/oleksandrdubyna88/wsl_care/issues/332)) ([f1aa7f6](https://github.com/oleksandrdubyna88/wsl_care/commit/f1aa7f66b3bb58759d5a16731a7a8e184694c0df))
+* **daemon:** the daemon reports what wsl-care itself costs ([#335](https://github.com/oleksandrdubyna88/wsl_care/issues/335)) ([339a5b1](https://github.com/oleksandrdubyna88/wsl_care/commit/339a5b13781df15b5553fd8cda99086d95878f9a))
+* **extension:** install and bundle daemon 0.13.0, and record its installation ([#338](https://github.com/oleksandrdubyna88/wsl_care/issues/338)) ([4d95011](https://github.com/oleksandrdubyna88/wsl_care/commit/4d95011f81ad78bff837248601e7b7bf38f96baf))
+
 ## [0.13.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.12.0...extension-v0.13.0) (2027-01-02)
 
 
