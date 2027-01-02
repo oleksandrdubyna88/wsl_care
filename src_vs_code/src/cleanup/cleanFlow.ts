@@ -7,7 +7,8 @@ import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { safeText } from '../text/safeText';
 import type { CleanupJournal, JournalEntry, NewEntry } from './journal';
 import { firstModal, missingFromPreview, secondModal, stopModal, type Modal } from './modalText';
-import { ARCHIVE_RUN, BUILD_RUN, handOffNotice, RELAY_RUN, type NoticeLevel } from './resultText';
+import type { PickList } from './pickList';
+import { ARCHIVE_RUN, handOffNotice, RELAY_RUN, type Notice, type NoticeLevel } from './resultText';
 import type { RowId } from './rowIds';
 import type { RunFollower } from './runFollower';
 import { runWordsOf } from './runWords';
@@ -36,7 +37,15 @@ import { runWordsOf } from './runWords';
 /** The two VS Code surfaces the flow uses: the native modal, and a notification with optional buttons. */
 export interface CleanUi {
   confirm(modal: Modal): Promise<boolean>;
+  /** VS Code's list with a box for each line: the ids that the person ticked, or `undefined` for no answer. */
+  choose(list: PickList): Promise<readonly string[] | undefined>;
   notify(level: NoticeLevel, sentence: string, actions?: readonly string[]): Promise<string | undefined>;
+}
+
+/** A yes: the preview it was given to, and the keys that the person ticked of its list (A26, A27). */
+export interface Confirmed {
+  readonly held: HeldPreview;
+  readonly ticked?: readonly string[];
 }
 
 interface CleanFlowOptions {
@@ -178,11 +187,20 @@ export class CleanFlow {
   }
 
   /**
-   * *Look and clean now…* (A24). `confirmed` is the look and its question (`buildFolders.ts`), which has ends of its own; the slot of this
-   * window, the journal entry before the confirm and the follower are those of every cleanup.
+   * *Look and clean now…* of the Settings page. `confirmed` is the look and its question (`lookAndClean.ts`), which has ends of its own; the
+   * slot of this window, the journal entry before the confirm and the follower are those of every cleanup. `quiet`: that the daemon took
+   * the run is not told, because the page follows it as a part of more.
    */
-  async buildFolders(confirmed: () => Promise<HeldPreview | FlowOutcome>): Promise<FlowOutcome> {
-    return (await this.exclusive(async () => this.started(await confirmed(), BUILD_RUN))).result;
+  async looked(confirmed: () => Promise<Confirmed | FlowOutcome>, label: string, quiet = false): Promise<FlowOutcome> {
+    return (await this.exclusive(async () => this.started(await confirmed(), label, quiet))).result;
+  }
+
+  /** `body` with the slot of this window and no hand-off of its own; `undefined` when another cleanup has it. */
+  async alone<T>(body: () => Promise<T>): Promise<T | undefined> {
+    let answer: T | undefined;
+    await this.exclusive(async () => { answer = await body(); return { result: DECLINED, retry: false }; });
+
+    return answer;
   }
 
   /** *Stop* — only ever for a wedged run the host read from `status.running` (`cleanupView.ts` decides which). */
@@ -209,15 +227,19 @@ export class CleanFlow {
   }
 
   private async cleanOnce(take: Take, selected: boolean, label?: string): Promise<Pass> {
-    return this.started(await this.confirmedPreview(take, selected), label);
+    const held = await this.confirmedPreview(take, selected);
+
+    return this.started('kind' in held ? held : { held }, label);
   }
 
   /** Steps 5 and 6 for a confirmed preview; any other outcome ends the flow. */
-  private async started(held: HeldPreview | FlowOutcome, label?: string): Promise<Pass> {
-    if ('kind' in held) {
-      return { result: held, retry: false };
+  private async started(yes: Confirmed | FlowOutcome, label?: string, quiet = false): Promise<Pass> {
+    if ('kind' in yes) {
+      return { result: yes, retry: false };
     }
-    return this.persisted({ kind: 'unresolved', op: 'clean', distro: held.distro, ...pickedMark(held.target), actions: held.ids, since: this.since() }, async (entry) => this.handedOff(entry, await this.options.controller.confirm(held), label ?? held.ids.join(', '), true));
+    const { held, ticked } = yes;
+
+    return this.persisted({ kind: 'unresolved', op: 'clean', distro: held.distro, ...pickedMark(held.target), actions: held.ids, since: this.since() }, async (entry) => this.handedOff(entry, await this.options.controller.confirm(held, ticked), label ?? held.ids.join(', '), true, quiet));
   }
 
   /** Steps 2–4, at most `previewRounds` times: a preview confirmed in time, or why there is none. */
@@ -348,17 +370,23 @@ export class CleanFlow {
   }
 
   /** Step 6. `owned`: this flow wrote the entry, so a refusal removes it — a stop of a run already followed leaves it. */
-  private async handedOff(entry: JournalEntry, outcome: HandOffOutcome, label: string, owned: boolean): Promise<Pass> {
+  private async handedOff(entry: JournalEntry, outcome: HandOffOutcome, label: string, owned: boolean, quiet = false): Promise<Pass> {
     const kept = owned ? await this.settled(entry, outcome) : entry;
     this.options.follower.kick();
     const notice = handOffNotice(outcome, label, entry.op);
     const result: FlowOutcome = { kind: 'handedOff', outcome, entry: kept };
-    if (outcome.kind !== 'shownListRefused') {
-      this.tell(notice.level, notice.sentence);
-      return { result, retry: false };
+
+    return { result, retry: quiet ? false : await this.toldAndRetried(outcome, notice) };
+  }
+
+  /** Whether the person wants the whole flow once more: offered only when the daemon refused the list. */
+  private async toldAndRetried({ kind }: HandOffOutcome, { level, sentence }: Notice): Promise<boolean> {
+    if (kind !== 'shownListRefused') {
+      this.tell(level, sentence);
+      return false;
     }
 
-    return { result, retry: (await this.options.ui.notify(notice.level, notice.sentence, [RETRY_LABEL])) === RETRY_LABEL };
+    return (await this.options.ui.notify(level, sentence, [RETRY_LABEL])) === RETRY_LABEL;
   }
 
   /** The entry after the answer: removed on a refusal, the run once it has a run id, unresolved while it has none. */

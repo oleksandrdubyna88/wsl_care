@@ -10,7 +10,7 @@ import { sizeText } from '../text/format';
 
 export interface RunWords {
   /** The one action id the run holds. */
-  readonly id: 'A13' | 'A20' | 'A21' | 'A24';
+  readonly id: 'A13' | 'A20' | 'A21' | 'A24' | 'A25' | 'A26' | 'A27';
   /** "the archive run" — inside a sentence. */
   readonly label: string;
   /** "The archive run" — at a sentence's start. */
@@ -38,8 +38,13 @@ export interface RemovedTable {
   readonly kind: string;
 }
 
-function plural(n: number, word: string): string {
+export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** The space is free inside the disk of the WSL containers; its file on the Windows drive does not become smaller by it. */
+function wslcDone(bytes: number | undefined, what: string): string {
+  return bytes === undefined || bytes === 0 ? `removed ${what}` : `removed ${what}, ${sizeText(bytes)} freed inside the disk of the WSL containers`;
 }
 
 const WORDS: { readonly [K in RunWords['id']]: RunWords } = {
@@ -86,6 +91,33 @@ const WORDS: { readonly [K in RunWords['id']]: RunWords } = {
     confirm: 'Clean',
     done: (bytes, count) => `freed ${bytes === undefined ? 'an unknown amount' : sizeText(bytes)} from ${plural(count, 'project')}`,
     logs: 'old build folders',
+  },
+  A25: {
+    id: 'A25',
+    label: 'the cleaning of stopped WSL containers',
+    name: 'The cleaning of stopped WSL containers',
+    inFlight: 'Cleaning… stopped WSL containers',
+    confirm: 'Remove',
+    done: (bytes, count) => wslcDone(bytes, plural(count, 'container')),
+    logs: 'stopped WSL containers',
+  },
+  A26: {
+    id: 'A26',
+    label: 'the cleaning of images of WSL containers',
+    name: 'The cleaning of images of WSL containers',
+    inFlight: 'Cleaning… images of WSL containers',
+    confirm: 'Remove',
+    done: (bytes, count) => wslcDone(bytes, plural(count, 'image')),
+    logs: 'images of WSL containers',
+  },
+  A27: {
+    id: 'A27',
+    label: 'the cleaning of files in volumes of WSL containers',
+    name: 'The cleaning of files in volumes of WSL containers',
+    inFlight: 'Cleaning… files in volumes of WSL containers',
+    confirm: 'Remove',
+    done: (bytes, count) => wslcDone(bytes, plural(count, 'file')),
+    logs: 'files in volumes of WSL containers',
   },
 };
 

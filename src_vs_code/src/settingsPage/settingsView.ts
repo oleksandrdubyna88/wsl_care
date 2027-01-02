@@ -1,4 +1,5 @@
 import type { BuildFoldersView } from '../cleanup/buildFoldersView';
+import type { WslcBlock } from '../cleanup/wslcView';
 import type { ViewLevel } from '../panel/view';
 
 /** What the host posts to the Settings page (`media/settings.js`): plain strings, numbers, booleans and arrays. */
@@ -41,6 +42,14 @@ export interface BuildFoldersBlock extends BuildFoldersView {
   readonly days: string;
 }
 
+/** A button of WSL containers with its state. They are also posted alone. */
+export interface WslcSettingsBlock extends WslcBlock {
+  /** The setting below which it stands. */
+  readonly after: string;
+  /** The settings that it uses: what is typed there must be applied first. */
+  readonly keys: readonly string[];
+}
+
 export interface SettingsView {
   readonly generation: number;
   readonly scope: string;
@@ -56,4 +65,7 @@ export interface SettingsView {
   readonly timerLine: string;
   readonly parts: readonly SettingsPart[];
   readonly buildFolders: BuildFoldersBlock | undefined;
+  readonly wslc: readonly WslcSettingsBlock[];
+  /** The settings below which a block can stand, also one that comes later. */
+  readonly wslcPlaces: readonly string[];
 }

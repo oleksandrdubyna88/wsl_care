@@ -90,6 +90,7 @@ export function updatesQuestion(config: EffectiveConfig, on: boolean): Modal {
 }
 
 const MORE = 'After this change more can be removed or stopped than before.';
+const WHAT_FILES = 'This list says which files the timer and the button may remove.';
 const ENDS_PROGRAMS = 'The timer may end the programs of this list when they do nothing.';
 
 /** The settings whose own words say more than their direction. */
@@ -97,6 +98,9 @@ const EFFECTS: Readonly<Record<string, string>> = {
   [DRY_RUN]: 'The timer will only count and remove nothing. But if the file of this computer switches the counting off, the timer will remove what the switched-on cleanups find.',
   'mcpServers.programs': ENDS_PROGRAMS,
   'mcpServers.watched': ENDS_PROGRAMS,
+  'wslContainers.volumes': `${WHAT_FILES} In these volumes of WSL containers old large files can be removed. They can be the only copy.`,
+  'wslContainers.writableVolumes': 'In these volumes the timer trusts the dates of the last read. A container that opens one of them read-only (:ro) leaves no date, and then the timer can remove files that are in use.',
+  'wslContainers.keepFiles': `${WHAT_FILES} What no pattern of it names any more can be removed when it is old enough.`,
   'walk.repositoryFolders': 'wsl-care only measures the build output in these folders, with the next daily measurement. No cleanup gets a new folder by it.',
 };
 

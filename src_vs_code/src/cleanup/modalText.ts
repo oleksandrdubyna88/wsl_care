@@ -216,14 +216,15 @@ function buildModal(preview: HeldPreview, place: string): Modal {
   return { message: `Clean old build folders on ${place}?`, detail: (action === undefined ? [] : buildBlock(action)).join('\n'), confirm: BUILD_CONFIRM };
 }
 
-/** The single-action modals, by their run's id (`runWords.ts`): none of them is "Clean A13". */
-const SINGLE: { readonly [K in RunWords['id']]: (preview: HeldPreview, place: string) => Modal } = { A13: archiveModal, A20: restoreModal, A21: relaysModal, A24: buildModal };
+/** The single-action modals, by their run's id (`runWords.ts`): none of them is "Clean A13". Those of WSL containers need what was ticked (`wslcParts.ts`). */
+const SINGLE: { readonly [K in RunWords['id']]?: (preview: HeldPreview, place: string) => Modal } = { A13: archiveModal, A20: restoreModal, A21: relaysModal, A24: buildModal };
 
 /** The modal every cleanup shows: what each action removes, how much, and how its targets are chosen. `place` names the machine where the words need it. */
 export function firstModal(preview: HeldPreview, selected: boolean, place = `this WSL (${safeText(preview.distro, 64)})`): Modal {
   const words = runWordsOf(preview.ids);
+  const modal = words === undefined ? undefined : SINGLE[words.id];
 
-  return words === undefined ? cleanModal(preview, selected) : SINGLE[words.id](preview, place);
+  return modal === undefined ? cleanModal(preview, selected) : modal(preview, place);
 }
 
 function cleanModal(preview: HeldPreview, selected: boolean): Modal {

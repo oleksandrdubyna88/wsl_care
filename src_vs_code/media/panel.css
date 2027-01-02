@@ -627,25 +627,31 @@ div[data-timer-box] p[data-warning] {
   color: var(--vscode-editorWarning-foreground);
 }
 
-table[data-settings] td[data-folders] {
+table[data-settings] td[data-folders],
+table[data-settings] td[data-wslc] {
   border-left: 3px solid var(--vscode-widget-border, var(--vscode-input-border, transparent));
   padding-left: 12px;
 }
 
-td[data-folders] p {
+td[data-folders] p,
+td[data-wslc] p {
   margin: 4px 0;
 }
 
-td[data-folders] button {
+td[data-folders] button,
+td[data-wslc] button {
   margin: 4px 0;
 }
 
 p[data-folders-line="warn"],
-p[data-folders-draft] {
+p[data-wslc-line="warn"],
+p[data-folders-draft],
+p[data-wslc-draft] {
   color: var(--vscode-editorWarning-foreground);
 }
 
-p[data-folders-line="critical"] {
+p[data-folders-line="critical"],
+p[data-wslc-line="critical"] {
   color: var(--vscode-errorForeground);
 }
 

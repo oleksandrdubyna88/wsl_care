@@ -35,7 +35,7 @@ import { MachinesHost, statusOf } from './machinesPage/machinesHost';
 import { MachinesPanel } from './machinesPage/machinesPanel';
 import type { PanelActions } from './panel/panelPart';
 import { SettingsFlow } from './settingsPage/settingsFlow';
-import { chosenBuildFolders } from './settingsPage/chosenBuildFolders';
+import { chosenBuildFolders, wslContainersHere } from './settingsPage/chosenBuildFolders';
 import { SettingsPanel } from './settingsPage/settingsPanel';
 import { PanelProvider } from './side/panelProvider';
 import { Poller, type Timers } from './poll/poller';
@@ -541,7 +541,7 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
     machine: () => `${choice.key()}|${distroSettingText(distroSetting())}`,
     read: () => { const server = choice.server(); return server === undefined ? read({ read: 'configGet' }) : ssh.read(server.alias, { read: 'configGet' }); },
     skips: () => timerSkips(choice, store),
-    buildFolders: chosenBuildFolders(parts.host, parts.sessions, choice),
+    buildFolders: chosenBuildFolders(parts.host, parts.sessions, choice), wslContainers: wslContainersHere(parts.host, choice),
     flow: (bound) => new SettingsFlow({ read, bound, target: () => client.rootTarget(DEFAULT_TARGET), confirm: (modal) => ui.confirm(modal), runner: parts.runner, numbers, limits: () => limitsOf(store), wallNow: () => Date.now() }),
     extensionSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
     logDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); },
@@ -552,11 +552,11 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
 /** The Settings page follows the chosen machine and the distribution of the setting. */
 function settingsSubscriptions(page: SettingsPanel, choice: MachineChoice, { servers, store, host, sessions }: Parts): vscode.Disposable[] {
   const follow = (): void => { page.machineChanged(); };
-  const folders = (): void => { page.buildFoldersChanged(); };
+  const blocks = (): void => { page.blocksChanged(); };
 
   return [
     page, { dispose: choice.onChange(follow) }, { dispose: servers.onChange(follow) },
-    { dispose: store.onChange(folders) }, { dispose: host.onChange(folders) }, { dispose: sessions.onChange(folders) },
+    { dispose: store.onChange(blocks) }, { dispose: host.onChange(blocks) }, { dispose: sessions.onChange(blocks) },
     vscode.workspace.onDidChangeConfiguration((event) => { if (event.affectsConfiguration('wslCare.distro')) { follow(); } }),
   ];
 }

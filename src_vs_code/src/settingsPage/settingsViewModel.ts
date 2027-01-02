@@ -1,5 +1,7 @@
 import { AGE_KEY } from '../cleanup/buildFolders';
 import type { BuildFoldersView } from '../cleanup/buildFoldersView';
+import { VOLUMES_KEY, WSLC_IDS, WSLC_SETTINGS } from '../cleanup/wslcParts';
+import type { WslcBlock, WslcButtonId, WslcView } from '../cleanup/wslcView';
 import { isJson, text } from '../panel/read';
 import type { ViewLevel } from '../panel/view';
 import { safeText } from '../text/safeText';
@@ -7,7 +9,7 @@ import { canWrite, type EffectiveConfig, type Entry, type Layer } from './effect
 import { AUTO_UPDATE, BASE_FOLDER, DRY_RUN, elsewhere, isMachineKey, isUnusedKey, ruleOf, shapeOf, type KeyRule } from './keyRules';
 import { CLEANING, LIMITS, UPDATES, WARNINGS, type KeyText } from './keyTexts';
 import { firstDays, shown } from './questions';
-import type { BuildFoldersBlock, SettingControl, SettingRow, SettingsPart, SettingsView } from './settingsView';
+import type { BuildFoldersBlock, SettingControl, SettingRow, SettingsPart, SettingsView, WslcSettingsBlock } from './settingsView';
 
 /** The Settings page from what the daemon answered. A setting that the daemon did not report is not shown. Pure. */
 
@@ -79,7 +81,7 @@ function rowOf({ key, label, note }: KeyText, entry: Entry): SettingRow {
   const control = controlOf(key, entry, note);
 
   return {
-    key: safeText(key, TEXT_MAX), label: safeText(label, TEXT_MAX), note: control.kind === 'switch' ? note : '', control,
+    key: safeText(key, TEXT_MAX), label: safeText(label, TEXT_MAX), note: ['switch', 'list'].includes(control.kind) ? note : '', control,
     source: SOURCES[entry.layer], own: entry.layer === 'user' && canReset(key), warning: entry.notice, folder: key === BASE_FOLDER,
   };
 }
@@ -114,6 +116,15 @@ function updateRows(config: EffectiveConfig): readonly SettingRow[] {
   const blind = config.entries.get(AUTO_UPDATE)?.value === true && config.entries.get('update.check')?.value === false;
 
   return rowsOf(UPDATES, config).map((row) => (blind && row.key === AUTO_UPDATE ? { ...row, warning: 'it does not look for new versions (update.check is off), so it installs none' } : row));
+}
+
+/** WSL containers are a part of Windows, so a server has none. */
+function isOnWindowsOnly(key: string): boolean {
+  return key.startsWith('wslContainers.') || WSLC_IDS.some((id) => key === `auto.${id}`);
+}
+
+function entriesFor(config: EffectiveConfig, server: string | undefined): EffectiveConfig {
+  return server === undefined ? config : { ...config, entries: new Map([...config.entries].filter(([key]) => !isOnWindowsOnly(key))) };
 }
 
 function partsOf(config: EffectiveConfig, skips: unknown): readonly SettingsPart[] {
@@ -198,12 +209,48 @@ export function buildFoldersBlock(state: SettingsState, view: BuildFoldersView |
   return config === undefined || view === undefined ? undefined : blockOf(state, view, config);
 }
 
-export function buildSettingsView(state: SettingsState, folders?: BuildFoldersView): SettingsView {
+/** Below which setting each button stands, and which settings it uses. */
+const PLACES: { readonly [K in WslcButtonId]: Pick<WslcSettingsBlock, 'after' | 'keys'> } = {
+  A25: { after: 'wslContainers.unusedDays', keys: WSLC_SETTINGS.A25 },
+  A26: { after: 'wslContainers.removeLocalImages', keys: WSLC_SETTINGS.A26 },
+  A27: { after: 'wslContainers.writableVolumes', keys: WSLC_SETTINGS.A27 },
+  all: { after: 'wslContainers.startMachine', keys: [...new Set(WSLC_IDS.flatMap((id) => WSLC_SETTINGS[id]))] },
+};
+
+const NO_VOLUME = 'Name a volume above first. Files are removed only in the volumes that you name.';
+
+/** The files wait for the name of a volume, unless they are looked through or cleaned now. */
+function waitsForVolume({ id, holds }: WslcBlock, config: EffectiveConfig): boolean {
+  return id === 'A27' && !holds && String(config.entries.get(VOLUMES_KEY)?.value) === '';
+}
+
+/** The button waits while the settings are read or changed; the one that stops does not. */
+function heldButton(button: WslcBlock['button'], held: boolean): WslcBlock['button'] {
+  return button === undefined || button.stops ? button : { ...button, enabled: button.enabled && !held };
+}
+
+function wslcBlock(block: WslcBlock, state: SettingsState, config: EffectiveConfig): WslcSettingsBlock {
+  const [broken, unnamed] = [!canWrite(config), waitsForVolume(block, config)];
+  const held = [state.reading, state.busy, state.unknown, broken, unnamed].includes(true);
+
+  return { ...block, ...PLACES[block.id], lines: [...(unnamed ? [NO_VOLUME] : block.lines), ...when(broken, BROKEN)], button: heldButton(block.button, held) };
+}
+
+export function wslcBlocks(state: SettingsState, view: WslcView | undefined): readonly WslcSettingsBlock[] {
+  const { config } = state;
+  if (config === undefined || view?.distro !== config.distro) {
+    return [];
+  }
+
+  return view.blocks.map((block) => wslcBlock(block, state, config)).filter(({ after }) => config.entries.has(after));
+}
+
+export function buildSettingsView(state: SettingsState, folders?: BuildFoldersView, containers?: WslcView): SettingsView {
   const { generation, config, notice, noticeLevel } = state;
 
   return {
     generation, notice, noticeLevel, scope: scopeOf(state), stops: stopsOf(state), editable: isEditable(state), refresh: !state.reading && !state.busy,
-    ...timerOf(config), parts: config === undefined ? [] : partsOf(config, state.skips),
-    buildFolders: buildFoldersBlock(state, folders),
+    ...timerOf(config), parts: config === undefined ? [] : partsOf(entriesFor(config, state.server), state.skips),
+    buildFolders: buildFoldersBlock(state, folders), wslc: wslcBlocks(state, containers), wslcPlaces: Object.values(PLACES).map(({ after }) => after),
   };
 }

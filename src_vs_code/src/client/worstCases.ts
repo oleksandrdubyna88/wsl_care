@@ -34,6 +34,9 @@ const DAEMON_CEILING_S = {
   volumeReadMax: 8,
   /** `buildOutput.scanMaxSeconds`' range maximum (`ConfigKeys.BuildOutput.ScanMaxSeconds`): the longest look for old build folders. */
   buildScanMax: 1800,
+  /** `wslContainers.questionTimeoutSeconds`' and `listTimeoutSeconds`' range maximums: one question to WSL containers, and one list of a volume's files. */
+  wslcQuestionMax: 600,
+  wslcListMax: 1200,
   /** `CommandLimits.EndsItself`: the time that a process which ends by itself gets beyond its own limit. */
   endsItselfGrace: 60,
 } as const;
@@ -46,6 +49,17 @@ const INSPECT_BATCHES = 1;
 
 /** What the host adds above a worst case: the `wsl.exe` relay's start (≈ 0.13 s measured) and process spawns, with room. */
 export const MARGIN_S = 10;
+
+/**
+ * The previews of A25 and A26: after the first question without an answer the daemon asks no other one (`WslcQuestions`), so ONE runs
+ * into its time limit; the rest answer in about a second (an ASSUMPTION, measured 2027-01-02). A27 reads the files of its volumes too,
+ * 13 s for 262 000 files; ONE volume is counted with its whole time.
+ */
+function wslcLooks(command: (ceilingS: number) => number): { readonly wslcLook: number; readonly wslcFiles: number } {
+  const [question, files] = [DAEMON_CEILING_S.wslcQuestionMax, DAEMON_CEILING_S.wslcListMax].map((limit) => command(limit + DAEMON_CEILING_S.endsItselfGrace)) as [number, number];
+
+  return { wslcLook: question, wslcFiles: question + files };
+}
 
 /**
  * Every call's worst case under the daemon's PUBLISHED limits (daemon #17, `status.limits`): the drain after a killed
@@ -98,6 +112,7 @@ export function worstCasesOf(limits: DaemonLimits) {
     relayScan: DAEMON_CEILING_S.fdScanMax,
     /** A24's preview: ONE `build-output scan` of the account under `buildOutput.scanMaxSeconds`, taken at its range maximum. */
     buildScan: command(DAEMON_CEILING_S.buildScanMax + DAEMON_CEILING_S.endsItselfGrace),
+    ...wslcLooks(command),
   } as const;
 }
 
@@ -120,7 +135,7 @@ export function otherRowShareS(id: string, worst: WorstCases = TODAY): number | 
   // E10.S1b: A13's preview is ONE `archive preview` child under `archive.previewTimeoutSeconds` (`ArchiveAction.PreviewAsync`);
   // E10.S2b: A20's is ONE `archive list --restorable --entry …` child under the same key (`RestoreAction.PreviewAsync`).
   // S7b.2b: A21's preview is one fd-table scan — derived here, never counted as a Docker snapshot by accident.
-  const shares: Readonly<Record<string, number>> = { A8: 0, A9: worst.snapList, A13: worst.archivePreview, A20: worst.archivePreview, A21: worst.relayScan, A24: worst.buildScan };
+  const shares: Readonly<Record<string, number>> = { A8: 0, A9: worst.snapList, A13: worst.archivePreview, A20: worst.archivePreview, A21: worst.relayScan, A24: worst.buildScan, A25: worst.wslcLook, A26: worst.wslcLook, A27: worst.wslcFiles };
 
   return Object.hasOwn(shares, id) && !DOCKER_ROW_IDS.has(id) ? shares[id] : undefined;
 }

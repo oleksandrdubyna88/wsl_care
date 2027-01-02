@@ -177,7 +177,7 @@ function relaysOr(relays: RelaysControls | undefined): RelaysControls {
 }
 
 /** Rows about Windows' side of WSL: a server has none of them. */
-const WSL_ROWS: ReadonlySet<string> = new Set(['memory.windows', 'disk.volumes', 'disk.vhdx', 'holders.mnt']);
+const WSL_ROWS: ReadonlySet<string> = new Set(['memory.windows', 'disk.volumes', 'disk.vhdx', 'disk.wslcInside', 'holders.mnt']);
 
 /** The rows that a server's `status` and `preview` answer; its `doctor` is asked on the Machines page. Their section ids are their own, so the page hangs no button of this WSL on them. */
 function serverSections(snapshot: Snapshot): ViewSection[] {

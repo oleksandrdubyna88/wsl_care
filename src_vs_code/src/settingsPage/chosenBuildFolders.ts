@@ -17,3 +17,13 @@ export function chosenBuildFolders(host: CleanupHost, sessions: ServerSessions, 
     forget: () => { chosen()?.forgetBuildFolders(); },
   };
 }
+
+/** The WSL containers of this computer, while it is the chosen machine. A cleaning that runs goes on and can be stopped all the same. */
+export function wslContainersHere(host: CleanupHost, choice: Pick<MachineChoice, 'server'>): SettingsControllerOptions['wslContainers'] {
+  return {
+    view: () => (choice.server() === undefined ? host.wslContainers() : undefined),
+    clean: (id, shown, distro) => host.cleanWslContainers(id, shown, distro),
+    stop: () => { host.stopWslContainers(); },
+    forget: () => { host.forgetWslContainers(); },
+  };
+}

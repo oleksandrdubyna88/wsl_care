@@ -9,18 +9,22 @@ import { runIdOf } from '../root/rootIds';
 import type { RootFailure, RunningBlock } from '../root/rootOutcome';
 import type { OutcomeStore, Snapshot } from '../state/outcomeStore';
 import { offersAction, statusBodyOf } from '../state/statusBody';
-import { BuildFolders } from './buildFolders';
+import { AGE_KEY, buildFoldersSpec } from './buildFolders';
 import { BUILD_FOLDERS } from './buildPreview';
 import { buildFoldersView, isBuildRun, type BuildFoldersView, type LastClean } from './buildFoldersView';
 import { CleanFlow, type CleanUi, type FlowOutcome } from './cleanFlow';
+import { LookAndClean, type ShownSettings } from './lookAndClean';
 import { deriveCleanup } from './cleanupView';
 import { CleanupJournal, type DurableStore } from './journal';
-import { resultNotice, type Notice } from './resultText';
+import { BUILD_RUN, resultNotice, type Notice } from './resultText';
 import type { RowId } from './rowIds';
 import { DEFAULT_TARGET, persistedNameOf, pickedTarget, type DistroTarget } from '../wsl/distroTarget';
 import { noticeText, unlinked } from '../text/safeText';
 import { RunFollower, type OneShot, type RunResult } from './runFollower';
 import { runWordsOf } from './runWords';
+import { WslcCleanups } from './wslcCleanups';
+import { WSLC_IDS } from './wslcParts';
+import type { WslcBlock, WslcButtonId, WslcView } from './wslcView';
 import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { deriveRelays, stopRelaysBlocker, type RelaysControls } from '../relays/relaysView';
 import { daemonLimitsOf, type DaemonLimits } from '../shared/daemonLimits';
@@ -60,6 +64,8 @@ const LAST_KEY = 'wslCare.cleanup.buildFolders.v1';
 function sanitised(ui: CleanUi): CleanUi {
   return {
     confirm: (modal) => ui.confirm({ ...modal, message: unlinked(modal.message), detail: unlinked(modal.detail) }),
+    // The list shows no links; its texts are sanitised where it is made.
+    choose: (list) => ui.choose(list),
     notify: (level, sentence, actions) => ui.notify(level, noticeText(sentence), actions),
   };
 }
@@ -128,11 +134,16 @@ function lastCleanOf(result: RunResult): LastClean | undefined {
   return line?.actions.filter((action) => action.id === BUILD_FOLDERS && action.status === 'ran').map((action) => ({ at: line.startedAt, bytes: action.freedBytes, projects: action.count }))[0];
 }
 
+function startsNow({ button }: WslcBlock): boolean {
+  return button?.enabled === true && !button.stops;
+}
+
 export class CleanupHost {
   readonly journal: CleanupJournal;
   readonly follower: RunFollower;
   readonly flow: CleanFlow;
-  private readonly folders: BuildFolders;
+  private readonly folders: LookAndClean;
+  private readonly wslc: WslcCleanups;
   private results: readonly Notice[] = [];
   private readonly listeners = new Set<() => void>();
   private readonly unsubscribe: readonly (() => void)[];
@@ -152,9 +163,14 @@ export class CleanupHost {
       controller: options.controller, journal: this.journal, follower: this.follower, ui: this.ui, now: options.now, wallNow: options.wallNow,
       distro: () => this.distro(), changed: () => this.emit(), numbers,
     });
-    this.folders = new BuildFolders({
-      preview: (target) => options.controller.preview([BUILD_FOLDERS], target), settings: (target) => options.read({ read: 'configGet' }, target), server: options.server,
-      confirm: (modal) => this.ui.confirm(modal), tell: (level, sentence) => { void this.ui.notify(level, sentence); }, expired: (preview) => this.flow.expired(preview), changed: () => this.emit(),
+    const tell = (level: Notice['level'], sentence: string): void => { void this.ui.notify(level, sentence); };
+    this.folders = new LookAndClean(buildFoldersSpec(options.server, this.ui), {
+      preview: (target) => options.controller.preview([BUILD_FOLDERS], target), settings: (target) => options.read({ read: 'configGet' }, target),
+      tell, expired: (preview) => this.flow.expired(preview), changed: () => this.emit(),
+    });
+    this.wslc = new WslcCleanups({
+      preview: (id, target) => options.controller.preview([id], target), read: options.read, ask: this.ui, flow: this.flow, edge: (what, work) => this.edge(what, work), journal: this.journal, durable: options.durable,
+      timers: options.timers, pollMs: () => this.follower.poll().intervalMs, tell, changed: () => this.emit(), wallNow: options.wallNow, fault: (what, error) => this.faulted(what, error),
     });
     this.unsubscribe = [this.journal.onChange(() => this.emit()), options.outcomes.onChange(() => this.follower.kick())];
   }
@@ -229,7 +245,7 @@ export class CleanupHost {
    */
   async cleanBuildFolders(days: number, distro: string): Promise<void> {
     if (this.mayClean(this.buildFolders(), distro)) {
-      await this.folders.start({ days, distro, target: this.boundTo(distro) }, (confirmed) => this.edge('the cleaning of old build folders', () => this.flow.buildFolders(confirmed)));
+      await this.folders.start({ shown: { [AGE_KEY]: days }, distro, target: this.boundTo(distro) }, (confirmed) => this.edge('the cleaning of old build folders', () => this.flow.looked(confirmed, BUILD_RUN)));
     }
   }
 
@@ -246,6 +262,31 @@ export class CleanupHost {
   /** The person reads the page again, so an old answer about them goes. */
   forgetBuildFolders(): void {
     this.folders.forget();
+  }
+
+  /** What the Settings page shows about WSL containers, or `undefined` for a server and for a daemon that can not clean them. */
+  wslContainers(): WslcView | undefined {
+    const distro = this.distro();
+    const offered = this.options.server === undefined && WSLC_IDS.every((id) => offersAction(this.options.outcomes.snapshot(), id));
+
+    return distro === undefined || !offered ? undefined : this.wslc.view({ distro, running: runningInStore(this.options.outcomes), blocked: this.greyedWords(DEFAULT_TARGET) });
+  }
+
+  /** A button of them, with the settings and for the distribution that the page shows. */
+  async cleanWslContainers(id: WslcButtonId, shown: ShownSettings, distro: string): Promise<void> {
+    const view = this.wslContainers();
+    if (view?.distro === distro && view.blocks.some((block) => block.id === id && startsNow(block))) {
+      await this.wslc.clean(id, { shown, distro, target: this.boundTo(distro) });
+    }
+  }
+
+  /** *Stop after this part* of all three. */
+  stopWslContainers(): void {
+    this.wslc.stop();
+  }
+
+  forgetWslContainers(): void {
+    this.wslc.forget();
   }
 
   /**
@@ -317,12 +358,13 @@ export class CleanupHost {
   }
 
   dispose(): void {
+    this.wslc.dispose();
     this.follower.dispose();
     this.unsubscribe.forEach((unsubscribe) => unsubscribe());
   }
 
   /** The detached edge of a button's work: whatever it throws is told (sanitised) and logged, never swallowed. */
-  private async edge(what: string, work: () => Promise<FlowOutcome>): Promise<FlowOutcome | undefined> {
+  private async edge<T>(what: string, work: () => Promise<T>): Promise<T | undefined> {
     try {
       return await work();
     } catch (error) {
@@ -341,14 +383,24 @@ export class CleanupHost {
     return aim.kind === 'picked' ? this.options.outcomes.snapshotOf(aim.distro) : this.options.outcomes.snapshot();
   }
 
-  private state(): { entries: ReturnType<CleanupJournal['entries']>; results: readonly Notice[]; flowBusy: boolean; looking: boolean } {
-    return { entries: this.journal.entries(), results: this.results, flowBusy: this.flow.busy(), looking: this.folders.working() };
+  private state(): { entries: ReturnType<CleanupJournal['entries']>; results: readonly Notice[]; flowBusy: boolean; looking: boolean; wslc: 'looking' | 'running' | undefined } {
+    return { entries: this.journal.entries(), results: this.results, flowBusy: this.flow.busy(), looking: this.folders.working(), wslc: this.wslcWork() };
+  }
+
+  private wslcWork(): 'looking' | 'running' | undefined {
+    if (this.wslc.running()) {
+      return 'running';
+    }
+
+    return this.wslc.looking() ? 'looking' : undefined;
   }
 
   private shown(result: RunResult): void {
     const notice = resultNotice(result, this.follower.poll().ceilingMs);
     this.results = [notice, ...this.results].slice(0, (this.options.numbers?.() ?? DEFAULT_NUMBERS).resultsKept);
-    void this.ui.notify(notice.level, notice.sentence);
+    if (!this.wslc.shown(result, notice)) {
+      void this.ui.notify(notice.level, notice.sentence);
+    }
     this.cleaned(result, notice);
     this.emit();
   }

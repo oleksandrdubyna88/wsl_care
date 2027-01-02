@@ -73,6 +73,7 @@ function keyedBy(durable: DurableStore, alias: SshAlias): DurableStore {
 function namedBy(ui: CleanUi, alias: SshAlias): CleanUi {
   return {
     confirm: (modal) => ui.confirm({ ...modal, message: `${alias}: ${modal.message}` }),
+    choose: (list) => ui.choose({ ...list, title: `${alias}: ${list.title}` }),
     notify: (level, sentence, actions) => ui.notify(level, `${alias}: ${sentence}`, actions),
   };
 }

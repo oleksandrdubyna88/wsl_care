@@ -45,6 +45,16 @@ export interface RunLine {
   readonly reason: string;
 }
 
+/** What a run says about what it did NOT do, from its details. */
+export interface RunRest {
+  /** The objects that stayed, each with the reason. */
+  readonly kept: readonly { readonly name: string; readonly why: string }[];
+  /** How many objects of the list that the person was shown were not what they had been. */
+  readonly changed: number;
+  /** Why an action did nothing, or what went wrong. */
+  readonly reasons: readonly string[];
+}
+
 /** `runs show <runId> --json`. */
 export interface RunShow {
   readonly runId: RunId | undefined;
@@ -52,6 +62,8 @@ export interface RunShow {
   readonly reason: string;
   readonly line: RunLine | undefined;
   readonly running: RunningBlock | undefined;
+  /** Absent when the details are not there. */
+  readonly rest?: RunRest;
 }
 
 function isObject(value: unknown): value is JsonObject {
@@ -93,7 +105,34 @@ function lineOf(value: unknown): RunLine[] {
 export function parseRunShow(body: JsonObject): RunShow {
   const running = isObject(body.running) ? runningOf({ running: body.running }) : undefined;
 
-  return { runId: runIdOf(body.runId), state: readEnum(body.state, RUN_SHOW_STATES), reason: stringOr(body.reason), line: lineOf(body.run)[0], running };
+  return { runId: runIdOf(body.runId), state: readEnum(body.state, RUN_SHOW_STATES), reason: stringOr(body.reason), line: lineOf(body.run)[0], running, ...(isObject(body.detail) ? { rest: restOf(body.detail) } : {}) };
+}
+
+function objectsOf(value: unknown): readonly JsonObject[] {
+  return Array.isArray(value) ? value.filter(isObject) : [];
+}
+
+function part(value: JsonObject, name: string): JsonObject {
+  const found = value[name];
+
+  return isObject(found) ? found : {};
+}
+
+function keptBy(action: JsonObject): RunRest['kept'] {
+  return objectsOf(part(action, 'run').notRemoved).map((item) => ({ name: stringOr(item.name), why: stringOr(item.note) }));
+}
+
+function reasonsOf(action: JsonObject): readonly string[] {
+  return [action.status === 'ran' ? '' : stringOr(action.reason), stringOr(part(action, 'run').failure)].filter((reason) => reason !== '');
+}
+
+function restOf(detail: JsonObject): RunRest {
+  const actions = objectsOf(detail.actions);
+
+  return {
+    kept: actions.flatMap(keptBy), reasons: actions.flatMap(reasonsOf),
+    changed: actions.reduce((sum, action) => sum + count(part(part(action, 'preview'), 'facts').shownNotCandidates), 0),
+  };
 }
 
 /** `runs --json`: every line of the window, in the daemon's order. */

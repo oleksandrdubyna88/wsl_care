@@ -107,6 +107,7 @@ export const FIELD_MAP: readonly FieldRow[] = [
   read('disk', 'disk.distro', 'The distribution\'s / file system', 'status', 'vm.disk', 'disk'),
   read('disk', 'disk.volumes', 'Windows volumes: worst free', 'status', 'verdicts[id=disk.volumeFree]', 'verdict'),
   read('disk', 'disk.vhdx', 'Virtual disks: file − guest = gap', 'status', 'verdicts[id=disk.vhdxGap]', 'verdict'),
+  read('disk', 'disk.wslcInside', 'WSL containers: free space inside their disk', 'status', 'verdicts[id=disk.wslcInside]', 'verdict'),
   read('folders', 'folders.sizes', 'Big folders (the daily walk)', 'status', 'folders', 'folders'),
   read('containers', 'containers.now', 'Running now', 'status', 'vm.containers', 'containersNow'),
   read('containers', 'containers.engine', 'Docker engine', 'preview', 'docker', 'dockerEngine'),

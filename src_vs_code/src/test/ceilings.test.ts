@@ -36,6 +36,15 @@ additional('a look for old build folders may take the longest time that its sett
   assert.ok(ceilingMs(MINIMUMS, { call: 'rootPreview', ids: ['A24'] }) > (max + 60) * 1000);
 });
 
+additional('a look at WSL containers may take the longest time of its questions, and at their files the time of a list too', () => {
+  const { keys } = JSON.parse(readFileSync(join(REPOSITORY_ROOT, 'contracts', 'config-keys.json'), 'utf8')) as { keys: readonly { name: string; max: number }[] };
+  const [question, files] = ['questionTimeoutSeconds', 'listTimeoutSeconds'].map((key) => (keys.find(({ name }) => name === `wslContainers.${key}`) ?? assert.fail()).max) as [number, number];
+  for (const id of ['A25', 'A26'] as const) {
+    assert.ok(ceilingMs(MINIMUMS, { call: 'rootPreview', ids: [id] }) > (question + 60) * 1000);
+  }
+  assert.ok(ceilingMs(MINIMUMS, { call: 'rootPreview', ids: ['A27'] }) > (question + files + 120) * 1000);
+});
+
 for (const [name, numbers] of [['the defaults', DEFAULT_NUMBERS], ['every setting at its minimum', MINIMUMS]] as const) {
   additional(`#17: with every published limit at its MAXIMUM, each ceiling is still strictly above the daemon's worst case — ${name}`, () => {
     const dear = worstCasesOf(MAX_LIMITS);

@@ -1,4 +1,4 @@
-import { SERVER_ALONE_IDS, SERVER_ROW_IDS } from '../cleanup/rowIds';
+import { ALONE_IDS, SERVER_ALONE_IDS, SERVER_ROW_IDS } from '../cleanup/rowIds';
 import { daemonArgv } from '../client/WslCareClient';
 import { ceilingMs, rootOpCall } from '../client/ceilings';
 import { VERBS } from '../client/verbs';
@@ -7,7 +7,7 @@ import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { sshArgs } from '../servers/SshCareClient';
 import type { SshAlias } from '../servers/sshHosts';
 import { FALLBACK_LIMITS, type DaemonLimits } from '../shared/daemonLimits';
-import { MAX_PROCESS_ARGS, MAX_RESTORE_ENTRIES, shownCap, type ActionIds, type EntryIds, type RunId, type ShownProcess, type VolumeName } from './rootIds';
+import { isTickedId, MAX_PROCESS_ARGS, MAX_RESTORE_ENTRIES, shownCap, type ActionIds, type EntryIds, type RunId, type ShownKey, type ShownProcess, type VolumeName } from './rootIds';
 
 /**
  * THE root boundary (E6.S2, plan §15f #2, §15j M1) — the ONE module of the extension that spells a root argv word: `-u`,
@@ -51,7 +51,7 @@ export type RootOpName = (typeof ROOT_OPS)[number];
  */
 export type RootOp =
   | { readonly op: 'preview'; readonly ids: ActionIds }
-  | { readonly op: 'confirm'; readonly ids: ActionIds; readonly shown: readonly VolumeName[] | undefined; readonly processes?: readonly ShownProcess[] }
+  | { readonly op: 'confirm'; readonly ids: ActionIds; readonly shown: readonly (VolumeName | ShownKey)[] | undefined; readonly processes?: readonly ShownProcess[] }
   | { readonly op: 'stop'; readonly runId: RunId }
   | { readonly op: 'fullCheck' }
   | { readonly op: 'rootCheck' }
@@ -85,7 +85,7 @@ function forServer(ids: readonly string[]): boolean {
 
 /** Such an action has a question of its own, so it goes with no other one: in this WSL too. */
 function mixed(ids: readonly string[]): boolean {
-  return ids.length > 1 && ids.some((id) => SERVER_ALONE_IDS.includes(id));
+  return ids.length > 1 && ids.some((id) => ALONE_IDS.includes(id));
 }
 
 /** The ops that exist on a server; the others start nothing there. The server's shell reads their words again, so they are fixed words, ids of the closed list and a run id. */
@@ -150,7 +150,7 @@ function tailOf(op: RootOp, limits: DaemonLimits): readonly string[] | undefined
  * one pair per process, as argv; an empty list would be a bare button run, which the daemon refuses): without one the
  * action would re-select live, and each list belongs to its own ids alone — never both in one call.
  */
-function confirmTail(ids: ActionIds, shown: readonly VolumeName[] | undefined, processes: readonly ShownProcess[] | undefined): readonly string[] | undefined {
+function confirmTail(ids: ActionIds, shown: readonly string[] | undefined, processes: readonly ShownProcess[] | undefined): readonly string[] | undefined {
   if (!listsMatch(ids, shown, processes)) {
     return undefined;
   }
@@ -160,9 +160,15 @@ function confirmTail(ids: ActionIds, shown: readonly VolumeName[] | undefined, p
   return ['act', ids.join(','), '--confirm', '--manual', '--detach', ...only, ...pairs, '--json'];
 }
 
-/** A4 with its shown list and only A4 with one; A21 ALONE with a NON-EMPTY process list and only A21 with one; never both lists. */
-function listsMatch(ids: ActionIds, shown: readonly VolumeName[] | undefined, processes: readonly ShownProcess[] | undefined): boolean {
-  return ids.includes('A4') === (shown !== undefined) && relaysMatch(ids, processes) && (shown === undefined || processes === undefined);
+/** A4, A26 and A27 with a shown list and only they with one, the keys of A26 and A27 never none; A21 ALONE with a NON-EMPTY process list and only A21 with one; never both lists. */
+function listsMatch(ids: ActionIds, shown: readonly string[] | undefined, processes: readonly ShownProcess[] | undefined): boolean {
+  return shownMatch(ids, shown) && relaysMatch(ids, processes) && (shown === undefined || processes === undefined);
+}
+
+function shownMatch(ids: ActionIds, shown: readonly string[] | undefined): boolean {
+  const ticked = ids.some(isTickedId);
+
+  return (ids.includes('A4') || ticked) === (shown !== undefined) && (!ticked || lengthOf(shown) > 0);
 }
 
 /** The code round's finding 3: a process list goes with A21 alone — never a cleanup id beside it under the relay stop's modal. */

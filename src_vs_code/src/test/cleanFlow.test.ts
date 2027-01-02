@@ -68,6 +68,7 @@ class World {
     this.journal = new CleanupJournal(this.store, () => Date.parse('2026-10-05T10:00:00.000Z'));
     const ui: CleanUi = {
       confirm: (modal) => { this.modals.push(modal); this.onModal(); return Promise.resolve(this.answers.length === 0 ? true : (this.answers.shift() ?? true)); },
+      choose: () => Promise.resolve(undefined),
       notify: (level, sentence) => { this.notices.push({ level, sentence }); return Promise.resolve(undefined); },
     };
     this.flow = new CleanFlow({

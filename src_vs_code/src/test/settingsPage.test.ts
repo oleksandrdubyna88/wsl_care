@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import type { BuildFoldersView } from '../cleanup/buildFoldersView';
+import { wslcView, type WslcFacts, type WslcView } from '../cleanup/wslcView';
 import type { Modal } from '../cleanup/modalText';
 import type { ReadOutcome } from '../client/outcome';
 import type { ProcessResult } from '../process/runner';
@@ -10,7 +11,7 @@ import { ruleOf, isLooser, type SettingValue } from '../settingsPage/keyRules';
 import { CLEANING, LIMITS, WARNINGS } from '../settingsPage/keyTexts';
 import { SettingsController } from '../settingsPage/settingsController';
 import { SettingsFlow } from '../settingsPage/settingsFlow';
-import type { SettingRow, SettingsView } from '../settingsPage/settingsView';
+import type { SettingRow, SettingsView, WslcSettingsBlock } from '../settingsPage/settingsView';
 import { DEFAULT_NUMBERS } from '../settings/numbers';
 import { FALLBACK_LIMITS } from '../shared/daemonLimits';
 import { Element, runPageScript } from './support/pageHarness';
@@ -36,6 +37,10 @@ class World {
   folders: BuildFoldersView | undefined;
   readonly cleans: [number, string][] = [];
   readonly blocks: unknown[] = [];
+  /** The same for WSL containers. */
+  containers: WslcView | undefined;
+  readonly pressed: unknown[] = [];
+  readonly wslcPosts: (readonly WslcSettingsBlock[])[] = [];
   forgotten = 0;
   shown = 0;
   extra: Record<string, unknown> = {};
@@ -56,6 +61,8 @@ class World {
       numbers: () => DEFAULT_NUMBERS, limits: () => FALLBACK_LIMITS, wallNow: () => Date.parse('2026-12-31T12:00:00Z'),
     }),
     buildFolders: { view: () => this.folders, clean: (days, distro) => { this.cleans.push([days, distro]); return Promise.resolve(); }, forget: () => { this.forgotten += 1; } },
+    wslContainers: { view: () => this.containers, clean: (...press) => { this.pressed.push(press); return Promise.resolve(); }, stop: () => { this.pressed.push('stop'); }, forget: () => undefined },
+    postWslc: (blocks) => { this.wslcPosts.push(blocks); },
     postBuildFolders: (block) => { this.blocks.push(block); }, showBuildFolders: () => { this.shown += 1; },
     post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, logDatabase: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
   });
@@ -470,4 +477,95 @@ critical('the page: the button stands below its age, waits while another age is 
   assert.deepEqual(page.posted.at(-1), { type: 'buildFolders', days: '30', generation });
   page.message({ type: 'buildFolders' });
   assert.deepEqual([root.all('button[data-folders-button]').length, root.one('td[data-folders]').hidden], [0, true], 'a daemon that can not clean them');
+});
+
+const IDLE_LOOK = { kind: 'idle' } as const;
+
+function containers(facts: Partial<WslcFacts> = {}): WslcView {
+  return wslcView({ distro: 'Ubuntu', looks: { A25: IDLE_LOOK, A26: IDLE_LOOK, A27: IDLE_LOOK }, all: IDLE_LOOK, running: undefined, entries: [], blocked: '', lasts: {}, now: Date.parse('2026-12-31T12:00:00Z'), ...facts });
+}
+
+const WITH_VOLUME = (world: World): void => { world.containers = containers(); world.values.set('wslContainers.volumes', ['models']); };
+
+critical('a button of WSL containers sends the host the settings that the page shows, and the files wait for the name of a volume', async () => {
+  const w = await World.open((world) => { world.containers = containers(); });
+  const press = (id: string, generation = w.view().generation): Promise<void> => w.controller.receive({ type: 'wslc', id, generation });
+  const files = w.view().wslc.find(({ id }) => id === 'A27') ?? assert.fail();
+  assert.deepEqual([files.button?.enabled, files.lines], [false, ['Name a volume above first. Files are removed only in the volumes that you name.']]);
+  await press('A27');
+  await press('A4');
+  await press('A26', w.view().generation - 1);
+  w.server = 'web-1';
+  await press('A26');
+  w.server = undefined;
+  assert.deepEqual(w.pressed, [], 'no volume, no button of this name, an older picture, and another machine');
+  await press('A26');
+  assert.deepEqual(w.pressed, [['A26', { 'wslContainers.unusedDays': 30, 'wslContainers.removeLocalImages': false }, 'Ubuntu']]);
+  const named = await World.open(WITH_VOLUME);
+  await named.controller.receive({ type: 'wslc', id: 'all', generation: named.view().generation });
+  const [[id, shown]] = named.pressed as [[string, Record<string, unknown>]];
+  assert.deepEqual([id, Object.keys(shown).sort(), shown['wslContainers.volumes']], ['all', ['keepFiles', 'maxFiles', 'minFileMb', 'removeLocalImages', 'unreadDays', 'unusedDays', 'volumes', 'writableVolumes'].map((key) => `wslContainers.${key}`), ['models']]);
+});
+
+critical('a setting that a look at WSL containers uses does not change meanwhile, and only their blocks are posted', async () => {
+  const w = await World.open(WITH_VOLUME);
+  w.containers = containers({ looks: { A25: IDLE_LOOK, A26: { kind: 'looking', distro: 'Ubuntu' }, A27: IDLE_LOOK } });
+  const views = w.views.length;
+  w.controller.wslContainersChanged();
+  w.controller.wslContainersChanged();
+  assert.deepEqual([w.views.length, w.wslcPosts.length], [views, 1]);
+  await w.set('wslContainers.unusedDays', '60');
+  assert.deepEqual([w.writes, /Nothing was saved\.$/.test(w.view().notice)], [[], true]);
+  await w.set('wslContainers.unreadDays', '60');
+  assert.deepEqual(w.writes, [['set', 'wslContainers.unreadDays', '60']], 'the look at images does not use it');
+  w.containers = containers({ all: { kind: 'running', distro: 'Ubuntu', part: 'A25', since: 0, done: [], left: 2, stopping: false } });
+  const { button } = w.view().wslc.find(({ id }) => id === 'all') ?? assert.fail();
+  assert.deepEqual(button, { label: 'Stop after this part', enabled: true, stops: true });
+  await w.controller.receive({ type: 'wslcStop' });
+  assert.deepEqual(w.pressed, ['stop']);
+});
+
+critical('fewer patterns of files to keep, a volume more, and a trusted volume more are asked first', async () => {
+  const w = await World.open((world) => { world.values.set('wslContainers.keepFiles', ['*mine*', '*.key']); });
+  w.answer = () => false;
+  await w.set('wslContainers.keepFiles', '*mine*');
+  await w.set('wslContainers.volumes', 'models');
+  await w.set('wslContainers.writableVolumes', 'models');
+  assert.deepEqual([w.modals.length, w.writes], [3, []]);
+  assert.match(w.modals[0]?.detail ?? '', /What no pattern of it names any more can be removed/);
+  await w.set('wslContainers.keepFiles', '*mine*,*.key,*.lora');
+  assert.deepEqual([w.modals.length, w.writes.length], [3, 1], 'one more pattern keeps more');
+});
+
+critical('a server shows nothing of WSL containers, in no part of the page', async () => {
+  const w = await World.open((world) => { world.server = 'web-1'; world.containers = undefined; });
+  const keys = w.view().parts.flatMap(({ rows }) => rows.map(({ key }) => key));
+  assert.deepEqual([keys.filter((key) => /wslContainers|auto\.A2[567]/.test(key)), w.view().wslc, keys.includes('auto.A24')], [[], [], true]);
+});
+
+critical('the page: each button of WSL containers stands below its settings, waits for a typed value, and comes later too', async () => {
+  const w = await World.open(WITH_VOLUME);
+  const root = new Element('MAIN');
+  const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'settings.js'), 'utf8'), { settings: root });
+  const view = structuredClone(w.view());
+  page.message({ type: 'settings', view: { ...view, wslc: [] } });
+  assert.equal(root.all('button[data-wslc-button]').length, 0);
+  page.message({ type: 'wslc', blocks: view.wslc });
+  const rows = root.one('table[data-settings="cleaning"]').children[0]?.children ?? assert.fail();
+  const above = (id: string): unknown => rows[rows.findIndex((row) => row.all(`button[data-wslc-button="${id}"]`).length > 0) - 1]?.dataset.row;
+  assert.deepEqual(['A25', 'A26', 'A27', 'all'].map(above), ['unusedDays', 'removeLocalImages', 'writableVolumes', 'startMachine'].map((key) => `wslContainers.${key}`));
+  const button = (id: string): Element => root.one(`button[data-wslc-button="${id}"]`);
+  const days = root.one('input[data-control="wslContainers.unreadDays"]');
+  page.type(days, '9');
+  assert.deepEqual(['A25', 'A26', 'A27', 'all'].map((id) => button(id).disabled), [false, false, true, true]);
+  page.click(button('A27'));
+  page.type(days, '30');
+  page.click(button('A27'));
+  assert.deepEqual(page.posted.at(-1), { type: 'wslc', id: 'A27', generation: view.generation });
+  const running = containers({ all: { kind: 'running', distro: 'Ubuntu', part: 'A25', since: 0, done: [], left: 2, stopping: false } });
+  page.type(days, '9');
+  w.containers = running;
+  page.message({ type: 'wslc', blocks: structuredClone(w.view().wslc) });
+  page.click(button('all'));
+  assert.deepEqual([page.posted.at(-1), days.value], [{ type: 'wslcStop' }, '9']);
 });

@@ -11,10 +11,10 @@ export class SettingsPanel implements vscode.Disposable {
   readonly controller: SettingsController;
   private readonly slot = new PanelSlot<vscode.WebviewPanel>();
 
-  constructor(private readonly extensionUri: vscode.Uri, options: Omit<SettingsControllerOptions, 'post' | 'postBuildFolders' | 'showBuildFolders'>, private readonly log: (line: string) => void) {
+  constructor(private readonly extensionUri: vscode.Uri, options: Omit<SettingsControllerOptions, 'post' | 'postBuildFolders' | 'postWslc' | 'showBuildFolders'>, private readonly log: (line: string) => void) {
     const post = (message: unknown): void => { void this.slot.current()?.webview.postMessage(message); };
     this.controller = new SettingsController({
-      ...options, post: (view) => { post({ type: 'settings', view }); }, postBuildFolders: (view) => { post({ type: 'buildFolders', view }); }, showBuildFolders: () => { post({ type: 'showBuildFolders' }); },
+      ...options, post: (view) => { post({ type: 'settings', view }); }, postBuildFolders: (view) => { post({ type: 'buildFolders', view }); }, postWslc: (blocks) => { post({ type: 'wslc', blocks }); }, showBuildFolders: () => { post({ type: 'showBuildFolders' }); },
     });
   }
 
@@ -34,9 +34,11 @@ export class SettingsPanel implements vscode.Disposable {
     this.show();
   }
 
-  buildFoldersChanged(): void {
+  /** The state below the buttons may have changed. */
+  blocksChanged(): void {
     if (this.slot.current() !== undefined) {
       this.controller.buildFoldersChanged();
+      this.controller.wslContainersChanged();
     }
   }
 

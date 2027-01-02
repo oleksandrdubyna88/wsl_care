@@ -1,12 +1,14 @@
 import type { ReadOutcome } from '../client/outcome';
 import { AGE_KEY } from '../cleanup/buildFolders';
 import type { BuildFoldersView } from '../cleanup/buildFoldersView';
+import type { ShownSettings } from '../cleanup/lookAndClean';
+import type { WslcButtonId, WslcView } from '../cleanup/wslcView';
 import type { ViewLevel } from '../panel/view';
 import { configOutcome } from './effectiveConfig';
 import type { Change, ChangeOutcome, SettingsFlow } from './settingsFlow';
 import { parseSettingsMessage, type SettingsMessage } from './settingsMessages';
-import type { BuildFoldersBlock, SettingsView } from './settingsView';
-import { buildFoldersBlock, buildSettingsView, isEditable, type SettingsState } from './settingsViewModel';
+import type { BuildFoldersBlock, SettingsView, WslcSettingsBlock } from './settingsView';
+import { buildFoldersBlock, buildSettingsView, isEditable, wslcBlocks, type SettingsState } from './settingsViewModel';
 
 /**
  * The Settings page's host side. It shows the settings of the chosen machine and lets the person change those of this WSL.
@@ -35,6 +37,14 @@ export interface SettingsControllerOptions {
     readonly forget: () => void;
   };
   readonly postBuildFolders: (block: BuildFoldersBlock | undefined) => void;
+  /** The WSL containers of this computer; nothing while a server is shown. */
+  readonly wslContainers: {
+    readonly view: () => WslcView | undefined;
+    readonly clean: (id: WslcButtonId, shown: ShownSettings, distro: string) => Promise<void>;
+    readonly stop: () => void;
+    readonly forget: () => void;
+  };
+  readonly postWslc: (blocks: readonly WslcSettingsBlock[]) => void;
   /** Takes the person to that button. */
   readonly showBuildFolders: () => void;
   readonly extensionSettings: () => void;
@@ -45,6 +55,7 @@ export interface SettingsControllerOptions {
 }
 
 const AGE_IN_USE = 'The old build folders are looked for or cleaned with this age now. Change it when that has ended. Nothing was saved.';
+const WSLC_IN_USE = 'WSL containers are looked at or cleaned with this setting now. Change it when that has ended. Nothing was saved.';
 const NO_BUTTON = 'The daemon of this machine can not clean old build folders. Update it, or read again when it answers.';
 
 const EMPTY: SettingsState = { generation: 0, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
@@ -53,6 +64,15 @@ const LEVELS: Readonly<Record<ChangeOutcome['kind'], ViewLevel>> = { saved: 'ok'
 
 function mayClean(block: BuildFoldersBlock | undefined, days: string): block is BuildFoldersBlock {
   return block?.button?.enabled === true && block.days === days;
+}
+
+/** Why the setting must not change now, or `''`. */
+function inUse(key: string, { buildFolders, wslc }: SettingsView): string {
+  if (wslc.some(({ holds, keys }) => holds && keys.includes(key))) {
+    return WSLC_IN_USE;
+  }
+
+  return [key === AGE_KEY, buildFolders?.holdsAge].every(Boolean) ? AGE_IN_USE : '';
 }
 
 type Handlers = { readonly [K in SettingsMessage['type']]: (message: Extract<SettingsMessage, { type: K }>) => Promise<void> | void };
@@ -64,17 +84,19 @@ export class SettingsController {
   private working = false;
   private rendered: number | undefined;
   /** The block as the page has it. */
-  private posted = '';
+  private readonly posted = { folders: '', wslc: '' };
   /** The page was opened for the old build folders and has not shown them yet. */
   private wanted = false;
   private readonly handlers: Handlers = {
     ready: () => this.ready(),
-    refresh: () => { this.options.buildFolders.forget(); return this.refresh(); },
+    refresh: () => { this.options.buildFolders.forget(); this.options.wslContainers.forget(); return this.refresh(); },
     extensionSettings: () => { this.options.extensionSettings(); },
     logDatabase: () => { this.options.logDatabase(); },
     chooseArchiveFolder: ({ generation }) => this.chooseFolder(generation),
     set: ({ key, value, generation }) => this.change({ key, raw: value }, generation),
     buildFolders: ({ days, generation }) => this.cleanBuildFolders(days, generation),
+    wslc: ({ id, generation }) => this.cleanWslContainers(id, generation),
+    wslcStop: () => { this.options.wslContainers.stop(); },
     reset: ({ key, generation }) => this.change({ key, raw: undefined }, generation),
     rendered: ({ rows }) => { this.rendered = rows; },
   };
@@ -82,7 +104,7 @@ export class SettingsController {
   constructor(private readonly options: SettingsControllerOptions) {}
 
   view(): SettingsView {
-    return buildSettingsView(this.state, this.options.buildFolders.view());
+    return buildSettingsView(this.state, this.options.buildFolders.view(), this.options.wslContainers.view());
   }
 
   /** The command of the palette: it opens the page at the button and starts nothing, so the age is always seen first. */
@@ -93,16 +115,24 @@ export class SettingsController {
   /** The look or the cleaning went on. Only its block is posted, and only when it changed. */
   buildFoldersChanged(): void {
     const block = buildFoldersBlock(this.state, this.options.buildFolders.view());
-    if (this.isNews(block)) {
+    if (this.isNews('folders', block)) {
       this.options.postBuildFolders(block);
     }
   }
 
-  private isNews(block: BuildFoldersBlock | undefined): boolean {
-    const before = this.posted;
-    this.posted = JSON.stringify(block ?? null);
+  /** The same for the blocks of WSL containers. */
+  wslContainersChanged(): void {
+    const blocks = wslcBlocks(this.state, this.options.wslContainers.view());
+    if (this.isNews('wslc', blocks)) {
+      this.options.postWslc(blocks);
+    }
+  }
 
-    return this.posted !== before;
+  private isNews(what: 'folders' | 'wslc', block: unknown): boolean {
+    const before = this.posted[what];
+    this.posted[what] = JSON.stringify(block ?? null);
+
+    return this.posted[what] !== before;
   }
 
   lastRendered(): number | undefined {
@@ -157,15 +187,34 @@ export class SettingsController {
   /** Only with the age that the page shows, and only for the machine that it shows. */
   private async cleanBuildFolders(days: string, generation: number): Promise<void> {
     const block = this.view().buildFolders;
-    const shown = generation === this.state.generation && this.machine === this.options.machine();
-    if (shown && mayClean(block, days)) {
+    if (this.isShown(generation) && mayClean(block, days)) {
       await this.options.buildFolders.clean(Number(days), block.distro);
+    }
+  }
+
+  /** With the settings as the page shows them: the host compares them with what counts before it looks and after the yes. */
+  private async cleanWslContainers(id: WslcButtonId, generation: number): Promise<void> {
+    const block = this.view().wslc.find((one) => one.id === id && one.button?.enabled === true);
+    if (block !== undefined && this.isShown(generation)) {
+      await this.cleanWith(block);
+    }
+  }
+
+  /** Whether the page still shows the picture that a press was made on. */
+  private isShown(generation: number): boolean {
+    return generation === this.state.generation && this.machine === this.options.machine();
+  }
+
+  private async cleanWith({ id, keys }: WslcSettingsBlock): Promise<void> {
+    const { config } = this.state;
+    if (config !== undefined) {
+      await this.options.wslContainers.clean(id, Object.fromEntries(keys.map((key) => [key, config.entries.get(key)?.value])), config.distro);
     }
   }
 
   private async change(change: Change, generation: number): Promise<void> {
     const { config } = this.state;
-    if (config === undefined || !this.mayChange(generation) || this.ageInUse(change)) {
+    if (config === undefined || !this.mayChange(generation) || this.isInUse(change)) {
       return;
     }
     await this.alone('Changing the setting…', async () => this.ended(generation, await this.options.flow(() => this.bound(generation)).change(change, config.distro)));
@@ -204,13 +253,13 @@ export class SettingsController {
   }
 
   /** A look or a cleaning that goes on reads the age again, so it stays until that has ended; the person is told. */
-  private ageInUse({ key }: Change): boolean {
-    const used = key === AGE_KEY && this.view().buildFolders?.holdsAge === true;
-    if (used) {
-      this.show({ ...this.state, notice: AGE_IN_USE, noticeLevel: 'warn' });
+  private isInUse({ key }: Change): boolean {
+    const notice = inUse(key, this.view());
+    if (notice !== '') {
+      this.show({ ...this.state, notice, noticeLevel: 'warn' });
     }
 
-    return used;
+    return notice !== '';
   }
 
   private mayChange(generation: number): boolean {
@@ -233,7 +282,8 @@ export class SettingsController {
   private show(state: SettingsState): void {
     this.state = state;
     const view = this.view();
-    this.isNews(view.buildFolders);
+    this.isNews('folders', view.buildFolders);
+    this.isNews('wslc', view.wslc);
     this.options.post(view);
     if (this.wanted && !state.reading) {
       this.wanted = false;

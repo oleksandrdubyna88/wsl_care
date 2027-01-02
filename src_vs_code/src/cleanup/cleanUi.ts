@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 
 import type { CleanUi } from './cleanFlow';
 import { recordingCleanUi, type CleanRecorder } from './cleanRecorder';
+import { chooseFrom } from './pickUi';
 import type { NoticeLevel } from './resultText';
 
 /**
@@ -22,6 +23,7 @@ const SHOW: { readonly [L in NoticeLevel]: (message: string, ...items: string[])
 function realUi(): CleanUi {
   return {
     confirm: async (modal) => (await vscode.window.showWarningMessage(modal.message, { modal: true, detail: modal.detail }, modal.confirm)) === modal.confirm,
+    choose: chooseFrom,
     notify: async (level, sentence, actions = []) => SHOW[level](sentence, ...actions),
   };
 }

@@ -1,7 +1,7 @@
 import type { ViewLevel } from '../panel/view';
 import type { RunningBlock } from '../root/rootOutcome';
 import { gb, localTimeOf } from '../text/format';
-import type { LookEnd, LookState } from './buildFolders';
+import type { LookEnd, LookState } from './lookAndClean';
 import { BUILD_FOLDERS, projects } from './buildPreview';
 import type { JournalEntry } from './journal';
 import type { NoticeLevel } from './resultText';

@@ -31,6 +31,8 @@ export interface CleanupState {
   readonly flowBusy: boolean;
   /** That flow is a look for old build folders, which takes minutes. */
   readonly looking?: boolean;
+  /** That flow looks at WSL containers, or all three cleanups of them run one after the other. */
+  readonly wslc?: 'looking' | 'running' | undefined;
 }
 
 interface DerivedCleanup {
@@ -131,13 +133,22 @@ function entryLabel(entry: JournalEntry): string {
 const CONFIRMING: InFlight = { state: 'Confirming…', level: 'none', reason: 'a cleanup is being confirmed' };
 const LOOKING: InFlight = { state: 'Looking for old build folders…', level: 'none', reason: 'old build folders are being looked for' };
 
-/** What this window does before it hands a cleanup to the daemon. */
-function inWindow({ flowBusy, looking }: CleanupState): InFlight | undefined {
+const WSLC: { readonly [K in 'looking' | 'running']: InFlight } = {
+  looking: { state: 'Looking at WSL containers…', level: 'none', reason: 'WSL containers are being looked at' },
+  running: { state: 'Cleaning… WSL containers, one part after the other', level: 'none', reason: 'WSL containers are being cleaned, one part after the other' },
+};
+
+/** What this window does before it hands a cleanup to the daemon, or between two of them. */
+function inWindow({ flowBusy, looking, wslc }: CleanupState): InFlight | undefined {
+  return wslc === undefined ? inFlow(flowBusy, looking) : WSLC[wslc];
+}
+
+function inFlow(flowBusy: boolean, looking = false): InFlight | undefined {
   if (!flowBusy) {
     return undefined;
   }
 
-  return looking === true ? LOOKING : CONFIRMING;
+  return looking ? LOOKING : CONFIRMING;
 }
 
 /** The daemon's word first; then this distribution's journal; then the window's optimistic flag. */

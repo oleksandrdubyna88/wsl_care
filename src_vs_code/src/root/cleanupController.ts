@@ -10,9 +10,10 @@ import { parseHandOff, parsePreview, runningOf, type HandOff, type HandOffResult
 import { DEFAULT_NUMBERS, type Numbers } from '../settings/numbers';
 import { callRoot, FULL_CHECK_ACTIONS, RUN_KINDS, type RootOp, type RootTarget } from './rootCall';
 import { exitFailure } from './rootFailures';
-import { entryIdsOf, MAX_PROCESS_ARGS, runIdOf, shownCap, shownProcessOf, volumeNameOf, type ActionIds, type EntryIds, type RunId, type ShownProcess, type VolumeName } from './rootIds';
+import { entryIdsOf, isTickedId, MAX_PROCESS_ARGS, runIdOf, shownCap, shownProcessOf, volumeNameOf, type ActionIds, type EntryIds, type RunId, type ShownKey, type ShownProcess, type VolumeName } from './rootIds';
 import type { DaemonLimits } from '../shared/daemonLimits';
-import type { HandOffOutcome, HeldPreview, PreviewedAction, PreviewOutcome, RestoreSelection, RootCheckOutcome, RootFailure, RunningBlock, ShownSelection } from './rootOutcome';
+import type { HandOffOutcome, HeldPreview, PreviewedAction, PreviewOutcome, RestoreSelection, RootCheckOutcome, RootFailure, RunningBlock, ShownSelection, TickList } from './rootOutcome';
+import { tickedOf } from './tickLists';
 
 /**
  * The host-side cleanup controller (E6.S2) — the API E6.S3's buttons call, and the ONLY module that imports
@@ -119,6 +120,8 @@ export const CAPABILITIES = {
   confirmA21: [...BASE, 'act.detach', 'act.processList'],
   previewA20: [...BASE, 'act.shownList', 'archive.restore', 'act.entryStdin'],
   confirmA20: [...BASE, 'act.detach', 'archive.restore', 'act.entryStdin'],
+  /** A26 and A27 carry the ticked keys on the road of A4's list. */
+  confirmTicked: [...BASE, 'act.detach', 'act.onlyStdin'],
   stop: [...BASE, 'act.stop'],
   fullCheck: [...BASE, 'act.detach'],
 } as const;
@@ -140,7 +143,7 @@ export function confirmNeeds(ids: readonly string[]): readonly string[] {
 const PREVIEW_EXTRAS: Readonly<Record<string, readonly string[]>> = { A13: CAPABILITIES.previewA13, A21: CAPABILITIES.previewA21, A20: CAPABILITIES.previewA20 };
 
 /** The extra capabilities an id's confirm needs beyond the detach — in this table's order. */
-const CONFIRM_EXTRAS: Readonly<Record<string, readonly string[]>> = { A4: CAPABILITIES.confirmA4, A13: CAPABILITIES.confirmA13, A21: CAPABILITIES.confirmA21, A20: CAPABILITIES.confirmA20 };
+const CONFIRM_EXTRAS: Readonly<Record<string, readonly string[]>> = { A4: CAPABILITIES.confirmA4, A13: CAPABILITIES.confirmA13, A21: CAPABILITIES.confirmA21, A20: CAPABILITIES.confirmA20, A26: CAPABILITIES.confirmTicked, A27: CAPABILITIES.confirmTicked };
 
 /** The base set and the extras of every asked id that has some, each capability once. */
 function needsOf(base: readonly string[], extras: Readonly<Record<string, readonly string[]>>, ids: readonly string[]): readonly string[] {
@@ -214,13 +217,13 @@ export class CleanupController {
     });
   }
 
-  /** `act <the preview's ids> --confirm --manual --detach [--only -] --json` as root, A4's names from the held preview; A20's entries likewise (E10.S2b). */
-  confirm(preview: HeldPreview): Promise<HandOffOutcome> {
+  /** `act <the preview's ids> --confirm --manual --detach [--only -] --json` as root, A4's names from the held preview; A20's entries likewise (E10.S2b); `ticked`: what the person ticked of A26's or A27's list. */
+  confirm(preview: HeldPreview, ticked: readonly string[] = []): Promise<HandOffOutcome> {
     if (!this.issued.has(preview)) {
       return Promise.resolve({ kind: 'previewNotHeld' });
     }
 
-    return this.transaction(preview.target, (target) => this.confirmIn(target, preview));
+    return this.transaction(preview.target, (target) => this.confirmIn(target, preview, ticked));
   }
 
   /** `act --stop <runId> --json` as root — only for a run id the daemon writes. */
@@ -304,18 +307,18 @@ export class CleanupController {
     return outcome;
   }
 
-  private async confirmIn(target: RootTarget, preview: HeldPreview): Promise<HandOffOutcome> {
+  private async confirmIn(target: RootTarget, preview: HeldPreview, ticked: readonly string[]): Promise<HandOffOutcome> {
     if (!this.issued.has(preview)) {
       return { kind: 'previewNotHeld' };
     }
 
-    return target.distro === preview.distro ? this.confirmCall(target, preview) : { kind: 'distroChanged', previewed: preview.distro, now: target.distro };
+    return target.distro === preview.distro ? this.confirmCall(target, preview, ticked) : { kind: 'distroChanged', previewed: preview.distro, now: target.distro };
   }
 
   /** The confirm's call; the preview is consumed once the call went out and the daemon took it (review M4). */
-  private async confirmCall(target: RootTarget, preview: HeldPreview): Promise<HandOffOutcome> {
+  private async confirmCall(target: RootTarget, preview: HeldPreview, ticked: readonly string[]): Promise<HandOffOutcome> {
     const required = confirmNeeds(preview.ids);
-    const call = await this.acting(target, preview.target, required, (gate) => confirmOp(preview, gate));
+    const call = await this.acting(target, preview.target, required, (gate) => confirmOp(preview, gate, ticked));
     if ('kind' in call) {
       return call;
     }
@@ -453,8 +456,23 @@ function previewOp(requested: readonly string[], gate: GateOpen): Prepared {
 }
 
 /** The confirm of a held preview: its ids, still allowed; A4's names, re-validated — or why not. */
-function confirmOp(preview: HeldPreview, gate: GateOpen): Prepared {
+function confirmOp(preview: HeldPreview, gate: GateOpen, ticked: readonly string[]): Prepared {
+  if (preview.ids.some(isTickedId)) {
+    return tickedConfirmOp(preview, gate, ticked);
+  }
+
   return preview.ids.includes('A20') ? restoreConfirmOp(preview, gate) : cleanupConfirmOp(preview, gate);
+}
+
+/** A26 or A27: still allowed, and only keys that the held preview showed. */
+function tickedConfirmOp(preview: HeldPreview, gate: GateOpen, ticked: readonly string[]): Prepared {
+  const ids = pickIds(preview.ids, gate);
+  const shown = tickedOf(preview.ticks, ticked);
+  if ('kind' in ids || 'kind' in shown) {
+    return 'kind' in ids ? ids : (shown as RootFailure);
+  }
+
+  return { op: 'confirm', ids, shown };
 }
 
 function cleanupConfirmOp(preview: HeldPreview, gate: GateOpen): Prepared {
@@ -477,7 +495,7 @@ function listsOf(preview: HeldPreview, ids: ActionIds, cap: number): ConfirmList
   return withProcesses(shown.names, ids.includes('A21') ? heldProcesses(preview, Math.min(cap, MAX_PROCESS_ARGS)) : undefined);
 }
 
-type ConfirmLists = { readonly shown: readonly VolumeName[] | undefined; readonly processes?: readonly ShownProcess[] };
+type ConfirmLists = { readonly shown: readonly (VolumeName | ShownKey)[] | undefined; readonly processes?: readonly ShownProcess[] };
 
 function withProcesses(shown: readonly VolumeName[] | undefined, processes: { readonly names: readonly ShownProcess[] } | RootFailure | undefined): ConfirmLists | RootFailure {
   if (processes === undefined) {
@@ -701,10 +719,21 @@ function freezeAction(action: PreviewedAction): PreviewedAction {
 /** A held preview made immutable all the way down — the names a confirm pipes cannot be edited after the preview. */
 function freezePreview(preview: HeldPreview): HeldPreview {
   const a4 = preview.a4 === undefined ? undefined : Object.freeze({ ...preview.a4, names: Object.freeze([...preview.a4.names]) });
-  const processes = preview.processes === undefined ? {} : { processes: frozenSelection(preview.processes) };
-  const restore = preview.restore === undefined ? {} : { restore: frozenSelection(preview.restore) };
+  const { processes, restore, ticks } = preview;
+  const lists = { ...one('processes', processes, frozenSelection), ...one('restore', restore, frozenSelection), ...one('ticks', ticks, frozenTicks) };
 
-  return Object.freeze({ ...preview, target: Object.freeze({ ...preview.target }), ids: Object.freeze([...preview.ids]) as unknown as HeldPreview['ids'], actions: Object.freeze(preview.actions.map(freezeAction)), a4, ...processes, ...restore });
+  return Object.freeze({ ...preview, target: Object.freeze({ ...preview.target }), ids: Object.freeze([...preview.ids]) as unknown as HeldPreview['ids'], actions: Object.freeze(preview.actions.map(freezeAction)), a4, ...lists });
+}
+
+/** A list that the preview holds, frozen; nothing for one that it does not hold. */
+function one<T>(name: string, list: T | undefined, freeze: (list: T) => T): Readonly<Record<string, T>> {
+  return list === undefined ? {} : { [name]: freeze(list) };
+}
+
+function frozenTicks({ images, files, volumes, truncated }: TickList): TickList {
+  const frozen = <T extends object>(entries: readonly T[]): readonly T[] => Object.freeze(entries.map((entry) => Object.freeze({ ...entry })));
+
+  return Object.freeze({ images: frozen(images), files: frozen(files), volumes: frozen(volumes), truncated });
 }
 
 /** A held shown list, frozen with its names (A21's processes, A20's entries). */

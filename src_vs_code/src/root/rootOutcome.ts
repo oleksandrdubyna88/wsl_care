@@ -1,7 +1,7 @@
 import type { EnumRead } from '../client/enumValue';
 import type { DaemonVersion, Failure } from '../client/outcome';
 import type { DistroTarget } from '../wsl/distroTarget';
-import type { ActionId, ActionIds, EntryId, RunId, ShownProcess, VolumeName } from './rootIds';
+import type { ActionId, ActionIds, EntryId, RunId, ShownKey, ShownProcess, VolumeName } from './rootIds';
 
 /**
  * What a root call through the cleanup controller ends in (E6.S2). Each way it can fail is its own kind, because each wants
@@ -100,6 +100,42 @@ export interface ShownSelection<T extends string = VolumeName> {
  */
 export type RestoreSelection = ShownSelection<EntryId>;
 
+/** One image of A26's preview. */
+export interface ShownImage {
+  readonly key: ShownKey;
+  readonly name: string;
+  readonly bytes: number;
+  readonly lastKnownUse: string;
+  /** The daemon watched all that time, so it knows that nothing used it later. */
+  readonly watched: boolean;
+}
+
+/** One file of A27's preview. */
+export interface ShownFile {
+  readonly key: ShownKey;
+  readonly volume: string;
+  readonly path: string;
+  readonly bytes: number;
+  readonly lastRecordedRead: string;
+}
+
+/** A volume of A27's preview. */
+export interface ShownVolume {
+  readonly name: string;
+  /** Each read of it left a date, and no program can hold a file of it open. Any other word of the daemon is no. */
+  readonly known: boolean;
+  /** What a person must read before choosing files there, or `''`. */
+  readonly warning: string;
+}
+
+/** What a person may tick: all of it, or the first of it when the daemon cut the list. */
+export interface TickList {
+  readonly images: readonly ShownImage[];
+  readonly files: readonly ShownFile[];
+  readonly volumes: readonly ShownVolume[];
+  readonly truncated: boolean;
+}
+
 /** One listed item of a preview (the daemon's `ActionItem`): A13's agents, A4's volumes. Every string is the daemon's, unsanitised here. */
 export interface PreviewItem {
   readonly name: string;
@@ -144,6 +180,8 @@ export interface HeldPreview {
   readonly processes?: ShownSelection<ShownProcess> | undefined;
   /** E10.S2b: A20's shown entries — what its confirm pipes back, and nothing else; absent for every other preview. */
   readonly restore?: RestoreSelection | undefined;
+  /** What a preview of A26 or A27 offers; a confirm carries the keys that the person ticked, each out of this list. */
+  readonly ticks?: TickList | undefined;
   readonly takenAtMs: number;
   readonly productVersion: string | undefined;
 }

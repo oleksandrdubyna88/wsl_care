@@ -7,7 +7,7 @@ import type { ProcessResult } from '../process/runner';
 import { CleanupController, type CleanupClient } from '../root/cleanupController';
 import type { HeldPreview } from '../root/rootOutcome';
 import { answered, headBody, setAt, type Body } from './support/outcomes';
-import { GOLDEN_ROOT } from './support/paths';
+import { GOLDEN_ROOT, goldenFile } from './support/paths';
 import { exited, recordingRunner, type Scripted } from './support/recordingRunner';
 import { relayKeys, relayPreviewBody } from './support/relayBodies';
 import { DEFAULT_TARGET } from '../wsl/distroTarget';
@@ -164,6 +164,42 @@ critical('M4: a preview whose confirm went out cannot be confirmed again', async
   assert.equal((await w.controller.confirm(preview)).kind, 'accepted');
   assert.deepEqual(await w.controller.confirm(preview), { kind: 'previewNotHeld' });
   assert.equal(w.runner.argvs().filter((a) => a === CONFIRM_A4).length, 1);
+});
+
+/** The preview of A26 or A27 as the daemon's golden file has it. */
+function wslcPreview(id: 'A26' | 'A27', change: Body = {}): string {
+  return JSON.stringify({ ...goldenFile('act-a4-preview.json'), actions: [{ ...goldenFile(`act-${id.toLowerCase()}-preview-action.json`), ...change }] });
+}
+
+critical('images and files of WSL containers: the confirm pipes exactly the ticked keys, and only keys that the preview showed', async () => {
+  for (const id of ['A26', 'A27'] as const) {
+    const [preview, confirm] = [argv('act', id, '--preview', '--json'), argv('act', id, '--confirm', '--manual', '--detach', '--only', '-', '--json')];
+    const w = world({ script: { [preview]: exited(0, wslcPreview(id)), [confirm]: exited(0, handOff()) } });
+    const outcome = await w.controller.preview([id], DEFAULT_TARGET);
+    assert.ok(outcome.kind === 'previewed', JSON.stringify(outcome));
+    const [first = '', , third = ''] = goldenFile(`act-${id.toLowerCase()}-preview-action.json`).shown as string[];
+    for (const ticked of [[], ['f'.repeat(64)], [first, 'f'.repeat(64)], [first, first]]) {
+      assert.equal((await w.controller.confirm(outcome.preview, ticked)).kind, 'shownListInvalid', JSON.stringify(ticked));
+    }
+    assert.equal(w.runner.argvs().filter((args) => args === confirm).length, 0);
+    assert.equal((await w.controller.confirm(outcome.preview, [third, first])).kind, 'accepted');
+    assert.deepEqual([w.runner.argvs().at(-1), String(w.runner.requests.at(-1)?.stdin)], [confirm, `${first}\n${third}\n`]);
+  }
+});
+
+critical('a list of WSL containers that can not be read whole, or that is not the one a confirm can name, is refused', async () => {
+  const files = goldenFile('act-a27-preview-action.json');
+  const images = goldenFile('act-a26-preview-action.json').images as { images: Body[] };
+  const cases: readonly ['A26' | 'A27', Body][] = [
+    ['A27', { shown: (files.shown as string[]).slice(1) }],
+    ['A27', { volumeFiles: { ...(files.volumeFiles as Body), volumes: [] } }],
+    ['A26', { images: { ...images, images: images.images.map((image) => ({ ...image, bytes: '1' })) } }],
+    ['A26', { images: { ...images, images: images.images.map((image) => ({ ...image, lastKnownUse: 'long ago' })) } }],
+  ];
+  for (const [id, change] of cases) {
+    const w = world({ script: { [argv('act', id, '--preview', '--json')]: exited(0, wslcPreview(id, change)) } });
+    assert.equal((await w.controller.preview([id], DEFAULT_TARGET)).kind, 'shownListInvalid', JSON.stringify(Object.keys(change)));
+  }
 });
 
 const PREVIEW_A21 = argv('act', 'A21', '--preview', '--json');

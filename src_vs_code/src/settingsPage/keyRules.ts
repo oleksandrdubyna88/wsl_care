@@ -7,7 +7,7 @@ import table from './settingKeys.json';
 
 export type SettingValue = boolean | number | string | readonly string[];
 
-type SafeDirection = 'none' | 'higher' | 'lower' | 'on' | 'off' | 'subset';
+type SafeDirection = 'none' | 'higher' | 'lower' | 'on' | 'off' | 'subset' | 'superset';
 
 export interface KeyRule {
   readonly name: string;
@@ -146,6 +146,8 @@ const LOOSER: { readonly [D in SafeDirection]: (rule: KeyRule, from: SettingValu
   on: (_rule, _from, to) => to !== true,
   off: (_rule, _from, to) => to !== false,
   subset: (_rule, from, to) => addsMember(from, to),
+  // A list of what stays: a member that is taken away lets more go.
+  superset: (_rule, from, to) => addsMember(to, from),
   none: (_rule, from, to) => addsMember(from, to),
 };
 
@@ -153,7 +155,7 @@ export function sameValue(a: SettingValue, b: SettingValue): boolean {
   return String(a) === String(b);
 }
 
-/** Whether this change can let more be removed, so the person is asked first. Every new member of any list counts. */
+/** Whether this change can let more be removed, so the person is asked first. Every new member of a list counts, or every missing one where the list names what stays. */
 export function isLooser(rule: KeyRule, from: SettingValue, to: SettingValue): boolean {
   return !sameValue(from, to) && LOOSER[rule.safeDirection](rule, from, to);
 }

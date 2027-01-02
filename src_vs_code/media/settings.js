@@ -66,6 +66,7 @@
       apply.hidden = node.value === value;
       drafts[apply.hidden ? 'delete' : 'add'](row.key);
       foldersButton();
+      wslcButtons();
     });
     node.setAttribute('type', type);
     node.value = value;
@@ -216,16 +217,65 @@
     return box('tr', {}, [folders]);
   }
 
-  /** Below the settings of the old build folders: the age that the button uses stands above it. */
-  function withFolders(rows) {
+  /** The buttons of WSL containers, by the setting below which each stands. Their parts are drawn anew alone too. */
+  let wslc = new Map();
+
+  function wslcPart(block, name) {
+    return wslc.get(block.after).querySelector('[data-wslc-' + name + ']');
+  }
+
+  /** What the button uses must be what the person sees, so a typed value is applied first. The button that stops uses nothing. */
+  function wslcButtons() {
+    view.wslc.filter(function (block) { return block.button && wslc.has(block.after); }).forEach(function (block) {
+      const typed = !block.button.stops && block.keys.some(function (key) { return drafts.has(key); });
+      wslcPart(block, 'button').disabled = !block.button.enabled || typed;
+      wslcPart(block, 'draft').hidden = !typed;
+    });
+  }
+
+  function wslcButton(block) {
+    const message = block.button.stops ? { type: 'wslcStop' } : { type: 'wslc', id: block.id, generation: view.generation };
+    return button(block.button.label, { 'wslc-button': block.id }, false, function () { vscode.postMessage(message); });
+  }
+
+  function wslcParts(block) {
+    const title = element('strong', block.title, { 'wslc-title': block.id });
+    title.setAttribute('tabindex', '-1');
+    const draft = element('p', 'Apply the new value first, or type the old one again.', { 'wslc-draft': '' });
+    draft.hidden = true;
+    return [title].concat(block.lines.map(function (line) { return element('p', line, { 'wslc-line': block.level }); }), block.button ? [wslcButton(block)] : [], [draft]);
+  }
+
+  function drawWslc() {
+    wslc.forEach(function (cell) { cell.hidden = true; });
+    view.wslc.filter(function (block) { return wslc.has(block.after); }).forEach(function (block) {
+      const cell = wslc.get(block.after);
+      cell.replaceChildren.apply(cell, wslcParts(block));
+      cell.hidden = false;
+    });
+    wslcButtons();
+  }
+
+  function wslcLine(key) {
+    const cell = element('td', '', { wslc: key });
+    cell.setAttribute('colspan', '3');
+    cell.setAttribute('aria-live', 'polite');
+    wslc.set(key, cell);
+    return box('tr', {}, [cell]);
+  }
+
+  /** The settings of a button stand above it: the old build folders after their last one, WSL containers where the host says. */
+  function withButtons(rows) {
     const last = rows.map(function (row) { return row.key.startsWith('buildOutput.'); }).lastIndexOf(true);
-    const nodes = rows.map(function (row) { return row.node; });
-    return last < 0 ? nodes : nodes.slice(0, last + 1).concat([foldersLine()], nodes.slice(last + 1));
+    const places = new Set(view.wslcPlaces);
+    return rows.flatMap(function (row, index) {
+      return [row.node].concat(index === last ? [foldersLine()] : [], places.has(row.key) ? [wslcLine(row.key)] : []);
+    });
   }
 
   function section(part) {
     const rows = part.rows.map(function (row) { return { key: row.key, node: line(row) }; });
-    const table = box('table', { settings: part.id }, [box('tbody', {}, part.id === 'cleaning' ? withFolders(rows) : rows.map(function (row) { return row.node; }))]);
+    const table = box('table', { settings: part.id }, [box('tbody', {}, part.id === 'cleaning' ? withButtons(rows) : rows.map(function (row) { return row.node; }))]);
     return box('section', { section: part.id }, [heading(part)].concat(part.search ? [searchBox(rows)] : [], [table]));
   }
 
@@ -260,7 +310,7 @@
       .concat(view.stops.map(function (stop) { return element('p', stop, { stop: '' }); })));
   }
 
-  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database', 'foldersButton', 'foldersTitle'];
+  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database', 'foldersButton', 'foldersTitle', 'wslcButton', 'wslcTitle'];
 
   function dashed(key) {
     return key.replace(/[A-Z]/g, function (letter) { return '-' + letter.toLowerCase(); });
@@ -310,7 +360,9 @@
     view = next;
     drafts = new Set();
     folders = undefined;
+    wslc = new Map();
     const body = box('div', { part: 'body' }, [box('div', { part: 'jumps' }, view.parts.map(jump)), box('div', { part: 'settings' }, view.parts.map(section))]);
+    drawWslc();
     root.replaceChildren(header(), box('div', {}, view.timer === undefined ? [] : [timer(view.timer)]), body);
     restoreFocus();
     vscode.postMessage({ type: 'rendered', rows: view.parts.reduce(function (sum, part) { return sum + part.rows.length; }, 0) });
@@ -336,7 +388,20 @@
     }
   }
 
-  const MESSAGES = { settings: function (data) { render(data.view); }, buildFolders: function (data) { renderFolders(data.view); }, showBuildFolders: showFolders };
+  /** A new state of WSL containers: nothing else is drawn, so what the person types stays. */
+  function renderWslc(blocks) {
+    const held = /^\[data-wslc-(?:button|title)="([^"]+)/.exec(focused());
+    view = Object.assign({}, view, { wslc: blocks });
+    drawWslc();
+    if (held !== null) {
+      const place = ['button', 'title'].map(function (name) { return root.querySelector('[data-wslc-' + name + '="' + held[1] + '"]'); }).find(isFree);
+      if (place !== undefined) {
+        place.focus();
+      }
+    }
+  }
+
+  const MESSAGES = { wslc: function (data) { renderWslc(data.blocks); }, settings: function (data) { render(data.view); }, buildFolders: function (data) { renderFolders(data.view); }, showBuildFolders: showFolders };
 
   window.addEventListener('message', function (event) {
     const data = event.data;

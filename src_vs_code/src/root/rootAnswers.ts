@@ -3,8 +3,9 @@ import { checkedBody } from '../client/handshake';
 import { RUN_ID_BODY } from '../shared/shapes';
 import type { JsonObject } from '../client/outcome';
 import type { DistroTarget } from '../wsl/distroTarget';
-import { actionIdOf, entryIdOf, MAX_PROCESS_ARGS, MAX_SHOWN_VOLUMES, runIdOf, shownCap, shownProcessOf, volumeNameOf, type ActionId, type ActionIds, type EntryId, type RunId, type ShownProcess, type VolumeName } from './rootIds';
-import { RUNNING_STATES, type HeldPreview, type PreviewedAction, type PreviewItem, type RestoreSelection, type RootFailure, type RunningBlock, type ShownSelection } from './rootOutcome';
+import { actionIdOf, entryIdOf, isTickedId, MAX_PROCESS_ARGS, MAX_SHOWN_VOLUMES, runIdOf, shownCap, shownProcessOf, volumeNameOf, type ActionId, type ActionIds, type EntryId, type RunId, type ShownProcess, type VolumeName } from './rootIds';
+import { RUNNING_STATES, type HeldPreview, type PreviewedAction, type PreviewItem, type RestoreSelection, type RootFailure, type RunningBlock, type ShownSelection, type TickList } from './rootOutcome';
+import { tickList } from './tickLists';
 
 /**
  * The root answers, read as untrusted input (E6.S2): the schema checked by the client's own `checkedBody`, every value that
@@ -262,6 +263,13 @@ function onlyAsked(held: RestoreSelection, asked: readonly string[]): RestoreSel
   return held.names.every((id) => asked.includes(id)) ? held : invalidRestore('its shown list names an entry the panel did not ask for');
 }
 
+/** What a preview of A26 or of A27 alone lets the person tick. */
+function ticksOf(body: JsonObject, { ids, maxShownNames = MAX_SHOWN_VOLUMES }: PreviewContext): TickList | undefined | RootFailure {
+  const [id] = ids;
+
+  return ids.length === 1 && isTickedId(id) ? tickList(id, actionEntry(body.actions, id), shownCap(maxShownNames)) : undefined;
+}
+
 /** `act <ids> --preview --json` (exit 0), held — or why it cannot be: A4's volumes, (S7b.2b) A21's processes and (E10.S2b) A20's entries each held. */
 export function parsePreview(stdout: string, context: PreviewContext): HeldPreview | RootFailure {
   const checked = checkedBody(stdout);
@@ -271,9 +279,10 @@ export function parsePreview(stdout: string, context: PreviewContext): HeldPrevi
   const a4 = selectedOf(checked.body, context, 'A4', VOLUMES);
   const processes = cutTo(selectedOf(checked.body, context, 'A21', PROCESSES), MAX_PROCESS_ARGS);
   const restore = restoreOf(checked.body, context);
-  const refused = [a4, processes, restore].find((s): s is RootFailure => s !== undefined && 'kind' in s);
+  const ticks = ticksOf(checked.body, context);
+  const refused = [a4, processes, restore, ticks].find((s): s is RootFailure => s !== undefined && 'kind' in s);
 
-  return refused ?? heldOf(checked, { a4: a4 as ShownSelection | undefined, processes: processes as ShownSelection<ShownProcess> | undefined, restore: restore as RestoreSelection | undefined }, context);
+  return refused ?? heldOf(checked, { a4: a4 as ShownSelection | undefined, processes: processes as ShownSelection<ShownProcess> | undefined, restore: restore as RestoreSelection | undefined, ticks: ticks as TickList | undefined }, context);
 }
 
 /** The lists a held preview carries, each validated. */
@@ -281,11 +290,13 @@ interface HeldLists {
   readonly a4: ShownSelection | undefined;
   readonly processes: ShownSelection<ShownProcess> | undefined;
   readonly restore: RestoreSelection | undefined;
+  readonly ticks: TickList | undefined;
 }
 
 function heldOf({ body }: { body: JsonObject }, lists: HeldLists, context: PreviewContext): HeldPreview {
   const actions = Array.isArray(body.actions) ? body.actions.flatMap(previewedAction) : [];
-  const { a4, processes, restore } = lists;
+  const { a4, ...others } = lists;
+  const held = Object.fromEntries(Object.entries(others).filter(([, selection]) => selection !== undefined)) as Partial<HeldLists>;
 
-  return { distro: context.distro, target: context.target, ids: context.ids, actions, a4, ...(processes === undefined ? {} : { processes }), ...(restore === undefined ? {} : { restore }), takenAtMs: context.takenAtMs, productVersion: optionalString(body.productVersion) };
+  return { distro: context.distro, target: context.target, ids: context.ids, actions, a4, ...held, takenAtMs: context.takenAtMs, productVersion: optionalString(body.productVersion) };
 }

@@ -16,7 +16,7 @@ export { MAX_RESTORE_ENTRIES };
  * list knows it, and the test says so on the day the contract changes.
  */
 export const ACTION_IDS = [
-  'A1', 'A2', 'A3', 'A4', 'A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'A17', 'A18', 'A19', 'A20', 'A21', 'A23', 'A24',
+  'A1', 'A2', 'A3', 'A4', 'A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'A17', 'A18', 'A19', 'A20', 'A21', 'A23', 'A24', 'A25', 'A26', 'A27',
 ] as const;
 
 export type ActionId = (typeof ACTION_IDS)[number];
@@ -45,6 +45,9 @@ export type ShownProcess = string & { readonly __brand: 'ShownProcess' };
 
 /** An anonymous Docker volume's full name — what A4's shown list holds. */
 export type VolumeName = string & { readonly __brand: 'VolumeName' };
+
+/** The key of one image (A26) or of one file (A27) as a preview showed it: a hash of what the daemon knew of it. */
+export type ShownKey = string & { readonly __brand: 'ShownKey' };
 
 /**
  * The most names A4's preview shows and a confirm may pipe back — the daemon's `ShownList.MaxNames` (plan §15k #11). A full
@@ -82,12 +85,26 @@ export function actionIdOf(value: unknown): ActionId | undefined {
   return ACTION_IDS.find((id) => id === value);
 }
 
+/** The actions of WSL containers whose confirm names what the person ticked. A25 has no list: the daemon judges it afresh. */
+export const TICKED_IDS = ['A26', 'A27'] as const satisfies readonly ActionId[];
+
+export type TickedId = (typeof TICKED_IDS)[number];
+
+export function isTickedId(id: string): id is TickedId {
+  return TICKED_IDS.some((known) => known === id);
+}
+
 export function runIdOf(value: unknown): RunId | undefined {
   return typeof value === 'string' && RUN_ID.test(value) ? (value as RunId) : undefined;
 }
 
 export function volumeNameOf(value: unknown): VolumeName | undefined {
   return typeof value === 'string' && VOLUME_NAME.test(value) ? (value as VolumeName) : undefined;
+}
+
+/** A key has the shape of a volume's name (`WslcRules.Key`), so both go to the daemon in the same way (`--only -`). */
+export function shownKeyOf(value: unknown): ShownKey | undefined {
+  return volumeNameOf(value) === undefined ? undefined : (value as ShownKey);
 }
 
 /** `pid:start` in the daemon's canonical spelling (`SuspectSignals.Shown`): no sign, no space, no leading zero. */

@@ -1,3 +1,5 @@
+import type { WslcButtonId } from '../cleanup/wslcView';
+
 /**
  * The closed set of messages that the Settings page may send, each checked exactly. A change carries the key, the new value as
  * text and the generation of the picture it was made on; the host checks all three (`settingsController.ts`, `keyRules.ts`).
@@ -12,6 +14,10 @@ export type SettingsMessage =
   | { readonly type: 'set'; readonly key: string; readonly value: string; readonly generation: number }
   /** *Look and clean now…* with the age that stands above the button. */
   | { readonly type: 'buildFolders'; readonly days: string; readonly generation: number }
+  /** A button of WSL containers: one of them, or all three. */
+  | { readonly type: 'wslc'; readonly id: WslcButtonId; readonly generation: number }
+  /** *Stop after this part*. */
+  | { readonly type: 'wslcStop' }
   | { readonly type: 'reset'; readonly key: string; readonly generation: number }
   | { readonly type: 'rendered'; readonly rows: number };
 
@@ -27,6 +33,12 @@ function isCount(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+const WSLC_BUTTONS: readonly WslcButtonId[] = ['A25', 'A26', 'A27', 'all'];
+
+function isWslcButton(value: unknown): boolean {
+  return WSLC_BUTTONS.some((id) => id === value);
+}
+
 /** The fields of each type besides `type`, with the check of each. */
 const SHAPES: { readonly [K in SettingsMessage['type']]: Readonly<Record<string, (value: unknown) => boolean>> } = {
   ready: {},
@@ -36,6 +48,8 @@ const SHAPES: { readonly [K in SettingsMessage['type']]: Readonly<Record<string,
   chooseArchiveFolder: { generation: isCount },
   set: { key: isShort, value: isShort, generation: isCount },
   buildFolders: { days: isShort, generation: isCount },
+  wslc: { id: isWslcButton, generation: isCount },
+  wslcStop: {},
   reset: { key: isShort, generation: isCount },
   rendered: { rows: isCount },
 };

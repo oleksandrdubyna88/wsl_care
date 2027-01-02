@@ -18,6 +18,9 @@ export const SERVER_ROW_IDS: readonly string[] = ['A5', 'A5Testcontainers', 'A6'
 /** What may be cleaned on a server too, but by a button of its own: never beside another action. */
 export const SERVER_ALONE_IDS: readonly string[] = ['A24'];
 
+/** Every action with a question of its own. WSL containers (A25 to A27) exist on Windows only, so no server has them. */
+export const ALONE_IDS: readonly string[] = [...SERVER_ALONE_IDS, 'A25', 'A26', 'A27'];
+
 export function rowIdOf(value: unknown): RowId | undefined {
   return ROW_IDS.find((id) => id === value);
 }
