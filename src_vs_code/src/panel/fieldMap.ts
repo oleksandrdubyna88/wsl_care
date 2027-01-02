@@ -1,7 +1,6 @@
 /**
  * THE field map of the panel (plan §7.2, §15g B2): every row the panel shows, the section it sits in, the
- * daemon verb and JSON path it is read from, when that verb is asked again, and — for a row the four E5 verbs cannot
- * fill — the epic it arrives in.
+ * daemon verb and JSON path it is read from, and when that verb is asked again. A figure that no verb answers has no row.
  *
  * <p>One table, two readers: `viewModel.ts` renders the panel FROM it (the path in a row is the path the renderer
  * reads), and ARCHITECTURE.md § *The panel's field map* describes it. A row
@@ -9,7 +8,7 @@
  *
  * <p>Refresh triggers (§15g M1): `poll` rows come from `status`, which the FOCUSED window asks every
  * `wslCare.refreshSeconds` and once on focus; `panel` rows come from `preview` / `doctor`, asked only when the panel
- * opens or Refresh is pressed. A row that `arrives` is never asked for.</p>
+ * opens or Refresh is pressed.</p>
  */
 
 type SectionId =
@@ -73,8 +72,8 @@ export type RowKind =
 /** The three JSON verbs a row can be read from. */
 type RowVerb = 'status' | 'preview' | 'doctor';
 
-/** A row filled in E5: read from `verb` at `path`. */
-export interface ReadRow {
+/** One row: read from `verb` at `path`. */
+export interface FieldRow {
   readonly section: SectionId;
   readonly id: string;
   readonly label: string;
@@ -83,30 +82,8 @@ export interface ReadRow {
   readonly kind: RowKind;
 }
 
-/** A row the four E5 verbs cannot fill: shown as "arrives in <epic>", never blank or 0. */
-interface ArrivingRow {
-  readonly section: SectionId;
-  readonly id: string;
-  readonly label: string;
-  readonly arrives: string;
-  readonly why: string;
-}
-
-export type FieldRow = ReadRow | ArrivingRow;
-
-export function isArriving(row: FieldRow): row is ArrivingRow {
-  return 'arrives' in row;
-}
-
-const NEEDS_LOGS = 'needs the logs / runs verbs';
-const NEEDS_PROBE = 'read by wsl-care.exe on the Windows side (E7.S3)';
-
-function read(section: SectionId, id: string, label: string, verb: RowVerb, path: string, kind: RowKind): ReadRow {
+function read(section: SectionId, id: string, label: string, verb: RowVerb, path: string, kind: RowKind): FieldRow {
   return { section, id, label, verb, path, kind };
-}
-
-function arriving(section: SectionId, id: string, label: string, arrives: string, why: string): ArrivingRow {
-  return { section, id, label, arrives, why };
 }
 
 export const FIELD_MAP: readonly FieldRow[] = [
@@ -120,16 +97,12 @@ export const FIELD_MAP: readonly FieldRow[] = [
   read('memory', 'memory.shmem', 'Shared memory (shmem)', 'status', 'vm.memory.shmem', 'gib'),
   read('memory', 'memory.fragmentation', 'Fragmentation', 'status', 'vm.memory.fragmentation', 'fragmentation'),
   read('memory', 'memory.unattributed', 'Unattributed', 'status', 'vm.unattributed', 'unattributed'),
-  arriving('memory', 'memory.sparkline', 'MemAvailable today (sparkline)', 'E6', NEEDS_LOGS),
-  arriving('memory', 'memory.vmmem', 'vmmemWSL', 'E7', NEEDS_PROBE),
-  arriving('memory', 'memory.hostRam', 'Host RAM', 'E7', NEEDS_PROBE),
   read('topHolders', 'holders.processes', 'Top processes by held memory', 'status', 'vm.processes.top', 'processes'),
   read('topHolders', 'holders.families', 'Process families', 'status', 'vm.processes.families', 'families'),
   read('topHolders', 'holders.containers', 'Containers by memory (docker stats)', 'status', 'slow.containerStats', 'containerStats'),
   read('topHolders', 'holders.mnt', 'Processes working under /mnt', 'status', 'vm.processes.mntWalkers', 'processes'),
   read('swap', 'swap.used', 'Swap used', 'status', 'vm.memory.swapUsed', 'gib'),
   read('swap', 'swap.total', 'Swap total', 'status', 'vm.memory.swapTotal', 'gib'),
-  arriving('swap', 'swap.trend', 'Swap trend today', 'E6', NEEDS_LOGS),
   read('disk', 'disk.distro', 'The distribution\'s / file system', 'status', 'vm.disk', 'disk'),
   read('disk', 'disk.volumes', 'Windows volumes: worst free', 'status', 'verdicts[id=disk.volumeFree]', 'verdict'),
   read('disk', 'disk.vhdx', 'Virtual disks: file − guest = gap', 'status', 'verdicts[id=disk.vhdxGap]', 'verdict'),
@@ -152,7 +125,5 @@ export const FIELD_MAP: readonly FieldRow[] = [
   read('health', 'health.verdicts', 'Verdicts', 'status', 'verdicts', 'verdicts'),
   read('health', 'health.clockJumps', 'Clock jumps', 'status', 'verdicts[id=clock.jumps]', 'verdict'),
   read('health', 'health.journalSpan', 'Journal history', 'status', 'verdicts[id=journal.history]', 'verdict'),
-  arriving('health', 'health.warningsSince', 'Warnings since the last full run', 'E6', NEEDS_LOGS),
-  arriving('aiAgents', 'agents.all', 'AI agents (both sides, Add CLI path)', 'E7', 'needs the agents list verb (E7)'),
   read('lastCleanup', 'lastCleanup.run', 'Last cleanup', 'status', 'lastCleanup', 'lastCleanup'),
 ];

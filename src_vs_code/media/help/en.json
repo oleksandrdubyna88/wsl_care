@@ -526,11 +526,6 @@
      "act": "Read the reason. Often Docker does not run, or the first full check is not done yet."
     },
     {
-     "see": "`arrives in E6 — needs the logs / runs verbs`, or another row with `arrives in`",
-     "why": "This row is reserved for a figure that the extension does not have yet. Nothing is broken.",
-     "act": "Ignore the row. No setting turns it on."
-    },
-    {
      "see": "`update the daemon to see this`",
      "why": "The daemon on this machine is older than the extension and does not send this figure.",
      "act": "[Update the daemon](#machines)."

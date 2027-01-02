@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { FIELD_MAP, isArriving, type ReadRow } from '../../panel/fieldMap';
+import { FIELD_MAP } from '../../panel/fieldMap';
 import { at } from '../../panel/jsonPath';
 import type { PanelView, ViewRow } from '../../panel/view';
 import { buildPanelView } from '../../panel/viewModel';
@@ -23,9 +23,9 @@ function rowOf(view: PanelView, id: string): ViewRow {
   return row;
 }
 
-critical('every row the field map READS exists at its path in the head goldens — the table names real fields', () => {
+critical('every row of the field map exists at its path in the head goldens — the table names real fields', () => {
   const bodies = { status: headBody('status'), preview: headBody('preview'), doctor: headBody('doctor') };
-  const missing = FIELD_MAP.filter((r): r is ReadRow => !isArriving(r)).filter((r) => at(bodies[r.verb], r.path) === undefined).map((r) => `${r.verb} ${r.path}`);
+  const missing = FIELD_MAP.filter((r) => at(bodies[r.verb], r.path) === undefined).map((r) => `${r.verb} ${r.path}`);
   assert.deepEqual(missing, []);
 });
 
