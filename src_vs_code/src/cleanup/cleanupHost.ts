@@ -228,9 +228,13 @@ export class CleanupHost {
    * name, so another choice in the settings does not move it.
    */
   async cleanBuildFolders(days: number, distro: string): Promise<void> {
-    if (this.buildFolders()?.button?.enabled === true) {
+    if (this.mayClean(this.buildFolders(), distro)) {
       await this.folders.start({ days, distro, target: this.boundTo(distro) }, (confirmed) => this.edge('the cleaning of old build folders', () => this.flow.buildFolders(confirmed)));
     }
+  }
+
+  private mayClean(shown: BuildFoldersView | undefined, distro: string): boolean {
+    return shown?.distro === distro && shown.button?.enabled === true;
   }
 
   private boundTo(distro: string): DistroTarget {

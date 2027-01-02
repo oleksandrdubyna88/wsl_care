@@ -205,7 +205,7 @@ export class SettingsController {
 
   /** A look or a cleaning that goes on reads the age again, so it stays until that has ended; the person is told. */
   private ageInUse({ key }: Change): boolean {
-    const used = key === AGE_KEY && this.options.buildFolders.view()?.holdsAge === true;
+    const used = key === AGE_KEY && this.view().buildFolders?.holdsAge === true;
     if (used) {
       this.show({ ...this.state, notice: AGE_IN_USE, noticeLevel: 'warn' });
     }

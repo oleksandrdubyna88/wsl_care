@@ -351,7 +351,7 @@ export class RunFollower {
   private async settleRun(entry: Extract<JournalEntry, { kind: 'run' }>, running: RunningBlock | undefined, track: Track): Promise<boolean> {
     if (inFlightNaming(running, entry.runId)) {
       track.readSinceInFlight = false;
-      return this.needsLastLook(entry, track) ? this.readRun(entry, track) : false;
+      return this.needsLastLook(entry, running, track) ? this.readRun(entry, track) : false;
     }
 
     return this.waitsForStatus(entry, track) ? false : this.readRun(entry, track);
@@ -362,9 +362,11 @@ export class RunFollower {
     return track.readSinceInFlight && !this.pastCeiling(entry);
   }
 
-  /** An entry past the ceiling whose run is still in flight gets ONE record read before the ceiling may end it (B1). */
-  private needsLastLook(entry: JournalEntry, track: Track): boolean {
-    return this.pastCeiling(entry) && !track.recordTried;
+  /** An entry past the ceiling whose run is still in flight gets ONE record read before the ceiling may end it (B1), and another one when a run that was alive then has hung. */
+  private needsLastLook(entry: JournalEntry, running: RunningBlock | undefined, track: Track): boolean {
+    const old = track.alive && !aliveIn(running, entry);
+
+    return this.pastCeiling(entry) && (old || !track.recordTried);
   }
 
   private async readRun(entry: Extract<JournalEntry, { kind: 'run' }>, track: Track): Promise<boolean> {
@@ -387,11 +389,11 @@ export class RunFollower {
       return false;
     }
 
-    return mustWait(running, entry) ? this.waited(entry, track) : this.afterGrace(entry, track);
+    return mustWait(running, entry) ? this.waited(entry, running, track) : this.afterGrace(entry, track);
   }
 
-  private waited(entry: JournalEntry, track: Track): Promise<boolean> {
-    return this.needsLastLook(entry, track) ? this.lastLook(entry, track) : Promise.resolve(false);
+  private waited(entry: JournalEntry, running: RunningBlock | undefined, track: Track): Promise<boolean> {
+    return this.needsLastLook(entry, running, track) ? this.lastLook(entry, track) : Promise.resolve(false);
   }
 
   private afterGrace(entry: JournalEntry, track: Track): Promise<boolean> {

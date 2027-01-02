@@ -59,8 +59,9 @@ const NO_AGE = 'The age could not be read again, so nothing was removed.';
 const EXPIRED = 'The list was too old when you confirmed it, so nothing was removed.';
 const NOT_ROOT = 'Not possible with this login: cleaning needs root, and you log in as another account. Use a login of root in your SSH configuration, then press Read again.';
 
-function otherAge(now: number | undefined, days: number): string {
-  return now === undefined ? NO_AGE : `The age is ${now} days now, and the page showed ${days}. Nothing was removed.`;
+/** Another age is on the machine than on the page: another look would fail in the same way until the page reads the age again. */
+function otherAge(now: number, days: number): string {
+  return `The age is ${now} days now, and the page showed ${days}. Nothing was removed. Press Read again, and look at the age before you clean.`;
 }
 
 /** The age that is in force now, or `undefined` when it was not read. */
@@ -128,7 +129,7 @@ export class BuildFolders {
   private async confirmed(request: LookRequest): Promise<HeldPreview | FlowOutcome> {
     const age = ageOf(await this.options.settings(request.target));
     if (age !== request.days) {
-      return this.told(request, [otherAge(age, request.days)], 'warn');
+      return this.aged(request, age);
     }
     const outcome = await this.options.preview(request.target);
 
@@ -142,7 +143,7 @@ export class BuildFolders {
   }
 
   private notReady(request: LookRequest, answer: Exclude<Judged, { kind: 'ready' }>): FlowOutcome {
-    return answer.kind === 'otherAge' ? this.told(request, [otherAge(answer.days, request.days)], 'warn') : this.told(request, answer.lines, LEVELS[answer.kind]);
+    return answer.kind === 'otherAge' ? this.aged(request, answer.days) : this.told(request, answer.lines, LEVELS[answer.kind]);
   }
 
   private async asked(request: LookRequest, preview: HeldPreview): Promise<HeldPreview | FlowOutcome> {
@@ -160,7 +161,11 @@ export class BuildFolders {
     }
     const age = ageOf(await this.options.settings(request.target));
 
-    return age === request.days ? preview : this.told(request, [otherAge(age, request.days)], 'warn');
+    return age === request.days ? preview : this.aged(request, age);
+  }
+
+  private aged(request: LookRequest, now: number | undefined): FlowOutcome {
+    return now === undefined ? this.told(request, [NO_AGE], 'warn') : this.told(request, [otherAge(now, request.days)], 'warn', false);
   }
 
   private refused(request: LookRequest, failure: RootFailure): FlowOutcome {
@@ -173,9 +178,9 @@ export class BuildFolders {
   }
 
   /** Nobody waits minutes in front of the page, so the end is a notification too. */
-  private told(request: LookRequest, lines: readonly string[], level: NoticeLevel): FlowOutcome {
+  private told(request: LookRequest, lines: readonly string[], level: NoticeLevel, again = true): FlowOutcome {
     const sentence = lines.join(' ');
-    this.end(request, lines, level);
+    this.end(request, lines, level, again);
     this.options.tell(level, `Old build folders: ${sentence}`);
 
     return { kind: 'nothing', sentence };

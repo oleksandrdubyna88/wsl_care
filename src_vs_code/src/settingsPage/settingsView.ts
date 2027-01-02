@@ -39,8 +39,6 @@ export interface BuildFoldersBlock extends BuildFoldersView {
   /** The setting of the age, and the age that the button uses. */
   readonly key: string;
   readonly days: string;
-  /** The distribution, or the alias of the server, whose folders these are. */
-  readonly distro: string;
 }
 
 export interface SettingsView {

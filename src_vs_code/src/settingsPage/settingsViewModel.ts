@@ -185,11 +185,11 @@ function heldBack(view: BuildFoldersView, state: SettingsState, config: Effectiv
   return { ...view, lines: [...view.lines, ...when(broken, BROKEN)], button: held && view.button !== undefined ? { ...view.button, enabled: false } : view.button };
 }
 
-/** Only below an age that is shown: the person decides by it. */
+/** Only below an age that is shown, of the same machine: after another choice the status and the settings do not arrive together. */
 function blockOf(state: SettingsState, view: BuildFoldersView, config: EffectiveConfig): BuildFoldersBlock | undefined {
   const age = config.entries.get(AGE_KEY);
 
-  return age === undefined ? undefined : { ...heldBack(view, state, config), key: AGE_KEY, days: String(age.value), distro: config.distro };
+  return age === undefined || view.distro !== config.distro ? undefined : { ...heldBack(view, state, config), key: AGE_KEY, days: String(age.value) };
 }
 
 export function buildFoldersBlock(state: SettingsState, view: BuildFoldersView | undefined): BuildFoldersBlock | undefined {

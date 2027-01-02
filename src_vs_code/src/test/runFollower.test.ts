@@ -183,6 +183,16 @@ critical('a run that is alive goes on past the 30 minutes: its end is shown, nev
     await poll(w);
     assert.deepEqual([w.shown.map(({ kind }) => kind), w.journal.entries()], [['run'], []]);
   }
+  const hangs = new World();
+  await ours(hangs, RUN_ENTRY);
+  hangs.follower.kick();
+  for (const [minutes, state] of [[31, 'live'], [32, 'wedged']] as const) {
+    hangs.clock.now = T0 + minutes * 60_000;
+    hangs.status = statusWith(running(state));
+    hangs.answer = () => ({ ...live, body: { ...(live as { body: object }).body, running: running(state) } }) as ReadOutcome;
+    await poll(hangs);
+  }
+  assert.deepEqual(hangs.shown.map(({ kind }) => kind), ['ceiling'], 'a run that was alive past the ceiling and then hangs still ends');
   const timer = new World();
   timer.storeRunning = {} as RunningBlock;
   timer.status = statusWith(running('live', { trigger: 'timer' }));

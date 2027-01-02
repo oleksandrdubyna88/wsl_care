@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { STAYS } from '../cleanup/buildPreview';
+import { staysLine } from '../cleanup/buildPreview';
 import { CleanupHost } from '../cleanup/cleanupHost';
 import { newCleanRecorder, recordingCleanUi } from '../cleanup/cleanRecorder';
 import type { JsonObject, ReadOutcome } from '../client/outcome';
@@ -124,7 +124,7 @@ critical('the question names the machine, the sum, the largest projects, why oth
   assert.deepEqual([message, confirm], ['Clean old build folders on this WSL (Ubuntu)?', 'Clean']);
   assert.match(detail, /^120 projects, 95\.0 GB, unchanged for 30 days\. A build writes every file again\.\n/);
   assert.match(detail, /~\/git\/shop\/Part1 — 6\.0 GB, last written 2026-09-02[^]*… and 110 more/);
-  assert.match(detail, /Projects that stay: 14 with a file that no build writes, 9 younger, 2 with a publish folder\./);
+  assert.match(detail, /Projects that stay: 14 with a file that a build may not write again, 9 younger, 2 with a publish folder\./);
   assert.match(detail, /Cleaning looks again[^]*This removes files also while the timer only counts\./);
   assert.deepEqual([w.confirms, w.block().button], [[], 'Look and clean now…'], 'a no starts nothing');
 });
@@ -135,8 +135,9 @@ critical('nothing to clean, a part that was looked at, and a look that failed as
     [(w) => { w.preview = { ...FOUND, count: 0, bytes: 0, items: [] }; w.reason = 'nothing is removed, because the processes could not be looked through'; }, /^Nothing can go now: .*processes could not be looked through/],
     [(w) => { w.preview = { ...FOUND, count: 40, bytes: 31e9, basis: `${SIZES}; only a part was looked at before the limit buildOutput.scanMaxSeconds was reached, so there may be more; ${KEPT}` }; }, /the time limit was reached\. 40 projects, 31\.0 GB could go so far\. Nothing was removed\./],
     [(w) => { w.preview = { ...FOUND, basis: `${SIZES}; only a part was looked at before the limit buildOutput.scanMaxEntries was reached, so there may be more` }; }, /^Not everything was looked at: there are too many files/],
+    [(w) => { w.preview = { ...FOUND, basis: 'only a part was looked at for a reason of tomorrow' }; }, /^Not everything was looked at: a limit was reached\. [^\n]*$/],
     [(w) => { w.preview = { ...FOUND, available: false }; w.reason = 'two accounts log in here and none is named'; }, /^Looking did not work: two accounts log in here/],
-    [(w) => { w.outcome = { kind: 'timedOut', timeoutMs: 1 }; }, /./],
+    [(w) => { w.outcome = { kind: 'timedOut', timeoutMs: 31 * 60_000 }; }, /^The daemon did not answer within 1860 s/],
   ];
   for (const [change, said] of cases) {
     const w = new World();
@@ -154,7 +155,8 @@ critical('the cleaning never uses another age than the page showed: not before t
   const before = new World();
   before.age = 7;
   await before.press();
-  assert.deepEqual([before.previews, before.block().lines], [[], 'The age is 7 days now, and the page showed 30. Nothing was removed.']);
+  assert.deepEqual([before.previews, before.block().lines], [[], 'The age is 7 days now, and the page showed 30. Nothing was removed. Press Read again, and look at the age before you clean.']);
+  assert.equal(before.block().button, '', 'another look with the same page would end in the same way');
   const during = new World();
   during.preview = { ...FOUND, what: what(7) };
   await during.press();
@@ -216,6 +218,8 @@ critical('the sentences of the daemon that decide about a question are still the
     assert.ok(action.includes(part), part);
   }
   const reasons = [...fs.readFileSync(path.join(core, 'BuildOutput', 'BuildOutputSettings.cs'), 'utf8').matchAll(/public const string \w+ = "([^"]+)";/g)].map(([, reason]) => reason);
-  assert.deepEqual(Object.keys(STAYS).sort(), reasons.sort());
+  assert.ok(reasons.length > 10);
+  assert.deepEqual(reasons.filter((reason = '') => staysLine(`kept: 2 (0.1 GB) ${reason}`) === `Projects that stay: 2 ${reason}.`), [], 'each has words of its own');
+  assert.equal(staysLine('kept: 2 (0.1 GB) a reason of tomorrow'), 'Projects that stay: 2 a reason of tomorrow.');
 });
 

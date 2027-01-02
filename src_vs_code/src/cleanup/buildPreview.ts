@@ -4,8 +4,9 @@ import { safeText } from '../text/safeText';
 
 /**
  * What the daemon's preview of A24 (old build folders) says, and what follows from it. The daemon gives the age, the limit that cut the
- * look and the projects that stay only as sentences (`OldBuildOutput.cs`); `buildPreview.test.ts` fails when they change. Every sentence
- * that is not understood ends without a question. Pure.
+ * look and the projects that stay only as sentences (`OldBuildOutput.cs`); `buildFolders.test.ts` fails when they change. Without an age
+ * that is understood there is no question, and none after a look at a part, whatever limit it names. An unknown reason to stay is shown as
+ * the daemon says it. Pure.
  */
 
 /** The action of the old build folders. It runs alone. */
@@ -14,7 +15,7 @@ export const BUILD_FOLDERS = 'A24';
 const TEXT_MAX = 400;
 
 /** Why a project stays (`KeepReasons` of the daemon), as it follows a number of projects. */
-export const STAYS: Readonly<Record<string, string>> = {
+const STAYS: Readonly<Record<string, string>> = {
   'younger than the age limit': 'younger',
   'git tracks a file in it': 'with a file that git tracks',
   'no .gitignore of the repository covers it': 'that no .gitignore covers',
@@ -23,7 +24,7 @@ export const STAYS: Readonly<Record<string, string>> = {
   'holds a publish folder, which a build does not write again': 'with a publish folder',
   'holds a file directly in bin': 'with a file directly in bin',
   'holds a git repository': 'with a git repository inside',
-  'holds a file that nothing proves a build writes again': 'with a file that no build writes',
+  'holds a file that nothing proves a build writes again': 'with a file that a build may not write again',
   "the SDK's record of the build is missing": 'without a record of the build',
   'holds a link or something that could not be read': 'with a link or something that could not be read',
   'a process uses it': 'in use',
@@ -52,12 +53,14 @@ function daysOf(what: string): number | undefined {
   return days === undefined ? undefined : Number(days);
 }
 
-/** The setting whose limit cut the look, or `''`. */
-function limitOf(basis = ''): string {
-  return /only a part was looked at before the limit (\S+) was reached/.exec(basis)?.[1] ?? '';
+/** The setting whose limit cut the look, `''` when a part was looked at for a cause that is not understood, or `undefined` for a whole look. */
+function limitOf(basis = ''): string | undefined {
+  const part = /only a part was looked at(?: before the limit (\S+) was reached)?/.exec(basis);
+
+  return part === null ? undefined : part[1] ?? '';
 }
 
-/** "Projects that stay: 14 with a file that no build writes, 9 younger." — or `''`. A reason that is not known here is shown as the daemon says it. */
+/** "Projects that stay: 9 younger, 2 with a publish folder." — or `''`. A reason that is not known here is shown as the daemon says it. */
 export function staysLine(basis = ''): string {
   const [, ...after] = basis.split(/^kept: |; kept: /);
 
@@ -84,7 +87,9 @@ function partial(limit: string, count: number, bytes: number): Judged {
   const why = Object.hasOwn(LIMITS, limit) ? LIMITS[limit] : 'a limit was reached';
   const found = count === 0 ? 'No project could go so far.' : `${projects(count)}, ${gb(bytes)} could go so far.`;
 
-  return { kind: 'partial', lines: [`Not everything was looked at: ${why}. ${found} Nothing was removed.`, `If it happens again, raise ${safeText(limit, TEXT_MAX)} under "All other settings" for this machine.`] };
+  const raise = limit === '' ? '' : `If it happens again, raise ${safeText(limit, TEXT_MAX)} under "All other settings" for this machine.`;
+
+  return { kind: 'partial', lines: some(`Not everything was looked at: ${why}. ${found} Nothing was removed.`, raise) };
 }
 
 function nothing(action: PreviewedAction, days: number): Judged {
@@ -106,7 +111,7 @@ function found(action: PreviewedAction, days: number): Judged {
   }
   const limit = limitOf(action.basis);
 
-  return limit === '' ? whole(action, sizes.count, days) : partial(limit, sizes.count, sizes.bytes);
+  return limit === undefined ? whole(action, sizes.count, days) : partial(limit, sizes.count, sizes.bytes);
 }
 
 function whole(action: PreviewedAction, count: number, days: number): Judged {

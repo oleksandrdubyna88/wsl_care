@@ -388,7 +388,7 @@ critical('the page: a number is sent only when it changed, and the focus stays o
   assert.deepEqual([all.some((r) => !r.hidden && r.dataset.row === 'archive.baseFolder'), all.some((r) => !r.hidden && !String(r.dataset.row).includes('archive.'))], [true, false], 'the search stays over a new view');
 });
 
-const FOLDERS: BuildFoldersView = { title: 'Old build folders', lines: ['This button uses the age above.'], level: 'none', button: { label: 'Look and clean now…', enabled: true }, holdsAge: false };
+const FOLDERS: BuildFoldersView = { distro: 'Ubuntu', title: 'Old build folders', lines: ['This button uses the age above.'], level: 'none', button: { label: 'Look and clean now…', enabled: true }, holdsAge: false };
 
 critical('old build folders are cleaned only with the age that the page shows, and the age stays while it is used', async () => {
   const w = await World.open((world) => { world.folders = FOLDERS; });
@@ -411,6 +411,8 @@ critical('old build folders are cleaned only with the age that the page shows, a
   assert.deepEqual([w.writes, w.view().buildFolders?.days], [[['set', 'buildOutput.olderThanDays', '60']], '60']);
   const broken = await World.open((world) => { world.folders = FOLDERS; world.extra = { observeOnly: true, configError: [{ file: 'x', line: 7, message: 'y' }] }; });
   assert.equal(broken.view().buildFolders?.button?.enabled, false);
+  const other = await World.open((world) => { world.folders = { ...FOLDERS, distro: 'Debian' }; });
+  assert.equal(other.view().buildFolders, undefined, 'the status is still of the distribution that was chosen before');
   const older = await World.open((world) => { world.folders = FOLDERS; world.values.delete('buildOutput.olderThanDays'); });
   assert.equal(older.view().buildFolders, undefined);
 });

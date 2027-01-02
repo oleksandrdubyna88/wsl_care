@@ -10,6 +10,8 @@ import { isQueuedOrLive } from './runMatching';
 /** What the Settings page shows about the old build folders of one machine, below their age: the button, or why there is none. Pure. */
 
 export interface BuildFoldersView {
+  /** The distribution, or the alias of the server, whose folders these are. */
+  readonly distro: string;
   readonly title: string;
   readonly lines: readonly string[];
   readonly level: ViewLevel;
@@ -61,7 +63,7 @@ function blockedLine(blocked: string): readonly string[] {
   return blocked === '' ? [] : [`Not possible now: ${blocked.replace(/\.$/, '')}.`];
 }
 
-type Shown = Omit<BuildFoldersView, 'title'>;
+type Shown = Omit<BuildFoldersView, 'title' | 'distro'>;
 
 function daemonCleans(running: RunningBlock | undefined): boolean {
   return running !== undefined && isQueuedOrLive(running) && isBuildRun(running.actions);
@@ -111,5 +113,5 @@ export function buildFoldersView(facts: BuildFoldersFacts): BuildFoldersView {
   const look = lookHere(facts);
   const title = facts.server === undefined ? 'Old build folders' : `Old build folders on the server ${facts.server}`;
 
-  return { title, ...(look.kind === 'idle' || look.kind === 'ended' ? resting(look, facts) : working(look.kind)) };
+  return { distro: facts.distro, title, ...(look.kind === 'idle' || look.kind === 'ended' ? resting(look, facts) : working(look.kind)) };
 }
