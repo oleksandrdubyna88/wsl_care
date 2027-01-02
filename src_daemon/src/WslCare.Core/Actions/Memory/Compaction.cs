@@ -13,7 +13,7 @@ namespace WslCare.Core.Actions.Memory;
 
 /// <summary>
 /// A2 (plan §5 as amended by §15c #3): <c>sysctl -w vm.compact_memory=1</c> — defragmentation only. Auto trigger: AFTER A1
-/// ran in the same run, or the EVENT of plan §4.1 — no free order-7 block left in zone Normal, or a <c>page allocation
+/// ran in the same run, or the EVENT of plan §4.1 — almost no free order-7 block left (<c>thresholds.order7ActBlocks</c>), or a <c>page allocation
 /// failure</c> in the kernel log since the last run (the VMBus signature of 2026-09-09/16). The timer's A2 waits for an
 /// idle machine like A1; the EVENT does not wait (plan §5: <i>the event-driven A2 for an order-7 shortage runs at once</i>) —
 /// its preview is <see cref="ActionPreview.Urgent"/>, so the engine's idle gate is not asked. Every other gate still is:
@@ -74,7 +74,7 @@ public sealed class Compaction : ICleanupAction
             facts[shadow.Key] = shadow.Value;
         }
 
-        return ActionPreview.Of(what, 1, null, basis, facts, string.Empty, items) with { Urgent = Event(f.BlocksOrder7Plus, failures) };
+        return ActionPreview.Of(what, 1, null, basis, facts, string.Empty, items) with { Urgent = Event(f, context.Config.Int(ConfigKeys.Thresholds.Order7ActBlocks), failures) };
     }
 
     private static Dictionary<string, long> Facts(Collectors.Procfs.Fragmentation fragmentation, bool afterA1, Reading<int> failures)
@@ -112,7 +112,7 @@ public sealed class Compaction : ICleanupAction
         }
 
         return preview.Facts.TryGetValue(Order7BlocksFact, out var blocks)
-            ? new TriggerDecision(false, string.Create(CultureInfo.InvariantCulture, $"{blocks} free order-7 blocks, no page allocation failure since the last run, and A1 did not run; the trigger is A1 having run, no order-7 block, or an allocation failure"))
+            ? new TriggerDecision(false, string.Create(CultureInfo.InvariantCulture, $"{blocks} free order-7 blocks, no page allocation failure since the last run, and A1 did not run; the trigger is A1 having run, fewer order-7 blocks than thresholds.order7ActBlocks, or an allocation failure"))
             : new TriggerDecision(false, "the free blocks were not read");
     }
 
@@ -126,7 +126,7 @@ public sealed class Compaction : ICleanupAction
         return new ActionRun(
             failure.Length == 0 ? 1 : 0,
             null,
-            "defragmentation, not freeing: the bytes in free order-7 blocks of zone Normal, read from /proc/buddyinfo before and after",
+            "defragmentation, not freeing: the bytes in free order-7 blocks of the zones the kernel can use, read from /proc/buddyinfo before and after",
             Order7Bytes(before),
             Order7Bytes(after),
             [],
@@ -140,18 +140,20 @@ public sealed class Compaction : ICleanupAction
     private static long? Order7Bytes(Reading<Collectors.Procfs.Fragmentation> reading) =>
         reading is Reading<Collectors.Procfs.Fragmentation>.Available { Value: var f } ? f.BytesOrder7Plus : null;
 
-    /// <summary>The EVENT, in words, or empty: no order-7 block, or an allocation failure since the last run.</summary>
-    private static string Event(long order7Blocks, Reading<int> failures) => (order7Blocks, failures) switch
+    /// <summary>The EVENT, in words, or empty: almost no order-7 block, or an allocation failure since the last run.</summary>
+    private static string Event(Collectors.Procfs.Fragmentation now, int actBelow, Reading<int> failures) => failures switch
     {
-        (0, _) => "event: no free order-7 block (512 KiB) left in zone Normal - the next VMBus allocation fails (plan 4.1)",
-        (_, Reading<int>.Available { Value: > 0 } n) => string.Create(CultureInfo.InvariantCulture, $"event: {n.Value} page allocation failure(s) in the kernel log since the last run (plan 4.1)"),
+        _ when now.BlocksOrder7Plus < actBelow => string.Create(CultureInfo.InvariantCulture, $"event: {now.BlocksOrder7Plus} free order-7 blocks (512 KiB) left in zone {now.Zone}, below {actBelow} ({ConfigKeys.Thresholds.Order7ActBlocks.Name}) - a large request of the kernel can fail (plan 4.1)"),
+        Reading<int>.Available { Value: > 0 } n => string.Create(CultureInfo.InvariantCulture, $"event: {n.Value} page allocation failure(s) in the kernel log since the last run (plan 4.1)"),
         _ => string.Empty,
     };
 
-    /// <summary>The kernel log's <c>page allocation failure</c> lines since the timer's last pass (<see cref="HealthWindow"/>).</summary>
+    /// <summary>The kernel log's <c>page allocation failure</c> lines since the timer's last pass (<see cref="HealthWindow"/>) that the watch has not answered yet.</summary>
     private static async Task<Reading<int>> AllocationFailuresAsync(ActionContext context, ActionCommands commands, CancellationToken cancellationToken)
     {
-        var since = HealthWindow.SinceTimerPass(RunHistory.Read(context.Paths, context.Files).Records.Reverse(), context.Clock.GetUtcNow());
+        var now = context.Clock.GetUtcNow();
+        var pass = HealthWindow.SinceTimerPass(RunHistory.Read(context.Paths, context.Files).Records.Reverse(), now);
+        var since = Watch.MemoryWatchState.Read(context.Paths, context.Files).Unanswered(pass, now);
         var command = SystemdCommands.Search(since, new JournalScope.Kernel(), HealthCollector.AllocationFailure);
         var outcome = await commands.AsRunner().RunAsync(command.ToRequest(), cancellationToken).ConfigureAwait(false);
         return HealthParsers.SearchMatches(command, outcome).Map(lines => lines.Count);

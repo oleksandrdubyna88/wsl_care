@@ -51,11 +51,11 @@
       },
       "fragmentation": {
         "available": true,
-        "zone": "Normal",
-        "blocksOrder4Plus": 4069,
-        "blocksOrder7Plus": 3933,
-        "bytesOrder4Plus": 16480206848,
-        "bytesOrder7Plus": 16466837504
+        "zone": "DMA32+Normal",
+        "blocksOrder4Plus": 5049,
+        "blocksOrder7Plus": 4910,
+        "bytesOrder4Plus": 20566507520,
+        "bytesOrder7Plus": 20552613888
       },
       "pressure": {
         "memory": {
@@ -2258,9 +2258,9 @@
     {
       "id": "memory.fragmentation",
       "level": "ok",
-      "value": "3933 order-7 blocks, 4069 order-4",
-      "limit": "warn < 32 free order-7 blocks, critical = 0 (zone Normal)",
-      "reason": "free high-order blocks in zone Normal",
+      "value": "4910 order-7 blocks, 5049 order-4",
+      "limit": "warn < 32 free order-7 blocks, critical < 4",
+      "reason": "free high-order blocks in zone DMA32+Normal",
       "basis": {
         "source": "sample",
         "evaluatedAt": "2000-01-01T00:00:00+00:00",
@@ -2332,7 +2332,20 @@
       "level": "ok",
       "value": "0",
       "limit": "critical at 1 or more",
-      "reason": "page allocation failures since the last run (the VMBus order-7 signature, plan §4.1)",
+      "reason": "no failed allocation in the kernel log since the last run",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
+      "id": "kernel.allocationFailuresRecurring",
+      "level": "ok",
+      "value": "0 times",
+      "limit": "warn at 3 or more times in 24 h",
+      "reason": "failed allocations do not keep coming back",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",

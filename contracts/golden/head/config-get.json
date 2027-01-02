@@ -619,6 +619,11 @@
       "layer": "default"
     },
     {
+      "key": "thresholds.order7ActBlocks",
+      "value": 4,
+      "layer": "default"
+    },
+    {
       "key": "thresholds.memoryPressureWarn",
       "value": 10,
       "layer": "default"

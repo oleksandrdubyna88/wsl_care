@@ -1617,6 +1617,19 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "thresholds.order7ActBlocks",
+      "shape": "int",
+      "min": 1,
+      "max": 10000,
+      "default": 4,
+      "safeDirection": "lower",
+      "rootEffective": true,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "thresholds.memoryPressureWarn",
       "shape": "int",
       "min": 0,
