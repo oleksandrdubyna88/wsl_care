@@ -53,21 +53,25 @@
   function render(view) {
     const last = view.tabs.length === 0 ? [button('Open in Logs', { 'open-logs': '' }, undefined, { type: 'openLogs' })] : view.tabs.map(tabButton);
     const held = focused();
-    shown = JSON.stringify(view);
     root.setAttribute('data-tab', view.tab);
     root.replaceChildren(row('machines', view.machines.map(machineButton)), chosen(view), row('tabs', last));
-    const again = held === '' ? null : root.querySelector(held);
-    if (again !== null) {
+    const again = held === undefined ? undefined : buttonOf(held);
+    if (again !== undefined) {
       again.focus({ preventScroll: true });
     }
+    shown = JSON.stringify(view);
   }
 
-  /** The selector of the switch's button that has the focus, or ''. A render replaces the buttons, and the focus must stay; a page
+  /** The switch's button that has the focus, as its name and value, or undefined. A render replaces the buttons, and the focus must stay; a page
    * that the person has left (the editor has the focus) must not take it back. */
   function focused() {
     const data = document.activeElement === null || !document.hasFocus() ? {} : document.activeElement.dataset;
     const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
-    return key === undefined ? '' : 'button[data-' + HELD[key] + '="' + data[key] + '"]';
+    return key === undefined ? undefined : { key: key, value: data[key] };
+  }
+
+  function buttonOf(held) {
+    return Array.from(root.querySelectorAll('[data-' + HELD[held.key] + ']')).find(function (node) { return node.dataset[held.key] === held.value; });
   }
 
   function isObject(value) {

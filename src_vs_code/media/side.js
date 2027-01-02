@@ -113,7 +113,7 @@
     const stop = cleanup.stop ? [button(cleanup.stop.label, { stop: String(cleanup.stop.index) }, true, { type: 'stop', index: cleanup.stop.index })] : [];
     return filled(element('div', '', { part: 'actions' }), [
       button('Check now', { 'full-check': '' }, cleanup.check, { type: 'runFullCheck' }),
-      button('Clean…', { clean: '' }, cleanup.cleanRows.length > 0, cleanMessage(cleanup.cleanRows)),
+      button('Clean…', { clean: cleanup.cleanRows.join(' ') }, cleanup.cleanRows.length > 0, cleanMessage(cleanup.cleanRows)),
     ].concat(stop));
   }
 
@@ -125,25 +125,29 @@
       results, [table(past.map(function (row) { return figureRow({ id: row.id, label: row.label, value: row.value, level: 'none' }); })), totals(cleanup)]));
   }
 
-  /** The selector of the button that has the focus, or ''. A render replaces the buttons, and the focus must stay; a page
+  /** The button that has the focus, as its name and value, or undefined. A render replaces the buttons, and the focus must stay; a page
    * that the person has left (the editor has the focus) must not take it back. */
   function focused() {
     const data = document.activeElement === null || !document.hasFocus() ? {} : document.activeElement.dataset;
     const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
-    return key === undefined ? '' : 'button[data-' + HELD[key] + '="' + data[key] + '"]';
+    return key === undefined ? undefined : { key: key, value: data[key] };
+  }
+
+  function buttonOf(held) {
+    return Array.from(document.body.querySelectorAll('[data-' + HELD[held.key] + ']')).find(function (node) { return node.dataset[held.key] === held.value; });
   }
 
   function render(view) {
     const held = focused();
-    shown = JSON.stringify(view);
     updateAlerts(view);
     const now = view.figures.length === 0 ? [] : [section('Now', 'now', [table(view.figures.map(figureRow))])];
     root.replaceChildren(...now, cleanupSection(view.cleanup));
-    const again = held === '' ? null : document.querySelector(held);
-    if (again !== null) {
+    const again = held === undefined ? undefined : buttonOf(held);
+    if (again !== undefined) {
       again.focus({ preventScroll: true });
     }
     vscode.postMessage({ type: 'rendered', rows: view.figures.length });
+    shown = JSON.stringify(view);
   }
 
   function isObject(value) {

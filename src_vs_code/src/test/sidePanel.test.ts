@@ -269,7 +269,7 @@ critical('the switch: a problem on a machine that is not open shows on its butto
   }
 });
 
-critical('the words on the machine buttons do not change with the choice: a button does not move under the pointer', async () => {
+critical('the words on the machine buttons do not change with the choice', async () => {
   const w = new World();
   const body = headBody('status');
   w.servers = [server('web-1', { ...body, verdicts: [{ id: 'disk.root', level: 'critical', value: '97 %' }] }), server('build')];
@@ -281,7 +281,7 @@ critical('the words on the machine buttons do not change with the choice: a butt
   assert.equal(before[1], 'web-1 · critical');
 });
 
-critical('a redraw leaves the focus and the scroll position, and an equal view is not drawn again', () => {
+critical('a redraw gives the focus back to Check now without a scroll, and an equal view is not drawn again', () => {
   const w = new World();
   const { page, elements } = script('side.js', ['alerts', 'side']);
   const root = elements.side ?? assert.fail();
@@ -309,6 +309,11 @@ critical('after a redraw the focus never comes to another action, and a page tha
   assert.equal(page.activeElement, alerts.one('button[data-action="startWindowsTime"]'), 'the same action, at another place');
   page.message({ type: 'side', view: { ...view, actions: view.actions.slice(0, 1) } });
   assert.notEqual(page.activeElement, alerts.one('button[data-action="updateDaemon"]'));
+  const cleaning = (cleanRows: string[]): unknown => ({ ...view, cleanup: { ...view.cleanup, check: true, cleanRows } });
+  page.message({ type: 'side', view: cleaning(['A5']) });
+  page.focus(root.one('button[data-clean]'));
+  page.message({ type: 'side', view: cleaning(['A10']) });
+  assert.notEqual(page.activeElement, root.one('button[data-clean]'), 'Clean… now cleans something else');
   page.focus(root.one('button[data-full-check]'));
   page.leave();
   page.message({ type: 'side', view });
@@ -326,6 +331,7 @@ critical('the switch is drawn again without a scroll, and Open in Logs keeps the
   page.message({ type: 'machines', view: structuredClone(view) });
   assert.equal(nav.one('button[data-open-logs]'), first, 'an equal view keeps the page as it is');
   page.message({ type: 'machines', view: { ...view, line: '1 min ago' } });
+  assert.notEqual(nav.one('button[data-open-logs]'), first);
   assert.equal(page.activeElement, nav.one('button[data-open-logs]'));
   assert.equal(page.focusScrolls, 0);
 });
