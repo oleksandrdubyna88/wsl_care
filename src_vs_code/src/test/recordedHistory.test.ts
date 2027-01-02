@@ -54,6 +54,9 @@ class World {
   database: JsonObject = DATABASE;
   /** One more listed machine, silent and with the name of this WSL. */
   twin = false;
+  /** The id that Windows tells; `undefined` while it did not answer. */
+  windowsId: SourceId | undefined = id(3);
+  windowsDays = 90;
   store: (request: HistoryRead) => StoreAnswer = () => ({ body: { schemaVersion: 1, from: 'database', state: 'done', detailState: 'present', runs: [] } });
   machine: (request: HistoryRead) => ReadOutcome = (request) => ({ kind: 'read', read: request.read, distro: 'x', body: { from: 'machine', state: 'done', detailState: 'present', runs: [] } });
   readonly choice = new MachineChoice({ durable: new MapStore(), servers: () => sshHostsOf(['web', 'clone', 'new']).map((alias) => ({ alias }) as ServerState), log: assert.fail });
@@ -61,10 +64,12 @@ class World {
     collected: () => this.view(), choice: this.choice, status: (): VerbOutcome => answered('status', headBody('status')), wallNow: () => NOW,
     store: { read: (of, shared, request) => { this.asked.push(`database ${of.slice(-1)}${shared ? ' shared' : ''} ${request.read}`); return Promise.resolve(this.store(request)); } },
     readMachine: (request) => { this.asked.push(`machine ${request.read}`); return Promise.resolve(this.machine(request)); },
+    windows: { status: () => answered('status', { ...headBody('status'), limits: { historyRetentionDays: this.windowsDays } }), read: (request) => { this.asked.push(`windows ${request.read}`); return Promise.resolve(this.machine(request)); } },
   });
 
   private view(): CollectorView {
-    const listed = [...machines(), ...(this.twin ? [{ key: serverKey('twin'), name: 'This WSL (Ubuntu)', status: undefined, failure: undefined }] : [])];
+    const told = machines().map((one) => (one.key === 'windows' ? { ...one, status: this.windowsId && { source: { id: this.windowsId } } } : one));
+    const listed = [...told, ...(this.twin ? [{ key: serverKey('twin'), name: 'This WSL (Ubuntu)', status: undefined, failure: undefined }] : [])];
     const roles = rolesOf(listed, knownSources(this.database));
 
     return { machines: listed.map((machine): MachineLog => ({ machine, role: roles.get(machine.key) as LogRole, collecting: false, failure: undefined })), database: this.database, failure: undefined };
@@ -181,15 +186,15 @@ critical('nobody gets the runs of another machine: a copy and a machine that was
 
 critical('machines that only the database has get a button each, with the history alone, until a listed machine is chosen', async () => {
   const w = new World();
-  assert.deepEqual(w.buttons(), ['This WSL *', 'web', 'clone', 'new', 'Windows', 'gone', 'both (office-pc)', 'far (office-pc)']);
+  assert.deepEqual(w.buttons(), ['This WSL *', 'Windows', 'web', 'clone', 'new', 'gone', 'both (office-pc)', 'far (office-pc)']);
   w.history.choose({ type: 'recorded', key: `log:${id(9)}` });
   assert.equal(w.history.key(), 'wsl', 'the switch does not show it');
-  w.history.choose({ type: 'recorded', key: `log:${id(3)}` });
-  assert.ok(w.buttons().includes('Windows *') && w.buttons().includes('This WSL'));
+  w.history.choose({ type: 'recorded', key: `log:${id(4)}` });
+  assert.ok(w.buttons().includes('gone *') && w.buttons().includes('This WSL'));
   const { tab, tabs, line } = w.history.machines(switchView([], 'wsl', 'now'));
   assert.deepEqual([tab, tabs.map((one) => one.id), line], ['history', ['history'], 'Collected 15 min ago']);
   w.store = () => BROKEN;
-  assert.deepEqual([await w.from(FRESH), w.history.status()], [['database 3 runs', 'failed'], undefined], 'this WSL is not asked for the runs of Windows');
+  assert.deepEqual([await w.from(FRESH), w.history.status()], [['database 4 runs', 'failed'], undefined], 'this WSL is not asked for the runs of another machine');
 
   assert.ok(w.history.chooseSource(id(7)));
   assert.deepEqual(await w.from(PAST), ['database 7 shared runs', 'failed']);
@@ -204,6 +209,44 @@ critical('machines that only the database has get a button each, with the histor
   assert.ok(w.history.chooseSource(id(4)));
   w.choice.choose('ssh:web');
   assert.equal(w.history.key(), 'ssh:web', 'the side panel chose');
+});
+
+critical('Windows is one machine with its collected runs: it is asked itself or its part of the database, never this WSL, and a run of it opens there', async () => {
+  const w = new World();
+  w.history.choose({ type: 'windows' });
+  assert.deepEqual([w.history.key(), w.history.key(), w.buttons().filter((name) => name.startsWith('Windows'))], ['windows', 'windows', ['Windows *']]);
+  assert.deepEqual([await w.from(FRESH), await w.from(PAST)], [['windows runs', 'machine'], ['database 3 runs', 'database']]);
+  w.store = () => BROKEN;
+  assert.deepEqual([await w.from(PAST), await w.from(RUN)], [['database 3 runs', 'windows runs', 'machine'], ['database 3 runsShow', 'windows runsShow', 'machine']]);
+  w.windowsDays = 7;
+  const old: HistoryRead = { read: 'runs', from: '2026-12-20T00:00:00Z', to: '2026-12-21T00:00:00Z' };
+  assert.deepEqual(await w.from(old), ['database 3 runs', 'failed'], 'Windows keeps 7 days, whatever this WSL keeps');
+  w.choice.choose('wsl');
+  assert.deepEqual([w.history.key(), w.buttons().includes('Windows *')], ['wsl', false], 'the side panel chose');
+
+  assert.ok(w.history.chooseSource(id(3)));
+  assert.equal(w.history.key(), 'windows', 'Show runs of Windows opens its own row');
+  w.history.choose({ type: 'recorded', key: `log:${id(9)}` });
+  assert.equal(w.history.key(), 'windows', 'a machine that is gone takes the page from nobody');
+  assert.ok(w.history.chooseSource(id(4)));
+  assert.equal(w.history.state().windows, false);
+});
+
+critical('Windows that does not tell its id gets the one Windows of the database, never one of two, and never a server with that name', async () => {
+  const w = new World();
+  w.windowsId = undefined;
+  w.history.choose({ type: 'windows' });
+  assert.deepEqual(await w.from(PAST), ['database 3 runs', 'database']);
+  assert.match(w.line, /collected under its name/);
+  w.database = { sources: [source(3, 'Windows', { side: 'windows' }), source(4, 'Windows', { side: 'windows' })] };
+  assert.deepEqual([await w.from(PAST), w.buttons().filter((name) => name.startsWith('Windows')).length], [['windows runs', 'machine'], 3]);
+  w.windowsId = id(4);
+  assert.deepEqual([await w.from(PAST), w.buttons().filter((name) => name.startsWith('Windows')).length], [['database 4 runs', 'database'], 2], 'the former id stays as saved runs');
+  assert.ok(w.history.chooseSource(id(3)) && w.history.state().windows);
+  w.database = { sources: [source(6, 'Windows')] };
+  w.windowsId = undefined;
+  w.history.choose({ type: 'windows' });
+  assert.deepEqual(await w.from(PAST), ['windows runs', 'machine'], 'that one is a server');
 });
 
 critical('the question to the database: fixed words, a checked id, and nothing at all for a value that no daemon writes', async () => {
@@ -225,7 +268,7 @@ additional('the page: days back to the first collected run, the line of the sour
   const w = new World();
   const runs = goldenFile('runs-local-day.json') as { runs: JsonObject[] };
   w.store = (request) => ({ body: request.read === 'runs' ? { ...runs, runs: runs.runs.map((run, i) => (i === 0 ? { ...run, detailState: 'lost' } : run)) } : goldenFile('logs-local-day.json') });
-  w.history.choose({ type: 'recorded', key: `log:${id(3)}` });
+  w.history.choose({ type: 'recorded', key: `log:${id(4)}` });
   let opened = 0;
   const logs = new LogsController({
     durable: new MapStore(), read: (request) => w.history.read(request), round: (requests) => w.history.round(requests), recorded: () => w.history.state(), openLogDatabase: () => { opened += 1; },

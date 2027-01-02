@@ -15,6 +15,9 @@ export const THIS_WSL = 'wsl';
 
 export type MachineKey = typeof THIS_WSL | `ssh:${string}`;
 
+/** Windows itself: a machine of the log database and of the Logs page's history. It is no {@link MachineKey}: the side panel, the cleanups and the settings never act on it. */
+export const WINDOWS_KEY = 'windows';
+
 export interface Machine {
   readonly key: MachineKey;
   readonly name: string;
@@ -63,6 +66,8 @@ export function serverKey(alias: string): MachineKey {
 }
 
 export const WSL_NAME = 'This WSL';
+
+export const WINDOWS_NAME = 'Windows';
 
 /** As `age`, where "just now" does not fit the sentence. */
 function figuresFrom(last: Reading['last'], now: number): string {

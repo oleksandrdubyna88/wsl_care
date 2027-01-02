@@ -117,6 +117,8 @@ export interface LogsState {
   /** Why *This run* cannot be asked ('' when it can). */
   readonly thisRunReason: string;
   readonly origin: string;
+  /** They are runs of Windows: an empty list is normal there, and figures of WSL are not recorded. */
+  readonly windows: boolean;
   readonly notice: string;
   readonly noticeLevel: ViewLevel;
 }

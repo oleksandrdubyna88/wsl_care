@@ -31,6 +31,7 @@ media/help/health.png
 media/help/log-database.png
 media/help/logs-history.gif
 media/help/logs-now.png
+media/help/logs-windows.png
 media/help/machines.gif
 media/help/memory.png
 media/help/panel.png

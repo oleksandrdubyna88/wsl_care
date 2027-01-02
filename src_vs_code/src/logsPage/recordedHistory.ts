@@ -3,19 +3,23 @@ import type { SourceId } from '../client/storeVerbs';
 import type { HistoryRead } from '../client/verbs';
 import { failureText } from '../failureText';
 import type { CollectorView } from '../logDatabase/collector';
+import type { LogKey } from '../logDatabase/logMachines';
 import type { StoreClient } from '../logDatabase/storeClient';
 import { age, safeText } from '../panel/format';
 import type { MachineChoice } from '../servers/machineChoice';
-import { recordKey, type MachineKey, type RecordKey } from '../servers/machines';
-import { withRecorded, type SwitchMessage, type SwitchView } from '../servers/switchView';
+import { recordKey, WINDOWS_KEY, type RecordKey } from '../servers/machines';
+import { machineMessage, withRecorded, withWindows, type SwitchMessage, type SwitchView } from '../servers/switchView';
 import { daemonLimitsOf } from '../shared/daemonLimits';
 import { DAY_MS } from '../shared/instants';
 import { daysSince } from './period';
 import { listedFor, onlyRecorded, recordedOf, type Recorded } from './recordedMachines';
+import type { WindowsHistory } from './windowsSide';
 
 /**
  * Where the history of the Logs page comes from (#285): from the machine itself, or from the log database, which also has the runs of
- * machines that do not answer, of Windows, and of machines that only another PC collects.
+ * machines that do not answer, and of machines that only another PC collects.
+ *
+ * The page shows the machine that the side panel chose too, or one that only this page has: Windows, or a machine of the database alone.
  *
  * The daemon sums a period up, so one period is answered by ONE place. Only the machine has the runs since its last collection, and
  * only the database has those that the machine deleted.
@@ -29,6 +33,8 @@ interface RecordedHistoryOptions {
   readonly readMachine: (request: HistoryRead) => Promise<ReadOutcome>;
   /** Its newest `status`. */
   readonly status: () => VerbOutcome | undefined;
+  /** Windows itself. */
+  readonly windows: WindowsHistory;
   readonly wallNow: () => number;
 }
 
@@ -40,6 +46,8 @@ export interface RecordedState {
   readonly only: boolean;
   /** How many days back its oldest run is. */
   readonly days: number;
+  /** They are runs of Windows, of this PC or of another one. */
+  readonly windows: boolean;
 }
 
 /** The answers of one period, and where they come from. Together, because the next answers can come from somewhere else. */
@@ -55,7 +63,7 @@ type Window = Extract<HistoryRead, { readonly from: string }>;
 interface Asked {
   readonly record: Recorded;
   readonly only: boolean;
-  readonly key: MachineKey | RecordKey;
+  readonly key: LogKey | RecordKey;
 }
 
 interface Origin {
@@ -83,56 +91,76 @@ function saysLittle(outcome: ReadOutcome): boolean {
 }
 
 export class RecordedHistory {
-  private only: RecordKey | undefined;
+  /** The machine that this page alone has; `undefined` while it shows the one of the side panel. Not kept over a reload. */
+  private beside: typeof WINDOWS_KEY | RecordKey | undefined;
 
   constructor(private readonly options: RecordedHistoryOptions) {
     // Also when the side panel chooses: both pages show that machine then.
-    options.choice.onChange(() => { this.only = undefined; });
+    options.choice.onChange(() => { this.showListed(); });
   }
 
   /** Names the chosen machine; another name is another history. */
-  key(): MachineKey | RecordKey {
-    return this.onlyOne() === undefined ? this.options.choice.key() : (this.only as RecordKey);
+  key(): LogKey | RecordKey {
+    return this.chosenBeside() ?? this.options.choice.key();
   }
 
   status(): VerbOutcome | undefined {
-    return this.onlyOne() === undefined ? this.options.status() : undefined;
+    if (this.isWindows()) {
+      return this.options.windows.status();
+    }
+
+    return this.isListed() ? this.options.status() : undefined;
+  }
+
+  /** The page shows the machine of the side panel. */
+  isListed(): boolean {
+    return this.chosenBeside() === undefined;
+  }
+
+  showListed(): void {
+    this.beside = undefined;
   }
 
   choose(message: SwitchMessage): void {
     if (message.type === 'machine') {
       this.options.choice.choose(message.key);
-    } else if (message.type === 'recorded') {
-      this.only = this.onlyOnes().some((one) => recordKey(one) === message.key) ? message.key : this.only;
+    } else {
+      this.beside = this.besideOf(message) ?? this.beside;
     }
+  }
+
+  /** The machine of this page alone that the message names; nothing for one that the switch does not show. */
+  private besideOf(message: SwitchMessage): typeof WINDOWS_KEY | RecordKey | undefined {
+    if (message.type === WINDOWS_KEY) {
+      return WINDOWS_KEY;
+    }
+
+    return message.type === 'recorded' && this.onlyOnes().some((one) => recordKey(one) === message.key) ? message.key : undefined;
   }
 
   /** The machine with these runs: the button that only the database has, or else its own one. False when neither is there any more. */
   chooseSource(id: SourceId): boolean {
     const only = this.onlyOnes().find((one) => one.id === id);
-    if (only !== undefined) {
-      this.choose({ type: 'recorded', key: recordKey(only) });
-      return true;
-    }
-    const key = listedFor(id, this.options.collected());
-    if (key !== undefined) {
-      this.choose({ type: 'machine', key });
+    const choice = machineMessage(only === undefined ? listedFor(id, this.options.collected()) : recordKey(only));
+    if (choice !== undefined) {
+      this.choose(choice);
     }
 
-    return key !== undefined;
+    return choice !== undefined;
   }
 
-  /** The switch with the machines that only the database has. They have no *Now*. */
+  /** The switch with Windows and the machines that only the database has. They have no *Now*. */
   machines(view: SwitchView): SwitchView {
     const chosen = this.onlyOne();
 
-    return withRecorded(view, this.onlyOnes().map((one) => ({ key: recordKey(one), name: one.name })), chosen && { key: recordKey(chosen), name: chosen.name, line: this.collectedText(chosen) });
+    return withRecorded(withWindows(view, this.isWindows()), this.onlyOnes().map((one) => ({ key: recordKey(one), name: one.name })), chosen && { key: recordKey(chosen), name: chosen.name, line: this.collectedText(chosen) });
   }
 
   state(): RecordedState {
     const record = this.record();
+    const { first, windows } = record ?? { first: undefined, windows: this.isWindows() };
 
-    return { known: record !== undefined, only: this.onlyOne() !== undefined, days: record?.first === undefined ? 0 : daysSince(record.first, this.options.wallNow()) };
+    return { known: record !== undefined, only: this.onlyOne() !== undefined, days: first === undefined ? 0 : daysSince(first, this.options.wallNow()), windows };
   }
 
   /** The reads of one period, all from one place. The second place is tried once, when the first one fails. */
@@ -149,7 +177,7 @@ export class RecordedHistory {
   async read(request: HistoryRead): Promise<ReadOutcome> {
     const asked = this.asked();
     if (asked === undefined) {
-      return this.options.readMachine(request);
+      return this.readLive(request);
     }
     const stored = await this.fromDatabase(asked.record)(request);
 
@@ -157,10 +185,15 @@ export class RecordedHistory {
   }
 
   private async better(stored: ReadOutcome, request: HistoryRead): Promise<ReadOutcome> {
-    const told = await this.options.readMachine(request);
+    const told = await this.readLive(request);
     const hasRun = stored.kind === 'read' && stored.body.state !== 'unknown';
 
     return hasRun && saysLittle(told) ? stored : told;
+  }
+
+  /** Asks the chosen machine itself. */
+  private readLive(request: HistoryRead): Promise<ReadOutcome> {
+    return this.isWindows() ? this.options.windows.read(request) : this.options.readMachine(request);
   }
 
   private asked(): Asked | undefined {
@@ -193,7 +226,7 @@ export class RecordedHistory {
   }
 
   private allFrom(place: Origin['place'], requests: readonly HistoryRead[], record: Recorded): Promise<readonly ReadOutcome[]> {
-    return Promise.all(requests.map(place === 'machine' ? this.options.readMachine : this.fromDatabase(record)));
+    return Promise.all(requests.map(place === 'machine' ? (request) => this.readLive(request) : this.fromDatabase(record)));
   }
 
   /** Whom to ask, and whom when that fails. A machine is not asked for days that it does not keep: it would answer with fewer runs. */
@@ -224,18 +257,29 @@ export class RecordedHistory {
 
   /** The chosen machine when only the database has it. One that is gone is no longer chosen, also when it comes back. */
   private onlyOne(): Recorded | undefined {
-    const one = this.only === undefined ? undefined : this.onlyOnes().find((known) => recordKey(known) === this.only);
-    this.only = one && this.only;
+    if (this.beside === undefined || this.isWindows()) {
+      return undefined;
+    }
+    const one = this.onlyOnes().find((known) => recordKey(known) === this.beside);
+    this.beside = one && this.beside;
 
     return one;
   }
 
+  private isWindows(): boolean {
+    return this.beside === WINDOWS_KEY;
+  }
+
+  private chosenBeside(): typeof WINDOWS_KEY | RecordKey | undefined {
+    return this.isWindows() || this.onlyOne() !== undefined ? this.beside : undefined;
+  }
+
   private record(): Recorded | undefined {
-    return this.onlyOne() ?? recordedOf(this.options.choice.key(), this.options.collected());
+    return this.onlyOne() ?? recordedOf(this.isWindows() ? WINDOWS_KEY : this.options.choice.key(), this.options.collected());
   }
 
   private keptDays(): number {
-    const status = this.options.status();
+    const status = this.status();
 
     return daemonLimitsOf(status?.kind === 'answered' && status.answer.verb === 'status' ? status.answer.body : undefined).historyRetentionDays;
   }
