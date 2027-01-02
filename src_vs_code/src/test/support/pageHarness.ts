@@ -128,6 +128,8 @@ export interface Page {
   focus(element: Element): void;
   /** The element the page last gave focus to — `document.activeElement` — or undefined while none has. */
   readonly activeElement: Element | undefined;
+  /** How many times the page itself gave focus without `preventScroll`: a browser then scrolls that element into view. */
+  readonly focusScrolls: number;
   /** The elements the test handed in by id. */
   readonly ids: Readonly<Record<string, Element>>;
 }
@@ -157,6 +159,8 @@ class Membrane {
   private readonly toElement = new WeakMap<object, Element>();
   /** The element the page last gave focus to (`focus()`): what `document.activeElement` answers, and `Page.activeElement`. */
   active: Element | undefined = undefined;
+  /** The `focus()` calls of the page that a browser would answer with a scroll. */
+  scrolls = 0;
   /** The page's <body>: what an element must be attached to before it can take focus. */
   body: Element | undefined = undefined;
 
@@ -314,7 +318,7 @@ function elementMembers(element: Element, membrane: Membrane): Members {
     value: { get: () => element.value, set: (v) => { element.value = stringOnly(v, 'value'); } },
     dataset: { get: () => datasetView(element) },
     classList: { get: () => classListView(element) },
-    focus: { get: () => () => { membrane.focus(element); } },
+    focus: { get: () => (options?: { readonly preventScroll?: boolean }) => { membrane.scrolls += options?.preventScroll === true ? 0 : 1; membrane.focus(element); } },
     setAttribute: { get: () => (name: unknown, value: unknown) => setAttribute(element, name, value) },
     getAttribute: { get: () => (name: unknown) => element.attributes[stringOnly(name, 'getAttribute')] ?? null },
     addEventListener: {
@@ -457,6 +461,9 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
       element.value = text;
 
       return deliver(element, 'input');
+    },
+    get focusScrolls() {
+      return membrane.scrolls;
     },
     get activeElement() {
       return membrane.active;

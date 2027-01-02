@@ -20,9 +20,9 @@ export type SwitchMessage = { readonly type: 'machine'; readonly key: MachineKey
 
 const TABS: readonly { readonly id: LogsTab; readonly label: string }[] = [{ id: 'now', label: 'Now' }, { id: 'history', label: 'History' }];
 
-/** Only one machine is open: a problem on another one must show on its button, in words. */
-function labelOf(machine: Machine, selected: boolean): string {
-  return !selected && (machine.level === 'warn' || machine.level === 'critical') ? `${machine.name} · ${WORDS[machine.level]}` : machine.name;
+/** A problem shows on the machine's button, in words. The words do not depend on the choice: a label that changed with it moved the buttons under the pointer. */
+function labelOf(machine: Machine): string {
+  return machine.level === 'warn' || machine.level === 'critical' ? `${machine.name} · ${WORDS[machine.level]}` : machine.name;
 }
 
 const NO_MACHINE: Pick<Machine, 'name' | 'line' | 'level'> = { name: '', line: '', level: 'none' };
@@ -31,7 +31,7 @@ export function switchView(machines: readonly Machine[], key: MachineKey, tab?: 
   const { name, line, level } = machines.find((m) => m.key === key) ?? NO_MACHINE;
 
   return {
-    machines: machines.map((m) => ({ key: m.key, label: labelOf(m, m.key === key), level: m.level, selected: m.key === key })),
+    machines: machines.map((m) => ({ key: m.key, label: labelOf(m), level: m.level, selected: m.key === key })),
     name, line, level, tab: tab ?? '', tabs: tab === undefined ? [] : TABS.map((t) => ({ ...t, selected: t.id === tab })),
   };
 }

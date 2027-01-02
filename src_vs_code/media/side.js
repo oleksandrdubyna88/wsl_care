@@ -7,6 +7,10 @@
   const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
   const alerts = document.getElementById('alerts');
   const root = document.getElementById('side');
+  // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
+  let shown = '';
+  // The buttons of this page: the name in `dataset`, and the attribute.
+  const HELD = { fullCheck: 'full-check', clean: 'clean', stop: 'stop', action: 'action', gpuAction: 'gpu-action' };
 
   function element(tag, text, data) {
     const node = document.createElement(tag);
@@ -120,10 +124,23 @@
       results, [table(past.map(function (row) { return figureRow({ id: row.id, label: row.label, value: row.value, level: 'none' }); })), totals(cleanup)]));
   }
 
+  /** The selector of the button that has the focus, or ''. A render replaces the buttons, and the focus must stay. */
+  function focused() {
+    const data = document.activeElement === null ? {} : document.activeElement.dataset;
+    const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
+    return key === undefined ? '' : 'button[data-' + HELD[key] + '="' + data[key] + '"]';
+  }
+
   function render(view) {
+    const held = focused();
+    shown = JSON.stringify(view);
     updateAlerts(view);
     const now = view.figures.length === 0 ? [] : [section('Now', 'now', [table(view.figures.map(figureRow))])];
     root.replaceChildren(...now, cleanupSection(view.cleanup));
+    const again = held === '' ? null : document.querySelector(held);
+    if (again !== null) {
+      again.focus({ preventScroll: true });
+    }
     vscode.postMessage({ type: 'rendered', rows: view.figures.length });
   }
 
@@ -132,7 +149,7 @@
   }
 
   window.addEventListener('message', function (event) {
-    if (isObject(event.data) && event.data.type === 'side') {
+    if (isObject(event.data) && event.data.type === 'side' && JSON.stringify(event.data.view) !== shown) {
       render(event.data.view);
     }
   });

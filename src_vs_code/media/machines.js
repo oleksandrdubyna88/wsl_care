@@ -7,6 +7,8 @@
   // A page loads several scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
   const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
   const root = document.getElementById('machines');
+  // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
+  let shown = '';
 
   function element(tag, text, data) {
     const node = document.createElement(tag);
@@ -49,11 +51,12 @@
   function render(view) {
     const last = view.tabs.length === 0 ? [button('Open in Logs', { 'open-logs': '' }, undefined, { type: 'openLogs' })] : view.tabs.map(tabButton);
     const held = focused();
+    shown = JSON.stringify(view);
     root.setAttribute('data-tab', view.tab);
     root.replaceChildren(row('machines', view.machines.map(machineButton)), chosen(view), row('tabs', last));
     const again = held === '' ? null : root.querySelector(held);
     if (again !== null) {
-      again.focus();
+      again.focus({ preventScroll: true });
     }
   }
 
@@ -61,6 +64,9 @@
   function focused() {
     const data = document.activeElement === null ? {} : document.activeElement.dataset;
     const name = ['machine', 'tab'].find(function (key) { return typeof data[key] === 'string'; });
+    if (typeof data.openLogs === 'string') {
+      return 'button[data-open-logs]';
+    }
     return name === undefined ? '' : 'button[data-' + name + '="' + data[name] + '"]';
   }
 
@@ -69,7 +75,7 @@
   }
 
   window.addEventListener('message', function (event) {
-    if (isObject(event.data) && event.data.type === 'machines') {
+    if (isObject(event.data) && event.data.type === 'machines' && JSON.stringify(event.data.view) !== shown) {
       render(event.data.view);
     }
   });

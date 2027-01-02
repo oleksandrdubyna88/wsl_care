@@ -269,6 +269,50 @@ critical('the switch: a problem on a machine that is not open shows on its butto
   }
 });
 
+critical('the words on the machine buttons do not change with the choice: a button does not move under the pointer', async () => {
+  const w = new World();
+  const body = headBody('status');
+  w.servers = [server('web-1', { ...body, verdicts: [{ id: 'disk.root', level: 'critical', value: '97 %' }] }), server('build')];
+  const labels = (): string[] => w.pages.machines().machines.map(({ label }) => label);
+  const before = labels();
+  w.choice.choose('ssh:web-1');
+  await settle();
+  assert.deepEqual(labels(), before);
+  assert.equal(before[1], 'web-1 · critical');
+});
+
+critical('a redraw leaves the focus and the scroll position, and an equal view is not drawn again', () => {
+  const w = new World();
+  const { page, elements } = script('side.js', ['alerts', 'side']);
+  const root = elements.side ?? assert.fail();
+  const view = structuredClone(w.pages.sideView());
+  const drawn = { ...view, cleanup: { ...view.cleanup, check: true, cleanRows: ['A5'] } };
+  page.message({ type: 'side', view: drawn });
+  const check = root.one('button[data-full-check]');
+  page.focus(check);
+  page.message({ type: 'side', view: structuredClone(drawn) });
+  assert.equal(root.one('button[data-full-check]'), check, 'an equal view keeps the page as it is');
+  page.message({ type: 'side', view: { ...drawn, cleanup: { ...drawn.cleanup, lastCheck: 'just now' } } });
+  assert.notEqual(root.one('button[data-full-check]'), check);
+  assert.equal(page.activeElement, root.one('button[data-full-check]'), 'the focus stays on Check now');
+  assert.equal(page.focusScrolls, 0);
+});
+
+critical('the switch is drawn again without a scroll, and Open in Logs keeps the focus', () => {
+  const w = new World();
+  const { page, elements } = script('machines.js', ['machines']);
+  const nav = elements.machines ?? assert.fail();
+  const view = structuredClone(w.pages.machines());
+  page.message({ type: 'machines', view });
+  const first = nav.one('button[data-open-logs]');
+  page.focus(first);
+  page.message({ type: 'machines', view: structuredClone(view) });
+  assert.equal(nav.one('button[data-open-logs]'), first, 'an equal view keeps the page as it is');
+  page.message({ type: 'machines', view: { ...view, line: '1 min ago' } });
+  assert.equal(page.activeElement, nav.one('button[data-open-logs]'));
+  assert.equal(page.focusScrolls, 0);
+});
+
 additional('the side panel and the Logs page load the switch first, then their own scripts, all by the nonce; the two halves of Logs share no message', () => {
   const scripts = (page: 'side' | 'logs'): (string | undefined)[] => {
     const html = panelShell({ nonce: '0123456789abcdef0123456789abcdef', media: (file) => `https://x/media/${file}`, page });
