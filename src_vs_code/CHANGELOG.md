@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.16.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.15.0...extension-v0.16.0) (2027-01-02)
+
+
+### Features
+
+* **daemon:** the Windows TEMP cleanup counts the entries that a program still uses ([#356](https://github.com/oleksandrdubyna88/wsl_care/issues/356)) ([cc956a7](https://github.com/oleksandrdubyna88/wsl_care/commit/cc956a792bcec5413964a124725cf766908e41b6)), closes [#355](https://github.com/oleksandrdubyna88/wsl_care/issues/355)
+* **extension:** a page that cleans the Windows temp folder: look first, daily task, last run ([#364](https://github.com/oleksandrdubyna88/wsl_care/issues/364)) ([5c0e121](https://github.com/oleksandrdubyna88/wsl_care/commit/5c0e121c22bb7c037c15c8486c931ff62bfd7eda))
+* **extension:** tell the person when a check becomes critical ([#357](https://github.com/oleksandrdubyna88/wsl_care/issues/357)) ([520d424](https://github.com/oleksandrdubyna88/wsl_care/commit/520d4242b9c16f65edcc96395107d09cf8a524b1)), closes [#221](https://github.com/oleksandrdubyna88/wsl_care/issues/221)
+* **extension:** the Archive page shows the Windows archive too ([#359](https://github.com/oleksandrdubyna88/wsl_care/issues/359)) ([fa9ae45](https://github.com/oleksandrdubyna88/wsl_care/commit/fa9ae459ee6cf540226c237fd12a09807a77b350))
+* **extension:** the Logs page shows what was cleaned on Windows too ([#363](https://github.com/oleksandrdubyna88/wsl_care/issues/363)) ([5f69078](https://github.com/oleksandrdubyna88/wsl_care/commit/5f690780706e64fb4753e72f8a61f9b9be309dce))
+
+
+### Bug Fixes
+
+* **extension:** a very long archive path never shows a folder name while full paths are off ([#360](https://github.com/oleksandrdubyna88/wsl_care/issues/360)) ([737b41e](https://github.com/oleksandrdubyna88/wsl_care/commit/737b41e4de01b79c05fabb438712e54100a9bdcc))
+* **extension:** show the commit charge of Windows from its newest reading ([#362](https://github.com/oleksandrdubyna88/wsl_care/issues/362)) ([9787422](https://github.com/oleksandrdubyna88/wsl_care/commit/9787422b5b0af18bed173efb6ff567334befac3c)), closes [#358](https://github.com/oleksandrdubyna88/wsl_care/issues/358)
+* **extension:** the Windows tasks can be installed for an Entra ID account ([#354](https://github.com/oleksandrdubyna88/wsl_care/issues/354)) ([933f3f0](https://github.com/oleksandrdubyna88/wsl_care/commit/933f3f0380d16641be265e3f10e9570b3eb1d147))
+
 ## [0.15.0](https://github.com/oleksandrdubyna88/wsl_care/compare/extension-v0.14.0...extension-v0.15.0) (2027-01-02)
 
 
