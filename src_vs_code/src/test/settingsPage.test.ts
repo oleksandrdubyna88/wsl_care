@@ -142,7 +142,7 @@ critical('a server\'s automatic updates are only shown, an older daemon has no s
   const server = await World.open((world) => { world.server = 'web-1'; });
   await server.set('update.auto', 'false');
   assert.deepEqual([server.writes, server.modals, server.row('update.auto').control.kind], [[], [], 'switch']);
-  assert.ok(server.view().stops.some((line) => /as root: wsl-care update auto on, or off/.test(line)));
+  assert.match(server.view().stops.join('\n'), /log in there as root and write them into \/etc\/wsl-care\/config\.json[^]*as root: wsl-care update auto on, or off/);
   const older = await World.open((world) => { for (const key of CONTRACT.filter(({ name }) => name.startsWith('update.'))) { world.values.delete(key.name); } });
   assert.deepEqual(older.view().parts.map(({ id }) => id), ['cleaning', 'limits', 'warnings', 'all']);
   const partly = await World.open((world) => { world.values.delete('update.auto'); });

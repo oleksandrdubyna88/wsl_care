@@ -135,7 +135,7 @@ function when(holds: boolean, line: string): readonly string[] {
 function stopsOf({ config, server, forbidden, unknown }: SettingsState): readonly string[] {
   return [
     ...(config === undefined ? [] : errorLines(config)),
-    ...when(server !== undefined, `These are the settings of ${server}. They can not be changed from here: log in there as the user of the timer and type wsl-care config set <key> <value>.`),
+    ...when(server !== undefined, `These are the settings of ${server}. They can not be changed from here: log in there as root and write them into /etc/wsl-care/config.json. wsl-care config get shows there which file each value comes from: a value in an account's own file wins.`),
     ...when(server !== undefined && config?.entries.has(AUTO_UPDATE) === true, 'Automatic updates are switched there as root: wsl-care update auto on, or off.'),
     ...when(forbidden, 'The default user of this distribution may not change the settings.'),
     ...when(unknown, 'It is not known if the last change was saved. Read the settings again before the next change.'),
