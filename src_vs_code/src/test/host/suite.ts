@@ -205,7 +205,8 @@ const WINDOWS_FAKE: readonly Scenario[] = [
       await api.settled();
       assert.ok(api.calls().length > 0, 'the running check was asked');
       assert.deepEqual(daemonCalls(api), []);
-      assert.equal(api.statusBar().text, 'WSL stopped');
+      // The bundled Windows program answers without WSL, so a full Windows drive is named here too (#239). It runs on Windows only.
+      assert.equal(api.statusBar().text, WINDOWS ? 'WSL stopped · D: low space' : 'WSL stopped');
     },
   },
   {
