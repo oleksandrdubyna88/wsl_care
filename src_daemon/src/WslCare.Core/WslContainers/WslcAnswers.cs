@@ -237,5 +237,6 @@ public static class WslcAnswers
         a.ImageName.Length > 0 ? a.ImageName : b.ImageName,
         a.Created ?? b.Created,
         a.LastSeen > b.LastSeen ? a.LastSeen : b.LastSeen,
-        [.. a.Mounts.Concat(b.Mounts).Distinct()]) { Removed = a.Removed || b.Removed };
+        [.. a.Mounts.Concat(b.Mounts).Distinct()])
+    { Removed = a.Removed || b.Removed };
 }
