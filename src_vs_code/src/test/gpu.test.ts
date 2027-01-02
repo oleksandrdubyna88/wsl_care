@@ -9,7 +9,7 @@ import { GpuHost, type GpuHostDeps } from '../gpu/gpuHost';
 import { GPU_PENDING_KEY } from '../gpu/gpuPending';
 import { ENABLE_EXIT, enableRequestFor, INSTANCE_ID, QUERY_SCRIPT } from '../gpu/gpuScripts';
 import { engineOf, MODULES, msiPwsh, PWSH_PROBE, storePwsh, TAG_HELPER, type Engine, type FileInfo, type PwshFacts, type PwshProbe } from '../powershell/elevatedEngine';
-import { DEVICE_PROBLEMS } from '../gpu/gpuProblems';
+import { problemOf } from '../gpu/gpuProblems';
 import { gpuStateOf, parseGpuAnswer, type Adapter, type GpuState } from '../gpu/gpuState';
 import { newGpuRecorder } from '../gpu/gpuRecorder';
 import type { ProcessRequest, ProcessResult } from '../process/runner';
@@ -274,5 +274,5 @@ critical('own review 2 F2: a path carrying one of PowerShell\'s smart quotes is 
 critical('the codes and their meanings are those of contracts/gpu-problem-codes.json, which the daemon writes: one fault has one name in both', () => {
   const { codes } = JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, 'contracts', 'gpu-problem-codes.json'), 'utf8')) as { codes: unknown[] };
 
-  assert.deepEqual(DEVICE_PROBLEMS.map(({ code, meaning }) => ({ code, meaning })), codes);
+  assert.deepEqual(Array.from({ length: 200 }, (_none, code) => ({ code, meaning: problemOf(code)?.meaning })).filter(({ meaning }) => meaning !== undefined), codes);
 });

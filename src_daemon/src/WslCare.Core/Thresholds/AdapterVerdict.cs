@@ -20,7 +20,7 @@ public static class AdapterVerdict
     private static Verdict Judged(IReadOnlyList<DisplayAdapter> adapters)
     {
         var broken = adapters.SelectMany(a => a.ProblemCode is Reading<int>.Available { Value: not 0 and var code } ? [$"{a.Name}: code {VerdictText.Number(code)}, {DeviceProblems.MeaningOf(code)}"] : Array.Empty<string>()).ToList();
-        var unread = adapters.Where(a => !a.ProblemCode.IsAvailable).Select(a => a.ProblemCode.ReasonOrEmpty).ToList();
+        var unread = adapters.Where(a => !a.ProblemCode.IsAvailable).Select(a => $"{a.Name}: {a.ProblemCode.ReasonOrEmpty}").ToList();
         return (broken.Count, unread.Count, adapters.Count) switch
         {
             ( > 0, _, _) => new(Id, Level.Critical, string.Join("; ", broken), Limit, "a display adapter does not work, so programs may use the processor instead"),

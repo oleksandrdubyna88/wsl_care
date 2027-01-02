@@ -40,8 +40,8 @@ public static class DiskEventsVerdict
         return sample.Facts.Bind(f => f.Events) switch
         {
             Reading<StorageEvents>.Available { Value: var events } =>
-                Judged(events, new Disks(WorkingDisks.From(sample.Facts.Bind(f => f.Volumes), config), Models(sample.Facts)), new Window(sample.SampledAt, Math.Min(days, events.SinceDays)), count),
-            var unread => VerdictText.Unknown(Id, LimitText(days, count), unread.ReasonOrEmpty),
+                Judged(events, new Disks(WorkingDisks.From(sample.Facts.Bind(f => f.Volumes), config), Models(sample.Facts)), new Window(sample.SampledAt, Math.Min(days, events.SinceDays)), count, LimitText(days, count, events.SinceDays)),
+            var unread => VerdictText.Unknown(Id, LimitText(days, count, days), unread.ReasonOrEmpty),
         };
     }
 
@@ -68,27 +68,39 @@ public static class DiskEventsVerdict
         Other,
     }
 
-    private sealed record Group(Place Place, string Name, bool Enough, string Text);
-
-    private static Verdict Judged(StorageEvents events, Disks disks, Window window, int count)
+    /// <param name="Hints">How many of its errors prove nothing alone.</param>
+    private sealed record Group(Place Place, string Name, bool Enough, int Hints, string Text)
     {
-        var limit = LimitText(window.Days, count);
-        var groups = events.Groups.Where(g => g.Day >= window.First && WordOf(g) is not null).GroupBy(g => PlaceOf(g, disks)).OrderBy(g => g.Key.Place).ThenBy(g => g.Key.Name, StringComparer.Ordinal)
-            .Select(g => new Group(g.Key.Place, g.Key.Name, Enough([.. g], count), TextOf(g))).ToList();
+        internal bool Warns => Enough && Place is (Place.Working or Place.Controller);
+    }
+
+    private static Verdict Judged(StorageEvents events, Disks disks, Window window, int count, string limit)
+    {
+        var groups = events.Groups.Where(g => g.Day >= window.First && WordOf(g) is not null).GroupBy(g => PlaceOf(g, disks))
+            .Select(g => new Group(g.Key.Place, g.Key.Name, Enough([.. g], count), g.Where(e => !Serious.ContainsKey(KeyOf(e))).Sum(e => e.Count), TextOf(g)))
+            .OrderByDescending(g => g.Warns).ThenBy(g => g.Place).ThenBy(g => g.Name, StringComparer.Ordinal).ToList();
         var value = groups.Count == 0 ? $"none in {VerdictText.Number(window.Days)} days" : string.Join("; ", groups.Select(g => $"{g.Name}: {g.Text}"));
-        if (groups.Any(g => g is { Enough: true, Place: Place.Working or Place.Controller }))
+        var warns = groups.Where(g => g.Warns).ToList();
+        if (warns.Count > 0)
         {
-            return new(Id, Level.Warn, value, limit, "Windows reported storage errors, matched by today's disk number: copy the data of the disk to another one, then check its cable, its firmware and its health");
+            return new(Id, Level.Warn, value, limit, WarnReason(warns));
         }
 
-        var open = OpenQuestion(events, groups, disks.Working, window);
+        var open = OpenQuestion(events, groups, disks.Working, window, count);
         return open.Length > 0 ? new(Id, Level.Unknown, value, limit, open) : new(Id, Level.Ok, value, limit, OkReason(groups));
     }
 
-    /// <summary>Why "no warning" can not be said; empty when it can.</summary>
-    private static string OpenQuestion(StorageEvents events, IReadOnlyList<Group> groups, WorkingDisks working, Window window)
+    private static string WarnReason(IReadOnlyList<Group> warns) => string.Join("; ", new[]
     {
-        if (groups.Any(g => g is { Enough: true, Place: Place.Unplaced }))
+        string.Join(", ", warns.Where(g => g.Place == Place.Working).Select(g => g.Name)) is { Length: > 0 } names ? $"{names}, matched by today's disk number: copy its data to another disk, then check its cable, its firmware and its health" : string.Empty,
+        warns.Any(g => g.Place == Place.Controller) ? "a controller reset its disks and Windows names none of them: have a copy of the data of every internal disk, then check their cables and the firmware" : string.Empty,
+    }.Where(t => t.Length > 0));
+
+    /// <summary>Why "no warning" can not be said; empty when it can. Errors without a place can be those of the disk that has the most.</summary>
+    private static string OpenQuestion(StorageEvents events, IReadOnlyList<Group> groups, WorkingDisks working, Window window, int count)
+    {
+        var unplaced = groups.Where(g => g.Place == Place.Unplaced).ToList();
+        if (unplaced.Any(g => g.Enough) || (unplaced.Count > 0 && unplaced.Sum(g => g.Hints) + groups.Where(g => g.Place == Place.Working).Select(g => g.Hints).DefaultIfEmpty().Max() >= count))
         {
             return working.Complete ? "the events name no disk" : $"the events can be those of a working disk ({working.Unmapped})";
         }
@@ -122,6 +134,6 @@ public static class DiskEventsVerdict
 
     private static (string Provider, int Id) KeyOf(StorageEventGroup group) => (group.Provider.ToLowerInvariant(), group.Id);
 
-    private static string LimitText(int days, int count) =>
-        $"warn: one bad block, hardware error or predicted failure, or {VerdictText.Number(count)} other errors (disk.eventsWarnCount), on one working disk in {VerdictText.Number(days)} days (disk.eventsWarnDays)";
+    private static string LimitText(int days, int count, int read) =>
+        $"warn: one bad block, hardware error or predicted failure, or {VerdictText.Number(count)} other errors (disk.eventsWarnCount), on one working disk in {(read < days ? $"{VerdictText.Number(read)} days, all that disk.eventsSinceDays reads" : $"{VerdictText.Number(days)} days (disk.eventsWarnDays)")}";
 }

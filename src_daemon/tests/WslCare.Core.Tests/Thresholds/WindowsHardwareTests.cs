@@ -36,8 +36,10 @@ public sealed class WindowsHardwareTests : IDisposable
     private static string WithEvents(string events, string groups = "") =>
         Changed(WindowsDiskFixture.Answer, "event", $"events.read={events.Split('\n').Length - 1}\n{groups}{events}");
 
-    private Verdict Events(string answer, string config = "{}", int maxRead = 5000, int sinceDays = 60) =>
-        DiskEventsVerdict.Evaluate(new WindowsDiskSample(WindowsDiskFixture.CapturedAt, Reading.Of(TimeSpan.Zero), Facts(answer, maxRead, sinceDays)), Config(config));
+    private Verdict Events(string answer, string config = "{}", int maxRead = 5000, int sinceDays = 60) => Events(Facts(answer, maxRead, sinceDays), Config(config));
+
+    private static Verdict Events(Reading<WindowsDiskFacts> facts, EffectiveConfig config) =>
+        DiskEventsVerdict.Evaluate(new WindowsDiskSample(WindowsDiskFixture.CapturedAt, Reading.Of(TimeSpan.Zero), facts), config);
 
     [Fact]
     [Critical]
@@ -62,6 +64,8 @@ public sealed class WindowsHardwareTests : IDisposable
     [InlineData("event=2026-10-10|stornvme|129||3\n", Level.Warn)]
     [InlineData("event=2026-10-10|stornvme|129||2\nevent=2026-10-10|disk|11|Harddisk0|2\n", Level.Ok)]
     [InlineData("event=2026-10-10|disk|11||3\n", Level.Unknown)]
+    [InlineData("event=2026-10-10|disk|11||1\n", Level.Ok)]
+    [InlineData("event=2026-10-10|disk|11|Harddisk0|2\nevent=2026-10-10|disk|11||1\n", Level.Unknown)]
     [InlineData("event=2026-10-10|disk|157|Harddisk0|9\nevent=2026-10-10|Ntfs|7|Harddisk0|9\nevent=2026-10-10|volmgr|129||9\n", Level.Ok)]
     [InlineData("", Level.Ok)]
     public void One_proof_or_three_hints_on_one_working_disk_in_the_last_days_warn(string events, Level level) =>
@@ -85,7 +89,7 @@ public sealed class WindowsHardwareTests : IDisposable
     {
         Events(Changed(WindowsDiskFixture.Answer, "event", "events.error=UnauthorizedAccessException\n")).Should().Match<Verdict>(v => v.Level == Level.Unknown && v.Reason.Contains("UnauthorizedAccessException"));
 
-        Events(WithEvents("event=2026-10-08|disk|7|Harddisk0|1\n"), sinceDays: 2).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Limit.Contains("in 2 days"));
+        Events(WithEvents("event=2026-10-08|disk|7|Harddisk0|1\n"), sinceDays: 2).Should().Match<Verdict>(v => v.Level == Level.Ok && v.Limit.Contains("2 days, all that disk.eventsSinceDays reads"));
         Events(WithEvents("event=2026-10-10|disk|11|Harddisk0|2\n"), """{ "disk": { "eventsWarnCount": 2 } }""").Level.Should().Be(Level.Warn, "the count is a setting");
     }
 
@@ -98,6 +102,17 @@ public sealed class WindowsHardwareTests : IDisposable
         Events(Changed(WithEvents(string.Empty), "volume=", NotMapped)).Level.Should().Be(Level.Ok, "there is no error to place");
 
         Disks("disk=0|NVMe|Unknown|OK|1|Inner\ndisk=1|USB|Healthy|OK|1|Stick\n", NotMapped).Level.Should().Be(Level.Unknown);
+        Events(Changed(WithEvents("event=2026-10-10|disk|7|Harddisk0|1\n"), "volume=", string.Empty)).Level.Should().Be(Level.Unknown, "no volume at all was listed");
+        Events(Changed(WithEvents("event=2026-10-10|disk|7|Harddisk1|1\n"), "volume=E", "volume=E|1|FAT|||TITAN L\n")).Level.Should().Be(Level.Unknown, "a stick without a size is not proven to be a working disk");
+    }
+
+    /// <summary>A person copies what the text names, so it names the disk that warns first, and no disk when Windows named none.</summary>
+    [Fact]
+    [Critical]
+    public void The_warning_names_the_disk_to_save_and_resets_name_none()
+    {
+        Events(WithEvents("event=2026-10-10|disk|11|Harddisk1|63\nevent=2026-10-10|disk|7|Harddisk0|1\n")).Should().Match<Verdict>(v => v.Value.StartsWith("disk 0 (SOLIDIGM") && v.Reason.StartsWith("disk 0 (SOLIDIGM"));
+        Events(WithEvents("event=2026-10-10|storahci|129||3\nevent=2026-10-10|disk|11|Harddisk0|1\n")).Should().Match<Verdict>(v => v.Value.StartsWith("a controller: 3 × reset") && !v.Reason.Contains("SOLIDIGM"));
     }
 
     private Verdict Disks(string disks, string volumes = "") =>
@@ -110,10 +125,11 @@ public sealed class WindowsHardwareTests : IDisposable
     [InlineData("disk=0|NVMe|Unknown|OK|1|Inner\ndisk=1|USB|Healthy|OK|1|Stick\n", Level.Unknown, "disk 0 (Inner): Unknown, OK")]
     [InlineData("disk=0|NVMe||OK|1|Inner\n", Level.Unknown, "disk 0 (Inner): no answer, OK")]
     [InlineData("disk=0|NVMe|Unknown|OK|1|Inner\ndisk=1|USB|Warning|Degraded|1|Stick\n", Level.Warn, "disk 1 (Stick): Warning, Degraded")]
-    [InlineData("disk=0|NVMe|Warning|OK|1|Inner\ndisk=1|USB|Unhealthy|Lost Communication|1|Backup\n", Level.Critical, "disk 1 (Backup): Unhealthy, Lost Communication")]
+    [InlineData("disk=0|NVMe|Warning|OK|1|Inner\ndisk=1|USB|Unhealthy|Lost Communication|1|Backup\n", Level.Critical, "disk 1 (Backup): Unhealthy, Lost Communication; disk 0 (Inner): Warning, OK")]
+    [InlineData("disk=1|USB|Unknown|OK|1|Stick\n", Level.Unknown, "")]
     [InlineData("", Level.Unknown, "")]
     [InlineData("disks.error=CimException\n", Level.Unknown, "")]
-    public void The_worst_disk_decides_and_an_unknown_health_counts_on_a_working_disk_alone(string disks, Level level, string value) =>
+    public void The_worst_disk_decides_and_an_unknown_health_counts_where_a_working_volume_can_be(string disks, Level level, string value) =>
         Disks(disks).Should().Match<Verdict>(v => v.Level == level && v.Value == value);
 
     [Theory]
@@ -129,6 +145,15 @@ public sealed class WindowsHardwareTests : IDisposable
 
     [Fact]
     [Critical]
-    public void The_script_asks_Windows_for_each_event_that_is_judged() =>
-        WindowsDiskCommands.Script.Should().Contain("Id=7,11,51,52,129,153,154,157");
+    public void The_script_asks_Windows_for_each_event_that_is_judged()
+    {
+        var config = Config();
+        var judged = from provider in new[] { "disk", "stornvme", "storahci" }
+                     from id in Enumerable.Range(1, 200)
+                     where Events(Facts(WithEvents($"event=2026-10-10|{provider}|{id}|Harddisk0|9\n")), config).Level == Level.Warn
+                     select id;
+
+        judged.Distinct().Should().HaveCount(7).And.BeSubsetOf(WindowsDiskCommands.EventIds);
+        WindowsDiskCommands.Script.Should().Contain($"Id={string.Join(',', WindowsDiskCommands.EventIds)};");
+    }
 }

@@ -965,7 +965,7 @@ wslc images
   - **What to do** Free space on the drive, then press **Check now** in the side panel.
 - **You see** `disk.physical` or `disk.events` has the level `warn` or `critical`
   - **Why** Windows reports that a disk fails, or it wrote errors of this disk into its log. Windows can give a disk another number after a restart, so compare the model in the column `Value`.
-  - **What to do** Copy the data of this disk to another disk first. Then check the cable and the health of the disk with the tool of its maker. Replace a disk that is `Unhealthy`.
+  - **What to do** Copy the data of this disk to another disk first. Then check the cable and the health of the disk with the tool of its maker. Replace a disk that is `Unhealthy`. When the text says `a controller`, Windows named no disk: then copy the data of every internal disk.
 - **You see** You cleaned many GB, and the Windows drive is as full as before
   - **Why** The space is free inside the virtual disk, but the file keeps its size.
   - **What to do** Compact the file as described above.
@@ -1554,7 +1554,7 @@ The alert can also tell what Ollama chose at its last start, for example `chose 
 
 The status bar shows `GPU off` while a card does not work. When all is well, the section [Health](#health-all-checks-and-their-limits) says so.
 
-The daemon writes the same fault into its record at each full check: `gpu.adapters` in `Verdicts`. It can be up to 4 hours old, the alert is newer.
+The daemon writes the same fault into its record at each full check: `gpu.adapters` in `Verdicts`. It can be some hours old, so the alert is usually newer.
 
 ### When something goes wrong
 

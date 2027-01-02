@@ -465,13 +465,14 @@ recorded no distro is mapped, and the reason says how it becomes known. Seven ve
   and the reading's age; a warn stays in the panel's *Disk* section (*Windows volumes: worst free*), and a mark never lowers the bar's level.
 
 - `disk.physical` (#230) is Windows' own health of every physical disk: `Warning` warns, `Unhealthy` is critical. `Unknown` counts only on a
-  disk that holds a working volume, a lettered one of at least `disk.volumeFreeMinSizeGib`: a USB stick often has no health.
+  disk that holds, or may hold, a working volume: a lettered one of at least `disk.volumeFreeMinSizeGib`: a USB stick often has no health.
 - `disk.events` (#230) warns about the storage errors in Windows' System log of the last `disk.eventsWarnDays` (1–60, 7) UTC calendar days,
   today included, on a disk that holds a working volume. One is enough of `disk` 7 (bad block), 52 (failure predicted) and 154 (hardware error); of `disk` 11, 51, 153 and
   `stornvme` / `storahci` 129 it takes `disk.eventsWarnCount` (1–1000, 3) together on one disk. Errors of another disk are named and do not
   warn. It is never critical, because an event names its disk by number and Windows can give a number to another disk after a restart: the value
-  shows the model of the disk that has the number TODAY. Errors that name no disk are `unknown`, except resets (129), which name the
-  controller of the internal disks. When the read was cut inside these days and nothing warns, it is `unknown`, never `ok`.
+  shows the model of the disk that has the number TODAY. Resets (129) without a disk warn as "a controller": their two
+  drivers serve internal disks. Other errors without a disk make the verdict `unknown` when they, with those of one working disk, reach the limit.
+  When `disk.eventsSinceDays` is shorter than these days, it decides, and the limit says so. When the read was cut inside these days and nothing warns, it is `unknown`, never `ok`.
 
 Windows refuses the reliability counters without administrator rights, always, so there is no verdict of them, only the refusal in the run detail.
 `gpu.adapters` (#230), from the same script, is critical when a display adapter has a Device Manager problem code other than 0. The meanings are in

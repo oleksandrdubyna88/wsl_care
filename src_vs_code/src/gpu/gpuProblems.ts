@@ -17,7 +17,7 @@ interface DeviceProblem {
 }
 
 /** The documented codes this product names. Anything else reads as `unknown`, with its number. */
-export const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
+const DEVICE_PROBLEMS: readonly DeviceProblem[] = [
   { code: 1, meaning: 'not configured correctly', fix: 'driver' },
   { code: 3, meaning: 'its driver may be corrupted, or Windows ran low on memory', fix: 'restart' },
   { code: 10, meaning: 'it cannot start', fix: 'restart' },
