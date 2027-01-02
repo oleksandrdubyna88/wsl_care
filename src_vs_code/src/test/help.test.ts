@@ -62,6 +62,8 @@ critical('every link of the help names an article, every picture is there, and n
   const links = [...JSON.stringify(ENGLISH).matchAll(/\]\(#([\w-]+)\)/g)].map(([, id]) => id ?? '');
   assert.deepEqual(links.filter((id) => !(ARTICLE_IDS as readonly string[]).includes(id)), []);
   assert.deepEqual(readdirSync(HELP).filter((file) => !file.endsWith('.json')).sort(), Object.values(PICTURES).flat().sort());
+  const packaged = readFileSync(join(EXTENSION_ROOT, 'vsix-files.txt'), 'utf8').split(/\r?\n/).filter((line) => line.startsWith('media/help/')).map((line) => line.slice('media/help/'.length));
+  assert.deepEqual(packaged.sort(), readdirSync(HELP).sort(), 'vsix-files.txt names every file of the help');
   for (const id of ARTICLE_IDS) {
     const { cases, pictures } = ENGLISH.articles[id];
     assert.equal(pictures.filter(Boolean).length, PICTURES[id].length, id);
