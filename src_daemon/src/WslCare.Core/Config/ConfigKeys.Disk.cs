@@ -20,6 +20,14 @@ public static partial class ConfigKeys
         /// groups there were. Its maximum keeps even the smallest <c>health.outputCapBytes</c> clear. Default 500.</summary>
         public static readonly ConfigKey.IntKey EventGroupsMax = new("disk.eventGroupsMax", 10, 800) { Trust = new(SafeDirection.Lower, MachineOnly: true) };
 
+        /// <summary><c>disk.events</c> judges this many UTC calendar days, today included (never more than <see cref="EventsSinceDays"/>).
+        /// Default 7 — a STARTING VALUE: an old error must not warn for two months.</summary>
+        public static readonly ConfigKey.IntKey EventsWarnDays = new("disk.eventsWarnDays", 1, 60) { Trust = KeyTrust.Display };
+
+        /// <summary><c>disk.events</c> warns from this many errors of the kinds that one alone does not prove (11, 51, 129, 153) on one
+        /// disk. Default 3 — a STARTING VALUE, not measured.</summary>
+        public static readonly ConfigKey.IntKey EventsWarnCount = new("disk.eventsWarnCount", 1, 1000) { Trust = KeyTrust.Display };
+
         /// <summary>E15.S2: <c>disk.vhdxGap</c> warns when a virtual disk file is more than this many GiB larger than what its guest
         /// uses. Default 20 — a STARTING VALUE: under half of the 43.7 GiB gap measured on Ubuntu's VHDX
         /// (research/2026-10-10_disk.md D2/D3), so that measured case warns.</summary>

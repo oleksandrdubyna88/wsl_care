@@ -84,8 +84,9 @@ public static class WindowsDiskCommands
     /// <summary>The System log's providers the events are read from (research/2026-10-10_disk.md D4).</summary>
     public static IReadOnlyList<string> EventProviders { get; } = ["disk", "stornvme", "Ntfs", "volmgr", "storahci"];
 
-    /// <summary>The storage event ids read: 7 bad block, 11 controller error, 51 paging error, 129 reset, 153 retried, 157 surprise removal.</summary>
-    public static IReadOnlyList<int> EventIds { get; } = [7, 11, 51, 129, 153, 157];
+    /// <summary>The storage event ids read: 7 bad block, 11 controller error, 51 paging error, 52 failure predicted, 129 reset,
+    /// 153 retried, 154 hardware error, 157 surprise removal.</summary>
+    public static IReadOnlyList<int> EventIds { get; } = [7, 11, 51, 52, 129, 153, 154, 157];
 
     /// <summary>The FileAttributes bit of a sparse file (0x200) — a number, so the script names no attribute word.</summary>
     private const int SparseAttribute = 512;
