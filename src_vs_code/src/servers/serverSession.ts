@@ -1,10 +1,11 @@
+import type { BuildFoldersView } from '../cleanup/buildFoldersView';
 import { CleanupHost } from '../cleanup/cleanupHost';
 import type { CleanUi, FlowOutcome } from '../cleanup/cleanFlow';
 import type { DurableStore } from '../cleanup/journal';
 import { SERVER_ROW_IDS, type RowId } from '../cleanup/rowIds';
 import type { OneShot } from '../cleanup/runFollower';
 import type { Failure, ReadOutcome, VerbOutcome } from '../client/outcome';
-import type { HistoryRead, RunRead } from '../client/verbs';
+import type { MachineRead, RunRead } from '../client/verbs';
 import { list } from '../panel/read';
 import type { CleanupControls } from '../panel/view';
 import { eligibleRows } from '../panel/timerRows';
@@ -82,8 +83,10 @@ function same(a: Known, b: Known): boolean {
   return a.good === b.good && a.failure === b.failure;
 }
 
-function isHistory(request: RunRead): request is HistoryRead {
-  return request.read === 'runs' || request.read === 'runsShow' || request.read === 'logs';
+const READ_THERE: readonly RunRead['read'][] = ['runs', 'runsShow', 'logs', 'configGet'] satisfies readonly MachineRead['read'][];
+
+function isReadThere(request: RunRead): request is MachineRead {
+  return READ_THERE.includes(request.read);
 }
 
 export class ServerSession {
@@ -102,7 +105,7 @@ export class ServerSession {
     const numbers = (): Numbers => this.numbers();
     this.ui = namedBy(options.ui, alias);
     this.host = new CleanupHost({
-      durable: keyedBy(options.durable, alias), outcomes: this.store, ui: this.ui, timers, focused, now, wallNow: () => options.wallNow() + this.clockOffsetMs, numbers: () => this.patientNumbers(),
+      server: alias, durable: keyedBy(options.durable, alias), outcomes: this.store, ui: this.ui, timers, focused, now, wallNow: () => options.wallNow() + this.clockOffsetMs, numbers: () => this.patientNumbers(),
       controller: new CleanupController({ client: this.client(), runner, now, sleep, numbers, readExit: serverExitFailure }),
       askStatus: () => this.status(), read: (request) => this.read(request), refreshPanel: () => this.previewAfterRun(), log: (line) => log(`${alias}: ${line}`),
     });
@@ -142,6 +145,19 @@ export class ServerSession {
     }
 
     return this.host.clean(eligible, true, DEFAULT_TARGET);
+  }
+
+  /** The old build folders of this server, as the Settings page shows them. */
+  buildFolders(): BuildFoldersView | undefined {
+    return this.host.buildFolders();
+  }
+
+  cleanBuildFolders(days: number, distro: string): Promise<void> {
+    return this.host.cleanBuildFolders(days, distro);
+  }
+
+  forgetBuildFolders(): void {
+    this.host.forgetBuildFolders();
   }
 
   stop(index: number): Promise<FlowOutcome | undefined> {
@@ -215,7 +231,7 @@ export class ServerSession {
   }
 
   private read(request: RunRead): Promise<ReadOutcome> {
-    return isHistory(request) ? this.options.ssh.read(this.alias, request) : Promise.resolve({ kind: 'readRefused', detail: 'only the history of a server is read', read: request.read });
+    return isReadThere(request) ? this.options.ssh.read(this.alias, request) : Promise.resolve({ kind: 'readRefused', detail: 'only the history and the settings of a server are read', read: request.read });
   }
 
   private takeStatus(newest: VerbOutcome | undefined): void {

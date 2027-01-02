@@ -165,6 +165,48 @@ critical('§15k #4 + review B1: past 30 minutes a run in flight gets ONE record 
   assert.equal(w.timers.pending(), 0);
 });
 
+critical('a run that is alive goes on past the 30 minutes: its end is shown, never "state unknown"; the same for a run of the timer', async () => {
+  const live = { ...show('running'), body: { schemaVersion: 1, runId: RUN, state: 'running', running: running('live') } } as ReadOutcome;
+  const silent = { kind: 'timedOut', timeoutMs: 1, read: 'runsShow' } as ReadOutcome;
+  for (const [status, record] of [[running('live'), live], [running('live'), silent], [undefined, live], [undefined, show('queued')]] as const) {
+    const w = new World();
+    await ours(w, RUN_ENTRY);
+    w.status = statusWith(status);
+    w.answer = () => record;
+    w.follower.kick();
+    for (const minutes of [1, 31, 75]) {
+      w.clock.now = T0 + minutes * 60_000;
+      await poll(w);
+    }
+    assert.deepEqual([w.shown, w.journal.entries().length], [[], 1]);
+    w.status = statusWith(undefined);
+    w.answer = done;
+    await poll(w);
+    assert.deepEqual([w.shown.map(({ kind }) => kind), w.journal.entries()], [['run'], []]);
+  }
+  const hangs = new World();
+  await ours(hangs, RUN_ENTRY);
+  hangs.follower.kick();
+  for (const [minutes, state] of [[31, 'live'], [32, 'wedged']] as const) {
+    hangs.clock.now = T0 + minutes * 60_000;
+    hangs.status = statusWith(running(state));
+    hangs.answer = () => ({ ...live, body: { ...(live as { body: object }).body, running: running(state) } }) as ReadOutcome;
+    await poll(hangs);
+  }
+  assert.deepEqual(hangs.shown.map(({ kind }) => kind), ['ceiling'], 'a run that was alive past the ceiling and then hangs still ends');
+  const timer = new World();
+  timer.storeRunning = {} as RunningBlock;
+  timer.status = statusWith(running('live', { trigger: 'timer' }));
+  for (const minutes of [1, 32]) {
+    timer.clock.now = T0 + minutes * 60_000;
+    await timer.follower.tick();
+  }
+  timer.answer = done;
+  timer.status = statusWith(undefined);
+  await timer.follower.tick();
+  assert.deepEqual(timer.shown.map(({ kind }) => kind), ['run']);
+});
+
 additional('review B4: at the grace, a matching run that is WEDGED is adopted, and one whose block is unknown / unreadable is waited on — never "never ran"', async () => {
   const cases: readonly [Record<string, unknown>, string][] = [
     [running('wedged'), 'run'],

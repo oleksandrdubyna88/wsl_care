@@ -1,3 +1,4 @@
+import type { BuildFoldersView } from '../cleanup/buildFoldersView';
 import type { ViewLevel } from '../panel/view';
 
 /** What the host posts to the Settings page (`media/settings.js`): plain strings, numbers, booleans and arrays. */
@@ -33,6 +34,13 @@ export interface SettingsPart {
   readonly rows: readonly SettingRow[];
 }
 
+/** The old build folders below their settings. It is also posted alone: a whole new view would drop what the person types. */
+export interface BuildFoldersBlock extends BuildFoldersView {
+  /** The setting of the age, and the age that the button uses. */
+  readonly key: string;
+  readonly days: string;
+}
+
 export interface SettingsView {
   readonly generation: number;
   readonly scope: string;
@@ -47,4 +55,5 @@ export interface SettingsView {
   readonly timer: SettingRow | undefined;
   readonly timerLine: string;
   readonly parts: readonly SettingsPart[];
+  readonly buildFolders: BuildFoldersBlock | undefined;
 }

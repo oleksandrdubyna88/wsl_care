@@ -1,4 +1,4 @@
-import { SERVER_ROW_IDS } from '../cleanup/rowIds';
+import { SERVER_ALONE_IDS, SERVER_ROW_IDS } from '../cleanup/rowIds';
 import { daemonArgv } from '../client/WslCareClient';
 import { ceilingMs, rootOpCall } from '../client/ceilings';
 import { VERBS } from '../client/verbs';
@@ -80,7 +80,12 @@ export type RootTarget = WslTarget | ServerTarget;
 const CONNECT_MS = 10_000;
 
 function forServer(ids: readonly string[]): boolean {
-  return ids.every((id) => SERVER_ROW_IDS.includes(id));
+  return ids.every((id) => SERVER_ROW_IDS.includes(id) || SERVER_ALONE_IDS.includes(id));
+}
+
+/** Such an action has a question of its own, so it goes with no other one: in this WSL too. */
+function mixed(ids: readonly string[]): boolean {
+  return ids.length > 1 && ids.some((id) => SERVER_ALONE_IDS.includes(id));
 }
 
 /** The ops that exist on a server; the others start nothing there. The server's shell reads their words again, so they are fixed words, ids of the closed list and a run id. */
@@ -123,8 +128,8 @@ type Tails = { readonly [K in RootOpName]: (op: Extract<RootOp, { op: K }>) => r
 
 /** The daemon tail of each op — typed by the op, so an op added to `ROOT_OPS` without its tail does not compile. */
 const TAILS: Tails = {
-  preview: (op) => ['act', op.ids.join(','), '--preview', '--json'],
-  confirm: (op) => confirmTail(op.ids, op.shown, op.processes),
+  preview: (op) => (mixed(op.ids) ? undefined : ['act', op.ids.join(','), '--preview', '--json']),
+  confirm: (op) => (mixed(op.ids) ? undefined : confirmTail(op.ids, op.shown, op.processes)),
   stop: (op) => ['act', '--stop', op.runId, '--json'],
   fullCheck: () => ['collect', '--detach', '--json'],
   rootCheck: () => VERBS.version,

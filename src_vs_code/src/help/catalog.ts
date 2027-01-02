@@ -6,7 +6,7 @@
 /** The groups in the order in which a person needs them; inside a group the first article is the one to read first. */
 export const GROUPS = {
   start: ['start', 'panel', 'dry-run', 'machines', 'updates', 'servers'],
-  cleaning: ['check', 'clean', 'clean-stuck', 'cleanups', 'programs'],
+  cleaning: ['check', 'clean', 'clean-stuck', 'cleanups', 'build-folders', 'programs'],
   seeing: ['logs-now', 'logs-history', 'memory', 'disk', 'containers', 'health'],
   logDatabase: ['log-database', 'shared-folder'],
   settings: ['settings-page', 'settings-ignored', 'settings-vscode'],
@@ -69,7 +69,7 @@ export type Language = keyof typeof LANGUAGES;
 /** The files of media/help that each article shows (scripts/help-pictures.mjs makes them). */
 export const PICTURES: Readonly<Record<ArticleId, readonly string[]>> = {
   start: ['start.gif'], panel: ['panel.png', 'status-bar.png'], 'dry-run': ['dry-run.png'], machines: ['machines.gif'], updates: ['updates.png'], servers: ['servers.png'],
-  check: ['check.gif'], clean: ['clean.gif'], 'clean-stuck': ['clean-stuck.png'], cleanups: ['cleanups.png'], programs: ['programs.png'],
+  check: ['check.gif'], clean: ['clean.gif'], 'clean-stuck': ['clean-stuck.png'], cleanups: ['cleanups.png'], 'build-folders': ['build-folders.gif'], programs: ['programs.png'],
   'logs-now': ['logs-now.png'], 'logs-history': ['logs-history.gif'], memory: ['memory.png'], disk: ['disk.png'], containers: ['containers.png'], health: ['health.png'],
   'log-database': ['log-database.png'], 'shared-folder': ['shared-folder.gif'],
   'settings-page': ['settings-page.gif'], 'settings-ignored': ['settings-ignored.png'], 'settings-vscode': ['settings-vscode.png'],

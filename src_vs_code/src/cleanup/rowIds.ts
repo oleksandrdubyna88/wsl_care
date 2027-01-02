@@ -15,6 +15,9 @@ export type RowId = (typeof ROW_IDS)[number];
 /** What may be cleaned on a server. A4 is not here: an unattached volume there can hold a database. A new row is not either, until it is named. */
 export const SERVER_ROW_IDS: readonly string[] = ['A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9'] satisfies readonly RowId[];
 
+/** What may be cleaned on a server too, but by a button of its own: never beside another action. */
+export const SERVER_ALONE_IDS: readonly string[] = ['A24'];
+
 export function rowIdOf(value: unknown): RowId | undefined {
   return ROW_IDS.find((id) => id === value);
 }

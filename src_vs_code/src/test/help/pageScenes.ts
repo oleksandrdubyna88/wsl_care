@@ -9,6 +9,7 @@ import { buildPanelView } from '../../panel/viewModel';
 import type { EffectiveConfig, Entry } from '../../settingsPage/effectiveConfig';
 import { buildSettingsView, type SettingsState } from '../../settingsPage/settingsViewModel';
 import { TASKS_LABELS, type WindowsTasksView } from '../../windowsTasks/tasksView';
+import { askedFolders, folders } from './buildScenes';
 import { INSTALL_TERMINAL, installAsked, OLD_VERSION, toast } from './drawnScenes';
 import { CONTROLS, machinePost, NO_GPU, SIDE_FRAMES } from './sideScenes';
 import { pageFrame, tabHead, type Frame, type Scene, type Show } from './stage';
@@ -100,13 +101,20 @@ function config(own: Readonly<Record<string, Entry['value']>> = {}, errors: read
 
 const SETTINGS: SettingsState = { generation: 1, server: undefined, config: config(), reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
 
-function settings(state: Partial<SettingsState>, show: Show = {}, ms?: number): Frame {
-  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
+function settings(state: Partial<SettingsState>, show: Show = {}, ms?: number, old = folders()): Frame {
+  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
 }
 
 const only = (...kept: readonly string[]): readonly string[] => ['updates', 'cleaning', 'limits', 'warnings', 'all'].filter((id) => !kept.includes(id)).map((id) => `section[data-section="${id}"]`);
 /** A long list is cut after its first rows. */
-const FEW = 'section[data-section="cleaning"] tr[data-row]:nth-child(n+7)';
+const FEW = 'section[data-section="cleaning"] tr[data-row]:nth-child(n+7), td[data-folders]';
+
+/** Only the switch, the age and the size of the old build folders, and what stands below them. */
+const ROWS_OF_FOLDERS = [...only('cleaning'), 'section[data-section="cleaning"] tr[data-row]:not([data-row="auto.A24"]):not([data-row^="buildOutput."])'];
+
+function oldFolders(show: Show, ms: number, old = folders()): Frame {
+  return settings({}, { ...show, without: ROWS_OF_FOLDERS }, ms, old);
+}
 
 // ---- Archive ----
 
@@ -148,6 +156,10 @@ export const PAGE_SCENES: readonly Scene[] = [
     settings({}, { without: [...only('updates', 'cleaning'), FEW] }, 3200),
     settings({}, { without: only('all'), type: ['input[data-search]', 'archive.re'] }, 2800),
     settings({ config: config({ 'archive.removeAfterHours': 48 }) }, { without: only('all'), type: ['input[data-search]', 'archive.re'], lit: ['button[data-reset]'] }, 3200),
+  ] },
+  { name: 'build-folders', width: 860, frames: [
+    oldFolders({ lit: ['button[data-folders-button]'] }, 3000), oldFolders({}, 2400, folders({ look: { kind: 'looking', distro: 'Ubuntu' } })), oldFolders({ over: askedFolders() }, 5200),
+    oldFolders({}, 3200, folders({ last: { at: '2027-01-15T11:05:00Z', bytes: 95e9, projects: 120 } })),
   ] },
   { name: 'settings-ignored', width: 860, frames: [settings({ config: config({}, ['/home/user/.config/wsl-care/config.json:4: \'"\' is invalid after a value. Expected either \',\', \'}\', or \']\'']) }, { without: [...only('updates', 'cleaning'), FEW] })] },
   { name: 'log-database', width: 900, frames: [logFrame(logDatabase(OFF))] },

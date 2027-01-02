@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { ceilingMs, type HostCall } from '../client/ceilings';
 import { previewWorstCaseS, worstCasesOf } from '../client/worstCases';
 import { FALLBACK_LIMITS, LIMIT_FIELDS, type DaemonLimits } from '../shared/daemonLimits';
 import { ROW_IDS } from '../cleanup/rowIds';
 import { DEFAULT_NUMBERS, NUMBER_NAMES, NUMBER_SETTINGS, type Numbers } from '../settings/numbers';
+import { REPOSITORY_ROOT } from './support/paths';
 import { additional } from './support/suites';
 
 /**
@@ -20,13 +23,18 @@ function selections(): string[][] {
   for (let mask = 1; mask < 1 << ROW_IDS.length; mask += 1) {
     all.push(ROW_IDS.filter((_id, i) => (mask & (1 << i)) !== 0));
   }
-  all.push(['A13']);
+  all.push(['A13'], ['A24']);
   return all;
 }
 
 /** Every limit at its contract maximum — the dearest daemon a setting must still sit above. */
 /** Every published limit at its CONTRACT maximum (contracts/status-limits.json, mirrored by LIMIT_FIELDS). */
 const MAX_LIMITS: DaemonLimits = LIMIT_FIELDS.reduce<DaemonLimits>((limits, field) => ({ ...limits, [field.into]: field.max * field.scale }), FALLBACK_LIMITS);
+
+additional('a look for old build folders may take the longest time that its setting allows, and the grace of the daemon after it', () => {
+  const { max } = (JSON.parse(readFileSync(join(REPOSITORY_ROOT, 'contracts', 'config-keys.json'), 'utf8')) as { keys: readonly { name: string; max: number }[] }).keys.find(({ name }) => name === 'buildOutput.scanMaxSeconds') ?? assert.fail();
+  assert.ok(ceilingMs(MINIMUMS, { call: 'rootPreview', ids: ['A24'] }) > (max + 60) * 1000);
+});
 
 for (const [name, numbers] of [['the defaults', DEFAULT_NUMBERS], ['every setting at its minimum', MINIMUMS]] as const) {
   additional(`#17: with every published limit at its MAXIMUM, each ceiling is still strictly above the daemon's worst case — ${name}`, () => {

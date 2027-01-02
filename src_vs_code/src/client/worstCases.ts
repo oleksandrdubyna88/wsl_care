@@ -30,6 +30,10 @@ const DAEMON_CEILING_S = {
   archivePreviewMax: 600,
   /** `processes.fdScanMilliseconds`' range maximum, in seconds (`ConfigKeys.Processes.FdScanMilliseconds`, 30000 ms): A21's one fd-table scan. */
   fdScanMax: 30,
+  /** `buildOutput.scanMaxSeconds`' range maximum (`ConfigKeys.BuildOutput.ScanMaxSeconds`): the longest look for old build folders. */
+  buildScanMax: 1800,
+  /** `CommandLimits.EndsItself`: the time that a process which ends by itself gets beyond its own limit. */
+  endsItselfGrace: 60,
 } as const;
 
 /** `RunRequests.MaxQueued`: the most requests the detach's sweep can meet, each answered by one `systemctl show`. */
@@ -90,6 +94,8 @@ export function worstCasesOf(limits: DaemonLimits) {
     snapList: command(DAEMON_CEILING_S.snapList),
     /** A21's preview (S7b.2b): ONE fd-table scan under `processes.fdScanMilliseconds`, taken at its range maximum — no child process. */
     relayScan: DAEMON_CEILING_S.fdScanMax,
+    /** A24's preview: ONE `build-output scan` of the account under `buildOutput.scanMaxSeconds`, taken at its range maximum. */
+    buildScan: command(DAEMON_CEILING_S.buildScanMax + DAEMON_CEILING_S.endsItselfGrace),
   } as const;
 }
 
@@ -112,7 +118,7 @@ export function otherRowShareS(id: string, worst: WorstCases = TODAY): number | 
   // E10.S1b: A13's preview is ONE `archive preview` child under `archive.previewTimeoutSeconds` (`ArchiveAction.PreviewAsync`);
   // E10.S2b: A20's is ONE `archive list --restorable --entry …` child under the same key (`RestoreAction.PreviewAsync`).
   // S7b.2b: A21's preview is one fd-table scan — derived here, never counted as a Docker snapshot by accident.
-  const shares: Readonly<Record<string, number>> = { A8: 0, A9: worst.snapList, A13: worst.archivePreview, A20: worst.archivePreview, A21: worst.relayScan };
+  const shares: Readonly<Record<string, number>> = { A8: 0, A9: worst.snapList, A13: worst.archivePreview, A20: worst.archivePreview, A21: worst.relayScan, A24: worst.buildScan };
 
   return Object.hasOwn(shares, id) && !DOCKER_ROW_IDS.has(id) ? shares[id] : undefined;
 }

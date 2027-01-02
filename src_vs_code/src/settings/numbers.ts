@@ -51,7 +51,7 @@ const TIMEOUTS = {
 const CLEANUP = {
   followPollSeconds: { key: 'cleanup.followPollSeconds', default: 4, minimum: 2, maximum: 60, description: 'While a cleanup is in flight, how often the focused window asks `status`, in seconds.' },
   unknownDetachFollowSeconds: { key: 'cleanup.unknownDetachFollowSeconds', default: 60, minimum: 10, maximum: 600, description: 'A detach whose outcome is unknown and named no run id: how long the panel looks for its run in `status.running` before it hands the question to the durable poll, in seconds.' },
-  followCeilingMinutes: { key: 'cleanup.followCeilingMinutes', default: 30, minimum: 5, maximum: 1440, description: 'How long a cleanup is followed before it reads "state unknown" with its run id, in minutes (after one last read of its record).' },
+  followCeilingMinutes: { key: 'cleanup.followCeilingMinutes', default: 30, minimum: 5, maximum: 1440, description: 'How long a cleanup is followed, while the daemon does not say that it still works, before it reads "state unknown" with its run id, in minutes (after one last read of its record).' },
   // The daemon sweeps a request after its own grace, `RequestSweep.Grace` (60 s): the host waits past it before it resolves
   // an unresolved confirm from the history.
   requestGraceSeconds: { key: 'cleanup.requestGraceSeconds', default: 90, minimum: 60 + MARGIN_S, maximum: 900, description: 'How long a confirm whose run id was never seen waits before it is resolved from the run history, in seconds (above the daemon\'s own 60 s request grace).' },
