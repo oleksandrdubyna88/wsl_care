@@ -245,7 +245,7 @@ public sealed class RepositoryFoldersTests : IDisposable
 
         public override TreeMeasure WalkTree(string path, TreeLimits limits, TreeRules rules, CancellationToken cancellationToken)
         {
-            foreach (var (folder, seconds) in walks.Where(w => sandbox.Paths.DistroPath(w.Folder) == path))
+            foreach (var (folder, seconds) in walks.Where(w => Spelled(sandbox.Paths.DistroPath(w.Folder)) == Spelled(path)))
             {
                 Given.Add($"{folder} {limits.MaxDuration.TotalSeconds}");
                 clock.Advance(TimeSpan.FromSeconds(limits.MaxEntries > 1 ? seconds : 0));
@@ -253,5 +253,8 @@ public sealed class RepositoryFoldersTests : IDisposable
 
             return base.WalkTree(path, limits, rules, cancellationToken);
         }
+
+        /// <summary>A real path has the separators of the system that runs the test.</summary>
+        private static string Spelled(string path) => path.Replace('\\', '/');
     }
 }
