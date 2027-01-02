@@ -69,7 +69,9 @@ critical('a server that hangs or fails does not delay the others, and a critical
   const machines = machinesOf(NOT_READ, undefined, host.view(), 0).slice(1);
   assert.deepEqual(machines.map((m) => [m.name, m.level]), [['hangs', 'none'], ['off', 'none'], ['bad', 'critical'], ['good', 'ok']]);
   assert.deepEqual(machines.slice(0, 3).map(({ line }) => line), ['First reading now. No figures yet', 'No answer. No figures yet', 'Read just now']);
-  const findings = serverPage(host.view()[2] ?? assert.fail(), 0, undefined).sections[0]?.rows[0];
+  const { sections } = serverPage(host.view()[2] ?? assert.fail(), 0, undefined);
+  assert.deepEqual(sections.flatMap(({ rows }) => rows).filter(({ id }) => ['memory.windows', 'disk.volumes'].includes(id)), [], 'a server has no Windows');
+  const findings = sections[0]?.rows[0];
   assert.deepEqual([findings?.items.length, findings?.items[0]?.[0]], [1, 'memory.swap']);
   assert.deepEqual(serversMark(host.view()), { text: ' · bad: critical', level: 'critical', lines: ['bad: critical'] });
 });

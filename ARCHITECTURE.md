@@ -294,7 +294,9 @@ administrator rights.
 | `windows-time-guard` | start, logon, every 4 hours, clock events | start the Windows Time service. Runs as SYSTEM |
 
 - `wsl-care.exe status` judges `disk.volumeFree` from `volumes.json`, or reads the drives itself when the sample is too old. The distro's
-  full run judges the same volumes every 4 hours. The extension shows the newer of the two readings (`src/volumes/newestVolumes.ts`).
+  full run judges the same volumes every 4 hours. It judges the commit charge of Windows (`host.commit`) too, and `wsl-care.exe status`
+  measures that one live. For both checks every view and the notification of the extension take the newer of the two readings
+  (`src/readings/newest.ts`). When a read of the Windows program fails, its last measurement stays until a full run is newer.
 - A person installs each task with a button. The first three run as this user.
 - The binary is first copied to `%LOCALAPPDATA%\wsl-care\bin\<digest>\`. So an update of the extension does not break a
   running task.

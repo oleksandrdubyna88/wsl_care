@@ -132,6 +132,7 @@ The status bar normally reads `WSL RAM 41% · swap 0.0G · 5 containers`. Yellow
 - `· update daemon`: a newer daemon is available.
 - `· GPU off`: a graphics card does not work. `· GPU ?`: this could not be checked. See [Graphics card](#graphics-card-is-off).
 - `· <drive>: low space`: a Windows drive is almost full.
+- `· Windows: low memory`: Windows is short of memory, and WSL does not answer. See [Memory](#memory-and-swap).
 - `· web: critical` or `· 2 servers: critical`: a server needs you.
 - `?` in place of a number: this figure could not be read. Hold the mouse over the bar to see why.
 
@@ -942,6 +943,7 @@ Read the rows in this order:
 - `Anonymous`: memory that programs hold for their own data.
 - `Fragmentation`: free memory can be split into small pieces, and WSL sometimes needs large ones. A warning below 32 large blocks, critical below 4 (`thresholds.order7ActBlocks`).
 - `Unattributed`: memory that no program, container or cache explains. Linux itself, Docker Desktop or another distribution may hold it.
+- `Windows: commit charge`: memory that Windows has promised to all programs, as a share of its limit. At the limit, programs get no more memory. A warning above 80 % (`thresholds.hostCommitWarnPercent`), critical above 90 % (`thresholds.hostCommitCriticalPercent`). The full check in WSL and the Windows program both read it, and the newer reading counts. The Windows program is asked about every 2 minutes while you use VS Code, also when WSL is stopped. It has its own settings, so change a limit there too, as in [Disk space](#disk-space).
 - `Swap used`: memory moved to the disk, which is much slower. A warning above 4 GiB (`thresholds.swapWarnGb`), or with less than 4 GiB of swap left (`thresholds.swapFreeWarnGb`) when you have more than 4 GiB of swap.
 
 More checks are in the section [Health](#health-all-checks-and-their-limits). `memory.pressure` warns when programs wait for memory. `memory.inactiveAnon` warns when programs hold more than 15 GiB that they do not use. `memory.committed` warns when Linux has promised programs more than 80 % of all memory. A promise is not use yet. `wslconfig.memory` is critical when WSL uses more than 90 % of its ceiling.
@@ -1148,7 +1150,7 @@ Checks of wsl-care itself. They never colour the status bar:
 - `selfCost.state`: its records and logs are larger than 500 MB.
 - `selfCost.calls`: one account started it more than 300 times within one hour.
 
-Checks of load: `pressure.cpu` and `pressure.io` say that programs wait for the processor or the disk. The lines that start with `mcp.` are about [MCP servers](#top-holders-programs-that-hold-memory). The lines that start with `memory.` are in [Memory](#memory-and-swap), those with `disk.` in [Disk](#disk-space). `containers.noMemoryLimit` is in [Docker](#docker-and-its-containers). `host.commit` and `host.compression` are about the memory of Windows.
+Checks of load: `pressure.cpu` and `pressure.io` say that programs wait for the processor or the disk. The lines that start with `mcp.` are about [MCP servers](#top-holders-programs-that-hold-memory). The lines that start with `memory.` are in [Memory](#memory-and-swap), those with `disk.` in [Disk](#disk-space). `containers.noMemoryLimit` is in [Docker](#docker-and-its-containers). `host.commit` and `host.compression` are about the memory of Windows. `host.commit` is the newer of two readings, see [Memory](#memory-and-swap). `host.compression` comes from the last full check.
 
 To change a limit, open [Settings](#settings-of-the-daemon), part **When to warn**. The other limits are in **All other settings**, where you can search. Live checks use the new limit at once. The others use it after the next full check.
 

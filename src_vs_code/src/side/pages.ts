@@ -148,7 +148,7 @@ export class Pages {
   machines(tab?: LogsTab): SwitchView {
     const { store, servers, choice, now } = this.options;
 
-    return switchView(machinesOf(this.answers.reading(), this.answers.volumes(store.snapshot()), servers.view(), now()), choice.key(), tab);
+    return switchView(machinesOf(this.answers.reading(), this.answers.newestReadings(store.snapshot()), servers.view(), now()), choice.key(), tab);
   }
 
   sideView(): SideView {
@@ -260,7 +260,7 @@ export class Pages {
     const { notice, noticeLevel } = statusNotice(snapshot);
 
     return {
-      server: false, snapshot, volumes: this.answers.volumes(snapshot), shown: { ...this.answers.shown(), ...(failed ? {} : { preview: snapshot.preview }) }, failed, old: oldOf(failed, reading),
+      server: false, snapshot, newest: this.answers.newestReadings(snapshot), shown: { ...this.answers.shown(), ...(failed ? {} : { preview: snapshot.preview }) }, failed, old: oldOf(failed, reading),
       problem: failed ? { title: failure, text: notice, level: noticeLevel, next: '' } : NO_PROBLEM, reminders, actions: repairActions(snapshot, reminders), controls: actions.cleanup(),
     };
   }
@@ -269,7 +269,7 @@ export class Pages {
     const [snapshot, controls, failed] = [this.snapshot(), this.session()?.controls() ?? NO_CLEANUP, server.failure !== undefined];
     const preview = failed ? this.previews.get(server.alias) : snapshot.preview;
 
-    return { server: true, snapshot, volumes: undefined, shown: { status: snapshot.status, preview }, failed, old: oldOf(failed, server.reading), problem: this.problemOf(server), reminders: [], actions: [], controls };
+    return { server: true, snapshot, newest: undefined, shown: { status: snapshot.status, preview }, failed, old: oldOf(failed, server.reading), problem: this.problemOf(server), reminders: [], actions: [], controls };
   }
 
   private problemOf(server: ServerState): SideProblem {

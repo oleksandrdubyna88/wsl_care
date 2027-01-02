@@ -97,6 +97,7 @@ export const FIELD_MAP: readonly FieldRow[] = [
   read('memory', 'memory.shmem', 'Shared memory (shmem)', 'status', 'vm.memory.shmem', 'gib'),
   read('memory', 'memory.fragmentation', 'Fragmentation', 'status', 'vm.memory.fragmentation', 'fragmentation'),
   read('memory', 'memory.unattributed', 'Unattributed', 'status', 'vm.unattributed', 'unattributed'),
+  read('memory', 'memory.windows', 'Windows: commit charge', 'status', 'verdicts[id=host.commit]', 'verdict'),
   read('topHolders', 'holders.processes', 'Top processes by held memory', 'status', 'vm.processes.top', 'processes'),
   read('topHolders', 'holders.families', 'Process families', 'status', 'vm.processes.families', 'families'),
   read('topHolders', 'holders.containers', 'Containers by memory (docker stats)', 'status', 'slow.containerStats', 'containerStats'),

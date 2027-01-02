@@ -54,6 +54,15 @@ export function volumesRead(body: Body, age: number, level?: 'ok' | 'critical' |
   return answered('status', body);
 }
 
+/** `body` with the commit charge of Windows at `level`, read `age` seconds before the answer. */
+export function commitRead(body: Body, age: number, level: 'ok' | 'warn' | 'critical' | 'unknown'): VerbOutcome {
+  const verdict = (body.verdicts as Entry[]).find((v) => v.id === 'host.commit') ?? assert.fail();
+  const value = { ok: '50.0 of 80.0 GiB = 62.5 %', warn: '68.0 of 80.0 GiB = 85.0 %', critical: '76.0 of 80.0 GiB = 95.0 %', unknown: '' }[level];
+  Object.assign(verdict, { level, value, basis: { ...(verdict.basis as Entry), ageSeconds: age } });
+
+  return answered('status', body);
+}
+
 /** A failure outcome of `verb`. */
 export function failed(verb: Verb, failure: Failure): VerbOutcome {
   return { ...failure, verb };
