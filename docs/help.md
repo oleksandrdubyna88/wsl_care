@@ -9,8 +9,9 @@
 - [Check now and the timer](#check-now-and-the-timer)
 - [Clean…](#clean)
 - [A cleanup does not finish](#a-cleanup-does-not-finish)
-- [All cleanups and other actions, A1 to A24](#all-cleanups-and-other-actions-a1-to-a24)
+- [All cleanups and other actions, A1 to A27](#all-cleanups-and-other-actions-a1-to-a27)
 - [Old build folders of .NET](#old-build-folders-of-net)
+- [WSL containers: clean what is not used](#wsl-containers-clean-what-is-not-used)
 - [Top holders: programs that hold memory](#top-holders-programs-that-hold-memory)
 - [Logs, view Now](#logs-view-now)
 - [Logs, view History](#logs-view-history)
@@ -517,7 +518,7 @@ Containers, images and the build cache are checked again at the start, so the nu
 
 **Your button is stronger than the timer.** The timer makes the build cache smaller, down to 20 GB by default. Your button removes all of it that is not in use, so the next builds take longer. When the computer is busy or a build runs, the build cache is left out, and the result says `deferred`.
 
-**Why some cleanups have no button here.** Some other cleanups, like the one of the page cache or of idle programs, need the right moment, and the timer waits for it. All of them are in [All cleanups](#all-cleanups-and-other-actions-a1-to-a24).
+**Why some cleanups have no button here.** Some other cleanups, like the one of the page cache or of idle programs, need the right moment, and the timer waits for it. All of them are in [All cleanups](#all-cleanups-and-other-actions-a1-to-a27).
 
 ### When something goes wrong
 
@@ -605,7 +606,7 @@ wsl-care runs show 20270102T080000Z-123
   - **Why** The panel cannot say how the run ended.
   - **What to do** Look for the run on the page **Logs**, view **History**, before you clean again.
 
-## All cleanups and other actions, A1 to A24
+## All cleanups and other actions, A1 to A27
 
 The daemon is the small program `wsl-care` that works inside WSL or on a server. Everything it can do to your machine is an action with an id, such as `A4`. This article lists every action. The number 22 is not used yet.
 
@@ -643,6 +644,12 @@ Downloads and caches of tools:
 - `A14`: removes old server versions of VS Code, Cursor and Windsurf, and their outdated extensions. It keeps the newest 2 (`editorServers.keepNewest`) and every version in use. On. No button.
 - `A17`: lets pnpm, uv and pip trim their own caches. The timer starts when one cache is above 5 GB (`toolCaches.triggerGb`). Off. No button.
 - `A24`: removes the `bin` and `obj` folders of a .NET project in `~/git` when nothing in them changed for 30 days (`buildOutput.olderThanDays`), no program uses them, and a build writes every file again. Folders with a database, a key, a `publish` folder or an unknown file stay. The timer starts when they take more than 10 GB together (`buildOutput.minGb`). Looking can take a few minutes, and the next build of these projects takes longer. Off. Button **Look and clean now…** on the page Settings, see [Old build folders](#old-build-folders-of-net).
+
+WSL containers of Windows (`wslc`, containers without Docker). See [WSL containers](#wsl-containers-clean-what-is-not-used):
+
+- `A25`: removes stopped containers that were not used for 30 days (`wslContainers.unusedDays`). Off. Button on the page Settings.
+- `A26`: removes images that no container has and that were not used for the same time. Off. Button on the page Settings.
+- `A27`: removes large files with an old read date, only in the volumes that you name (`wslContainers.volumes`). Off. Button on the page Settings.
 
 System, disk and Windows:
 
@@ -750,6 +757,64 @@ The timer can do it too: switch **Old build folders** on. It is off at the start
   - **Why** The daemon does not know whose `~/git` it may clean.
   - **What to do** Name the user in `/etc/wsl.conf` of that machine: the line `[user]` and below it `default=` with the name.
 
+## WSL containers: clean what is not used
+
+Windows can run containers without Docker, with the program `wslc`. Their images, stopped containers and volumes are on a disk of their own, and Windows never removes old ones. These three cleanups can do it. All three are off at the start.
+
+- `A25` removes stopped containers that were not used for 30 days (`wslContainers.unusedDays`). Volumes stay.
+- `A26` removes images that no container has and that were not used for the same time.
+- `A27` removes large files with an old read date, only in the volumes that you name (`wslContainers.volumes`).
+
+### Why you need it
+
+Images and AI models can take hundreds of gigabytes. When this disk is full, the next download or the next write of a container fails, even when Windows has much free space.
+
+### How to use it
+
+Press the gear in the title of the side panel. In the part **Cleaning** find the rows that begin with **WSL containers**. Each cleanup has its switch, its settings, and its button below them.
+
+- Press **Look and clean now…** below one of them. Nothing is removed yet.
+- For images and for files a list opens, and nothing is ticked in it. Tick what may go: single lines, or a line **All …**. Read the warning below that line. Containers have no list, because the daemon judges them again at the end.
+- Read the question and press **Remove**.
+
+Or press **Look and clean all three…**. One list shows containers, images and files. What is known to be unused is ticked already, what has a warning is not. After one question the three cleanups run one after the other. With **Stop after this part** the next one does not start.
+
+What the dates can not tell:
+
+- The daemon sees the containers that exist when it looks. It can miss one that lived only between two looks. Such an image has the words `a later one is possible`.
+- Linux writes down when a file was read, but not when a container opened the volume read-only (`:ro`). Then the date is too old. The list warns when this happened or can have happened. So remove only files that you can get again.
+
+The timer is more careful:
+
+- It starts these cleanups at most every 7 days (`wslContainers.everyDays`). For that it may start the virtual machine of the containers (`wslContainers.startMachine`).
+- It removes an image or a file only after it watched for as many days as you set. So it removes none of them in the first weeks.
+- On a computer where new containers are made it cleans only the volumes that you name in `wslContainers.writableVolumes`. Name a volume there only when no container opens it read-only.
+- It leaves a volume whole when a file in it can be a database that points to the other files.
+
+What always stays:
+
+- A volume itself, and every file in a volume that you did not name.
+- A file that matches `wslContainers.keepFiles`. Put the names of your own models there, because they may exist nowhere else. Programs like Ollama keep the names of models in a list file, and a pattern does not find them there.
+- A file below 100 MB (`wslContainers.minFileMb`).
+- An image that was built on this computer, until you switch on `wslContainers.removeLocalImages`.
+
+The space becomes free inside the disk of the containers. The file of this disk in Windows stays as large as before until you compact it, see [Disk](#disk-space).
+
+### When something goes wrong
+
+- **You see** There are no rows **WSL containers**, or no buttons below them
+  - **Why** A server is chosen, the daemon is too old for these cleanups, or it did not answer yet.
+  - **What to do** Choose this WSL in the side panel, and update the daemon, see [Updates](#updates). Then press **Read again**.
+- **You see** `Name a volume above first.`
+  - **Why** No volume is named, so no file may be removed.
+  - **What to do** Type the names into **Volumes to clean** and press **Apply**. `wslc volume list` in Windows shows them.
+- **You see** `1 stays: ` and a name, after the cleaning
+  - **Why** The daemon looks again just before it removes something. A container uses it now, or it changed after the list was made.
+  - **What to do** Read the reason behind the name. Stop the container if you do not need it, and look again.
+- **You see** `not started, because it is not known how the part before ended`
+  - **Why** The daemon gave no answer about the last cleaning. It may still go on, so no other one starts beside it.
+  - **What to do** Look for the run on the page **Logs**, see [History](#logs-view-history). When it has ended, press the button again.
+
 ## Top holders: programs that hold memory
 
 The section Top holders is on the page **Logs**, view **Now**. It shows which programs hold memory now, and how much each container held at the last full check.
@@ -770,7 +835,7 @@ When WSL is slow or full, you want to know who is responsible. Development tools
 kill 12345
 ```
 
-The daemon stops some forgotten programs by itself: .NET build servers that do nothing (`A3`), test programs and language servers that nobody uses any more (`A11`), and idle MCP servers (`A19`). An MCP server is a helper program that an AI agent starts. [All cleanups](#all-cleanups-and-other-actions-a1-to-a24) has the limits.
+The daemon stops some forgotten programs by itself: .NET build servers that do nothing (`A3`), test programs and language servers that nobody uses any more (`A11`), and idle MCP servers (`A19`). An MCP server is a helper program that an AI agent starts. [All cleanups](#all-cleanups-and-other-actions-a1-to-a27) has the limits.
 
 The timer never ends an AI agent. You can end forgotten agent programs in a terminal. Look at the list first:
 
@@ -834,7 +899,7 @@ The sections from top to bottom:
 - Swap: see [Memory](#memory-and-swap).
 - Disk and Folders: see [Disk](#disk-space).
 - Containers and Container starts: see [Containers](#docker-and-its-containers).
-- Cleanup: the rows with their buttons, and **Run full check now**. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a24).
+- Cleanup: the rows with their buttons, and **Run full check now**. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a27).
 - Health: the checks with their limits. See [Health](#health-all-checks-and-their-limits).
 - AI agents: the [archive](#archive-of-ai-sessions) of sessions and the relays to Windows.
 - Last cleanup: what the newest cleanup did. **Logs** there opens this run in the history.
@@ -1024,7 +1089,7 @@ wsl --shutdown
 
 After that, compact the file as an administrator of Windows. When the gap is above its limit, its row shows the exact commands for your file, with `Optimize-VHD` or with `diskpart`. The product never does this for you. Do not switch on the sparse mode of WSL to save space: there were reports of damaged data. The gap of Docker Desktop's own disk is an estimate.
 
-WSL containers of Windows (`wslc`) have a disk file of their own. The section Health shows it as `disk.wslc`, with a warning from 200 GiB (`disk.wslcWarnGib`). Nothing there is ever removed for you. Look with these commands in Windows before you delete anything, because it can be the only copy:
+WSL containers of Windows (`wslc`) have a disk file of their own. The section Health shows its size as `disk.wslc`, with a warning from 200 GiB (`disk.wslcWarnGib`). The row `WSL containers: free space inside their disk` shows how much is free inside it, and the reason names the largest volumes: a warning below 10 % (`disk.wslcFreeWarnPercent`), critical below 3 % (`disk.wslcFreeCriticalPercent`). The daemon asks only while the machine of the containers runs, otherwise you see the last figure with its date. Nothing there is removed before you switch a cleanup on or press its button, see [WSL containers](#wsl-containers-clean-what-is-not-used). Look with these commands in Windows before you delete anything, because it can be the only copy:
 
 ```
 wslc volume list
@@ -1066,7 +1131,7 @@ In Containers, look at `Running now`: each running container with its memory. `D
 
 In Container starts, look at `Started in the last 24 h`. It counts the starts, and how many came from Testcontainers, a library that starts containers for tests. The table names the images that started most often. Many starts can mean that something starts again and again.
 
-In Cleanup, press the button of a row to remove what is not used. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a24) for the limits. Three rows there only inform you:
+In Cleanup, press the button of a row to remove what is not used. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a27) for the limits. Three rows there only inform you:
 
 - `Containers logging without max-size`: Docker never shortens the log of these containers, so one container can fill the disk. Set `max-size` in the `log-opts` of Docker's `daemon.json`, or in the compose file. It works for containers that are made after that.
 - `Builder garbage collection (daemon.json)`: with `absent`, the settings of Docker Desktop hold no limit for the build cache. `A7` limits it when the timer cleans.
@@ -1080,7 +1145,7 @@ What is always kept:
 
 The section Health also warns with `containers.noMemoryLimit` when a container without a memory limit holds more than 25 % of the memory (`containers.noLimitWarnPercent`). The column `anon + shmem` shows the figure that counts.
 
-WSL containers of Windows (`wslc`) are not in these lists. Only the size of their disk is checked. See [Disk](#disk-space).
+WSL containers of Windows (`wslc`) are not in these lists. They have cleanups of their own, see [WSL containers](#wsl-containers-clean-what-is-not-used). For their disk see [Disk](#disk-space).
 
 ### When something goes wrong
 
@@ -1363,7 +1428,7 @@ wsl-care config reset dryRun
   - **What to do** Edit that file as root. See [A setting has no effect](#a-setting-has-no-effect).
 - **You see** `The timer never does it. It runs only from a terminal.`
   - **Why** This cleanup, `A12`, downloads a lot again, so only you start it. It has no button.
-  - **What to do** Run `sudo wsl-care act A12 --preview` in a terminal, and then the same with `--confirm`. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a24).
+  - **What to do** Run `sudo wsl-care act A12 --preview` in a terminal, and then the same with `--confirm`. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a27).
 - **You see** `Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.`
   - **Why** The setting is for Windows. A value in WSL changes nothing.
   - **What to do** Change it with the Windows program, see [Windows tasks](#windows-tasks-watch-and-archive).

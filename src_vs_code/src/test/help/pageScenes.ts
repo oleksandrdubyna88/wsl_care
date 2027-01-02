@@ -7,9 +7,11 @@ import type { LogPageView } from '../../logPage/logPageView';
 import { buildMachinesView, NOTHING, type MachineFacts, type MachinesState } from '../../machinesPage/machinesViewModel';
 import { buildPanelView } from '../../panel/viewModel';
 import type { EffectiveConfig, Entry } from '../../settingsPage/effectiveConfig';
+import type { WslcView } from '../../cleanup/wslcView';
 import { buildSettingsView, type SettingsState } from '../../settingsPage/settingsViewModel';
 import { TASKS_LABELS, type WindowsTasksView } from '../../windowsTasks/tasksView';
 import { askedFolders, folders } from './buildScenes';
+import { askedContainers, containers, listOfContainers } from './containerScenes';
 import { INSTALL_TERMINAL, installAsked, OLD_VERSION, toast } from './drawnScenes';
 import { CONTROLS, machinePost, NO_GPU, SIDE_FRAMES } from './sideScenes';
 import { pageFrame, tabHead, type Frame, type Scene, type Show } from './stage';
@@ -101,8 +103,8 @@ function config(own: Readonly<Record<string, Entry['value']>> = {}, errors: read
 
 const SETTINGS: SettingsState = { generation: 1, server: undefined, config: config(), reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
 
-function settings(state: Partial<SettingsState>, show: Show = {}, ms?: number, old = folders()): Frame {
-  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
+function settings(state: Partial<SettingsState>, show: Show = {}, ms?: number, old = folders(), wslc?: WslcView): Frame {
+  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old, wslc) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
 }
 
 const only = (...kept: readonly string[]): readonly string[] => ['updates', 'cleaning', 'limits', 'warnings', 'all'].filter((id) => !kept.includes(id)).map((id) => `section[data-section="${id}"]`);
@@ -115,6 +117,15 @@ const ROWS_OF_FOLDERS = [...only('cleaning'), 'section[data-section="cleaning"] 
 function oldFolders(show: Show, ms: number, old = folders()): Frame {
   return settings({}, { ...show, without: ROWS_OF_FOLDERS }, ms, old);
 }
+
+/** The rows of WSL containers that stand nearest to the button of all three, and what stands below them. */
+const ROWS_OF_CONTAINERS = [...only('cleaning'), 'td[data-folders]', 'td[data-wslc="wslContainers.unusedDays"]', 'td[data-wslc="wslContainers.removeLocalImages"]', 'section[data-section="cleaning"] tr[data-row]:not([data-row="auto.A27"]):not([data-row="wslContainers.volumes"]):not([data-row="wslContainers.keepFiles"]):not([data-row="wslContainers.startMachine"])'];
+
+function wslContainers(show: Show, ms: number, facts: Parameters<typeof containers>[0] = {}): Frame {
+  return settings({ config: config({ 'wslContainers.volumes': ['models', 'cache'], 'wslContainers.keepFiles': ['*my-model*'] }) }, { ...show, without: ROWS_OF_CONTAINERS }, ms, folders(), containers(facts));
+}
+
+const CLEANED = ['Stopped containers: 2 containers removed.', 'Images: 1 image removed, 11.4 GB.', 'Files in volumes: 2 files removed, 34.4 GB.'];
 
 // ---- Archive ----
 
@@ -173,6 +184,10 @@ export const PAGE_SCENES: readonly Scene[] = [
   { name: 'build-folders', width: 860, frames: [
     oldFolders({ lit: ['button[data-folders-button]'] }, 3000), oldFolders({}, 2400, folders({ look: { kind: 'looking', distro: 'Ubuntu' } })), oldFolders({ over: askedFolders() }, 5200),
     oldFolders({}, 3200, folders({ last: { at: '2027-01-15T11:05:00Z', bytes: 95e9, projects: 120 } })),
+  ] },
+  { name: 'wsl-containers', width: 860, frames: [
+    wslContainers({ lit: ['button[data-wslc-button="all"]'] }, 3000), wslContainers({ over: listOfContainers() }, 5200), wslContainers({ over: askedContainers() }, 5200),
+    wslContainers({}, 3600, { all: { kind: 'ended', distro: 'Ubuntu', lines: CLEANED, level: 'info', again: true } }),
   ] },
   { name: 'settings-ignored', width: 860, frames: [settings({ config: config({}, ['/home/user/.config/wsl-care/config.json:4: \'"\' is invalid after a value. Expected either \',\', \'}\', or \']\'']) }, { without: [...only('updates', 'cleaning'), FEW] })] },
   { name: 'log-database', width: 900, frames: [logFrame(logDatabase(OFF))] },

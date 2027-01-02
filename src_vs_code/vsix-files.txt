@@ -54,6 +54,7 @@ media/help/windows-tasks.png
 media/help/windows-temp.png
 media/help/windows-time.png
 media/help/worktrees.png
+media/help/wsl-containers.gif
 media/icon.png
 media/logs.js
 media/machines.js

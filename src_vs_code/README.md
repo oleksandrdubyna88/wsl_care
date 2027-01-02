@@ -41,6 +41,12 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   of a server are shown and not changed, and so are the few that only the Windows program uses. **Settings of the extension** opens the table under *Settings* below in VS Code.
   **Look and clean now…** in *Cleaning* looks for old `bin` and `obj` folders of .NET projects under `~/git` of that machine, with the age shown above it, and asks before it removes them
   (`act A24`, always alone). The command *AI OS Care: Old build folders: look and clean now…* opens the page at this button.
+  **WSL containers** (`wslc`, containers without Docker) have three such buttons, each below the settings of its cleanup: stopped containers (`act A25`, one question, because the run judges
+  them afresh), images (`A26`) and files in the volumes that you named (`A27`). The last two show a list with nothing ticked, and only the ticked keys go to the daemon.
+  **Look and clean all three…** shows one list: what is known to be unused is ticked, what has a warning is not, and every part, volume and warning can be ticked as a whole. After one question with the totals the
+  three run one after the other, each judged again. A part that is refused or fails does not stop the others; they stop after **Stop after this part**, when the connection is lost or a part was interrupted,
+  and when the settings changed meanwhile. The page says per part what was removed, what stays and why. What could not start before the window was closed is not started later; the page says that too.
+  These rows and buttons are not shown for a server.
 - **The Archive page** (**Open archive…** in *AI agents*, or *AI OS Care: Open the AI-session archive*) — what this
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is

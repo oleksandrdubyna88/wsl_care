@@ -72,6 +72,7 @@ export const VERDICTS: readonly Body[] = [
   verdict('host.commit', 'ok', '41.6 of 64.0 GiB = 65.0 %', 'warn > 80 %, critical > 90 % of the commit limit', "Windows' commit charge against its commit limit: when the charge reaches the limit, allocations fail", 'sample'),
   verdict('disk.hostFree', 'ok', 'C: 212.0 GiB free', 'warn < 100 GiB'),
   verdict('disk.volumeFree', 'warn', 'D: 26.4 GiB free (9.1 %) — warn; C: 212.0 GiB free (44.6 %) — ok', 'warn < 30 GiB or < 10 %', 'D: below the warn limit'),
+  verdict('disk.wslcInside', 'warn', 'default: 81.9 of 1007 GB free (8.1 %)', 'warn < 10 % free, critical < 3 % free', 'the images hold 210.4 GB; the largest volumes: models 512.6 GB, cache 96.3 GB'),
   verdict('disk.vhdxGap', 'warn', 'Ubuntu: 198.5 − 155.0 = 43.5 GiB', 'warn > 20 GiB', 'the file holds more than its guest uses'),
 ];
 
