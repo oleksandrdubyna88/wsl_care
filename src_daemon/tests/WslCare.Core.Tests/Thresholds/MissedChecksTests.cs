@@ -108,6 +108,8 @@ public sealed class MissedChecksTests : IDisposable
         ];
 
         unread.Should().OnlyContain(v => v.Level == Level.Unknown && v.Reason.Length > 0);
+        BuildOutputVerdict.Evaluate(Reading.Of(Output(0) with { Unavailable = "/srv/git does not exist" }), config)
+            .Should().Match<Verdict>(v => v.Value == "no ~/git folder" && v.Reason == "nothing was measured: /srv/git does not exist");
         BuildOutputVerdict.Evaluate(Reading.Of(Output(270, complete: false)), config).Should().Match<Verdict>(v => v.Level == Level.Warn && v.Value == "at least 270.0 GB");
         BuildOutputVerdict.Evaluate(Reading.Of(Output(270)), Config("""{ "thresholds": { "buildOutputWarnGb": 300 } }""")).Level.Should().Be(Level.Ok);
     }

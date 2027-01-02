@@ -2629,9 +2629,9 @@
     {
       "id": "disk.buildOutput",
       "level": "ok",
-      "value": "0 GB",
+      "value": "no ~/git folder",
       "limit": "warn > 100 GB",
-      "reason": "/golden-root/home/user/git does not exist",
+      "reason": "nothing was measured: /golden-root/home/user/git does not exist",
       "basis": {
         "source": "fullRun",
         "runId": "20000101T000000Z-1",
