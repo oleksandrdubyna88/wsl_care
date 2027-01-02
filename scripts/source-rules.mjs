@@ -26,8 +26,9 @@ const RECURSIVE_DELETERS = [`${SRC}WslCare.Cli/Logging/LogRetention.cs`, `${CORE
   `${CORE}Records/RunRetention.cs`, `${CORE}Scheduler/Staging.Sweep.cs`, `${CORE}Updates/UpdateRun.cs`];
 const SIGNAL_SEAM = `${CORE}Processes/ProcessSignals.cs`;
 const JOB_SEAM = `${CORE}Processes/JobSupervisor.Win32.cs`;
+const BUTTONS = 'src_vs_code/src/panel/commandButtons.ts';
 /** A rule that names a file is void once that file is renamed, so each named file must exist. */
-const NAMED = [...FILE_SEAM, ...POLICY_FILES, ...RECURSIVE_DELETERS, PROCESS_SEAM, SIGNAL_SEAM, JOB_SEAM];
+const NAMED = [...FILE_SEAM, ...POLICY_FILES, ...RECURSIVE_DELETERS, PROCESS_SEAM, SIGNAL_SEAM, JOB_SEAM, BUTTONS];
 const NATIVE = 'rename|renameat2?|unlink|unlinkat|link|linkat|rmdir|MoveFileExW?|MoveFileW?|DeleteFileW?|RemoveDirectoryW?|CopyFileW?|CopyFile2|ReplaceFileW?';
 const ENDS = '(?:(?:Nt|Zw)?Terminate(?:JobObject|Process|Thread)|AssignProcessToJobObject|CreateProcess\\w*)';
 
@@ -61,6 +62,14 @@ const SENTENCE = /(?:\((?:e?s)\) of (?<a>[\w.-]+) kept|written\); target user: (
 function sentences(text) {
   return [...text.matchAll(SENTENCE)]
     .filter((m) => !INVENTED.has(Object.values(m.groups).find(Boolean).replace(/\.+$/, '').toLowerCase())).map((m) => m.index);
+}
+
+/** Every contributed command that names no button, or says "title" without an icon in the view's title bar. */
+const BUTTON_OF = new Map([...(existsSync(BUTTONS) ? readFileSync(BUTTONS, 'utf8') : '').matchAll(/^\s+'(wslCare\.\w+)': \{ where: '(\w+)'/gm)].map((m) => [m[1], m[2]]));
+function commandsWithoutButton(text) {
+  const title = text.split('"view/title"')[1] ?? '';
+  return [...text.matchAll(/"command":\s*"(wslCare\.\w+)"/g)]
+    .filter((m) => !BUTTON_OF.has(m[1]) || (BUTTON_OF.get(m[1]) === 'title' && !title.includes(`"${m[1]}"`))).map((m) => m.index);
 }
 
 /** The account this machine runs under, unless it is a service: found as a whole word, and never printed. */
@@ -157,6 +166,8 @@ const RULES = [
     find: undeclaredHomeFolders, bad: 'CacheFolders.UnderHome(context, ".planted", "folder")', ok: 'HomeFolder.Of(".npm") CacheFolders.UnderHome(context, ".npm")' },
   { name: 'a unit sets no sandbox that would break a cleanup', files: (f) => f.startsWith('src_daemon/systemd/'),
     find: each(/^(?:ProtectHome|ProtectSystem|ProtectKernelTunables|ProtectClock|PrivateDevices|ProtectProc|PrivateUsers|PrivateTmp|CapabilityBoundingSet|DynamicUser|User)\s*=/gm), bad: 'ProtectHome=yes', ok: '# ProtectHome=yes\nNoNewPrivileges=yes' },
+  { name: 'every command of the extension has a button (src/panel/commandButtons.ts)', files: (f) => f === 'src_vs_code/package.json',
+    find: commandsWithoutButton, bad: '{ "command": "wslCare.planted" }', ok: '{ "command": "wslCare.openPanel" }' },
   { name: 'a workflow declares its permissions', files: workflow,
     find: (text) => (/^permissions:/m.test(text) ? [] : jobsWithout(/^ {4}permissions:/m)(text)), bad: 'jobs:\n  a:\n    runs-on: x\n', ok: 'permissions: {}\njobs:\n  a:\n    runs-on: x\n' },
   { name: 'a job has a time limit', files: workflow, find: jobsWithout(/^ {4}(?:timeout-minutes|uses):/m), bad: 'jobs:\n  a:\n    runs-on: x\n', ok: 'jobs:\n  a:\n    timeout-minutes: 5\n' },

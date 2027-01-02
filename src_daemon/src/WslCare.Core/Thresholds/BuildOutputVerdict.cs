@@ -7,7 +7,8 @@ using WslCare.Core.Records;
 namespace WslCare.Core.Thresholds;
 
 /// <summary><c>disk.buildOutput</c>, PURE: the <c>bin</c> and <c>obj</c> folders under <c>~/git</c> grew past
-/// <c>thresholds.buildOutputWarnGb</c> (#256). An incomplete walk proves "too much" and never "little enough".</summary>
+/// <c>thresholds.buildOutputWarnGb</c> (#256). An incomplete walk proves "too much" and never "little enough".
+/// Where the repositories are somewhere else, the value says that there is no such folder: "0 GB" would read as measured.</summary>
 public static class BuildOutputVerdict
 {
     public const string Id = "disk.buildOutput";
@@ -21,7 +22,7 @@ public static class BuildOutputVerdict
         var limit = $"warn > {VerdictText.Number(warn)} GB";
         return folder switch
         {
-            Reading<FolderSize>.Available { Value: { DoesNotExist: true } none } => new(Id, Level.Ok, "0 GB", limit, none.Unavailable),
+            Reading<FolderSize>.Available { Value: { DoesNotExist: true } none } => new(Id, Level.Ok, "no ~/git folder", limit, $"nothing was measured: {none.Unavailable}"),
             Reading<FolderSize>.Available { Value: { Measured: true } size } => Judged(size, size.Bytes > warn * Gb, limit),
             Reading<FolderSize>.Available { Value: var failed } => VerdictText.Unknown(Id, limit, failed.Unavailable),
             var unread => VerdictText.Unknown(Id, limit, unread.ReasonOrEmpty),
