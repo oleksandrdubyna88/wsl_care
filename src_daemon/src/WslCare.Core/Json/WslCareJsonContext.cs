@@ -31,6 +31,7 @@ namespace WslCare.Core.Json;
 [JsonSerializable(typeof(StatusLimits))]
 [JsonSerializable(typeof(PreviewReport))]
 [JsonSerializable(typeof(VolumeSeenRecord))]
+[JsonSerializable(typeof(WslContainers.WslcState))]
 [JsonSerializable(typeof(Collect.RunDetail))]
 [JsonSerializable(typeof(Collect.CollectReport))]
 [JsonSerializable(typeof(RunDetailHead))]

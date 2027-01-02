@@ -6,6 +6,8 @@ using WslCare.Core.Docker;
 using WslCare.Core.Health;
 using WslCare.Core.Processes;
 using WslCare.Core.Processes.Policy;
+using WslCare.Core.Tests.WslContainers;
+using WslCare.Core.WslContainers;
 using WslCare.TestSupport;
 
 namespace WslCare.Core.Tests.Processes.Policy;
@@ -36,7 +38,7 @@ internal sealed class GeneratedWorld(HostileInputs inputs)
         var unlisted = Enumerable.Range(0, inputs.Next(3)).Select(_ => Hex()).ToList();
         _notAnonymous.UnionWith(_volumes.Where(v => labels[v].Length == 0).Concat(unlisted));
         var images = Enumerable.Range(0, inputs.Next(5)).Select(_ => "sha256:" + Hex()).ToList();
-        return new RecordingCommandRunner { Policy = policy, Default = RecordingCommandRunner.Exited(0, "Archived and active journals take up 1.5G in the file system.") }
+        return WslContainers(new RecordingCommandRunner { Policy = policy, Default = RecordingCommandRunner.Exited(0, "Archived and active journals take up 1.5G in the file system.") }
             .Script(DockerCommands.Version.Argv, 0, Version())
             .Script(DockerCommands.SystemDf.Argv, 0, "{\"Active\":\"1\",\"Reclaimable\":\"1GB (50%)\",\"Size\":\"2GB\",\"TotalCount\":\"3\",\"Type\":\"Local Volumes\"}\n")
             .Script(DockerCommands.SystemDfVerbose.Argv, 0, DiskUsage(containers, images, labels))
@@ -58,7 +60,37 @@ internal sealed class GeneratedWorld(HostileInputs inputs)
             .Script(argv => ArchiveVerb(argv) == "preview", RecordingCommandRunner.Exited(0, inputs.Pick<string>([Tests.Archive.ArchiveActionTests.PreviewJson(due: inputs.Next(4)), Name(), "{}"])))
             .Script(argv => ArchiveVerb(argv) == "reach", RecordingCommandRunner.Exited(inputs.Pick<int>([0, 0, 1]), inputs.Pick<string>([Tests.Archive.ArchiveActionTests.RunJson(Tests.Archive.ArchiveActionTests.RunReport(copied: 0)), Name()])))
             .Script(argv => ArchiveVerb(argv) == "list", RecordingCommandRunner.Exited(0, inputs.Pick<string>([ListJson(), Name()])))
-            .Stream(new StreamScript(["{\"progress\":\"file\",\"files\":1,\"bytes\":1,\"seconds\":1}", inputs.Pick<string>([Tests.Archive.ArchiveActionTests.RunJson(), Name()])], RecordingCommandRunner.Exited(0)));
+            .Stream(new StreamScript(["{\"progress\":\"file\",\"files\":1,\"bytes\":1,\"seconds\":1}", inputs.Pick<string>([Tests.Archive.ArchiveActionTests.RunJson(), Name()])], RecordingCommandRunner.Exited(0))));
+    }
+
+    /// <summary>The same runner with a PC that has WSL containers: hostile file, container and image names, every age, and sometimes an answer
+    /// that is broken.</summary>
+    private RecordingCommandRunner WslContainers(RecordingCommandRunner runner)
+    {
+        var world = new WslcWorld(runner) { MachineRuns = inputs.Next(4) > 0, MountOptions = inputs.Pick<string>(["rw,relatime", "rw,relatime", "rw,noatime"]) };
+        if (inputs.Next(4) == 0)
+        {
+            world.Sessions.Clear();
+        }
+
+        WslcMount[] Mount() => inputs.Next(3) == 0 ? [new WslcMount("models", inputs.Pick<string>(["/m", "/root", "/root/.claude"]), inputs.Next(2) == 0)] : [];
+        foreach (var n in Enumerable.Range(1, inputs.Next(4)))
+        {
+            IReadOnlyList<string> names = inputs.Next(2) == 0 ? [] : [Name()];
+            world.Image(n, inputs.Next(90));
+            world.LastImage(i => i with { Names = names });
+            world.Container(n, inputs.Next(90), inputs.Pick<string>(["exited", "created", "running"]), inputs.Next(4), Mount());
+            world.Containers[^1] = world.Containers[^1] with { Name = Name() };
+        }
+
+        world.Volume("models", [.. Enumerable.Range(1, inputs.Next(6)).Select(n => WslcWorld.File(n, Name().Replace('\0', '_'), inputs.Next(90)))]);
+        world.Volume("cache", WslcWorld.File(1, "-delete", 90));
+        if (inputs.Next(8) == 0)
+        {
+            world.Broken[inputs.Pick(WslcWorld.Templates).Name] = inputs.Pick<CommandOutcome>([RecordingCommandRunner.Exited(1, Name(), Name()), RecordingCommandRunner.Exited(0, Name()), RecordingCommandRunner.Exited(124)]);
+        }
+
+        return runner;
     }
 
     /// <summary>The entries the archive's list answers — what a generated A20 button may show.</summary>

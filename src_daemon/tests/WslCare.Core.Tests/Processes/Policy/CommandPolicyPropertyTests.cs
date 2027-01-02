@@ -79,6 +79,7 @@ public sealed class CommandPolicyPropertyTests
         sandbox.Write("/proc/mounts", "/dev/sdc / ext4 rw,relatime 0 0\n");
         // The S4 own review round S-M2: the runuser gate fails closed — a world whose archive children may start holds a stack.
         sandbox.Write("/etc/pam.d/runuser", Archive.ArchiveActionTests.SafeRunuserStack);
+        Directory.CreateDirectory(sandbox.Paths.StateDirectory);
         var violations = new List<string>();
         var covered = new HashSet<string>(StringComparer.Ordinal);
         var commands = 0;
@@ -87,6 +88,8 @@ public sealed class CommandPolicyPropertyTests
             var files = new GeneratedJournal(sandbox.Files, sandbox.Paths, inputs);
             var config = Config(sandbox, inputs);
             TogglePip(sandbox, inputs);
+            // What an earlier case saw of its WSL containers would protect everything of this one.
+            File.Delete(new Core.WslContainers.WslcStateStore(sandbox.Paths, files).File);
             sandbox.Memory(totalKib: 40L << 20, availableKib: inputs.Next(40) << 20, cachedKib: inputs.Next(20) << 20, order7Blocks: inputs.Pick<long>([0, 5, 100]));
             foreach (var action in registry.Actions)
             {
@@ -187,7 +190,8 @@ public sealed class CommandPolicyPropertyTests
             { "journal": { "keepDays": {{keep}} }, "dryRun": {{(inputs.Next(2) == 0 ? "true" : "false")}},
               "volumes": { "anonymousOlderThanDays": {{Pick(0, 1)}} }, "containers": { "stoppedOlderThanDays": {{Pick(0, 7)}}, "testcontainersOlderThanHours": {{Pick(0, 2)}} },
               "images": { "unusedOlderThanDays": {{Pick(0, 7)}} }, "buildCache": { "maxGb": {{Pick(0, 20)}}, "olderThanDays": {{Pick(0, 7)}} },
-              "archive": { "baseFolder": "{{(inputs.Next(4) == 0 ? string.Empty : "/mnt/v/ai-archive")}}" } }
+              "archive": { "baseFolder": "{{(inputs.Next(4) == 0 ? string.Empty : "/mnt/v/ai-archive")}}" },
+              "wslContainers": { "volumes": ["models", "gone"], "writableVolumes": [{{(inputs.Next(2) == 0 ? "\"models\"" : string.Empty)}}], "unreadDays": {{Pick(7, 30)}}, "unusedDays": {{Pick(7, 30)}} } }
             """);
         return ConfigLoader.Load(sandbox.Paths, sandbox.Files).Config;
     }

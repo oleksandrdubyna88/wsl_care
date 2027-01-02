@@ -695,10 +695,12 @@ internal static class CommandLine
             ? new Request.Failed($"\"{BinaryName} act\" takes {ManualFlag} (the panel's button) or {TimerFlag} (the systemd timer), not both.")
             : null;
 
-    /// <summary>A shown list belongs to A4 alone, and every <c>--volume</c> is an anonymous volume's 64-hex name.</summary>
+    /// <summary>A shown list belongs to A4 (its volumes) or, by <c>--only</c>, to A27 (the keys of its files) — never to both, because they
+    /// would share one list. Every <c>--volume</c> is an anonymous volume's 64-hex name.</summary>
     private static Request.Failed? ShownListFailure(IReadOnlyList<Core.Actions.ActionId> ids, IReadOnlyList<string> volumes, string only) => volumes switch
     {
-        _ when ShownWithoutA4(ids, volumes, only) => new Request.Failed($"\"{BinaryName} act\": {VolumeFlag} and {OnlyFlag} name the volumes A4's preview showed; they need A4 among the actions."),
+        _ when ShownWithoutItsAction(ids, volumes, only) => new Request.Failed($"\"{BinaryName} act\": {VolumeFlag} and {OnlyFlag} name the volumes A4's preview showed; they need A4 among the actions. {OnlyFlag} also takes the files A27's preview showed."),
+        _ when (volumes.Count > 0 || only.Length > 0) && Core.Actions.ActionId.ShareOneList(ids) => new Request.Failed($"\"{BinaryName} act\" takes A4 and A27 in two runs: each needs a shown list of its own."),
         _ when volumes.FirstOrDefault(v => !Core.Docker.DockerJson.IsFullId(v)) is { } bad => new Request.Failed($"\"{BinaryName} act\": {VolumeFlag} \"{Printable(bad)}\" is not an anonymous volume's name (64 lowercase hex digits)."),
         _ when volumes.Count > MaxShownVolumes => new Request.Failed($"\"{BinaryName} act\" takes at most {MaxShownVolumes} volumes."),
         _ => null,
@@ -715,8 +717,8 @@ internal static class CommandLine
         _ => null,
     };
 
-    private static bool ShownWithoutA4(IReadOnlyList<Core.Actions.ActionId> ids, IReadOnlyList<string> volumes, string only) =>
-        (volumes.Count > 0 || only.Length > 0) && !ids.Any(id => id.Text == "A4");
+    private static bool ShownWithoutItsAction(IReadOnlyList<Core.Actions.ActionId> ids, IReadOnlyList<string> volumes, string only) =>
+        (volumes.Count > 0 && !ids.Any(id => id.Text == "A4")) || (only.Length > 0 && !ids.Any(id => id.Text is "A4" or "A27"));
 
     /// <summary>The names of an <c>--only</c> file: one 64-hex name per non-empty line (a trailing CR tolerated), at most
     /// <see cref="MaxShownVolumes"/> — or why not, naming the LINE, never echoing what is on it.</summary>
@@ -725,11 +727,11 @@ internal static class CommandLine
         var (lines, bad) = StdinList.Lines(text, Core.Docker.DockerJson.IsFullId);
         if (bad > 0)
         {
-            return ([], $"line {bad} of the {OnlyFlag} file is not an anonymous volume's name (64 lowercase hex digits)");
+            return ([], $"line {bad} of the {OnlyFlag} file is not an anonymous volume's name, nor a file's key (64 lowercase hex digits)");
         }
 
         var names = lines.Distinct(StringComparer.Ordinal).ToList();
-        return names.Count > MaxShownVolumes ? ([], $"the {OnlyFlag} file names more than {MaxShownVolumes} volumes") : (names, string.Empty);
+        return names.Count > MaxShownVolumes ? ([], $"the {OnlyFlag} file names more than {MaxShownVolumes} volumes or files") : (names, string.Empty);
     }
 
     internal static Request ParseLogs(IReadOnlyList<string> rest) =>

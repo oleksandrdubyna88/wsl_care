@@ -5,7 +5,7 @@ namespace WslCare.Core.WslContainers;
 
 /// <summary>
 /// The questions asked of a session of WSL containers, as templates. All of them read only; each but <see cref="Sessions"/> starts the
-/// session's virtual machine when it does not run, so <see cref="WslcHost"/> is asked first.
+/// session's virtual machine when it does not run, so <see cref="Host"/> is asked first.
 /// </summary>
 public static class WslcCommands
 {
@@ -53,6 +53,8 @@ public static class WslcCommands
     public static CommandTemplate LayerUses { get; } =
         Inside("wslc-layer-uses", L("find"), L(LayersFolder), L("-mindepth"), L("2"), L("-maxdepth"), L("2"), L("-name"), L("link"), L("-printf"), L("%A@|%T@|%P\\0"));
 
+    public static CommandTemplate Volumes { get; } = Inside("wslc-volumes", L(Docker), L("volume"), L("ls"), L("--quiet"));
+
     public static CommandTemplate VolumeDetails { get; } = Inside(
         "wslc-volume-inspect", L(Docker), L("volume"), L("inspect"), L("--format"), L(VolumeFormat), new ArgPart.Repeat("volume", new SlotKind.VolumeName(), 1, ConfigKeys.WslContainers.MaxVolumes));
 
@@ -64,11 +66,14 @@ public static class WslcCommands
     /// <summary>What images and volumes take. 3.3 s for 179 volumes (measured 2027-01-02).</summary>
     public static CommandTemplate DiskUse { get; } = Inside("wslc-disk-use", L(Docker), L("system"), L("df"), L("--verbose"), L("--format"), L("{{json .}}"));
 
-    /// <summary>Every question a full run asks; the actions ask them too.</summary>
-    public static IReadOnlyList<CommandTemplate> Reads { get; } =
-        [CommandTemplate.Fixed(() => WslcHostCommands.Host), Sessions, Clock, Mounts, FreeSpace, Containers, ContainerDetails, Images, ImageDetails, LayerUses, VolumeDetails, Events, DiskUse];
+    /// <summary>The look at the caller, asked before every other question (<see cref="WslcHostCommands"/>).</summary>
+    public static CommandTemplate Host { get; } = CommandTemplate.Fixed(() => WslcHostCommands.Host);
 
-    public static CommandTemplate Host => Reads[0];
+    /// <summary>One whole look (<see cref="WslcLook"/>) and what has to be asked before it.</summary>
+    public static IReadOnlyList<CommandTemplate> Look { get; } = [Host, Sessions, Clock, FreeSpace, Containers, ContainerDetails, Images, ImageDetails, LayerUses, Events];
+
+    /// <summary>Every question there is.</summary>
+    public static IReadOnlyList<CommandTemplate> Reads { get; } = [.. Look, Mounts, Volumes, VolumeDetails, DiskUse];
 
     private static CommandTemplate Own(string name, IReadOnlyList<ArgPart> parts) => new(name, CommandScope.Machine, WslcArgv.Program, parts, Limits);
 

@@ -151,6 +151,15 @@ public sealed record ActionPreview(
     [JsonIgnore]
     public IReadOnlyDictionary<string, string> Carry { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Why this action still only records (A25 to A27: its own first look, or the one at a volume, was less than a week ago); empty
+    /// when it does not. It stops the TIMER, as the dry-run week does.</summary>
+    [JsonIgnore]
+    public string OwnDryWeek { get; init; } = string.Empty;
+
+    /// <summary>A27's files, for a person to choose from; <c>null</c> for every other action.</summary>
+    [JsonIgnore]
+    public WslContainers.VolumeFileList? VolumeFiles { get; init; }
+
     public static ActionPreview Unavailable(string what, string reason) =>
         new(what, false, reason, 0, null, string.Empty, new Dictionary<string, long>(), string.Empty, []);
 

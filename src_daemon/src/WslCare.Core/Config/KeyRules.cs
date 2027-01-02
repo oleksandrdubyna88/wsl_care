@@ -186,6 +186,9 @@ public enum SafeDirection
 
     /// <summary>A subset of the value below is safer (<c>processes.families</c>).</summary>
     Subset,
+
+    /// <summary>A list that holds all of the value below is safer: what is never deleted (<c>wslContainers.keepFiles</c>).</summary>
+    Superset,
 }
 
 /// <summary>What a key means to a ROOT run (plan §15q R1.2, R1.3, R1.6).</summary>
@@ -225,9 +228,14 @@ public static class KeySafety
         SafeDirection.Higher or SafeDirection.Lower => Ordered(key, candidate, below),
         SafeDirection.On => candidate is ConfigValue.Bool { Value: true } || candidate == below,
         SafeDirection.Off => candidate is ConfigValue.Bool { Value: false } || candidate == below,
-        SafeDirection.Subset => candidate is ConfigValue.TextList c && below is ConfigValue.TextList b && c.Values.All(v => b.Values.Contains(v, StringComparer.Ordinal)),
+        SafeDirection.Subset => HoldsOnly(candidate, below),
+        SafeDirection.Superset => HoldsOnly(below, candidate),
         _ => true,
     };
+
+    /// <summary>Whether every member of <paramref name="members"/> is one of <paramref name="of"/>.</summary>
+    private static bool HoldsOnly(ConfigValue members, ConfigValue of) =>
+        members is ConfigValue.TextList m && of is ConfigValue.TextList o && m.Values.All(v => o.Values.Contains(v, StringComparer.Ordinal));
 
     private static bool Ordered(ConfigKey key, ConfigValue candidate, ConfigValue below)
     {

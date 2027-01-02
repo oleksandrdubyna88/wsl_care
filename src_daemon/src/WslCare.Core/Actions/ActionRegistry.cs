@@ -49,6 +49,9 @@ public sealed class ActionRegistry
         new Archive.RestoreAction(),
         new WindowsTemp.WindowsTempAction(),
         new BuildOutput.OldBuildOutput(),
+        new WslContainers.WslcContainerRemoval(),
+        new WslContainers.WslcImageRemoval(),
+        new WslContainers.VolumeFileCleanup(),
     ]);
 
     public IReadOnlyList<ICleanupAction> Actions { get; }

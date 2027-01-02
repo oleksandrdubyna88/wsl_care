@@ -170,7 +170,7 @@ public sealed class HostileInputs(int seed)
     private string Number(SlotKind.Number n)
     {
         var edges = new[] { n.Min, n.Max, n.Min + 1, n.Max - 1 }.Where(v => v >= n.Min && v <= n.Max).ToArray();
-        var value = _random.Next(3) == 0 ? edges[_random.Next(edges.Length)] : _random.NextInt64(n.Min, n.Max + 1);
+        var value = _random.Next(3) == 0 ? edges[_random.Next(edges.Length)] : _random.NextInt64(n.Min, n.Max == long.MaxValue ? n.Max : n.Max + 1);
         return value.ToString(CultureInfo.InvariantCulture) + n.Suffix;
     }
 

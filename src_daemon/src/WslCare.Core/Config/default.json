@@ -25,7 +25,10 @@
     "A19": true,
     "A21": true,
     "A23": true,
-    "A24": false
+    "A24": false,
+    "A25": false,
+    "A26": false,
+    "A27": false
   },
   "volumes": {
     "anonymousMaxCount": 100,
@@ -237,7 +240,20 @@
     "referenceFileMaxBytes": 16777216
   },
   "wslContainers": {
+    "unusedDays": 30,
+    "unreadDays": 30,
+    "volumes": [],
+    "writableVolumes": [],
+    "keepFiles": [],
+    "minFileMb": 100,
+    "removeLocalImages": false,
+    "everyDays": 7,
+    "startMachine": true,
+    "maxFiles": 1000,
     "questionTimeoutSeconds": 60,
+    "listTimeoutSeconds": 300,
+    "removeTimeoutSeconds": 300,
+    "maxSeconds": 1200,
     "outputCapBytes": 33554432
   },
   "events": {

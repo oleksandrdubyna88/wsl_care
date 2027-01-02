@@ -134,6 +134,21 @@
       "layer": "default"
     },
     {
+      "key": "auto.A25",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A26",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "auto.A27",
+      "value": false,
+      "layer": "default"
+    },
+    {
       "key": "volumes.anonymousMaxCount",
       "value": 100,
       "layer": "default"
@@ -313,6 +328,31 @@
     {
       "key": "disk.volumeFreeIgnoreLetters",
       "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.volumes",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.writableVolumes",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.keepFiles",
+      "value": [],
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.removeLocalImages",
+      "value": false,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.startMachine",
+      "value": true,
       "layer": "default"
     },
     {
@@ -544,8 +584,48 @@
       "layer": "default"
     },
     {
+      "key": "wslContainers.unusedDays",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.unreadDays",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.minFileMb",
+      "value": 100,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.everyDays",
+      "value": 7,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.maxFiles",
+      "value": 1000,
+      "layer": "default"
+    },
+    {
       "key": "wslContainers.questionTimeoutSeconds",
       "value": 60,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.listTimeoutSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.removeTimeoutSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "wslContainers.maxSeconds",
+      "value": 1200,
       "layer": "default"
     },
     {

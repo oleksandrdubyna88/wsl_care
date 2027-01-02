@@ -77,6 +77,15 @@ public static partial class ConfigKeys
 
         /// <summary>A24 removes old build output below <c>~/git</c>. Off by default: the one cleanup that deletes there.</summary>
         public static readonly ConfigKey.BoolKey A24 = new("auto.A24") { Trust = KeyTrust.Off };
+
+        /// <summary>A25: stopped containers of WSL containers (<c>wslc</c>). Default off: files that exist only inside them are lost.</summary>
+        public static readonly ConfigKey.BoolKey A25 = new("auto.A25") { Trust = KeyTrust.Off };
+
+        /// <summary>A26: unused images of WSL containers. Default off.</summary>
+        public static readonly ConfigKey.BoolKey A26 = new("auto.A26") { Trust = KeyTrust.Off };
+
+        /// <summary>A27: files with an old read date in the volumes that <c>wslContainers.volumes</c> names. Default off.</summary>
+        public static readonly ConfigKey.BoolKey A27 = new("auto.A27") { Trust = KeyTrust.Off };
     }
 
     public static class Volumes
@@ -145,6 +154,7 @@ public static partial class ConfigKeys
         DryRun, Distro, RefreshSeconds,
         Auto.A1, Auto.A2, Auto.A3, Auto.A4, Auto.A5, Auto.A5Testcontainers, Auto.A6, Auto.A6Unused, Auto.A7, Auto.A8,
         Auto.A9, Auto.A10, Auto.A11, Auto.A12, Auto.A13, Auto.A14, Auto.A15, Auto.A16, Auto.A17, Auto.A19, Auto.A21, Auto.A23, Auto.A24,
+        Auto.A25, Auto.A26, Auto.A27,
         Volumes.AnonymousMaxCount, Volumes.AnonymousMaxGb, Volumes.AnonymousOlderThanDays,
         Containers.StoppedOlderThanDays, Containers.TestcontainersOlderThanHours,
         Images.UnusedOlderThanDays, Images.UnusedMaxGb,
@@ -162,6 +172,7 @@ public static partial class ConfigKeys
         Walk.RepositoryFolders,
         Update.Check, Update.Auto, Update.MinAgeHours,
         Disk.VolumeFreeIgnoreLetters,
+        WslContainers.Volumes, WslContainers.WritableVolumes, WslContainers.KeepFiles, WslContainers.RemoveLocalImages, WslContainers.StartMachine,
         Archive.OlderThanDays, Archive.WindowsIdleDays, Archive.ClockSkewMinutes, Archive.BaseFolder, Archive.Agents,
         Worktrees.Roots, Worktrees.ProjectFileExtensions, Worktrees.BuildArtifactPatterns, Worktrees.WslAutomountRoots,
         Idle.CpuPercent, Idle.Minutes,

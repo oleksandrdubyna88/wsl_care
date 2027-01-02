@@ -387,7 +387,7 @@ public sealed class ActionEngine(EngineContext c)
                 () => TargetUserStop(action, run),
                 () => RefusalStop(preview),
                 () => IdleStop(action, preview, run),
-                () => DryRunStop(action, run),
+                () => DryRunStop(action, preview, run),
             ],
             preview);
 
@@ -464,8 +464,10 @@ public sealed class ActionEngine(EngineContext c)
 
     /// <summary>The dry-run gate: the run's week, or — for an action that keeps its own (<see cref="ICleanupAction.DryWindowStamp"/>) — that
     /// action's, so a week another action's timer run started never opens it (WR-T1, the Fable own review M3).</summary>
-    private static Stop? DryRunStop(ICleanupAction action, RunState run) =>
-        run.DryFor(action.DryWindowStamp) is { DryRun: true } dry ? new Stop(ActionStatus.DryRun, $"dry run: {dry.Reason}") : null;
+    private static Stop? DryRunStop(ICleanupAction action, ActionPreview preview, RunState run) =>
+        run.DryFor(action.DryWindowStamp) is { DryRun: true } dry ? new Stop(ActionStatus.DryRun, $"dry run: {dry.Reason}")
+        : run.Trigger == RunTrigger.Timer && preview.OwnDryWeek.Length > 0 ? new Stop(ActionStatus.DryRun, $"dry run: {preview.OwnDryWeek}")
+        : null;
 
     /// <summary>The timer runs an action only when its trigger fired; a button runs it regardless (plan §5).</summary>
     private Stop? TriggerStop(ICleanupAction action, ActionPreview preview, RunState run)
@@ -507,6 +509,7 @@ public sealed class ActionEngine(EngineContext c)
         {
             Shown = ShownOf(action, preview),
             ShownTruncated = ShownTruncatedOf(action, preview),
+            VolumeFiles = preview.VolumeFiles,
         };
     }
 

@@ -123,6 +123,7 @@ public sealed partial class ArchitectureTests
         ["WslCare.Core/Config/UserConfigWriter.cs"] = new() { ["ReadRegularFile"] = (1, ReadClass.Named) },
         ["WslCare.Core/Docker/DockerHygiene.cs"] = new() { ["ReadNoFollowFile"] = (1, ReadClass.WindowsProfile) },
         ["WslCare.Core/Docker/VolumeSeen.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
+        ["WslCare.Core/WslContainers/WslcState.cs"] = new() { ["ReadFile"] = (1, ReadClass.RootState) },
         ["WslCare.Core/Events/ContainerStartsStore.cs"] = new() { ["ListFiles"] = (3, ReadClass.RootState), ["ReadFile"] = (2, ReadClass.RootState) },
         ["WslCare.Core/Folders/FolderSizes.cs"] = new() { ["WalkTree"] = (2, ReadClass.TargetHomeMetadata) },
         // #256: names and sizes in the folders that walk.repositoryFolders names; root takes them only from a layer it trusts.

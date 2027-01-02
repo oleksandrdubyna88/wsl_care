@@ -100,6 +100,34 @@ public sealed class ActCommandTests : IDisposable
         _runner.Requests.Should().BeEmpty("nothing was read from Docker, nothing removed");
     }
 
+    [Theory]
+    [Critical]
+    [InlineData("A27,A4", "--only", "/x", "two runs")]
+    [InlineData("A27", "--volume", "0000000000000000000000000000000000000000000000000000000000000001", "need A4")]
+    [InlineData("A25", "--only", "/x", "need A4")]
+    public void A_shown_list_goes_to_the_one_action_that_showed_it(string ids, string flag, string value, string words) =>
+        CommandLine.Parse(["act", ids, "--confirm", flag, value]).Should().BeOfType<Request.Failed>().Which.Message.Should().Contain(words);
+
+    [Fact]
+    [Critical]
+    public void A27_takes_back_the_keys_that_its_preview_gave_and_removes_only_those_files()
+    {
+        var world = new WslcWorld(_runner);
+        world.Volume("models", WslcWorld.File(1, "a.bin", 60), WslcWorld.File(2, "b.bin", 60));
+        _sandbox.Write("/home/me/.config/wsl-care/config.json", WslcWorld.Options);
+        var (exit, preview, stderr) = CliRun.Over(Host(Root), "act", "A27", "--preview", "--json");
+        exit.Should().Be((int)ExitCode.Ok, stderr);
+        var files = Report(preview).Actions.Single().VolumeFiles!.Files;
+        files.Select(f => f.Path).Should().Equal("a.bin", "b.bin");
+
+        CliRun.Over(Host(Root), "act", "A27", "--confirm", "--manual", "--json").Stdout.Should().Contain("must pass the files");
+        world.Files["models"].Should().HaveCount(2, "nothing goes without the list");
+        var (_, done, _) = CliRun.Over(Host(Root), "act", "A27", "--confirm", "--manual", "--only", _sandbox.Write("/tmp/keys", files[1].Key + "\n"), "--json");
+
+        Report(done).Actions.Single().Run!.Count.Should().Be(1);
+        world.Files["models"].Select(f => f.Path).Should().Equal("a.bin");
+    }
+
     [Fact]
     [Critical]
     public void As_root_working_for_the_target_user_config_set_refuses_rather_than_leave_a_root_owned_file_in_their_home()

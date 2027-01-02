@@ -9,6 +9,9 @@ namespace WslCare.Core.Files;
 /// and <c>;</c>.</summary>
 public sealed record MountEntry(string Root, string MountPoint, uint Major, uint Minor, string Type, string Source, IReadOnlyList<string> Options)
 {
+    /// <summary>The options of this mount itself (<c>rw</c>, <c>relatime</c>), apart from <see cref="Options"/> of its file system.</summary>
+    public IReadOnlyList<string> PerMount { get; init; } = [];
+
     /// <summary>The value of a <c>name=</c> option; empty when there is none.</summary>
     public string Option(string name) =>
         Options.Where(o => o.StartsWith(name + "=", StringComparison.Ordinal)).Select(o => o[(name.Length + 1)..]).FirstOrDefault() ?? string.Empty;
@@ -80,7 +83,7 @@ public static partial class MountTable
         var f = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var dash = Separator(f);
         return dash > 0 && Device(f[2]) is [var major, var minor]
-            ? [new(Unescaped(f[3]), Unescaped(f[4]), major, minor, f[dash + 1], Unescaped(f[dash + 2]), f[dash + 3].Split([',', ';']))]
+            ? [new(Unescaped(f[3]), Unescaped(f[4]), major, minor, f[dash + 1], Unescaped(f[dash + 2]), f[dash + 3].Split([',', ';'])) { PerMount = f[5].Split(',') }]
             : [];
     }
 

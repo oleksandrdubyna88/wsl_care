@@ -1,0 +1,90 @@
+{
+  "id": "A27",
+  "summary": "large files with an old read date in the volumes of WSL containers that the settings name",
+  "status": "previewed",
+  "reason": "",
+  "preview": {
+    "what": "files of 100 MB or more without a recorded read or change for 30 days, in the volumes of WSL containers models, cache; never what matches my-models",
+    "available": true,
+    "count": 3,
+    "bytes": 10400000000,
+    "basis": "the dates and sizes that the disk of WSL containers has now; a read through a read-only mount (:ro) leaves no date",
+    "facts": {
+      "usedBytes": 900,
+      "freeBytes": 100,
+      "totalBytes": 1000
+    },
+    "refusal": "",
+    "items": [
+      {
+        "kind": "file",
+        "name": "models: hub/old-model/weights.bin",
+        "bytes": 7000000000,
+        "note": "last recorded read 2026-07-04"
+      },
+      {
+        "kind": "file",
+        "name": "models: hub/other-model/weights.bin",
+        "bytes": 3000000000,
+        "note": "last recorded read 2026-08-18"
+      },
+      {
+        "kind": "file",
+        "name": "cache: packages/big.tar",
+        "bytes": 400000000,
+        "note": "last recorded read 2026-06-04"
+      }
+    ],
+    "skip": "",
+    "urgent": ""
+  },
+  "shown": [
+    "4cbc107a08f4571a03b49dab80609963c3c1fc6a0c9485f66cd73bf69be6a755",
+    "d87dfcb00e35b22c111708855af102b93ebd2beda660dbaecfc9274f16820b12",
+    "4174cbb321a0d439fac8fee393b579067cb433ff2efe9c994c025376978cf9c8"
+  ],
+  "volumeFiles": {
+    "volumes": [
+      {
+        "name": "models",
+        "reads": "unknown",
+        "readsAt": "2026-09-28T12:00:00+00:00",
+        "images": [
+          "example/app-2:1"
+        ],
+        "warning": "AI OS Care cannot tell whether a container read the files of volume models: example/app-2:1 was used on 2026-09-28. If it was opened read-only, the recorded dates may be too old. Delete only files that you know you do not need."
+      },
+      {
+        "name": "cache",
+        "reads": "seenReadOnly",
+        "readsAt": "2026-09-29T12:00:00+00:00",
+        "images": [],
+        "warning": "A container opened volume cache read-only on 2026-09-29. Files that it read then kept their old dates. Delete only files that you know you do not need."
+      }
+    ],
+    "files": [
+      {
+        "key": "4cbc107a08f4571a03b49dab80609963c3c1fc6a0c9485f66cd73bf69be6a755",
+        "volume": "models",
+        "path": "hub/old-model/weights.bin",
+        "bytes": 7000000000,
+        "lastRecordedRead": "2026-07-04T12:00:00+00:00"
+      },
+      {
+        "key": "d87dfcb00e35b22c111708855af102b93ebd2beda660dbaecfc9274f16820b12",
+        "volume": "models",
+        "path": "hub/other-model/weights.bin",
+        "bytes": 3000000000,
+        "lastRecordedRead": "2026-08-18T12:00:00+00:00"
+      },
+      {
+        "key": "4174cbb321a0d439fac8fee393b579067cb433ff2efe9c994c025376978cf9c8",
+        "volume": "cache",
+        "path": "packages/big.tar",
+        "bytes": 400000000,
+        "lastRecordedRead": "2026-06-04T12:00:00+00:00"
+      }
+    ],
+    "truncated": false
+  }
+}
