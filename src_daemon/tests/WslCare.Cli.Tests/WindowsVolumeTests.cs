@@ -88,6 +88,7 @@ public sealed class WindowsVolumeTests : IDisposable
     [InlineData(-1, "", "in the future")]
     [InlineData(1, "{ \"schemaVersion\": 99, \"sampledAt\": \"2027-01-02T11:59:00+00:00\", \"volumes\": [] }", "schema 99")]
     [InlineData(1, "{ \"schemaVersion\": 1 }", "lacks its volumes")]
+    [InlineData(1, "{ \"schemaVersion\": 1, \"sampledAt\": \"2027-01-02T11:59:00+00:00\", \"volumes\": [ { \"letter\": \"D\", \"size\": { \"bytes\": 200 }, \"free\": { \"bytes\": 400 } } ] }", "D: has more free bytes")]
     [InlineData(1, "half a fi", "not a volume sample")]
     public void Status_reads_the_drives_itself_when_the_sample_can_not_be_used_and_says_why(int ageMinutes, string content, string why)
     {
@@ -123,10 +124,11 @@ public sealed class WindowsVolumeTests : IDisposable
     public void The_two_settings_say_how_old_a_sample_may_be()
     {
         _windows.Write(_windows.Paths.UserConfigFile, """{ "disk": { "volumeSampleMaxAgePeriods": 6 } }""", Now);
+        _windows.Write(_windows.Paths.MachineConfigFile, """{ "mcpWatchdog": { "periodMinutes": 2 } }""", Now);
         CliRun.Over(Host(Full(), Now), "watch", "--timer");
 
-        VolumeFree(Status(Host(Roomy(), Now.AddMinutes(29)))).Level.Should().Be(Level.Critical);
-        VolumeFree(Status(Host(Roomy(), Now.AddMinutes(31)))).Reason.Should().Contain("no watch sample within 30 min");
+        VolumeFree(Status(Host(Roomy(), Now.AddMinutes(11)))).Level.Should().Be(Level.Critical);
+        VolumeFree(Status(Host(Roomy(), Now.AddMinutes(13)))).Reason.Should().Contain("no watch sample within 12 min");
     }
 
     [Fact]
@@ -171,6 +173,5 @@ public sealed class WindowsVolumeTests : IDisposable
         JsonSerializer.Deserialize(stdout, WslCareJsonContext.Default.WatchReport)!.Volumes.Should().BeNull();
         drives.Calls.Should().Be(0);
         VolumeFree(report).Basis!.Source.Should().Be(VerdictSource.FullRun);
-        CliHost.WindowsVolumesFor(distro.Paths).Should().BeOfType<UnreadWindowsVolumes>("the product gives the distro's binary no drives to read");
     }
 }

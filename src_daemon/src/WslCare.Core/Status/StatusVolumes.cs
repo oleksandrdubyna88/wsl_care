@@ -23,14 +23,14 @@ public static class StatusVolumes
     /// <summary>The words that start the reason of a live read.</summary>
     private const string ReadLive = "read live by status";
 
-    public static VolumesStatus From(VolumeSampleStore store, IWindowsVolumes live, EffectiveConfig config, DateTimeOffset now)
+    public static VolumesStatus From(VolumeSampleStore store, IWindowsVolumes live, EffectiveConfig config, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var limits = VolumeFreeLimits.From(config);
         var window = Window(config);
         return Trust(store.Read(), window, now) switch
         {
             Choice.FromSample sample => Judged(VolumeFreeRules.Evaluate(Reading.Of(sample.Sample.ToVolumes()), limits), StatusVerdicts.SampleBasis(sample.Sample.SampledAt, now), string.Empty),
-            Choice.ReadLive why => Judged(VolumeFreeRules.Evaluate(live.Read(TimeSpan.FromSeconds(config.Int(ConfigKeys.Disk.VolumeReadTimeoutSeconds))), limits), StatusVerdicts.SampleBasis(now, now), LiveWords(window, why.Why)),
+            Choice.ReadLive why => Judged(VolumeFreeRules.Evaluate(live.Read(TimeSpan.FromSeconds(config.Int(ConfigKeys.Disk.VolumeReadTimeoutSeconds)), cancellationToken), limits), StatusVerdicts.SampleBasis(now, now), LiveWords(window, why.Why)),
             _ => throw new System.Diagnostics.UnreachableException("Choice is a closed set"),
         };
     }

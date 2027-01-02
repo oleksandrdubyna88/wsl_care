@@ -8,16 +8,18 @@ using WslCare.Core.Files.Deletion;
 using WslCare.Core.Health;
 using WslCare.Core.Hosting;
 using WslCare.Core.Json;
-using WslCare.Core.Status;
 
 namespace WslCare.Core.Watch;
 
-/// <summary>One lettered volume as <c>volumes.json</c> keeps it. A figure that was not read is <c>available: false</c> with its reason, never 0.</summary>
-public sealed record SampledVolume(string Letter, ByteFigure Size, ByteFigure Free);
+/// <summary>One lettered volume as <c>volumes.json</c> keeps it.</summary>
+public sealed record SampledVolume(string Letter, SampledBytes Size, SampledBytes Free);
+
+/// <summary>One figure of the file: its bytes, or why it was not read. An unread figure has no bytes, never 0.</summary>
+public sealed record SampledBytes(long? Bytes, string? Reason);
 
 /// <summary>
 /// <c>%LOCALAPPDATA%\wsl-care\volumes.json</c> (#239): the Windows watch's native reading of the lettered volumes, overwritten every
-/// <c>mcpWatchdog.periodMinutes</c>. At most 26 volumes at 0.15 KB; a write killed halfway leaves the previous file, and its
+/// <c>mcpWatchdog.periodMinutes</c>. At most one entry for each of the 26 letters, as long as its reasons; a write killed halfway leaves the previous file, and its
 /// <see cref="SampledAt"/> says how old that is.
 /// </summary>
 /// <param name="SchemaVersion">The file's schema; a version this build does not know is unreadable, never guessed at.</param>
@@ -30,12 +32,14 @@ public sealed record VolumeSample(int SchemaVersion, DateTimeOffset SampledAt, I
     /// <summary>The sample as the volume table that the rules judge.</summary>
     public IReadOnlyList<WindowsVolume> ToVolumes() => [.. Volumes.Select(Volume)];
 
-    private static SampledVolume Entry(WindowsVolume v) => new(v.Letter, StatusReports.Bytes(v.SizeBytes), StatusReports.Bytes(v.FreeBytes));
+    private static SampledVolume Entry(WindowsVolume v) => new(v.Letter, Kept(v.SizeBytes), Kept(v.FreeBytes));
+
+    private static SampledBytes Kept(Reading<long> figure) => figure.IsAvailable ? new(figure.ValueOr(0), null) : new(null, figure.ReasonOrEmpty);
 
     private static WindowsVolume Volume(SampledVolume v) => WindowsVolumes.Of(v.Letter, Figure(v.Size), Figure(v.Free));
 
-    private static Reading<long> Figure(ByteFigure figure) =>
-        figure is { Available: true, Bytes: { } bytes } ? Reading.Of(bytes) : Reading.Missing<long>(figure.Reason ?? "the sample gives no reason");
+    private static Reading<long> Figure(SampledBytes figure) =>
+        figure.Bytes is { } bytes ? Reading.Of(bytes) : Reading.Missing<long>(figure.Reason ?? "the sample gives no reason");
 }
 
 /// <summary>
@@ -81,16 +85,19 @@ public sealed partial class VolumeSampleStore(IHostPaths paths, IFileSystem file
     /// <summary>A deserialiser does not run a record's defaults: an omitted list is null.</summary>
     private Reading<VolumeSample> Checked(VolumeSample sample) =>
         sample.SchemaVersion != Core.SchemaVersion.Current ? Reading.Missing<VolumeSample>($"{File} has schema {sample.SchemaVersion}; this build reads schema {Core.SchemaVersion.Current}")
-        : Lacks(sample) is { Length: > 0 } what ? Reading.Missing<VolumeSample>($"{File} is not a volume sample: it lacks {what}")
+        : Fault(sample) is { Length: > 0 } what ? Reading.Missing<VolumeSample>($"{File} is not a volume sample: {what}")
         : Reading.Of(sample);
 
-    private static string Lacks(VolumeSample sample) =>
-        sample.Volumes is null ? "its volumes" : sample.Volumes.Select(LacksInVolume).FirstOrDefault(m => m.Length > 0) ?? string.Empty;
+    private static string Fault(VolumeSample sample) =>
+        sample.Volumes is null ? "it lacks its volumes" : sample.Volumes.Select(FaultOf).FirstOrDefault(m => m.Length > 0) ?? string.Empty;
 
-    private static string LacksInVolume(SampledVolume? volume) => volume switch
+    /// <summary>Figures that no volume can have would hide a full one until the sample is too old, so they are read live instead.</summary>
+    private static string FaultOf(SampledVolume? volume) => volume switch
     {
-        null => "a volume",
-        { Letter: null } or { Size: null } or { Free: null } => "a field of a volume",
+        null => "it lacks a volume",
+        { Letter: null } or { Size: null } or { Free: null } => "it lacks a field of a volume",
+        { Size.Bytes: < 0 } or { Free.Bytes: < 0 } => $"{volume.Letter}: has a figure below 0",
+        { Size.Bytes: { } size, Free.Bytes: { } free } when free > size => $"{volume.Letter}: has more free bytes than its size",
         _ => string.Empty,
     };
 
@@ -117,16 +124,16 @@ public sealed partial class VolumeSampleStore(IHostPaths paths, IFileSystem file
     /// be removed is left for the next write and never stops this one.</summary>
     private void SweepTemp(DateTimeOffset before)
     {
-        try
+        foreach (var temp in files.ListEntries(paths.StateDirectory).Where(e => e.Kind == EntryKind.File && OwnTempName().IsMatch(e.Name) && e.LastWriteUtc <= before))
         {
-            foreach (var temp in files.ListEntries(paths.StateDirectory).Where(e => e.Kind == EntryKind.File && OwnTempName().IsMatch(e.Name) && e.LastWriteUtc <= before))
+            try
             {
                 files.DeleteFile(paths.Rules.Join(paths.StateDirectory, temp.Name), Scope);
             }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Left for the next write.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Left for the next write.
+            }
         }
     }
 
@@ -152,8 +159,8 @@ public abstract record VolumeSampleOutcome
 
     /// <summary>Reads the drives and writes the sample stamped <paramref name="now"/>. A table that could not be read writes nothing: the
     /// previous file stays, and its age says how old it is.</summary>
-    public static VolumeSampleOutcome Take(IWindowsVolumes volumes, VolumeSampleStore store, EffectiveConfig config, DateTimeOffset now) =>
-        volumes.Read(TimeSpan.FromSeconds(config.Int(ConfigKeys.Disk.VolumeReadTimeoutSeconds))) switch
+    public static VolumeSampleOutcome Take(IWindowsVolumes volumes, VolumeSampleStore store, EffectiveConfig config, DateTimeOffset now, CancellationToken cancellationToken) =>
+        volumes.Read(TimeSpan.FromSeconds(config.Int(ConfigKeys.Disk.VolumeReadTimeoutSeconds)), cancellationToken) switch
         {
             Reading<IReadOnlyList<WindowsVolume>>.Available { Value: var list } => Write(store, VolumeSample.Of(now, list), TimeSpan.FromMinutes(config.Int(ConfigKeys.McpWatchdog.PeriodMinutes))),
             var unread => new NotWritten(unread.ReasonOrEmpty),

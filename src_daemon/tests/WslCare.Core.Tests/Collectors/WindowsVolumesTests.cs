@@ -11,11 +11,16 @@ public sealed class WindowsVolumesTests
 {
     private static readonly TimeSpan Ceiling = TimeSpan.FromSeconds(2);
 
-    private sealed class Drive(string name, DriveType type, Func<bool> ready) : IDrive
+    private sealed class Drive(string name, Func<DriveType> type, Func<bool> ready) : IDrive
     {
+        public Drive(string name, DriveType type, Func<bool> ready)
+            : this(name, () => type, ready)
+        {
+        }
+
         public string Name => name;
 
-        public DriveType DriveType => type;
+        public DriveType DriveType => type();
 
         public bool IsReady => ready();
 
@@ -24,7 +29,7 @@ public sealed class WindowsVolumesTests
         public long TotalFreeSpace => 50;
     }
 
-    private static Reading<IReadOnlyList<WindowsVolume>> Read(params IDrive[] drives) => new WindowsVolumes(() => drives).Read(Ceiling);
+    private static Reading<IReadOnlyList<WindowsVolume>> Read(params IDrive[] drives) => new WindowsVolumes(() => drives).Read(Ceiling, TestContext.Current.CancellationToken);
 
     [Fact]
     [Critical]
@@ -48,7 +53,7 @@ public sealed class WindowsVolumesTests
             new Drive("C:\\", DriveType.Fixed, () => true),
             new Drive("D:\\", DriveType.Removable, () => false),
             new Drive("E:\\", DriveType.Fixed, () => throw new IOException("the device is gone")),
-            new Drive("F:\\", DriveType.Removable, () => never.Wait(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken)));
+            new Drive("F:\\", () => never.Wait(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken) ? DriveType.Fixed : DriveType.Unknown, () => true));
         never.Set();
 
         var volumes = read.ValueOr([]);

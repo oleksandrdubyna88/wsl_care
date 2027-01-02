@@ -83,7 +83,7 @@ internal static class StatusCommand
         var advice = VmmemAdvice.For(sample.Host.Bind(h => h.VmmemWorkingSetBytes), sample.Host.Bind(h => h.Memory), wslConfig, config.Int(ConfigKeys.WslConfig.VmmemAdviceGb));
         var (worktrees, worktreesVerdict) = WorktreesStatus.From(config.TextList(ConfigKeys.Worktrees.Roots), new WorktreeReportStore(windows, host.Files).Read(), WorktreeSettings.From(config), host.Clock.GetUtcNow());
         // #239: replaces the carried full-run verdict of the same id, which on this side is only "not read".
-        var volumes = StatusVolumes.From(new VolumeSampleStore(windows, host.Files), host.WindowsVolumes, config, host.Clock.GetUtcNow());
+        var volumes = StatusVolumes.From(new VolumeSampleStore(windows, host.Files), host.WindowsVolumes, config, host.Clock.GetUtcNow(), cancellationToken);
         return report with
         {
             WindowsMcpServers = WindowsMcpServersReport.From(mcp),

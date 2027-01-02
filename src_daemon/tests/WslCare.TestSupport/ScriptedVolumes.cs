@@ -22,7 +22,7 @@ public sealed class ScriptedVolumes(Reading<IReadOnlyList<WindowsVolume>> table)
     public static WindowsVolume Volume(string letter, long sizeGib, long freeGib) =>
         WindowsVolumes.Of(letter, Reading.Of(sizeGib * Gib), Reading.Of(freeGib * Gib));
 
-    public Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling)
+    public Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _calls);
         return table;

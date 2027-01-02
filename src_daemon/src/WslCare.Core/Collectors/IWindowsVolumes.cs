@@ -11,11 +11,11 @@ public interface IWindowsVolumes
 {
     /// <summary>Every kept volume, in letter order, or why the table could not be listed. A volume whose size or free space could not be read
     /// within <paramref name="ceiling"/> is in the list, that figure unavailable with its reason, never 0.</summary>
-    Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling);
+    Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling, CancellationToken cancellationToken);
 }
 
 /// <summary>A table that reads nothing: what the distro's binary and a host built by a test hold.</summary>
 public sealed class UnreadWindowsVolumes(string why) : IWindowsVolumes
 {
-    public Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling) => Reading.Missing<IReadOnlyList<WindowsVolume>>(why);
+    public Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling, CancellationToken cancellationToken) => Reading.Missing<IReadOnlyList<WindowsVolume>>(why);
 }

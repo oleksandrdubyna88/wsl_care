@@ -245,7 +245,7 @@ internal sealed record CliHost(IHostPaths Paths, IFileSystem Files, TimeProvider
             : new UnreadWindowsBoot("the distro's binary keeps the distro's CPU ledger (mcpServers)");
 
     /// <summary>The real drive table for the Windows binary; none in the distro (its full run asks Windows).</summary>
-    internal static IWindowsVolumes WindowsVolumesFor(IHostPaths paths) =>
+    private static IWindowsVolumes WindowsVolumesFor(IHostPaths paths) =>
         paths is WindowsHostPaths && OperatingSystem.IsWindows()
             ? new WindowsVolumes()
             : new UnreadWindowsVolumes("the distro's binary reads no Windows drive natively (its full run's PowerShell reading judges them)");

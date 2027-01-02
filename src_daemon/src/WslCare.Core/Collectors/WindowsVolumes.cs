@@ -22,7 +22,7 @@ public interface IDrive
     long TotalFreeSpace { get; }
 }
 
-/// <summary>A real <see cref="DriveInfo"/> as an <see cref="IDrive"/>.</summary>
+/// <summary>A real <see cref="DriveInfo"/> (one of <c>DriveInfo.GetDrives()</c>) as an <see cref="IDrive"/>.</summary>
 public sealed class SystemDrive(DriveInfo drive) : IDrive
 {
     public string Name => drive.Name;
@@ -39,7 +39,8 @@ public sealed class SystemDrive(DriveInfo drive) : IDrive
 /// <summary>
 /// The real <see cref="IWindowsVolumes"/> (#239): <c>DriveInfo.GetDrives()</c>, no process. Only <c>Fixed</c> and <c>Removable</c> drives are
 /// volumes. Any other drive is dropped by its type and asked nothing more: a mapped network drive that is down blocks a read for the whole
-/// network timeout. A drive that is not ready, fails, or does not answer in time stays in the table, its figures unread with the reason.
+/// network timeout. A listed drive that is not ready, fails, or does not answer in time (its type included) stays in the table, its figures
+/// unread with the reason. Only a list of the letters that can not be had makes the whole table unread.
 /// </summary>
 /// <remarks>Windows gives no way to cancel such a read, so each drive is read on a thread of its own and a late one is left behind: its
 /// answer is dropped, and the thread ends with the process, which a <c>watch</c> or a <c>status</c> does at once.</remarks>
@@ -52,19 +53,19 @@ public sealed class WindowsVolumes(Func<IEnumerable<IDrive>> drives) : IWindowsV
     {
     }
 
-    public Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling)
+    public Reading<IReadOnlyList<WindowsVolume>> Read(TimeSpan ceiling, CancellationToken cancellationToken)
     {
         var spent = Stopwatch.StartNew();
         try
         {
-            var listing = Beside(() => drives().SelectMany(Lettered).OrderBy(d => d.Letter, StringComparer.Ordinal).ToList());
-            if (!listing.Wait(ceiling))
+            var listing = Beside(() => drives().Select(d => (Letter: LetterOf(d.Name), Drive: d)).Where(d => d.Letter.Length == 1).OrderBy(d => d.Letter, StringComparer.Ordinal).ToList());
+            if (!listing.Wait(ceiling, cancellationToken))
             {
                 return Reading.Missing<IReadOnlyList<WindowsVolume>>($"the drives could not be listed: {Late(ceiling)}");
             }
 
             var asked = listing.Result.Select(d => (d.Letter, Volume: Beside(() => Measure(d.Drive, d.Letter)))).ToList();
-            return Reading.Of<IReadOnlyList<WindowsVolume>>([.. asked.Select(a => a.Volume.Wait(Left(ceiling, spent)) ? a.Volume.Result : Unread(a.Letter, $"{a.Letter}: {Late(ceiling)}"))]);
+            return Reading.Of<IReadOnlyList<WindowsVolume>>([.. asked.SelectMany(a => a.Volume.Wait(Left(ceiling, spent), cancellationToken) ? a.Volume.Result : [Unread(a.Letter, $"{a.Letter}: {Late(ceiling)}")])]);
         }
         catch (AggregateException e) when (e.InnerException is IOException or UnauthorizedAccessException)
         {
@@ -80,24 +81,22 @@ public sealed class WindowsVolumes(Func<IEnumerable<IDrive>> drives) : IWindowsV
     private static string Late(TimeSpan ceiling) =>
         string.Create(CultureInfo.InvariantCulture, $"no answer within {ceiling.TotalSeconds:0} s (disk.volumeReadTimeoutSeconds)");
 
-    private static IEnumerable<(string Letter, IDrive Drive)> Lettered(IDrive drive) =>
-        drive.DriveType is DriveType.Fixed or DriveType.Removable && LetterOf(drive.Name) is { Length: 1 } letter ? [(letter, drive)] : [];
-
     /// <summary><c>C:\</c> is drive C; anything else is no lettered volume.</summary>
     private static string LetterOf(string name) =>
         name.Length is 2 or 3 && char.IsAsciiLetter(name[0]) && name[1] == ':' ? char.ToUpperInvariant(name[0]).ToString() : string.Empty;
 
-    private static WindowsVolume Measure(IDrive drive, string letter)
+    /// <summary>The drive's reading, or nothing for a drive whose type is no volume's: it is asked its type only.</summary>
+    private static IReadOnlyList<WindowsVolume> Measure(IDrive drive, string letter)
     {
         try
         {
-            return drive.IsReady
-                ? Of(letter, Reading.Of(drive.TotalSize), Reading.Of(drive.TotalFreeSpace))
-                : Unread(letter, $"{letter}: is not ready (no disk in the drive, or the volume is not mounted)");
+            return drive.DriveType is not (DriveType.Fixed or DriveType.Removable) ? []
+                : drive.IsReady ? [Of(letter, Reading.Of(drive.TotalSize), Reading.Of(drive.TotalFreeSpace))]
+                : [Unread(letter, $"{letter}: is not ready (no disk in the drive, or the volume is not mounted)")];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return Unread(letter, $"{letter}: could not be read: {e.Message}");
+            return [Unread(letter, $"{letter}: could not be read: {e.Message}")];
         }
     }
 

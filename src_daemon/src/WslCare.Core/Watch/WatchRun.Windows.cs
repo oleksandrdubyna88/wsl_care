@@ -58,7 +58,7 @@ public static partial class WatchRun
     /// evidence; the Windows MCP servers into this user's ledger; then the run records' retention sweep.</summary>
     private static async Task<WatchResult> SampleOnWindowsAsync(WatchContext c, WindowsHostPaths windows, CancellationToken cancellationToken)
     {
-        var volumes = VolumeSampleOutcome.Take(c.WindowsVolumes, new VolumeSampleStore(windows, c.Files), c.Loaded.Config, c.Clock.GetUtcNow());
+        var volumes = VolumeSampleOutcome.Take(c.WindowsVolumes, new VolumeSampleStore(windows, c.Files), c.Loaded.Config, c.Clock.GetUtcNow(), cancellationToken);
         var place = McpCpuLedgerPlace.ForWindowsStatus(windows, elevated: false);
         var collector = new WindowsMcpCollector(c.WindowsProcesses, c.Clock, c.Wait, new WindowsCpuLedger.Kept(c.Files, place, c.WindowsBoot));
         var mcp = await collector.SampleAsync(c.Loaded.Config, cancellationToken).ConfigureAwait(false);
