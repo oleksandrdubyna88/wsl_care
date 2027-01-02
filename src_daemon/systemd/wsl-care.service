@@ -39,11 +39,12 @@
 #                         kernel's cache of the names it walked (slab_reclaimable); wsl-care itself held 28 MB. The kernel takes
 #                         that cache back at the limit and nothing is killed, so "1G memory peak" in the journal is no fault.
 #   Nice / IOSchedulingClass — plan §8, resource limits for a background job
-#   TimeoutStartSec=276min (E7.S2b/S2c review C-H2, which REVERSED E7.S2c's infinity, N-4): the timer.runLimitMinutes default,
+#   TimeoutStartSec=300min (E7.S2b/S2c review C-H2, which REVERSED E7.S2c's infinity, N-4): the timer.runLimitMinutes default,
 #                         the backstop that ends a timer run as a whole — kept above the derived worst case of a timer run
 #                         (every command template once at its ceiling with its drains, the two walks, 10 min: 220 min with
 #                         the defaults; a coupled rule refuses less). PLAN_boot_settle.md adds the settle step's waits
-#                         (15 + 20 + 1 min) and raised 240 to 276 by exactly them, so the archive's slack (D8) is unchanged. The old 10min could kill a long A7 prune mid-run; with
+#                         (15 + 20 + 1 min) and raised 240 to 276 by exactly them, so the archive's slack (D8) is unchanged;
+#                         A24 (#241) raised 276 to 300 in the same way: its scan (6 min), its cleaning (16 min) and git's questions. The old 10min could kill a long A7 prune mid-run; with
 #                         no limit at all a hung read kept the run "live" forever, because the heartbeat beats on a timer —
 #                         so a run that makes no step for running.noProgressMinutes (20) now reads WEDGED and act --stop
 #                         ends it long before this limit
@@ -75,7 +76,7 @@ ExecStart=/opt/wsl-care/bin/wsl-care collect --timer
 Nice=19
 IOSchedulingClass=idle
 MemoryMax=1G
-TimeoutStartSec=276min
+TimeoutStartSec=300min
 SuccessExitStatus=75 130
 NoNewPrivileges=yes
 KillMode=control-group

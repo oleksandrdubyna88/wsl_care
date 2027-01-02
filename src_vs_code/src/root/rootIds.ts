@@ -16,7 +16,7 @@ export { MAX_RESTORE_ENTRIES };
  * list knows it, and the test says so on the day the contract changes.
  */
 export const ACTION_IDS = [
-  'A1', 'A2', 'A3', 'A4', 'A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'A17', 'A18', 'A19', 'A20', 'A21', 'A23',
+  'A1', 'A2', 'A3', 'A4', 'A5', 'A5Testcontainers', 'A6', 'A6Unused', 'A7', 'A8', 'A9', 'A10', 'A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'A17', 'A18', 'A19', 'A20', 'A21', 'A23', 'A24',
 ] as const;
 
 export type ActionId = (typeof ACTION_IDS)[number];

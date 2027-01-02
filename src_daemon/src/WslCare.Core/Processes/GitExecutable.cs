@@ -224,12 +224,14 @@ public sealed class GitExecutable(Func<IReadOnlyList<string>> candidates, IAdmin
     }
 }
 
-/// <summary>What the product's runner starts a bare program name as: <c>git.exe</c> only through <see cref="GitExecutable"/>, the
-/// programs of an update only from its own folder (<see cref="Updates.UpdateLayout.Resolve"/>), every other name as it always was (<see cref="ExecutableResolver"/>).</summary>
+/// <summary>What the product's runner starts a bare program name as: <c>git.exe</c> only through <see cref="GitExecutable"/>, <c>git</c>
+/// only as <see cref="LinuxGitProgram"/> allows, the programs of an update only from its own folder (<see cref="Updates.UpdateLayout.Resolve"/>), every other name as it always was (<see cref="ExecutableResolver"/>).</summary>
 public static class ProductExecutables
 {
     public static ResolvedExecutable Resolve(string name, CancellationToken cancellationToken) => Resolve(name, GitExecutable.Product, cancellationToken);
 
     public static ResolvedExecutable Resolve(string name, GitExecutable git, CancellationToken cancellationToken = default) =>
-        string.Equals(name, GitCommands.Executable, StringComparison.Ordinal) ? git.Resolve() : Updates.UpdateLayout.Resolve(name) ?? ExecutableResolver.Resolve(name, cancellationToken);
+        string.Equals(name, GitCommands.Executable, StringComparison.Ordinal) ? git.Resolve()
+        : string.Equals(name, LinuxGitProgram.Executable, StringComparison.Ordinal) ? LinuxGitProgram.Resolve()
+        : Updates.UpdateLayout.Resolve(name) ?? ExecutableResolver.Resolve(name, cancellationToken);
 }

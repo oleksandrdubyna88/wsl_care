@@ -208,6 +208,7 @@ archive. Memory (A1, A2) is last.
 | A20 | button | restore sessions from the archive | overwrite a file |
 | A21 | on | end WSL relays whose client is gone | use SIGKILL; touch a program that is not in the list |
 | A23 | on | Windows: remove old entries of `%TEMP%` that are in an allow-list | run elevated; touch other names, links, git trees or `claude` |
+| A24 | off | remove the old `bin` and `obj` of .NET projects under `~/git`, as the user | touch any other folder there, a tracked file, or a file that nothing proves a build writes again |
 
 A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6.
 
@@ -223,9 +224,11 @@ A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6.
 - **Files.** A file is deleted only through `IFileSystem`. `DeletionPolicy` judges each path after links are resolved.
 - **Protected places.** `~/git`, the folders of AI agents, the temp folder of Claude, each `memory` folder, and the
   parents of these. Nothing in an agent folder is ever deleted. The archive can only move it.
+  `~/git` has one exception: A24 may delete `bin` and `obj` directly in a project folder (`DeletionPermit.OldBuildOutput`).
+  It works on open folders, compares each file with what it judged, and stops when one is new or different.
 - **Processes.** A signal goes to a pid and its start time, through a pidfd. Idle is measured. No history means "not idle".
 - **Lists.** Where a preview shows a list, the run acts only on objects that are in the shown list and that are still
-  allowed now.
+  allowed now. One exception: A24 shows the 20 largest projects and its run judges all of them afresh. The preview says so.
 - **Limits.** Each child process has a time limit and an output limit. On a timeout its whole process tree is ended.
 
 ### Which user
