@@ -114,9 +114,18 @@ export class Copier {
   /** Another window that copies is no failure: the next status has its time. */
   private ended(answer: StoreAnswer): void {
     if ('body' in answer) {
-      this.tries.worked(COPY);
+      this.arrived(answer.body.notReplaced);
     } else if (answer.kind !== 'busy') {
       this.tries.failedWith(COPY, COPY, answer.reason);
+    }
+  }
+
+  /** A copy can end well and still not replace the shared database. Its time then stays the one before, so it is due again after the rest. */
+  private arrived(notReplaced: unknown): void {
+    if (typeof notReplaced === 'string') {
+      this.tries.failedWith(COPY, COPY, `the shared database could not be written to the folder: ${notReplaced}`);
+    } else {
+      this.tries.worked(COPY);
     }
   }
 
