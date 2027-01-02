@@ -240,11 +240,19 @@ public sealed class HistoryStoreTests : IDisposable
         await Task.WhenAll(hosts.Select(host => Task.Factory.StartNew(
             () =>
             {
-                together.SignalAndWait();
-                using var store = HistoryStore.Open(DatabaseFile);
-                var page = StorePage.Of(Export(host, store.Request(SourceOf(host))));
-                together.SignalAndWait();
-                store.Add(page, "machine", Now);
+                try
+                {
+                    together.SignalAndWait();
+                    using var store = HistoryStore.Open(DatabaseFile);
+                    var page = StorePage.Of(Export(host, store.Request(SourceOf(host))));
+                    together.SignalAndWait();
+                    store.Add(page, "machine", Now);
+                }
+                catch
+                {
+                    together.RemoveParticipant(); // the others go on, so the test shows this failure and does not hang
+                    throw;
+                }
             },
             CancellationToken.None,
             TaskCreationOptions.LongRunning,
