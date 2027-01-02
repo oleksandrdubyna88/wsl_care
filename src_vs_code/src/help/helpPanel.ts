@@ -17,9 +17,15 @@ interface HelpOptions {
   readonly log: (line: string) => void;
 }
 
+/** The texts, and the language they are in. */
+interface Loaded {
+  readonly language: Language;
+  readonly texts: HelpTexts;
+}
+
 class HelpPanel implements vscode.Disposable {
   private readonly slot = new PanelSlot<vscode.WebviewPanel>();
-  /** What the command asked for, until the page has it: afterwards the page keeps its own place. */
+  /** What the command asked for, until the page says that it is open: afterwards the page keeps its own place. */
   private open: ArticleId | '' = '';
 
   constructor(private readonly extensionUri: vscode.Uri, private readonly options: HelpOptions) {}
@@ -57,23 +63,38 @@ class HelpPanel implements vscode.Disposable {
     return chosenLanguage(this.options.settings().get<unknown>(SETTING), vscode.env.language);
   }
 
-  private async texts(language: Language): Promise<HelpTexts> {
+  private async read(language: Language): Promise<Loaded> {
     const bytes = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.media(), 'help', `${language}.json`));
 
-    return JSON.parse(new TextDecoder().decode(bytes)) as HelpTexts;
+    return { language, texts: JSON.parse(new TextDecoder().decode(bytes)) as HelpTexts };
+  }
+
+  /** A language whose file can not be read is shown in English. */
+  private async texts(language: Language): Promise<Loaded> {
+    try {
+      return await this.read(language);
+    } catch (error) {
+      this.options.log(`help page: ${language} can not be read: ${String(error)}`);
+
+      return this.read('en');
+    }
   }
 
   private async post(): Promise<void> {
-    const language = this.language();
-    const texts = await this.texts(language);
+    const asked = this.language();
+    const { language, texts } = await this.texts(asked);
     const panel = this.slot.current();
-    if (panel !== undefined && await panel.webview.postMessage({ type: 'help', view: helpView({ texts, language, open: this.open }, (file) => this.url(panel, file)) })) {
-      this.open = '';
+    // The language changed while the file was read: that change posts its own answer.
+    if (panel !== undefined && asked === this.language()) {
+      await panel.webview.postMessage({ type: 'help', view: helpView({ texts, language, open: this.open }, (file) => this.url(panel, file)) });
     }
   }
 
   private run(work: Promise<void>): void {
-    work.catch((error: unknown) => { this.options.log(`help page: ${String(error)}`); });
+    work.catch((error: unknown) => {
+      this.options.log(`help page: ${String(error)}`);
+      void vscode.window.showErrorMessage(`The help did not work: ${String(error)}`);
+    });
   }
 
   private heard(message: HelpMessage | undefined): void {
@@ -85,6 +106,8 @@ class HelpPanel implements vscode.Disposable {
   private async receive(message: HelpMessage): Promise<void> {
     if (message.type === 'ready') {
       await this.post();
+    } else if (message.type === 'opened') {
+      this.open = '';
     } else if (message.type === 'language') {
       await this.saveLanguage(message.language);
     } else {
@@ -102,10 +125,11 @@ class HelpPanel implements vscode.Disposable {
     }
   }
 
-  /** For a question to an AI assistant: the article, or all of them, with the version they describe. */
+  /** For a question to an AI assistant: the article, or all of them, with the version they describe. The page hears when it is done. */
   private async copy(message: HelpMessage): Promise<void> {
-    const texts = await this.texts(this.language());
+    const { texts } = await this.texts(this.language());
     await vscode.env.clipboard.writeText(`AI OS Care ${this.options.version}\n\n${message.type === 'copy' ? articleMarkdown(message.id, texts) : helpMarkdown(texts)}`);
+    await this.slot.current()?.webview.postMessage({ type: 'copied' });
   }
 }
 

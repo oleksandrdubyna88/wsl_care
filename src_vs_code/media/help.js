@@ -1,4 +1,5 @@
-// The help page's script. It receives { type: 'help', view } (src/help/helpView.ts) with every article of one language, and builds
+// The help page's script. It receives { type: 'help', view } (src/help/helpView.ts) with every article of one language, and
+// { type: 'copied' } when the clipboard has what a button asked for. It builds
 // the DOM with createElement and textContent only. The search, the links and Back work here; the host saves the language and copies.
 (function () {
   'use strict';
@@ -45,7 +46,23 @@
     place.open = id;
     keep();
     render();
+    top();
+  }
+
+  /** A new place is read from its heading: the button that was pressed is gone. */
+  function top() {
+    heading.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+  }
+
+  function say(text) {
+    notice.textContent = text;
+  }
+
+  function title(text) {
+    heading = element('h1', text);
+    heading.setAttribute('tabindex', '-1');
+    return heading;
   }
 
   // ---- The text. ----
@@ -76,8 +93,9 @@
   function picture(one) {
     const image = element('img', '');
     image.setAttribute('src', one.url);
-    image.setAttribute('alt', one.text);
-    return filled(element('figure', ''), [image, element('figcaption', one.text)]);
+    // The caption says what the picture shows, so a screen reader reads it one time.
+    image.setAttribute('alt', '');
+    return filled(element('figure', ''), [image, filled(element('figcaption', ''), one.caption.map(span))]);
   }
 
   function caseBox(one) {
@@ -88,11 +106,10 @@
   }
 
   function copyButton(label, message) {
-    const node = button(label, { copy: message.type }, function () {
+    return button(label, { copy: message.type }, function () {
+      say('');
       vscode.postMessage(message);
-      node.textContent = view.words.copied;
     });
-    return node;
   }
 
   function article(one) {
@@ -101,7 +118,7 @@
     const parts = one.parts.map(function (p) { return part(p.title, p.blocks.map(block)); });
     const cases = one.cases.length === 0 ? [] : [part(view.words.cases, one.cases.map(caseBox))];
     // The pictures stand right after "What it is".
-    return [filled(element('div', '', { part: 'actions' }), [backButton()].concat(copies)), element('h1', one.title)]
+    return [filled(element('div', '', { part: 'actions' }), [backButton()].concat(copies)), title(one.title)]
       .concat(parts.slice(0, 1), one.pictures.map(picture), parts.slice(1), cases);
   }
 
@@ -118,7 +135,8 @@
         return filled(element('li', ''), [button(one.title, { link: one.id }, function () { go(one.id); })]);
       }))]);
     }).filter(Boolean);
-    return groups.length === 0 ? [element('p', view.words.nothing, { nothing: '' })] : groups;
+    say(groups.length === 0 ? view.words.nothing : '');
+    return groups;
   }
 
   function hits() {
@@ -133,7 +151,18 @@
   search.value = place.term;
   const language = element('select', '');
   const body = element('div', '', { body: '' });
-  search.addEventListener('input', function () { place.term = search.value; place.open = ''; keep(); render(); });
+  let heading = body;
+  // The one live region of the page. It stays when it has nothing to say.
+  const notice = element('p', '', { notice: '' });
+  notice.setAttribute('aria-live', 'polite');
+  search.addEventListener('input', function () {
+    place.term = search.value;
+    place.open = '';
+    keep();
+    if (view) {
+      render();
+    }
+  });
   language.addEventListener('change', function () { vscode.postMessage({ type: 'language', language: language.value }); });
 
   function head() {
@@ -146,22 +175,30 @@
       return option;
     }));
     language.value = view.languages.find(function (one) { return one.chosen; }).id;
+    root.setAttribute('lang', language.value);
   }
 
   function render() {
     const one = articles().find(function (a) { return a.id === place.open; });
-    body.replaceChildren(...(one === undefined ? [element('h1', view.words.help)].concat(contents(hits())) : article(one)));
+    say('');
+    body.replaceChildren(...(one === undefined ? [title(view.words.help)].concat(contents(hits())) : article(one)));
   }
 
   window.addEventListener('message', function (event) {
     if (Object(event.data).type === 'help') {
       view = event.data.view;
-      place.open = view.open || place.open;
       head();
-      render();
+      if (view.open) {
+        show(view.open);
+        vscode.postMessage({ type: 'opened' });
+      } else {
+        render();
+      }
+    } else if (Object(event.data).type === 'copied') {
+      say(view.words.copied);
     }
   });
 
-  root.replaceChildren(filled(element('div', '', { 'help-head': '' }), [search, language]), body);
+  root.replaceChildren(filled(element('div', '', { 'help-head': '' }), [search, language]), notice, body);
   vscode.postMessage({ type: 'ready' });
 })();

@@ -1,5 +1,5 @@
 import { GROUPS, LANGUAGES, PICTURES, type ArticleId, type GroupId, type HelpBody, type HelpTexts, type HelpWords, type Language } from './catalog';
-import { blocksOf, type Block } from './helpText';
+import { blocksOf, plainText, spansOf, type Block, type Span } from './helpText';
 
 /** What the host posts to the help page (`media/help.js`): every article in one language, so the search and the links need no answer of the host. Pure. */
 
@@ -19,7 +19,7 @@ export interface HelpArticleView {
   readonly title: string;
   readonly parts: readonly HelpPart[];
   readonly cases: readonly HelpCaseView[];
-  readonly pictures: readonly { readonly url: string; readonly text: string }[];
+  readonly pictures: readonly { readonly url: string; readonly caption: readonly Span[] }[];
   /** What the search looks through, in lower case. */
   readonly words: string;
 }
@@ -38,7 +38,7 @@ function partsOf(words: HelpWords, { what, why, setup, use }: HelpBody): readonl
 }
 
 function searched({ title, what, why, setup, use, cases, pictures }: HelpBody): string {
-  return [title, what, why, setup, use, ...pictures, ...cases.flatMap((one) => [one.see, one.why, one.act])].join(' ').replace(/[*`]/g, '').toLowerCase();
+  return [title, what, why, setup, use, ...pictures, ...cases.flatMap((one) => [one.see, one.why, one.act])].map(plainText).join(' ').toLowerCase();
 }
 
 function articleView(id: ArticleId, { words, articles }: HelpTexts, urlOf: (file: string) => string): HelpArticleView {
@@ -47,7 +47,7 @@ function articleView(id: ArticleId, { words, articles }: HelpTexts, urlOf: (file
   return {
     id, title: body.title, parts: partsOf(words, body),
     cases: body.cases.map(({ see, why, act }) => ({ see: blocksOf(see), why: blocksOf(why), act: blocksOf(act) })),
-    pictures: PICTURES[id].map((file, i) => ({ url: urlOf(`help/${file}`), text: body.pictures[i] ?? '' })),
+    pictures: PICTURES[id].map((file, i) => ({ url: urlOf(`help/${file}`), caption: spansOf(body.pictures[i] ?? '') })),
     words: searched(body),
   };
 }

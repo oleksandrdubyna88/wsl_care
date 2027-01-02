@@ -102,6 +102,10 @@ button:focus-visible {
   outline-offset: 1px;
 }
 
+body.vscode-high-contrast button {
+  border: 1px solid var(--vscode-contrastBorder);
+}
+
 /* The notice is the page's one live region and stays in the page even when it has nothing to say (media/panel.js):
    empty, it takes no room. */
 p[data-notice]:empty {
@@ -470,6 +474,25 @@ main#help select {
   background: var(--vscode-input-background);
   border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent));
   font: inherit;
+}
+
+main#help input:focus-visible,
+main#help select:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+main#help h1:focus {
+  outline: none;
+}
+
+body.vscode-high-contrast main#help button[data-link] {
+  border: none;
+  text-decoration: underline;
+}
+
+body.vscode-high-contrast main#help code,
+body.vscode-high-contrast main#help pre {
+  border: 1px solid var(--vscode-contrastBorder);
 }
 
 main#help h1 {

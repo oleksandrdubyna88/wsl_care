@@ -493,6 +493,7 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
     },
     choose: (element, value) => {
       assert.equal(element.tagName, 'SELECT', `only a select can be chosen in, not a ${element.tagName}`);
+      assert.ok(element.children.some(({ tagName, attributes }) => tagName === 'OPTION' && attributes.value === value), `the select has no option ${value}`);
       element.value = value;
       deliver(element, 'change');
     },

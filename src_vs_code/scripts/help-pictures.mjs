@@ -10,7 +10,7 @@
  *
  *     cd <folder> && npm install playwright-core gifenc pngjs && npx playwright-core install chromium-headless-shell
  *
- * HELP_BROWSER names another Chromium. The clock of the pictures is UTC, so they do not show where they were taken.
+ * HELP_BROWSER names another Chromium. The pictures have the clock of UTC and the dates of en-US, so they do not show where they were taken.
  * Without names every picture is taken, and a file of media/help that no scene makes is removed.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -79,7 +79,7 @@ const files = [];
 const PAGES = 5;
 
 async function take(scene) {
-  const page = await browser.newPage({ viewport: { width: scene.width, height: 200 }, deviceScaleFactor: scene.frames.length > 1 ? 1.25 : SCALE, timezoneId: 'UTC' });
+  const page = await browser.newPage({ viewport: { width: scene.width, height: 200 }, deviceScaleFactor: scene.frames.length > 1 ? 1.25 : SCALE, timezoneId: 'UTC', locale: 'en-US' });
   page.on('pageerror', (error) => { throw new Error(`${scene.name}: ${error.message}`); });
   const taken = [];
   // Every frame of a GIF has the size of the highest one.

@@ -61,3 +61,18 @@ function blockOf(part: string): Block {
 export function blocksOf(text: string): readonly Block[] {
   return text.split('\n\n').filter((part) => part !== '').map(blockOf);
 }
+
+function spoken(spans: readonly Span[]): string {
+  return spans.map((span) => span.text).join('');
+}
+
+/** The text as a person reads it, without the marks: an asterisk of a command stays. */
+export function plainText(text: string): string {
+  return blocksOf(text).map((block) => {
+    if (block.kind === 'block') {
+      return block.text;
+    }
+
+    return block.kind === 'list' ? block.items.map(spoken).join(' ') : spoken(block.spans);
+  }).join(' ');
+}

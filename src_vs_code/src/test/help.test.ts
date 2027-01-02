@@ -17,7 +17,7 @@ import { additional, critical } from './support/suites';
 
 const HELP = join(EXTENSION_ROOT, 'media', 'help');
 const CODES = Object.keys(LANGUAGES) as Language[];
-const WIDER: Wider = { tags: ['SELECT', 'OPTION', 'IMG', 'A', 'CODE', 'PRE', 'FIGURE', 'FIGCAPTION'], attributes: ['src', 'alt', 'href', 'placeholder', 'value'], events: ['change'] };
+const WIDER: Wider = { tags: ['SELECT', 'OPTION', 'IMG', 'A', 'CODE', 'PRE', 'FIGURE', 'FIGCAPTION'], attributes: ['src', 'alt', 'href', 'placeholder', 'value', 'lang', 'tabindex', 'aria-live'], events: ['change'] };
 
 function json(file: string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
@@ -30,21 +30,25 @@ function textsOf(language: Language): HelpTexts {
 const ENGLISH = textsOf('en');
 
 /** What a translation must not change: the product's own words, the commands and the targets of the links. */
-function marksOf({ what, why, setup, use, cases }: HelpBody): readonly string[] {
-  const text = [what, why, setup, use, ...cases.flatMap((one) => [one.see, one.why, one.act])].join('\n');
+function marksOf({ what, why, setup, use, cases, pictures }: HelpBody): readonly string[] {
+  const text = [what, why, setup, use, ...pictures, ...cases.flatMap((one) => [one.see, one.why, one.act])].join('\n');
 
   return [...text.matchAll(/```[^]*?```|`[^`\n]+`|\]\([^)]+\)/g)].map(([mark]) => mark).sort();
 }
 
-/** Which parts of an article have a text, and how many cases and pictures it has. */
+/** Which parts of an article have a text, and how many whole cases and captions it has. */
 function shapeOf({ title, what, why, setup, use, cases, pictures }: HelpBody): unknown {
-  return { parts: [title, what, why, setup, use].map((text) => text !== ''), cases: cases.map(({ see, why: cause, act }) => [see, cause, act].every((text) => text !== '')), pictures: pictures.map((text) => text !== '') };
+  return {
+    parts: [title, what, why, setup, use].map(Boolean), cases: cases.filter(({ see, why: cause, act }) => see && cause && act).length,
+    pictures: pictures.filter(Boolean).length,
+  };
 }
 
 critical('every language has every article with the same parts, product texts, commands and links as the English one', () => {
   for (const language of CODES) {
     const texts = textsOf(language);
     assert.deepEqual(Object.keys(texts.words), Object.keys(ENGLISH.words), language);
+    assert.ok([...Object.values(texts.words), ...Object.values(texts.groups)].every(Boolean), language);
     assert.deepEqual(Object.keys(texts.groups).sort(), Object.keys(GROUPS).sort(), language);
     assert.deepEqual(Object.keys(texts.articles).sort(), [...ARTICLE_IDS].sort(), language);
     for (const id of ARTICLE_IDS) {
@@ -58,7 +62,11 @@ critical('every link of the help names an article, every picture is there, and n
   const links = [...JSON.stringify(ENGLISH).matchAll(/\]\(#([\w-]+)\)/g)].map(([, id]) => id ?? '');
   assert.deepEqual(links.filter((id) => !(ARTICLE_IDS as readonly string[]).includes(id)), []);
   assert.deepEqual(readdirSync(HELP).filter((file) => !file.endsWith('.json')).sort(), Object.values(PICTURES).flat().sort());
-  ARTICLE_IDS.forEach((id) => { assert.equal(ENGLISH.articles[id].pictures.length, PICTURES[id].length, id); });
+  for (const id of ARTICLE_IDS) {
+    const { cases, pictures } = ENGLISH.articles[id];
+    assert.equal(pictures.filter(Boolean).length, PICTURES[id].length, id);
+    assert.ok(cases.every(({ see, why, act }) => see && why && act), id);
+  }
 });
 
 critical('the English help names every setting, every action and every button of the Windows parts and the archive', () => {
@@ -94,13 +102,14 @@ function tableSize(flags: number): number {
   return (flags & 0x80) === 0 ? 0 : 3 << ((flags & 7) + 1);
 }
 
-/** The labels of the extension blocks: 0xf9 is the time of a frame, 0xff the repetition, 0xfe a comment, 0x01 a text. */
+/** The extension blocks: f9 is the time of a frame, NETSCAPE2.0 the repetition, fe a comment, 01 a text, and any other name data of a program. */
 function extensionsOf(gif: Buffer): readonly string[] {
   const labels: string[] = [];
   let at = 13 + tableSize(gif.readUInt8(10));
   while (gif.readUInt8(at) !== 0x3b) {
     if (gif.readUInt8(at) === 0x21) {
-      labels.push(gif.toString('hex', at + 1, at + 2));
+      const label = gif.toString('hex', at + 1, at + 2);
+      labels.push(label === 'ff' ? gif.toString('latin1', at + 3, at + 14) : label);
       at = afterBlocks(gif, at + 2);
     } else {
       at = afterBlocks(gif, at + 11 + tableSize(gif.readUInt8(at + 9)));
@@ -110,7 +119,7 @@ function extensionsOf(gif: Buffer): readonly string[] {
   return labels;
 }
 
-const SEEN_ONLY: Readonly<Record<string, readonly string[]>> = { png: ['IHDR', 'PLTE', 'tRNS', 'sRGB', 'gAMA', 'pHYs', 'sBIT', 'IDAT', 'IEND'], gif: ['f9', 'ff'] };
+const SEEN_ONLY: Readonly<Record<string, readonly string[]>> = { png: ['IHDR', 'PLTE', 'tRNS', 'sRGB', 'gAMA', 'pHYs', 'sBIT', 'IDAT', 'IEND'], gif: ['f9', 'NETSCAPE2.0'] };
 
 critical('no picture carries a hidden text: a PNG has no text chunk, a GIF no comment', () => {
   for (const file of Object.values(PICTURES).flat()) {
@@ -162,6 +171,14 @@ function search(page: Page, text: string): readonly (string | undefined)[] {
   return listed(page);
 }
 
+function titleOf(page: Page): string | undefined {
+  return all(page, 'div[data-body]')[0]?.children.find(({ tagName }) => tagName === 'H1')?.textContent;
+}
+
+function notice(page: Page): string | undefined {
+  return all(page, 'p[data-notice]')[0]?.textContent;
+}
+
 function press(page: Page, selector: string): void {
   const button = all(page, selector)[0];
   assert.ok(button !== undefined, selector);
@@ -175,6 +192,7 @@ critical('the page lists every article, and the exact text of an error finds its
     assert.deepEqual(listed(page), ARTICLE_IDS, language);
     assert.ok(search(page, 'The preview kept expiring before it was confirmed').includes('clean'), language);
     assert.ok(search(page, 'the host key CHANGED').includes('ask-ai'), language);
+    assert.ok(search(page, 'coai-*').includes('windows-temp'), language);
   }
 });
 
@@ -184,14 +202,25 @@ critical('an article opens from the list, a link leads to another one, Back retu
   press(page, 'button[data-link="clean"]');
   press(page, 'button[data-link="dry-run"]');
   show(page, 'de');
-  const title = (): string | undefined => all(page, 'div[data-body]')[0]?.children.find(({ tagName }) => tagName === 'H1')?.textContent;
-  assert.equal(title(), textsOf('de').articles['dry-run'].title);
+  assert.equal(titleOf(page), textsOf('de').articles['dry-run'].title);
+  assert.equal(ROOT.get(page)?.attributes.lang, 'de');
   press(page, 'button[data-back]');
-  assert.equal(title(), textsOf('de').articles.clean.title);
+  assert.equal(titleOf(page), textsOf('de').articles.clean.title);
+  assert.equal(page.activeElement?.tagName, 'H1', 'the keyboard goes on from the new place');
 
   const again = opened(page.saved);
   show(again, 'de');
-  assert.deepEqual(listed(again), []);
+  assert.equal(titleOf(again), textsOf('de').articles.clean.title);
+  press(again, 'button[data-back]');
+  assert.deepEqual(listed(again), ARTICLE_IDS);
+});
+
+critical('an article that the command opened is still there after the page was hidden', () => {
+  const page = opened();
+  show(page, 'en', 'gpu');
+  const again = opened(page.saved);
+  show(again, 'en');
+  assert.equal(titleOf(again), ENGLISH.articles.gpu.title);
 });
 
 critical('the buttons ask the host for one article, for the whole help and for a language', () => {
@@ -202,15 +231,19 @@ critical('the buttons ask the host for one article, for the whole help and for a
   const list = all(page, 'div[data-help-head]')[0]?.children[1];
   assert.ok(list !== undefined);
   page.choose(list, 'uk');
-  const posted = [{ type: 'ready' }, { type: 'copy', id: 'ask-ai' }, { type: 'copyAll' }, { type: 'language', language: 'uk' }];
+  assert.equal(notice(page), '', 'nothing is copied until the host says so');
+  page.message({ type: 'copied' });
+  assert.equal(notice(page), ENGLISH.words.copied);
+  const posted = [{ type: 'ready' }, { type: 'opened' }, { type: 'copy', id: 'ask-ai' }, { type: 'copyAll' }, { type: 'language', language: 'uk' }];
   assert.deepEqual(page.posted, posted);
   assert.deepEqual(page.posted.map(parseHelpMessage), posted);
 });
 
 additional('a message outside the closed set is nothing, and a search without a hit says so', () => {
-  assert.deepEqual([null, 'ready', { type: 'copy', id: '../x' }, { type: 'language', language: 'fr' }, { type: 'run' }].map(parseHelpMessage), [undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual([null, 'ready', { type: 'copy', id: '../x' }, { type: 'language', language: 'fr' }, { type: 'run' }, { type: 'copy', id: 'start', more: 1 }].map(parseHelpMessage), Array(6).fill(undefined));
   const page = opened();
+  assert.deepEqual(search(page, 'early'), [], 'typing before the texts are there is no error');
   show(page, 'en');
   assert.deepEqual(search(page, 'zzzz'), []);
-  assert.equal(all(page, 'p[data-nothing]').length, 1);
+  assert.equal(notice(page), ENGLISH.words.nothing);
 });

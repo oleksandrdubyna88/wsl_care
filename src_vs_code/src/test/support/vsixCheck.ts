@@ -151,9 +151,9 @@ function escapeRegex(word: string): string {
   return word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The text a denied word is looked for in: the bundle's string literals, or the whole file. */
+/** The text a denied word is looked for in: the bundle's string literals, or the whole file without `%APPDATA%`, which is the same on every PC. */
 function wordText(name: string, text: string): string {
-  return name === BUNDLE_ENTRY ? stringLiteralsOf(text, ts.ScriptKind.JS).join('\n') : text;
+  return name === BUNDLE_ENTRY ? stringLiteralsOf(text, ts.ScriptKind.JS).join('\n') : text.replaceAll('%APPDATA%', '');
 }
 
 function wordFindings(name: string, text: string, words: readonly string[]): string[] {

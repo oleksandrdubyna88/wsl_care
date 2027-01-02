@@ -108,6 +108,17 @@ const WINDOWS_FAKE: readonly Scenario[] = [
   },
   STAMPED,
   {
+    name: 'the Help page opens, and a call for another article uses the same tab',
+    run: async () => {
+      const tabs = (): number => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(({ label }) => label === 'AI OS Care — Help').length;
+      await vscode.commands.executeCommand('wslCare.openHelp');
+      await until('the tab of the Help page', () => tabs() === 1);
+      await vscode.commands.executeCommand('wslCare.openHelp', 'ask-ai');
+      assert.equal(tabs(), 1);
+      await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    },
+  },
+  {
     name: 'the Machines page opens, checks this WSL, and installs in ONE root terminal of it only after a yes',
     run: (api) => asRelease('0.1.0', async () => {
       scenario(RUNNING);

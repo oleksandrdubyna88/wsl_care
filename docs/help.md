@@ -123,7 +123,7 @@ The panel from top to bottom:
 
 The icons in the title are **Refresh**, **Machines**, **Settings**, **Logs**, **Log database** and the yellow question mark of this help. The commands are also in the Command Palette of VS Code: press F1 and type `AI OS Care`.
 
-The status bar normally reads `WSL RAM 41% · swap 0.0G · 5 containers`. Yellow is a warning about memory or load, or the graphics card could not be checked. Red is critical: memory, a full Windows drive, a graphics card that is off, or a server. More marks can follow:
+The status bar normally reads `WSL RAM 41% · swap 0.0G · 5 containers`. Yellow is a warning about memory or load, a restart that is needed, or a graphics card that could not be checked. Red is critical: memory, a full Windows drive, a graphics card that is off, or a server. More marks can follow:
 
 - `· update daemon`: a newer daemon is available.
 - `· GPU off`: a graphics card does not work. `· GPU ?`: this could not be checked. See [Graphics card](#graphics-card-is-off).
@@ -159,7 +159,7 @@ A dry run is a run that only counts. It finds everything that a cleanup would re
 
 After an installation the timer works like this. Two things hold it back:
 
-- The first 7 days after its first run. They can not be made shorter. An administrator can make them longer.
+- The first 7 days after its first run. They cannot be made shorter. An administrator can make them longer.
 - The setting `dryRun`. It is on by default and does not switch itself off.
 
 The timer cleans only when the week is over **and** `dryRun` is off. So it cleans nothing until you allow it.
@@ -206,8 +206,8 @@ On a server the page Settings only shows the value. Log in there as root, and wr
   - **Why** A settings file had an error and was repaired by a command. When the repair lost a value, the daemon switches `dryRun` on to be safe.
   - **What to do** Check your switches on the page Settings, then press **Clean** again. See [A setting has no effect](#a-setting-has-no-effect).
 - **You see** A machine with several accounts does not run some cleanups, although it may clean.
-  - **Why** The daemon can not tell for which account it should work. A server then runs only the cleanups of the machine itself. WSL runs none.
-  - **What to do** Name one account in `/etc/wsl.conf`: the line `[user]` and below it `default=user`.
+  - **Why** The daemon cannot tell for which account it should work. A server then runs only the cleanups of the machine itself. WSL runs none.
+  - **What to do** Name one account in `/etc/wsl.conf`: the line `[user]`, and below it `default=` with the name of the account.
 - **You see** The timer still cleans nothing, and the page Settings says `because a settings file has an error`
   - **Why** With an error in a settings file the daemon only watches. It removes nothing, whatever `dryRun` says.
   - **What to do** Correct the file. See [A setting has no effect](#a-setting-has-no-effect).
@@ -232,7 +232,7 @@ Names with `*` or `?`, Git services like GitHub, and files that come in with `In
 
 ### How to use it
 
-Open the page with the cloud icon in the title of the panel. It checks this WSL and your servers at once. A name that is only in your SSH configuration is not contacted before you install on it and confirm.
+Open the page with the cloud icon in the title of the panel. It checks this WSL and all your servers together. A name that is only in your SSH configuration is not contacted before you install on it and confirm.
 
 The columns:
 
@@ -268,7 +268,7 @@ Settings and the dry run stay as they are. A new server is added to `wslCare.ssh
   - **What to do** Run `ssh web` in a Windows terminal and correct what it says. Then press **Install** again.
 - **You see** `its terminal was closed before the end, so it is not known if it is installed`
   - **Why** You closed the terminal while it worked.
-  - **What to do** Press **Refresh** in the title of the side panel, and look at the column **Daemon** again. Install again if it is empty or old.
+  - **What to do** Choose this machine in the side panel and press **Refresh** in its title. Then look at the column **Daemon** again. Install again if it is empty or old, or if the machine is not in the side panel yet. A second installation does no harm.
 - **You see** `the setting wslCare.sshHosts holds 10 servers already`
   - **Why** The daemon is installed, but the list of servers is full.
   - **What to do** Take a server that you do not need out of `wslCare.sshHosts`. Then use **Add another server…**.
@@ -291,12 +291,12 @@ Nothing to set up. Automatic updates are on by default.
 
 **When it updates.** After a full run of the timer that ended well, the daemon looks for a new version. It installs the version when all of this is true:
 
-- The setting `update.check` is on, as it is by default. An administrator can switch it off.
+- The settings `update.auto` and `update.check` are on, as they are by default.
 - The version has been out for at least 24 hours. This is the default of `update.minAgeHours`.
 - Its checksum is right, and GitHub's proof says that the project itself built it.
 - The new program starts on this machine and accepts your settings.
 
-**The way back.** The new version has two minutes to answer. It must also be healthy if the old one was. If not, the old files come back, and this version is tried again after 7 days. When a download or a check before that failed, it tries again after one day. An update that a power failure cut is taken back at the next start. Your settings are never changed.
+**The way back.** The new version has two minutes to answer. It must also be healthy if the old one was. If not, the old files come back, and this version is tried again after 7 days. When a download or a check before that failed, it tries again after one day. An update that a power failure cut is taken back when the machine starts again. Your settings are never changed.
 
 **Update now.** This does not wait 24 hours, and it works when automatic updates are off. Open the page [Machines](#machines-install-and-update-the-daemon) and press **Update**. Or run this in a terminal of the machine:
 
@@ -332,7 +332,7 @@ sudo wsl-care update auto off
   - **Why** Somebody switched automatic updates off on this machine.
   - **What to do** Switch them on again, or update by hand on the page Machines.
 - **You see** `not yet: this version can not`
-  - **Why** The daemon of this machine can not update itself. This came with version 0.9.0.
+  - **Why** The daemon of this machine cannot update itself. This came with version 0.9.0.
   - **What to do** Press **Update** in this line. After that it updates itself.
 - **You see** The reason says `MiB are free and an update needs 512`.
   - **Why** The disk of the machine is almost full.
@@ -373,13 +373,13 @@ ssh web
 "wslCare.sshHosts": ["web", "build"]
 ```
 
-A key with a passphrase works only when an SSH agent holds it, because the extension can not ask you for it.
+A key with a passphrase works only when an SSH agent holds it, because the extension cannot ask you for it.
 
 ### How to use it
 
 Press the button of the server at the top of the panel. The panel, the page Logs and the page Settings then show this server. The figures are read every 5 minutes while you use VS Code (`wslCare.servers.refreshMinutes`).
 
-**Which account.** Any account that can run `wsl-care` is enough to see the figures. **Check now**, **Clean…** and **Stop** need an alias that logs in as root. The extension never uses `sudo` for them.
+**Which account.** Any account that can run `wsl-care` is enough to see the figures. **Check now**, **Clean…** and **Stop run** need an alias that logs in as root. The extension never uses `sudo` for them.
 
 **What is different on a server:**
 
@@ -405,7 +405,7 @@ If you reach the server through a jump host, set `BatchMode yes` and `StrictHost
   - **Why** The alias logs in with an ordinary account.
   - **What to do** Use an alias with `User root` for this server. The server must allow a root login with a key.
 - **You see** `the wsl-care daemon is not installed`
-  - **Why** SSH works, but the daemon is missing or can not start.
+  - **Why** SSH works, but the daemon is missing or cannot start.
   - **What to do** Open the page Machines and install it.
 - **You see** `not read now:` and a reason, then `last seen` and an age
   - **Why** The newest connection failed. You see the older figures. After three failures the server is asked less often, up to one hour apart.
@@ -442,7 +442,7 @@ Then run the installer again in WSL, because it gives the new period to the syst
 curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --distro-name "$WSL_DISTRO_NAME"
 ```
 
-On a server leave out `--distro-name "$WSL_DISTRO_NAME"` and the two dashes before it.
+On a server leave out `--distro-name "$WSL_DISTRO_NAME"`.
 
 ### How to use it
 
@@ -507,7 +507,7 @@ Containers, images and the build cache are checked again at the start, so the nu
 
 **Your button is stronger than the timer.** The timer makes the build cache smaller, down to 20 GB by default. Your button removes all of it that is not in use, so the next builds take longer. When the computer is busy or a build runs, the build cache is left out, and the result says `deferred`.
 
-**Why some cleanups have no button here.** Others, like the page cache or idle programs, need the right moment, and the timer waits for it. All of them are in [All cleanups](#all-cleanups-and-other-actions-a1-to-a23).
+**Why some cleanups have no button here.** Some other cleanups, like the one of the page cache or of idle programs, need the right moment, and the timer waits for it. All of them are in [All cleanups](#all-cleanups-and-other-actions-a1-to-a23).
 
 ### When something goes wrong
 
@@ -527,7 +527,7 @@ Containers, images and the build cache are checked again at the start, so the nu
   - **Why** The space is free inside WSL. The file of the virtual disk on Windows does not become smaller by itself.
   - **What to do** See [Disk](#disk-space).
 - **You see** `The preview kept expiring before it was confirmed; nothing was started.`
-  - **Why** Each question was open for more than 5 minutes, several times.
+  - **Why** Your answers took longer than 5 minutes, several times. When there are two questions, the time counts for both together.
   - **What to do** Press **Clean…** again and answer within 5 minutes.
 
 ## A cleanup does not finish
@@ -569,7 +569,7 @@ wsl-care runs show 20270102T080000Z-123
 - `interrupted`: a part may be done. Press **Check now** and then **Clean…**. Read the new list before you confirm.
 - `refused`: the run did not start its work. The text says why.
 - `queued` or `running`: wait.
-- `unknown`: the daemon has no run with this id. It is wrong, or the run is older than 90 days.
+- `unknown`: the daemon cannot find this run. The id is wrong, or the run is so old that it was deleted. The text gives the reason.
 
 ### When something goes wrong
 
@@ -586,18 +586,18 @@ wsl-care runs show 20270102T080000Z-123
   - **Why** The run was stopped, or its process ended too early.
   - **What to do** Look at what it removed. Then press **Check now** and clean again.
 - **You see** `never ran: the daemon recorded no run of it.`
-  - **Why** The daemon has no record of this run. So nothing was cleaned by it.
+  - **Why** The panel found no such run in the history of the daemon. Mostly this means that it did not start.
   - **What to do** Look at the page **Logs**, view **History**. If no run stands there at that time, press **Clean…** again.
 - **You see** `died; the next run records it interrupted.` stays in the panel.
   - **Why** No run came after it, so nobody recorded the end.
   - **What to do** Press **Check now**. The check records it, and the line goes away.
 - **You see** `the record could not be read`, or `cannot be told apart`
-  - **Why** The panel can not say how the run ended.
+  - **Why** The panel cannot say how the run ended.
   - **What to do** Look for the run on the page **Logs**, view **History**, before you clean again.
 
 ## All cleanups and other actions, A1 to A23
 
-The daemon is the small program `wsl-care` that works inside WSL or on a server. Everything it can do to your machine is an action with an id, such as `A4`. This article lists every action.
+The daemon is the small program `wsl-care` that works inside WSL or on a server. Everything it can do to your machine is an action with an id, such as `A4`. This article lists every action. The number 22 is not used yet.
 
 A timer starts the daemon by itself, every 4 hours by default (`timer.periodHours`). It runs an action only when the switch `auto.<id>` is on and the limit of the action is reached. In the first 7 days, and as long as `dryRun` is on, the timer only counts and removes nothing. That is the [dry run](#the-timer-only-counts). A button cleans for real, after a question. The dry run and the limits of the timer do not count for it. The checks for safety do.
 
@@ -637,7 +637,7 @@ System, disk and Windows:
 
 - `A10`: removes closed files of the system journal older than 30 days (`journal.keepDays`). The timer starts when the journal is above 1 GB (`journal.maxGb`). On. No button.
 - `A15`: tells the virtual disk which blocks are free (a trim), every 7 days (`trim.periodDays`) and only when nothing else does it. It deletes no file. On. No button.
-- `A23`: removes old files of known tools from the temporary folder of Windows, after 7 days (`temp.olderThanDays`). Its switch is on, but it runs only in a Windows task of its own, and the extension has no button for that task. See [Windows temporary files](#cleanup-of-the-windows-temp-folder).
+- `A23`: removes old files of known tools from the temporary folder of Windows, after 7 days (`temp.olderThanDays`). Its switch is on, but it runs only when you start it in a terminal of Windows. The extension has no button for it. See [Windows temporary files](#cleanup-of-the-windows-temp-folder).
 
 Memory and clock. These free no disk space:
 
@@ -745,8 +745,8 @@ Names such as `node`, `python3` or `npx` are refused, because many programs run 
   - **Why** It ignores the polite signal, or it belongs to another user.
   - **What to do** Look at the PID, the user and the command again with `ps -fp` and the PID. Only when you are sure that it is the right program, use `kill -9`. Work that is not saved is lost. Leave programs of `root` alone unless you know them.
 - **You see** `No relay's client is shown gone, so nothing was stopped.`
-  - **Why** Every relay still belongs to an agent that works.
-  - **What to do** Nothing to do.
+  - **Why** No relay was found whose agent is clearly gone and that did nothing for 10 minutes.
+  - **What to do** Nothing to do. When you closed an agent just now, wait 10 minutes and try again.
 
 # See what happens
 
@@ -782,7 +782,7 @@ Figures have two ages. `this sample` means live: the daemon measured it for this
 
 The cleanup rows and the checks of the daemon are asked again only when you open the page or press **Refresh**. **Refresh** does not make a full check. For that press **Run full check now**.
 
-A server is asked every 5 minutes (`wslCare.servers.refreshMinutes`). Its page starts with the section Findings and has no cleanup buttons. Use **Clean…** in the side panel for a server. It works when the server is in your list with the user root.
+A server is asked every 5 minutes (`wslCare.servers.refreshMinutes`). Its page starts with the section Findings and has no cleanup buttons. Use **Clean…** in the side panel for a server. It works when the server is in your list under an alias that logs in as root.
 
 ### When something goes wrong
 
@@ -799,7 +799,7 @@ A server is asked every 5 minutes (`wslCare.servers.refreshMinutes`). Its page s
   - **Why** The server did not answer. The figures below are from the last time it did.
   - **What to do** Check the connection with `ssh` and the name of the server in a terminal. Then press **Refresh**.
 - **You see** You changed a limit and the level stays the same
-  - **Why** The limit belongs to a check that only a full check makes.
+  - **Why** This limit is for a figure that only a full check measures.
   - **What to do** Press **Run full check now**.
 
 ## Logs, view History
@@ -852,7 +852,7 @@ In a terminal inside WSL, `wsl-care runs` shows the list, `wsl-care logs` the to
   - **What to do** Press **Refresh** when the machine is on again. Newer runs are collected then, if the machine still keeps them.
 - **You see** `(its details are lost)`
   - **Why** The line of the run exists, but its file with the objects does not.
-  - **What to do** The totals are still right. If the run is older than today, the [log database](#log-database) may still have its details: open the same day again when the machine is off.
+  - **What to do** The totals are still right. Press **Show objects** anyway: when the [log database](#log-database) collected the run before its details were lost, it shows them.
 - **You see** **This run** is grey
   - **Why** No cleanup is recorded yet, the machine did not answer, or the history comes only from the log database.
   - **What to do** Hold the mouse over the button to read the reason. Choose a day instead.
@@ -946,7 +946,7 @@ To make the virtual disk file smaller, first [clean](#clean). Then close your wo
 wsl --shutdown
 ```
 
-After that, compact the file as an administrator of Windows. The row with the gap shows the exact commands for your file, with `Optimize-VHD` or with `diskpart`. The product never does this for you. Do not switch on the sparse mode of WSL to save space: there were reports of damaged data. The gap of Docker Desktop's own disk is an estimate.
+After that, compact the file as an administrator of Windows. When the gap is above its limit, its row shows the exact commands for your file, with `Optimize-VHD` or with `diskpart`. The product never does this for you. Do not switch on the sparse mode of WSL to save space: there were reports of damaged data. The gap of Docker Desktop's own disk is an estimate.
 
 WSL containers of Windows (`wslc`) have a disk file of their own. The section Health shows it as `disk.wslc`, with a warning from 200 GiB (`disk.wslcWarnGib`). Nothing there is ever removed for you. Look with these commands in Windows before you delete anything, because it can be the only copy:
 
@@ -970,7 +970,7 @@ wslc images
   - **Why** The folder has so many files that the measurement stopped at its limit. The real size can be larger.
   - **What to do** Nothing is wrong. Look inside the folder in a terminal with `du -sh`.
 - **You see** No growth is shown for a folder or a disk file
-  - **Why** Growth needs two measurements, at least one hour apart.
+  - **Why** Growth needs two complete measurements, for a disk file at least one hour apart. A folder whose size starts with `at least ` has no growth figure.
   - **What to do** Wait for the next one. Folders are measured about once a day.
 
 ## Docker and its containers
@@ -1018,7 +1018,7 @@ WSL containers of Windows (`wslc`) are not in these lists. Only the size of thei
   - **Why** It belongs to a compose project, it has the label `wsl-care.keep=true`, or it is a test container, which **Clean A5Testcontainers** takes.
   - **What to do** Remove one container with `docker rm` and its name. `docker compose down` in the project also stops and removes the containers that run. Data in a volume without a name can be lost, so copy it first.
 - **You see** `docker system prune` would free more than the product offers
-  - **Why** The product keeps young objects, named volumes and everything that a container uses.
+  - **Why** The product also keeps what is still young, for example an image that was made yesterday.
   - **What to do** Lower the ages in **Settings**, part **When to clean**, if you want more.
 
 ## Health: all checks and their limits
@@ -1037,7 +1037,7 @@ A machine often breaks slowly: a service fails, the clock is wrong, a log fills 
 - Look at the levels in `Verdicts`. `ok` is fine. `warn` means look at it soon, `critical` means now. `unknown` means that it could not be measured.
 - Read the columns `Value` and `Limit`. Many limits name their setting.
 
-The line above the table has the colour of the worst check: the warning colour of your VS Code theme, mostly yellow, or the error colour, mostly red.
+The line of text above the table has the colour of the worst check: the warning colour of your VS Code theme, mostly yellow, or the error colour, mostly red.
 
 Checks of the system:
 
@@ -1046,7 +1046,7 @@ Checks of the system:
 - `host.rebootRequired`: updates wait for a restart.
 - `kernel.oomKills` and `kernel.allocationFailures`: Linux ran out of memory, or found no large block.
 - `collectors.sysstat` and `collectors.atop`: two small tools that record the load. They wrote nothing for more than 30 minutes, or their files cannot be read.
-- `systemd.wslPro`: the service of Ubuntu Pro runs.
+- `systemd.wslPro`: the service of Ubuntu Pro runs. Without Ubuntu Pro in Windows it does nothing useful and tries to connect again every 20 seconds.
 - `daemon.update`: a newer daemon exists, and this machine does not install it by itself.
 
 Checks of the clock:
@@ -1124,7 +1124,7 @@ There is nothing to set up. While you use a window of VS Code, the extension col
 Two [settings of VS Code](#settings-in-vs-code) belong to it:
 
 - `wslCare.logs.collectMinutes` (30): how often each machine is collected.
-- `wslCare.logs.maxRunIndex` (9999): how far down a list of runs the page **Logs** can open a run.
+- `wslCare.logs.maxRunIndex` (9999): the highest place in a list of runs that the page **Logs** can still open.
 
 ### How to use it
 
@@ -1144,13 +1144,13 @@ To keep one database for several PCs, see [the shared folder](#shared-folder-nas
 ### When something goes wrong
 
 - **You see** `its daemon is too old`
-  - **Why** That machine has a daemon from before 0.11.0. It can not hand over its runs.
+  - **Why** That machine has a daemon from before 0.11.0. It cannot hand over its runs.
   - **What to do** Press **Update the daemon** in the row. The page [Machines](#machines-install-and-update-the-daemon) opens.
 - **You see** `has the same id as web: it is a copy of it, and is not collected`
   - **Why** The server was cloned, and the copy still has the id of the first machine. Their runs would be mixed.
   - **What to do** Press **Give it a new id…** in the row of the copy, then **Give a new id**. A terminal opens. It may ask for the password of the account there. Nothing else changes on that server.
 - **You see** `the database is damaged`, `database disk image is malformed` or `file is not a database`
-  - **Why** The file can not be read any more, for example after a disk error.
+  - **Why** The file cannot be read any more, for example after a disk error.
   - **What to do** Press **Restore…** and choose a backup. The damaged file stays as an old file, and a new database starts from the backup. Without a backup, each machine still has the runs that it kept, normally of 90 days.
 - **You see** `a database that is in use does not work on a network drive; the shared folder is for that`
   - **Why** You chose a network folder in **Move…**.
@@ -1247,7 +1247,7 @@ Press the gear in the title of the side panel. The page has five sections: **Upd
 - **Search:** in **All other settings**, type a part of the setting's name, for example `archive`.
 - **Reset:** takes your own value away. The button is there only when you set one.
 
-Each value comes from one of three places. The later one wins, but some settings belong to the computer only:
+Each value comes from one of three places. The one further down in the list wins, but some settings belong to the computer only:
 
 - `default`: built into `wsl-care`.
 - `this computer's file`: `/etc/wsl-care/config.json`, for an administrator.
@@ -1271,9 +1271,9 @@ wsl-care config reset dryRun
 - **You see** `Only an administrator changes it, in /etc/wsl-care/config.json.`
   - **Why** The setting belongs to the whole machine, for example `update.minAgeHours`, the age a new version must have before it is installed (24 hours by default).
   - **What to do** Edit that file as root. See [A setting has no effect](#a-setting-has-no-effect).
-- **You see** `The timer never does it. Only the button for a cleanup does.`
-  - **Why** This cleanup runs only when you press its button.
-  - **What to do** Use the button on the page **Logs**, see [Cleanups](#all-cleanups-and-other-actions-a1-to-a23).
+- **You see** `The timer never does it. It runs only from a terminal.`
+  - **Why** This cleanup, `A12`, downloads a lot again, so only you start it. It has no button.
+  - **What to do** Run `sudo wsl-care act A12 --preview` in a terminal, and then the same with `--confirm`. See [All cleanups](#all-cleanups-and-other-actions-a1-to-a23).
 - **You see** `Only the wsl-care program of Windows uses it, and that program reads a settings file of its own in Windows.`
   - **Why** The setting is for Windows. A value in WSL changes nothing.
   - **What to do** Change it with the Windows program, see [Windows tasks](#windows-tasks-watch-and-archive).
@@ -1336,7 +1336,7 @@ Last, check the [dry run](#the-timer-only-counts). While `dryRun` is on, and in 
   - **Why** This setting is for the whole computer.
   - **What to do** Set it in `/etc/wsl-care/config.json` as root. Remove it from your file with `wsl-care config reset <key>`.
 - **You see** `the root timer ignores this value:`
-  - **Why** On a server, and in a WSL that can not start Windows programs, your file may make the timer more careful, but not less. The settings of the log files of root always work this way.
+  - **Why** On a server, and in a WSL that cannot start Windows programs, your file may make the timer more careful, but not less. The settings of the log files of root always work this way.
   - **What to do** Set the value in `/etc/wsl-care/config.json` as root.
 - **You see** `does not match the machine configuration` and `run install.sh again`, from `wsl-care doctor`
   - **Why** A setting of the timer was changed after the installation.
@@ -1360,7 +1360,7 @@ The defaults are right for most people. You need this list when you add a server
 
 ### How to use it
 
-Press the gear in the title of the side panel, then **Settings of the extension**. Or open the settings of VS Code and search for `wslCare`. They are settings of your user. The settings file of a project can not change them. The number in brackets is the default.
+Press the gear in the title of the side panel, then **Settings of the extension**. Or open the settings of VS Code and search for `wslCare`. They are settings of your user. The settings file of a project cannot change them. The number in brackets is the default.
 
 **Machines**
 
@@ -1377,7 +1377,7 @@ Press the gear in the title of the side panel, then **Settings of the extension*
 
 - `wslCare.logs.collectMinutes` (30): how often the runs of each machine are collected.
 - `wslCare.logs.copyHours` (24): how often they are copied to the [shared folder](#shared-folder-nas). 0 means only by the button.
-- `wslCare.logs.maxRunIndex` (9999): how far down a list of runs the page **Logs** can open a run.
+- `wslCare.logs.maxRunIndex` (9999): the highest place in a list of runs that the page **Logs** can still open.
 
 **Graphics card**
 
@@ -1405,10 +1405,10 @@ A change for the guard counts only after you install the guard again.
 - `wslCare.cleanup.previewExpiryMinutes` (5): an older preview is taken again before you confirm.
 - `wslCare.cleanup.previewRounds` (3): how many previews are taken at most, with the first one.
 - `wslCare.cleanup.journalEntries` (32): how many started cleanups are followed at the same time.
-- `wslCare.cleanup.recordReadTries` (3): how many times the result of a run is read when it can not be read at once.
+- `wslCare.cleanup.recordReadTries` (3): how many times the result of a run is read when it cannot be read at once.
 - `wslCare.cleanup.recordReadBackoffSeconds` (8): the wait before the second try. Each later wait is longer by the same time.
 - `wslCare.cleanup.settleAtOnce` (4): how many finished runs are read at the same time.
-- `wslCare.cleanup.tombstoneMinutes` (10): how long a cleanup is remembered that another window took from the list.
+- `wslCare.cleanup.tombstoneMinutes` (10): how long this window remembers that another window already finished a cleanup.
 - `wslCare.cleanup.resultsKept` (5): how many results are shown.
 
 **Timeouts, in seconds**
@@ -1447,7 +1447,7 @@ This is how long the extension waits for an answer. Raise one only when a messag
   - **Why** The setting names a distribution that WSL does not have or that is not allowed.
   - **What to do** Correct the name, or empty the setting. `wsl -l` in a Windows terminal lists the names.
 - **You see** You typed a number, and another one is used
-  - **Why** Each number has a smallest and a largest value. Outside them, the nearest allowed value is used. A number with a fraction counts as wrong, and the default is used.
+  - **Why** Each number has a smallest and a largest value. Outside them, the nearest allowed value is used. Use whole numbers: with a fraction, most settings take their default.
   - **What to do** Type the number in the settings of VS Code. It shows an error when the number is too small or too large. Some timeouts are also raised by the extension when the daemon needs more time.
 - **You see** A setting in `.vscode/settings.json` of a project does nothing
   - **Why** The extension takes its settings only from your user.
@@ -1501,7 +1501,7 @@ To remove it, press **Remove the Windows Time guard**, then **Remove it (one UAC
   - **What to do** Press the button again and answer Yes. You need the rights of an administrator.
 - **You see** `failed three times — it may not have found a time source yet; check again in a minute`
   - **Why** The service runs, but it has no answer from a time server yet.
-  - **What to do** Wait a minute and refresh with a full check. If it stays, check the internet connection and the firewall.
+  - **What to do** Wait a minute, then press **Check now** in the side panel. If it stays, check the internet connection and the firewall.
 - **You see** `installed, but disabled in Task Scheduler — install it again to enable it`
   - **Why** Somebody switched the task off.
   - **What to do** Press **Install the Windows Time guard** again.
@@ -1578,7 +1578,7 @@ The `wsl-care` in WSL does not clean Windows. For Windows the extension brings i
 
 ### Why you need it
 
-The watch records over time how much processor time the MCP servers on Windows use. One look can not tell you that. The archive keeps old sessions before the agent deletes them.
+The watch records over time how much processor time the MCP servers on Windows use. One look cannot tell you that. The archive keeps old sessions before the agent deletes them.
 
 ### Set it up
 
@@ -1617,17 +1617,17 @@ The page [Archive](#archive-of-ai-sessions) shows the archive of WSL, not the on
   - **Why** Somebody switched the task off.
   - **What to do** Install it again.
 - **You see** `skipped — another run held the run lock (normal)`
-  - **Why** Two runs wanted to work at the same time, and one waited for its next turn.
+  - **Why** Two runs wanted to work at the same time, so this one was left out. The next one works again.
   - **What to do** Nothing.
 - **You see** `refused — it ran elevated, which it never may (exit 81)`
   - **Why** The task ran with administrator rights. This happens when UAC is off, or with the built-in account Administrator.
   - **What to do** Turn UAC on, or use a normal account.
 - **You see** The archive task says `succeeded`, but no session was moved
   - **Why** The dry run is on, no archive folder is set for Windows, or no session is old enough.
-  - **What to do** Read the line `Windows tasks, dry run:` below the tasks. Then check the two settings with `& $care config get`, after the first line of the setup.
+  - **What to do** Read the line `Windows tasks, dry run:` below the tasks. Then check the two settings: open PowerShell, run the first line of the setup above, and then `& $care config get`.
 - **You see** `the configuration is in error (exit 78)`
   - **Why** The settings file of the Windows program has an error. It is `config.json` in the folder `wsl-care` in `%APPDATA%`, or the one for all users in `%PROGRAMDATA%`.
-  - **What to do** Run `& $care config get`, after the first line of the setup. It names the error. Correct the file.
+  - **What to do** Open PowerShell, run the first line of the setup above, and then `& $care config get`. It names the error. Correct the file.
 - **You see** `ended at its deadline — its whole tree was ended (exit 84)`
   - **Why** The run took longer than a task may take, so it was stopped.
   - **What to do** Nothing to do when it happens once: the next run goes on. If it happens often, check that the archive folder can be reached and is not slow.
@@ -1674,7 +1674,7 @@ An entry goes only when all of this is true:
 
 The folder `claude`, folders that hold a `.git`, and links always stay.
 
-One run deletes at most 5000 entries (`temp.maxItemsPerRun`) and looks for at most 120 seconds (`temp.scanMaxSeconds`). The next run goes on with the rest. Change a limit with `& $care config set`. The page **Settings** reads only WSL, so it does not show these values.
+One run deletes at most 5000 entries (`temp.maxItemsPerRun`) and looks for at most 120 seconds (`temp.scanMaxSeconds`). The next run goes on with the rest. Change a limit with `& $care config set`. The page **Settings** does not read Windows, so it does not show these values.
 
 **A task.** `wsl-care.exe` also knows a daily task for this cleanup. That is why the preview speaks of a dry run. The extension does not install this task, so the cleanup runs only when you start it.
 
@@ -1682,7 +1682,7 @@ One run deletes at most 5000 entries (`temp.maxItemsPerRun`) and looks for at mo
 
 - **You see** `would be eligible if allowed`
   - **Why** These entries are old enough, but their names are not on the list.
-  - **What to do** If you are sure that you do not need them, add their pattern. Write the whole list in quotes, with commas and with the old patterns: `& $care config set temp.allowGlobs "coai-*,stage-*,mytool-*"`.
+  - **What to do** If you are sure that you do not need them, add their pattern. The new list replaces the old one, so write the old patterns too, in quotes and with commas: `& $care config set temp.allowGlobs "coai-*,wsl-care-test-*,stage-*,mindex-*,git-commit-*,docrag-*,bge-seed-*,mytool-*"`.
 - **You see** `they name different folders, so nothing is deleted`
   - **Why** The variable `TMP` or `TEMP` names another folder than `%LOCALAPPDATA%\Temp`.
   - **What to do** This cleanup works only on the normal folder. Clean your own folder by hand.
@@ -1796,7 +1796,7 @@ Sessions pile up and make your home big. Some agents also delete their old sessi
 - Press **Choose archive folder…** and pick the folder.
 - Read the warnings in the question, then press **Use this folder**.
 
-The folder must be one you can write to. It can not be your home, the top of a drive or of a network share, a temporary folder, or a place in or around `~/git` or a folder of an agent. No part of its path may be a link. A drive of Windows must be visible inside WSL.
+The folder must be one you can write to. It cannot be your home, the top of a drive or of a network share, a temporary folder, or a place in or around `~/git` or a folder of an agent. No part of its path may be a link. A drive of Windows must be visible inside WSL.
 
 The archived files are not encrypted. They hold all that the agents saw. Choose a folder that only you can read.
 
@@ -1807,7 +1807,7 @@ After that the daemon works by its timer (the schedule in WSL that starts it). W
 - A session is due when nothing in it changed for 14 days (`archive.olderThanDays`).
 - It is copied, and the copy is compared with the original.
 - At least 24 hours later (`archive.removeAfterHours`) the copy is checked again. Only then the original is removed from the folder of the agent.
-- When the agent itself deletes sooner, the session is due earlier. The section shows that age.
+- When the agent itself deletes sooner, the session is due earlier. The section shows the age that counts.
 
 A session that is open stays where it is. Sessions of Claude Code also stay while it works in their project.
 
@@ -1815,7 +1815,7 @@ A session that is open stays where it is. Sessions of Claude Code also stay whil
 
 **Stop archiving** only empties the setting of the folder. Nothing that is archived comes back, and nothing is deleted. It does not stop an archive that runs at that moment. To bring sessions back, see [restore](#page-archive-look-and-restore).
 
-If a move is cut, for example because WSL was closed, nothing is lost. The next archive finishes it or puts it back. A file that it can not put back safely is kept aside, and the report names it. Only when a file lies in the archive and no list names it, run this as your own user:
+If a move is cut, for example because WSL was closed, nothing is lost. The next archive finishes it or puts it back. A file that it cannot put back safely is kept aside, and the report names it. Only when a file lies in the archive and no list names it, run this as your own user:
 
 ```
 wsl-care archive reconcile --scan
@@ -1867,7 +1867,7 @@ A session shows only its file name, because the path holds the name of your proj
 What a restore does:
 
 - It copies the files back under their old names, as your own user.
-- It never replaces a file. A session that is already back is skipped. One whose file is there with another content is refused. When only a part of a session is missing, the missing files come back and the others stay as they are.
+- It never replaces a file. A session that is already back is skipped. One whose file is there with another content is refused. There is one exception. When the archive could remove only a part of a session, the missing files come back, and changed files stay as they are.
 - The copy in the archive stays.
 
 You can select a session only when its copy is verified and its original was removed, as a whole or in part. Verified means that this machine can prove that it archived the session itself. Others, for example recovered ones, you restore in a terminal. First look for the id of the session at the start of its line, then restore that one:
@@ -1902,7 +1902,7 @@ $care = (Get-ChildItem "$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl
   - **Why** You selected as many sessions as one restore allows. The number is the setting `archive.maxRestoreEntries`.
   - **What to do** Restore these first, or press **Clear selection**.
 - **You see** `The daemon could not list the archive:`
-  - **Why** Mostly the folder of the archive can not be reached: the drive or the NAS is off. The reason stands after the colon.
+  - **Why** Mostly the folder of the archive cannot be reached: the drive or the NAS is off. The reason stands after the colon.
   - **What to do** Make the folder reachable and press **Refresh**.
 - **You see** A restore failed in the middle
   - **Why** A file could not be written, for example because the disk is full. Files that were already copied back stay there.
@@ -1965,7 +1965,7 @@ To teach your AI agent, write this into its file of instructions: "Before a buil
   - **Why** The machine is busy. This is an answer, not an error.
   - **What to do** Wait and ask again. When your script stops at each error (`set -e`), write `code=0; wsl-care busy || code=$?`.
 - **You see** `unknown`
-  - **Why** The Windows program can not see this, because only Linux has these numbers. In Linux one of the files could not be read.
+  - **Why** The Windows program cannot see this, because only Linux has these numbers. In Linux one of the files could not be read.
   - **What to do** Start the work. On Windows, ask inside WSL.
 - **You see** Exit code 2
   - **Why** The daemon is too old and does not know the command.
@@ -1984,7 +1984,7 @@ Almost all that the extension shows comes from commands of the daemon, the progr
 
 ### Why you need it
 
-Use the terminal on a server without VS Code, in a script, or when the panel can not read the daemon.
+Use the terminal on a server without VS Code, in a script, or when the panel cannot read the daemon.
 
 ### How to use it
 
@@ -2025,12 +2025,12 @@ Exit codes that matter:
 - 1: it failed, or the result could not be recorded
 - 2: the command is not written correctly
 - 3: a cleanup failed, the others ran
-- 4: the history can not be read
+- 4: the history cannot be read
 - 75: another run works now, try later
-- 76: a run hangs, or its process can not be checked
+- 76: a run hangs, or its process cannot be checked
 - 77: needs `sudo`
 - 78: an error in a settings file, so nothing is cleaned
-- 79: the state of the running cleanup can not be read
+- 79: the state of the running cleanup cannot be read
 - 81: must not run with `sudo`
 - 83: the machine is busy
 - 84: a Windows task took too long and was stopped
@@ -2073,7 +2073,7 @@ Name the folders that hold your worktrees, one per line. Name the parent folder,
 
 It answers `accepted` or `refused` with the reason for each. If one is refused, nothing is saved. A new list replaces the old one. At most 8 folders are allowed (`worktrees.maxRoots`).
 
-A folder must exist on a local drive. It can not be the top of a drive, your Windows profile, or a temporary folder.
+A folder must exist on a local drive. It cannot be the top of a drive, your Windows profile, or a temporary folder.
 
 ### How to use it
 
@@ -2109,7 +2109,7 @@ To stop the reports, run `./wsl-care.exe worktrees roots clear`.
   - **What to do** Run `./wsl-care.exe` in PowerShell on Windows.
 - **You see** `scan INCOMPLETE`
   - **Why** The time or the number of files was used up. What it did not reach is unknown, and never called idle.
-  - **What to do** Name fewer folders. Only an administrator can raise `worktrees.scanMaxSeconds` or `worktrees.scanMaxEntries`, in the file `config.json` of the folder `wsl-care` in `%PROGRAMDATA%`.
+  - **What to do** Name fewer folders, or raise `worktrees.scanMaxSeconds` or `worktrees.scanMaxEntries` with `./wsl-care.exe config set`.
 - **You see** `reclaimable: unknown`
   - **Why** The program found no git on Windows that it can use. The reason follows.
   - **What to do** Install Git for Windows, then run the scan again.
@@ -2175,7 +2175,7 @@ Issues are public. Remove names first: of users, machines, servers, projects, fo
   - **Why** The extension did not start in this window, or it is turned off.
   - **What to do** Open the panel of AI OS Care once. If that does not work, look at the page **Extensions** of VS Code.
 - **You see** `is not writable` and `continuing with console logging only`
-  - **Why** The daemon can not write into its log folder. Often the folder belongs to another user.
+  - **Why** The daemon cannot write into its log folder. Often the folder belongs to another user.
   - **What to do** Only the log is missing. Read the answer of the command as usual. If the folder is in your home, look at its owner and give it back to your user. Do not change the owner of a system folder such as `/var/log/wsl-care`.
 - **You see** There is no log file of a day
   - **Why** No call was made, or the file is older than `logging.retentionDays`.
@@ -2211,7 +2211,7 @@ Before a cleanup:
 Rights:
 
 - A cleanup runs as root, the administrator of Linux. The extension has a short fixed list of such calls. It takes nothing for them from the folder that you have open.
-- On a server it cleans only when the SSH name logs in as root. Volumes that belong to no container are never removed there.
+- On a server the buttons clean only when the SSH name logs in as root. The timer of the server needs no SSH. Volumes that belong to no container are never removed there.
 - On Windows only three things need the administrator: Windows Time, its guard, and a graphics card that is turned off. You see the script first, and Windows asks you.
 - A stopped WSL is not started by reading. Only **Start WSL and check** and an installation start it.
 
@@ -2237,7 +2237,7 @@ What goes to the network:
 
 ## Remove AI OS Care
 
-AI OS Care has up to three parts: the tasks in Windows, the daemon in WSL and on each server, and the extension in VS Code. Removing the extension alone does not remove the others. The daemon would go on with its timer.
+Up to three things of AI OS Care are installed: the tasks in Windows, the daemon in WSL and on each server, and the extension in VS Code. Removing the extension alone does not remove the others. The daemon would go on with its timer.
 
 ### Why you need it
 
@@ -2260,7 +2260,7 @@ Second, the daemon. In a terminal in WSL, and on each server, run one of these. 
 curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --uninstall
 ```
 
-This one removes them too. This can not be undone:
+This one removes them too. This cannot be undone:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/oleksandrdubyna88/wsl_care/main/install.sh | sudo sh -s -- --uninstall --purge
@@ -2380,7 +2380,7 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **Why** The distribution does not run, or WSL did not say that it runs. The extension never starts it by itself.
   - **What to do** Look with `wsl.exe --list --verbose` on Windows. `Stopped` confirms it. If the user wants it to run, press **Start WSL and check** in the panel.
 - **You see** `WSL not found`
-  - **Why** Windows has no working `wsl.exe`, or the extension can not find it.
+  - **Why** Windows has no working `wsl.exe`, or the extension cannot find it.
   - **What to do** Run `wsl.exe --status` on Windows. If Windows does not know the command, WSL is not installed. Install it with the user, then press **Refresh**.
 - **You see** `Windows + WSL only`
   - **Why** The extension runs on a system that is not Windows. It works only on Windows.
@@ -2405,7 +2405,7 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **What to do** Run `wsl-care --version` and `wsl-care update next`. The second one says which version it would install, or why none. When the daemon is too old, press **Update** on the page [Machines](#machines-install-and-update-the-daemon). When the extension is too old, update it in VS Code, on the page **Extensions**.
 - **You see** `unsupported distro`
   - **Why** The daemon needs Ubuntu 24.04 or newer.
-  - **What to do** Run `cat /etc/os-release`. With an older version the daemon can not run there. The way is a newer distribution.
+  - **What to do** Run `cat /etc/os-release`. With an older version the daemon cannot run there. The way is a newer distribution.
 - **You see** `needs root: an update replaces the installed program and its units`
   - **Why** `wsl-care update run` was started without `sudo`.
   - **What to do** Run `wsl-care update next` to see what would be installed. Then, with a yes, `sudo wsl-care update run`.
@@ -2416,8 +2416,8 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **Why** A check or a cleanup works now. Only one can run at a time.
   - **What to do** Run `wsl-care status`. The line about the running run says what it is. Wait until it ends.
 - **You see** `a run is wedged`, or `the daemon cannot stop it from here`
-  - **Why** A run hangs, or its process can not be checked. It blocks the others.
-  - **What to do** Run `wsl-care status`. It names the run and the reason. The panel shows the button **Stop run** with its id. Press it only with a yes. When the daemon can not stop it, it was mostly started by hand in a terminal. Look at it with `ps -fp <pid>` before anything is ended. See [a cleanup hangs](#a-cleanup-does-not-finish).
+  - **Why** A run hangs, or its process cannot be checked. It blocks the others.
+  - **What to do** Run `wsl-care status`. It names the run and the reason. The panel shows the button **Stop run** with its id. Press it only with a yes. When the daemon cannot stop it, it was mostly started by hand in a terminal. Look at it with `ps -fp <pid>` before anything is ended. See [a cleanup hangs](#a-cleanup-does-not-finish).
 - **You see** `state unknown — no answer that it ended within`
   - **Why** The extension stopped following the run. The run can still work.
   - **What to do** Run `wsl-care runs show <run>`. `running` means wait. If it is done, the answer shows the result. Do not start the cleanup again before you know.
@@ -2425,11 +2425,11 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **Why** The distribution works without systemd. A cleanup runs as a unit of systemd and there is no other way.
   - **What to do** Run `ps -p 1 -o comm=`. If the answer is not `systemd`, `/etc/wsl.conf` needs `systemd=true` under `[boot]`, and the distribution must restart. Ask first.
 - **You see** `too many containers for a quick preview`
-  - **Why** Many containers run, and Docker did not finish its list in time.
+  - **Why** The preview took too long, and more than 100 containers were running.
   - **What to do** Run `wsl-care preview --all` in a terminal and see how long it takes. Then raise `wslCare.timeouts.previewSeconds` above that time.
 - **You see** `Nothing is cleaned, whatever the switches say, because a settings file has an error.`, `the daemon runs observe-only`, or `observe-only`
   - **Why** A settings file is broken. To be safe, the daemon only looks and cleans nothing.
-  - **What to do** Run `wsl-care config get`. It names the file and the error, mostly with the line. Correct that line. When the file can not be read, look at its rights. See [settings are ignored](#a-setting-has-no-effect).
+  - **What to do** Run `wsl-care config get`. It names the file and the error, mostly with the line. Correct that line. When the file cannot be read, look at its rights. See [settings are ignored](#a-setting-has-no-effect).
 - **You see** `Only an administrator changes it, in /etc/wsl-care/config.json.`
   - **Why** This setting belongs to the machine, not to the user.
   - **What to do** Run `wsl-care config get <key>` to see the value and where it comes from. Show the user the line for `/etc/wsl-care/config.json`. Editing that file needs `sudo`.
@@ -2441,12 +2441,12 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **What to do** Press **Read again** on the page **Settings**, or run `wsl-care config get <key>`. Change it again only if the old value is still there.
 - **You see** `the host key CHANGED: do not connect before you know why`
   - **Why** The server shows another identity than before. It was installed again, or someone stands between.
-  - **What to do** Run `ssh -G <alias>` to see the real address and port, then `ssh-keygen -F <address>` to see the key that this PC knows. Ask the user if the server was installed again, and compare the new key with the provider. Never remove the old key without that.
+  - **What to do** Run `ssh -G <alias>` to see the real address and port, then `ssh-keygen -F <address>` to see the key that this PC knows. When the port is not 22, it is `ssh-keygen -F "[<address>]:<port>"`. Ask the user if the server was installed again, and compare the new key with the provider. Never remove the old key without that.
 - **You see** `the host key is not known: connect one time in a terminal and check the key`
   - **Why** This PC has no key of this server that it trusts.
   - **What to do** The user connects one time with `ssh <alias>` in a Windows terminal, compares the key with the one of the provider, and accepts it.
 - **You see** `authentication failed: check the alias and the key; polling can not ask for a password`
-  - **Why** The key is missing, or it needs a passphrase. The extension can not type one.
+  - **Why** The key is missing, or it needs a passphrase. The extension cannot type one.
   - **What to do** Run `ssh -o BatchMode=yes <alias> true` in a Windows terminal. If it fails, add the key to the server, or load it into the SSH agent of Windows.
 - **You see** `the server can not be reached`, or `the name is not known: check the alias in your SSH configuration`
   - **Why** The server is off, the network is not there, or the name is wrong.
@@ -2485,11 +2485,11 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **Why** The Windows task was started with the rights of the administrator. It works only as the normal user.
   - **What to do** Run `Get-ScheduledTask -TaskPath "*wsl-care*"` to see the tasks. Press **Remove the Windows tasks** and install them again from the extension.
 - **You see** `Archive: unavailable`, or `That folder cannot hold the archive`
-  - **Why** `unavailable`: the daemon did not answer at all, and the reason follows, for example `WSL stopped`. The other text: the chosen folder breaks a rule.
+  - **Why** `unavailable`: the extension got no usable answer from the daemon, and the reason follows, for example `WSL stopped`. The other text: the chosen folder breaks a rule.
   - **What to do** For `unavailable`, look for the reason in this article. For a folder, run `wsl-care archive check-base <folder>` as the user. It says `accepted` or the rule that fails. Correct the folder, or choose another one. See [Archive](#archive-of-ai-sessions).
 - **You see** `archive run runs as the user whose sessions the archive moves, not as uid 0`, exit code 81
   - **Why** The command was started with `sudo`.
-  - **What to do** Run `wsl-care archive status` without `sudo`, then the first command in the same way. Nothing was touched.
+  - **What to do** Nothing was touched. Look with `wsl-care archive status`, without `sudo`. The archive itself moves files: ask the person before you run it, also without `sudo`.
 - **You see** Exit code 75, 76 or 78
   - **Why** 75: another run works now. 76: a run hangs. 78: a settings file has an error, so the daemon cleans nothing.
   - **What to do** Run `wsl-care status`. With 75 wait and try later. With 76 see [a cleanup hangs](#a-cleanup-does-not-finish). With 78 run `wsl-care config get` and correct the line that it names.
@@ -2512,16 +2512,16 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **Why** The list that was shown is too old, belongs to another distribution, or could not be read. Nothing was started.
   - **What to do** Press the button again and confirm within 5 minutes.
 - **You see** `a cleanup call is in flight`, or `too many requests`
-  - **Why** An earlier press of a button still waits for its answer.
+  - **Why** An earlier press of a button still waits for its answer, or the daemon holds as many requests as it accepts.
   - **What to do** Wait a minute and look at the panel. Run `wsl-care status` to see what works now.
 - **You see** `state unknown — the record could not be read`
   - **Why** The run ended or still works, but its result could not be read.
   - **What to do** Run `wsl-care runs show <run>` with the number from the message. Do not start the cleanup again before you know.
 - **You see** `an action failed`
-  - **Why** One part of a cleanup failed. The other parts ran.
-  - **What to do** Run `wsl-care runs show <run>`. It shows the command that failed and its text. Often Docker was stopped in the middle.
+  - **Why** At least one part of a cleanup failed. The others worked, failed or were left out.
+  - **What to do** Run `wsl-care runs show <run>`. It shows why, and mostly the command that failed with its text. Often Docker was stopped in the middle.
 - **You see** `state unreadable`, or `records unreadable`, exit codes 79 and 4
-  - **Why** The files of the daemon in `/var/lib/wsl-care` are damaged or can not be read.
+  - **Why** The files of the daemon in `/var/lib/wsl-care` are damaged or cannot be read.
   - **What to do** Run `wsl-care doctor` and `ls -la /var/lib/wsl-care`. Look at free space with `df -h /`. Do not delete these files: they are the history.
 - **You see** `unreadable answer`, `refused by the daemon`, or `daemon defect`
   - **Why** The daemon answered with something that the extension does not understand, or it had an error of its own.
