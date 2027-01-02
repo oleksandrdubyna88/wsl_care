@@ -210,7 +210,6 @@
 
   function render(view) {
     const held = focused();
-    updateAlerts(view.alerts);
     updateProblem(view.problem);
     updateRepairs(view);
     buttons.replaceChildren(...controls(view.cleanup));
@@ -221,7 +220,6 @@
     }
     // The figures with an answer: the rows are there also before the first one.
     vscode.postMessage({ type: 'rendered', rows: view.figures.concat(view.ofThisPc).filter(function (figure) { return figure.level !== 'unknown'; }).length });
-    shown = JSON.stringify(view);
   }
 
   function isObject(value) {
@@ -235,8 +233,12 @@
 
   window.addEventListener('message', function (event) {
     postsIn(event.data).filter(function (post) { return isObject(post) && post.type === 'side'; }).forEach(function (post) {
-      if (JSON.stringify(post.view) !== shown) {
+      // The alerts compare their own words: a new check of the same card brings only a new time for the button.
+      updateAlerts(post.view.alerts);
+      const below = JSON.stringify(Object.assign({}, post.view, { alerts: [] }));
+      if (below !== shown) {
         render(post.view);
+        shown = below;
       }
     });
   });

@@ -388,9 +388,12 @@ critical('the alert of this PC stays above a chosen server, opens its whole text
   assert.deepEqual([line.textContent, details.hidden], ['✕ This PC: graphics card off', true]);
   page.click(line);
   w.choice.choose('ssh:web-1');
+  post();
+  const check = elements.side?.one('button[data-full-check]');
   w.gpu = { alerts: [{ ...alert, button: { ...alert.button, readAt: 2 } }], line: '' };
   post();
   assert.deepEqual([alerts.one('button[data-alert-line]'), details.hidden, line.attributes['aria-expanded']], [line, false, 'true']);
+  assert.equal(elements.side?.one('button[data-full-check]'), check, 'a new check with the same words draws nothing again');
   page.click(alerts.one('button[data-gpu-action]'));
   assert.deepEqual(page.posted.at(-1), { type: 'enableGpu', index: 0, readAt: 2 });
 });
