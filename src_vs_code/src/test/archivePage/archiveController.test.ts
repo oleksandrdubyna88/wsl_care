@@ -66,6 +66,18 @@ const R1 = '00000000000000a1';
 const R2 = '00000000000000a2';
 const R3 = '00000000000000a3';
 
+additional('a very long path never shows a folder name while the full paths are off', async () => {
+  const h = harness();
+  const key = `projects/${'f'.repeat(450)}/s1.jsonl`;
+  h.script.answer = () => Promise.resolve(read(listWith([{ ...restorable(R1), key }])));
+  await h.controller.receive({ type: 'ready' });
+  await h.controller.receive({ type: 'expandMonth', index: 0, generation: last(h).generation });
+  const session = (): string | undefined => last(h).agents[0]?.months[0]?.rows[0]?.cells[0];
+  assert.equal(session(), '…/s1.jsonl');
+  await h.controller.receive({ type: 'showPaths' });
+  assert.ok(session()?.startsWith('projects/fff'), 'the whole path when the person asks for it');
+});
+
 additional('an index from an OLDER view is refused and told — never applied to a list it was not chosen from', async () => {
   const h = harness();
   h.script.answer = () => Promise.resolve(read(listWith([restorable(R1), restorable(R2, '2000/02')])));
