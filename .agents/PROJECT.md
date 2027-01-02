@@ -30,7 +30,7 @@ cd src_vs_code && npm ci && npm test
   remembered.
 - **Every extension action has a button in the panel UI** (owner, 2026-10-09). A command-palette
   entry may duplicate a button; it is never the only way. Where each contributed command's button
-  lives is declared in `src_vs_code/src/panel/commandButtons.ts`, and `commandButtons.test.ts`
+  lives is declared in `src_vs_code/src/panel/commandButtons.ts`, and `scripts/source-rules.mjs`
   fails for a command without one. A new action ships with its button in the same change.
 
 ## Commit titles
