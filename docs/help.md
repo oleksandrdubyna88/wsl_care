@@ -115,11 +115,14 @@ You see at once whether the machine has a problem, and you can check or clean it
 
 The panel from top to bottom:
 
-- **Messages.** What needs you comes first: a graphics card that is off, a stopped WSL, an old daemon, or a timer that only counts. Some messages have a button, for example **Update daemon**.
-- **Machine buttons.** **This WSL**, then your [servers](#servers). The line below shows the state, memory, swap and disk of the chosen machine. For a server it also shows the age of the figures.
-- **Open in Logs** opens the page with all details.
+- **The graphics card of this PC**, only when it does not work. Press the line to read all of it. It stays there for every machine.
+- **Machines.** The list of your machines: **This WSL**, then your [servers](#servers). Each line has the name, what it is, and its state: `ok`, `warning`, `critical`, or `not read`. Press a line to choose the machine. Everything below is about the chosen one.
+- **The chosen machine.** Its name, and a line that says how old the figures are, for example `Read 4 min ago`. **Open in Logs** opens the page with all details.
+- **Check now** and **Clean…** (it cleans what is switched on for the timer). The line below says if it can clean now.
+- **Messages.** What this machine needs: a server that does not answer, a stopped WSL, an old daemon, or a timer that only counts. Some messages have a button, for example **Update daemon**.
 - **Now.** At most ten figures. Swap is disk space that Linux uses when memory is full. **A cleanup can free** is what the last dry run counted, or what could be removed now.
-- **Cleanup.** The buttons **Check now** and **Clean…** (it cleans what is switched on for the timer), the last check, the last cleanup, and a table with the runs, the cleanups and the freed bytes of 24 hours, 7 days and 30 days.
+- **Cleanup.** The last check, the last cleanup, and a table with the runs, the cleanups and the freed bytes of 24 hours, 7 days and 30 days.
+- **Only on this PC.** The Windows disks and the empty space in the virtual disk. Only This WSL has this part.
 
 The icons in the title are **Refresh**, **Machines**, **Settings**, **Logs**, **Log database** and the yellow question mark of this help. The commands are also in the Command Palette of VS Code: press F1 and type `AI OS Care`.
 
@@ -143,9 +146,12 @@ Only the VS Code window that you work in asks for new figures, every 120 seconds
 - **You see** A figure says `not read`.
   - **Why** The daemon gave no value for it. It is not zero.
   - **What to do** Press **Refresh**. If it stays, press **Check now**: some figures come only from a full check.
-- **You see** The name on a machine button ends with `· critical` or `· warning`.
-  - **Why** That server has a problem, and you look at another machine now.
-  - **What to do** Press its button, then **Open in Logs**. The section Findings says what it is.
+- **You see** A machine in the list says `critical` or `warning`.
+  - **Why** That machine has a problem, also when you look at another one now.
+  - **What to do** Press its line, then **Open in Logs**. For a server the section Findings says what it is, for This WSL the section [Health](#health-all-checks-and-their-limits).
+- **You see** The figures are paler, and the line says `No answer. Figures from 2 h ago`.
+  - **Why** The machine does not answer now. You see its own last figures, never those of another machine.
+  - **What to do** Read the message below the buttons: it says why. Correct it and press **Refresh**.
 - **You see** `Windows + WSL only`
   - **Why** This VS Code does not run on Windows.
   - **What to do** Use the extension in VS Code on Windows. A window that is connected to WSL is fine.
@@ -377,9 +383,9 @@ A key with a passphrase works only when an SSH agent holds it, because the exten
 
 ### How to use it
 
-Press the button of the server at the top of the panel. The panel, the page Logs and the page Settings then show this server. The figures are read every 5 minutes while you use VS Code (`wslCare.servers.refreshMinutes`).
+Press the line of the server in the list **Machines** of the panel. The panel, the page Logs and the page Settings then show this server. The figures are read every 5 minutes while you use VS Code (`wslCare.servers.refreshMinutes`).
 
-**Which account.** Any account that can run `wsl-care` is enough to see the figures. **Check now**, **Clean…** and **Stop run** need an alias that logs in as root. The extension never uses `sudo` for them.
+**Which account.** Any account that can run `wsl-care` is enough to see the figures. **Check now**, **Clean…** and **Stop** need an alias that logs in as root. The extension never uses `sudo` for them.
 
 **What is different on a server:**
 
@@ -407,8 +413,8 @@ If you reach the server through a jump host, set `BatchMode yes` and `StrictHost
 - **You see** `the wsl-care daemon is not installed`
   - **Why** SSH works, but the daemon is missing or cannot start.
   - **What to do** Open the page Machines and install it.
-- **You see** `not read now:` and a reason, then `last seen` and an age
-  - **Why** The newest connection failed. You see the older figures. After three failures the server is asked less often, up to one hour apart.
+- **You see** `does not answer` with the name of the server, and a reason
+  - **Why** The newest connection failed. You see the older figures, and the line under the name says from when they are. After three failures the server is asked less often, up to one hour apart.
   - **What to do** Correct the reason and press **Refresh**. This asks the server at once, unless it was asked in the last 30 seconds.
 - **You see** `the name is not known: check the alias in your SSH configuration`, or `the server can not be reached`
   - **Why** Windows does not find the address of the server, or the server is off or behind a firewall.
@@ -462,7 +468,7 @@ It can take several minutes.
 
 ### When something goes wrong
 
-- **You see** **Check now** is grey, and the panel says `a run is in flight`.
+- **You see** **Check now** is grey, and the line below it says `Cleaning…` or `Checking…`.
   - **Why** Another run works now, perhaps a run of the timer. Only one run works at a time.
   - **What to do** Wait until it ends. If it does not end, see [A cleanup does not finish](#a-cleanup-does-not-finish).
 - **You see** The result says `freed 0.0 GB, 0 objects removed`.
@@ -498,7 +504,7 @@ Nothing to set up. The switches on the page Settings, in the section **Cleaning*
 - Read the question, for example `Clean the 3 selected rows in "Ubuntu"?`. It names each cleanup, the number of objects and the size.
 - Press **Clean**. **Cancel** changes nothing.
 - Some cleanups touch your own data or force new downloads. Then a second question comes: `This cleanup also touches your own data or forces downloads. Clean anyway?` Press **Clean anyway** only when you agree.
-- The panel shows `Cleaning…` and the cleanup that works now.
+- The line below the buttons shows `Cleaning…`, the cleanup that works now, and when it started.
 - At the end you see the result, for example `freed 4.2 GB, 12 objects removed`.
 
 Containers, images and the build cache are checked again at the start, so the numbers can change a little.
@@ -511,7 +517,7 @@ Containers, images and the build cache are checked again at the start, so the nu
 
 ### When something goes wrong
 
-- **You see** `Docker has nothing to clean now. The other cleanups run by the timer.`
+- **You see** `Docker has nothing to clean now`
   - **Why** No cleanup that is switched on has something to remove now.
   - **What to do** Nothing to do. To see what uses the space, open [Disk](#disk-space) or [Containers](#docker-and-its-containers).
 - **You see** `The preview was older than 5 minutes when it was confirmed, so it was taken again — check the new numbers.`
@@ -550,9 +556,9 @@ What the state means:
 - `Wedged:`: the run hangs. Its process is there, but it gives no sign of life, or it made no step for 20 minutes. The daemon never kills it by itself.
 - `died; the next run records it interrupted.`: the process is gone, for example because WSL was shut down.
 
-**Stop a run that hangs.** The button **Stop run** with the id of the run appears only in the state `Wedged:`. A run that works normally has no Stop.
+**Stop a run that hangs.** The button **Stop** takes the place of **Clean…**, only in the state `Wedged:`. A run that works normally has no Stop.
 
-- Press **Stop run**, then **Stop** in the question.
+- Press **Stop**, then **Stop** again in the question.
 - Wait up to two minutes. The run is then recorded as interrupted, at the latest by the next run.
 - What it already removed stays removed.
 
@@ -573,9 +579,9 @@ wsl-care runs show 20270102T080000Z-123
 
 ### When something goes wrong
 
-- **You see** `Wedged: run <id>` and a button **Stop run**
+- **You see** `Wedged: run <id>` and a button **Stop**
   - **Why** The run hangs. Often Docker does not answer.
-  - **What to do** Check if `docker ps` answers in a terminal. Then press **Stop run**. Restart Docker if it hangs too, and clean again.
+  - **What to do** Check if `docker ps` answers in a terminal. Then press **Stop**. Restart Docker if it hangs too, and clean again.
 - **You see** `the daemon cannot stop it from here`
   - **Why** The run was started in a terminal, or the daemon is too old for this. The message names the process number, the pid.
   - **What to do** Go to the terminal where it was started and press Ctrl+C. If it is gone, end the process with `sudo kill` and the pid.
@@ -764,7 +770,7 @@ Use it when the side panel or the status bar shows a warning and you want to kno
 ### How to use it
 
 - Press **Logs** in the title of the side panel, or **Open in Logs** in the panel.
-- Choose the machine at the top: this WSL or one of your [servers](#servers). A machine with a problem says so on its button, for example `web · critical`.
+- Choose the machine in the list **Machines**: this WSL or one of your [servers](#servers). Each line has the state of the machine, for example `critical`.
 - Press **Now** and go down to the section you need.
 
 The sections from top to bottom:
@@ -836,7 +842,7 @@ Press **Show objects** in a line of the run list. You see the removed objects wi
 
 The daemon keeps its runs for 90 days (`runs.historyRetentionDays`, from 7 to 366). The [log database](#log-database) on your PC collects them every 30 minutes while VS Code is open (`wslCare.logs.collectMinutes`), and keeps them longer. So you can also open the history of a server that is off, of Windows, and of a machine that you removed from the list. A line under the period says where the figures come from, for example `From the machine itself.`
 
-If you chose a [shared folder](#shared-folder-nas), machines that only another PC collects have buttons too, for example `web (office-pc)`. Such a machine has a history and no view **Now**.
+If you chose a [shared folder](#shared-folder-nas), machines that only another PC collects are in the list too, for example `web (office-pc)`. Such a machine has a history and no view **Now**.
 
 In a terminal inside WSL, `wsl-care runs` shows the list, `wsl-care logs` the totals, and `wsl-care runs show` with the number of a run its details. They use UTC days, so a run near midnight can be on another day.
 
@@ -1493,7 +1499,7 @@ The guard runs when Windows starts, when you log on, every 4 hours, when the ser
 
 ### How to use it
 
-The button **Start Windows Time** appears at the top of the side panel when the last full check found one of these:
+The button **Start Windows Time** appears in the side panel, below **Check now**, when the last full check found one of these:
 
 - The service does not run.
 - Windows does not start the service automatically. You can switch this warning off with `clock.manualStartWarns`.
@@ -1530,7 +1536,7 @@ To remove it, press **Remove the Windows Time guard**, then **Remove it (one UAC
 
 ## Graphics card is off
 
-Windows or a driver can switch a graphics card off. Often nothing tells you. AI OS Care asks Windows about the cards and shows an alert at the top of the side panel when one does not work.
+Windows or a driver can switch a graphics card off. Often nothing tells you. AI OS Care asks Windows about the cards and shows an alert at the top of the side panel when one does not work. The alert stays there when you choose a server.
 
 It needs no administrator rights to look. It looks when VS Code starts, when the panel opens, when you refresh, and every 15 minutes.
 
@@ -1544,7 +1550,7 @@ There is nothing to set up. `wslCare.gpu.checkMinutes` changes how often it look
 
 ### How to use it
 
-The alert names the card and a code, for example `(code 22: it is disabled)`. The code is the same one that Device Manager of Windows shows. Below it you read what to do.
+The alert is one line. Press it to read all of it: it names the card and a code, for example `(code 22: it is disabled)`. The code is the same one that Device Manager of Windows shows. Below it you read what to do.
 
 - **Code 22:** the card is disabled. This is the only code that the extension can repair.
 - **Codes 24, 41, 45, 47:** Windows does not see the card. Check that it sits well and has power. Check the cable of an external card. Then restart Windows.
@@ -1553,7 +1559,7 @@ The alert names the card and a code, for example `(code 22: it is disabled)`. Th
 
 To repair code 22:
 
-- Press **Enable** with the name of the card.
+- Press **Enable**.
 - Read the question. It shows the exact script.
 - Press **Run it (one UAC prompt follows)** and answer Windows' question for an administrator.
 - The card is read again and you see the result. If you use Ollama, start it again, so that it finds the card.
@@ -2435,7 +2441,7 @@ Two more rules. When it is not known how a cleanup ended, do not start it again.
   - **What to do** Run `wsl-care status`. The line about the running run says what it is. Wait until it ends.
 - **You see** `a run is wedged`, or `the daemon cannot stop it from here`
   - **Why** A run hangs, or its process cannot be checked. It blocks the others.
-  - **What to do** Run `wsl-care status`. It names the run and the reason. The panel shows the button **Stop run** with its id. Press it only with a yes. When the daemon cannot stop it, it was mostly started by hand in a terminal. Look at it with `ps -fp <pid>` before anything is ended. See [a cleanup hangs](#a-cleanup-does-not-finish).
+  - **What to do** Run `wsl-care status`. It names the run and the reason. The panel shows the button **Stop** in the place of **Clean…**, and the message below names the run. Press it only with a yes. When the daemon cannot stop it, it was mostly started by hand in a terminal. Look at it with `ps -fp <pid>` before anything is ended. See [a cleanup hangs](#a-cleanup-does-not-finish).
 - **You see** `state unknown — no answer that it ended within`
   - **Why** The extension stopped following the run. The run can still work.
   - **What to do** Run `wsl-care runs show <run>`. `running` means wait. If it is done, the answer shows the result. Do not start the cleanup again before you know.

@@ -130,7 +130,7 @@ export const SIDE_SCENES: readonly Scene[] = [
     ],
   },
   { name: 'clean-stuck', width: 430, frames: [side({ totals: { lastCheck: { startedAt: '2027-01-15T08:00:00Z', trigger: 'timer', outcome: 'completed' } }, controls: { ...BUSY, reason: 'a run is wedged', state: 'Wedged: run 20270115T083000Z-3050 (A7) — run 20270115T083000Z-3050 is wedged: pid 3050 is alive and beating but made no step for 24 min (A7); nothing was killed - stop it (act --stop), then run again', stateLevel: 'critical', stop: { index: 0, label: 'Stop run 20270115T083000Z-3050' } } }, { lit: ['button[data-stop]'] })] },
-  { name: 'gpu', width: 430, frames: [side({ gpu: GPU_OFF }, { lit: ['button[data-gpu-action]'], without: ['section[data-section="cleanup"]', 'section[data-section="thisPc"]'] })] },
+  { name: 'gpu', width: 430, frames: [side({ gpu: GPU_OFF }, { press: ['button[data-alert-line]'], lit: ['button[data-gpu-action]'], without: ['section[data-section="cleanup"]', 'section[data-section="thisPc"]'] })] },
   { name: 'windows-time', width: 430, frames: [side({ snapshot: CLOCK_STOPPED, actions: [{ id: 'startWindowsTime', label: 'Start Windows Time' }] }, { lit: ['button[data-action="startWindowsTime"]'], without: ['section[data-section="cleanup"]', 'section[data-section="thisPc"]'] })] },
   { name: 'servers', width: 430, frames: [side(WEB, { head: `${SSH_SETTING}<div style="height:18px"></div>${sideHead()}`, lit: ['button[data-machine="ssh:web"]'] }, undefined, 'ssh:web')] },
 ];

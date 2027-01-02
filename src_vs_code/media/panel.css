@@ -469,6 +469,11 @@ div[data-part="repairs"] {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  margin: 6px 0;
+}
+
+div[data-part="repairs"]:empty {
+  margin: 0;
 }
 
 p[data-reminder] {
@@ -545,6 +550,11 @@ div[data-columns] > div[data-chosen] {
 
 div[data-columns] div[data-part="machines"] {
   max-height: none;
+}
+
+/* Beside the list the tables are narrower: the name or the number that a row begins with stays whole. */
+main#panel table[data-items] td:first-child {
+  overflow-wrap: break-word;
 }
 
 button.kit-tab:hover {
