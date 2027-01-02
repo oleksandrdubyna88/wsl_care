@@ -23,6 +23,7 @@ ExecStart=/opt/wsl-care/bin/wsl-care events follow
 Restart=always
 RestartSec=30
 MemoryMax=1G
+Slice=system-wslcare.slice
 NoNewPrivileges=yes
 
 [Install]

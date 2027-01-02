@@ -533,6 +533,46 @@
       }
     },
     {
+      "id": "selfCost.cpu",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 600 s of CPU in 24 h (thresholds.selfCpuSecondsWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.memory",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 90 % of a unit's own memory limit (thresholds.selfMemoryPercentWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.state",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 500 MB (thresholds.selfStateMbWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "selfCost.calls",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn > 120 runs in 60 minutes (thresholds.selfCallsPerHourWarn)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
       "id": "mcp.instances",
       "level": "unknown",
       "value": "",

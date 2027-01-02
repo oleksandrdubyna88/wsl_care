@@ -399,6 +399,15 @@ Eight of those verdicts report what a person otherwise finds by hand; none of th
 - `tmp.entries` warns above `thresholds.tmpEntriesWarn` (100–100000, 10000) files and folders directly in `/tmp`.
 - `tools.oldVersions` warns when one folder holds more than `thresholds.toolVersionsWarn` (1–1000, 5) versions of an agent CLI or an
   editor server (Claude Code, Codex, VS Code Server, Cursor Server). It names the folder and deletes nothing.
+- `selfCost.*` say what wsl-care itself costs. They never colour the status bar.
+  - `selfCost.cpu` warns above `thresholds.selfCpuSecondsWarn` (1–86400, 600) seconds of processor time in 24 hours, for all wsl-care
+    services together. Commands that you or the extension start are not in it.
+  - `selfCost.memory` warns when one service held more than `thresholds.selfMemoryPercentWarn` (1–100, 90) percent of its own memory
+    limit. It is read once a second during a full run, without the cache that the kernel can take back.
+  - `selfCost.state` warns when the records and logs of wsl-care hold more than `thresholds.selfStateMbWarn` (1–100000, 500) MB. The
+    reason also names how much the last full run read from the disk and wrote to it.
+  - `selfCost.calls` warns when one account started the program more than `thresholds.selfCallsPerHourWarn` (1–100000, 120) times in
+    any 60 minutes of the last day. The logs do not say who started a run: the extension, a timer or a person.
 
 `daemon.update` names a newer published daemon release with both versions. It warns when this machine does not install that release by
 itself: automatic updates are off, or the last one failed ([Automatic updates](#automatic-updates)). For it a full run asks

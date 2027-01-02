@@ -232,6 +232,10 @@ public sealed record RunRecord(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RunMetrics? Metrics { get; init; }
 
+    /// <summary>What wsl-care's own units cost up to the end of this full run (#230); absent on an act and on every line written before it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Health.SelfCostRecord? SelfCost { get; init; }
+
     /// <summary>The detail path, or empty — the one read of <see cref="Detail"/> (it is null on old lines).</summary>
     [JsonIgnore]
     public string DetailPath => Detail ?? string.Empty;

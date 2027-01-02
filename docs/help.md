@@ -1064,6 +1064,13 @@ Checks for things that were left behind:
 - `tmp.entries`: more than 10000 entries in `/tmp` of Linux.
 - `npm.cache` and the lines that start with `docker.`: a cleanup is above its limit.
 
+Checks of wsl-care itself. They never colour the status bar:
+
+- `selfCost.cpu`: its services used more than 600 seconds of processor time in 24 hours.
+- `selfCost.memory`: one of its services held more than 90 percent of its memory limit.
+- `selfCost.state`: its records and logs are larger than 500 MB.
+- `selfCost.calls`: one account started it more than 120 times within one hour.
+
 Checks of load: `pressure.cpu` and `pressure.io` say that programs wait for the processor or the disk. The lines that start with `mcp.` are about [MCP servers](#top-holders-programs-that-hold-memory). The lines that start with `memory.` are in [Memory](#memory-and-swap), those with `disk.` in [Disk](#disk-space). `containers.noMemoryLimit` is in [Docker](#docker-and-its-containers). `host.commit` and `host.compression` are about the memory of Windows.
 
 To change a limit, open [Settings](#settings-of-the-daemon), part **When to warn**. The other limits are in **All other settings**, where you can search. Live checks use the new limit at once. The others use it after the next full check.
@@ -1096,6 +1103,9 @@ wsl-care status --json
 - **You see** `tools.oldVersions` has the level `warn`
   - **Why** Updates of a tool left their old versions behind.
   - **What to do** Nothing is deleted for you by this check. Remove the old versions with the tool itself. Old editor servers are removed by `A14`.
+- **You see** A line that starts with `selfCost.` has the level `warn`
+  - **Why** wsl-care itself uses more than it should. For `selfCost.calls` the reason can also be a script that asks it often.
+  - **What to do** Read the field `reason` of `wsl-care status --json`. Close VS Code windows that you do not need, or raise the limit in [Settings](#settings-of-the-daemon), part **When to warn**.
 - **You see** `eventsFollower` has the state `problem`
   - **Why** The service that counts container starts does not run, or Docker is stopped.
   - **What to do** Start Docker. Then look with `systemctl status wsl-care-events`. Cleanups still work, only the number of starts has a gap.

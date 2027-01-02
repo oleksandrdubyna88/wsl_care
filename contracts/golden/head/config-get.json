@@ -659,6 +659,26 @@
       "layer": "default"
     },
     {
+      "key": "thresholds.selfCpuSecondsWarn",
+      "value": 600,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.selfMemoryPercentWarn",
+      "value": 90,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.selfStateMbWarn",
+      "value": 500,
+      "layer": "default"
+    },
+    {
+      "key": "thresholds.selfCallsPerHourWarn",
+      "value": 120,
+      "layer": "default"
+    },
+    {
       "key": "containers.noLimitWarnPercent",
       "value": 25,
       "layer": "default"

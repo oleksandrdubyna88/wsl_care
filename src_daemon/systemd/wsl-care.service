@@ -38,6 +38,8 @@
 #                         ceiling is 36 GB). Measured 2026-12-31: a run with the folder walk stands AT 1G, and 0.86 GB of it is the
 #                         kernel's cache of the names it walked (slab_reclaimable); wsl-care itself held 28 MB. The kernel takes
 #                         that cache back at the limit and nothing is killed, so "1G memory peak" in the journal is no fault.
+#   Slice=               one group for all wsl-care services, below system.slice: it keeps the CPU time of the runs that ended,
+#                         so selfCost.cpu (#230) can tell what a day cost, and together they weigh there as much as one service
 #   Nice / IOSchedulingClass — plan §8, resource limits for a background job
 #   TimeoutStartSec=300min (E7.S2b/S2c review C-H2, which REVERSED E7.S2c's infinity, N-4): the timer.runLimitMinutes default,
 #                         the backstop that ends a timer run as a whole — kept above the derived worst case of a timer run
@@ -76,6 +78,7 @@ ExecStart=/opt/wsl-care/bin/wsl-care collect --timer
 Nice=19
 IOSchedulingClass=idle
 MemoryMax=1G
+Slice=system-wslcare.slice
 TimeoutStartSec=300min
 SuccessExitStatus=75 130
 NoNewPrivileges=yes

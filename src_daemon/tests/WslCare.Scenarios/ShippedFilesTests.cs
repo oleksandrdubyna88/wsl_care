@@ -169,6 +169,17 @@ public sealed partial class ShippedFilesTests
     // The units' SuccessExitStatus lists are held by Cli.Tests/UnitSuccessExitTests, DERIVED from the exits every recorded ending
     // of the two runs returns (retro round over PR #11, O3) — the hand-typed comparisons that stood here were circular.
 
+    /// <summary>One service outside the slice would be missing in <c>selfCost.cpu</c> and <c>selfCost.memory</c> without a word (#230).</summary>
+    [Fact]
+    [Critical]
+    public void Every_service_runs_in_the_one_slice_whose_cost_is_read()
+    {
+        foreach (var name in ShippedFiles.UnitNames.Where(n => n.EndsWith(".service", StringComparison.Ordinal)))
+        {
+            Single(Unit(name), "Service", "Slice").Should().Be(Core.Systemd.SystemdCommands.OwnSlice, name);
+        }
+    }
+
     [Fact]
     [Critical]
     public void The_installer_installs_exactly_the_units_this_repository_ships()

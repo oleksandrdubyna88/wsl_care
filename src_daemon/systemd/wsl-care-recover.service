@@ -15,6 +15,7 @@ ConditionPathExists=/var/lib/wsl-care/update-pending.json
 Type=oneshot
 ExecStart=/opt/wsl-care/previous/wsl-care update recover
 MemoryMax=1G
+Slice=system-wslcare.slice
 NoNewPrivileges=yes
 KillMode=control-group
 TimeoutStartSec=infinity

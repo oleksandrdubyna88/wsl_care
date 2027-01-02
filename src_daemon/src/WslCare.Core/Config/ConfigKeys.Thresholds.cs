@@ -59,6 +59,22 @@ public static partial class ConfigKeys
         /// had three of each tool.</summary>
         public static readonly ConfigKey.IntKey ToolVersionsWarn = new("thresholds.toolVersionsWarn", 1, 1000) { Trust = KeyTrust.Display };
 
+        /// <summary>More CPU seconds than this in 24 h by wsl-care's own units warn (<c>selfCost.cpu</c>, #230). Default 600: two machines used
+        /// about 50 and 70 s a day on 2027-01-02, and 600 s is under 1 % of one core.</summary>
+        public static readonly ConfigKey.IntKey SelfCpuSecondsWarn = new("thresholds.selfCpuSecondsWarn", 1, 86400) { Trust = KeyTrust.Display };
+
+        /// <summary>A unit of wsl-care that holds more than this share (%) of its own memory limit warns (<c>selfCost.memory</c>, #230): at the
+        /// limit the kernel ends it. Default 90.</summary>
+        public static readonly ConfigKey.IntKey SelfMemoryPercentWarn = new("thresholds.selfMemoryPercentWarn", 1, 100) { Trust = KeyTrust.Display };
+
+        /// <summary>More than this of wsl-care's own records and logs (MB) warns (<c>selfCost.state</c>, #230). Default 500: a machine in use
+        /// since autumn held 30 MB on 2027-01-02.</summary>
+        public static readonly ConfigKey.IntKey SelfStateMbWarn = new("thresholds.selfStateMbWarn", 1, 100000) { Trust = KeyTrust.Display };
+
+        /// <summary>More runs of the program than this in any 60 minutes, for one account, warn (<c>selfCost.calls</c>, #230). Default 120: the
+        /// busiest 60 minutes of one account on 2027-01-01 had 134, 99 of them <c>status</c>.</summary>
+        public static readonly ConfigKey.IntKey SelfCallsPerHourWarn = new("thresholds.selfCallsPerHourWarn", 1, 100000) { Trust = KeyTrust.Display };
+
         /// <summary>The root volume warns above this use. Default 80.</summary>
         public static readonly ConfigKey.IntKey RootUsedWarnPercent = new("thresholds.rootUsedWarnPercent", 0, 100) { Trust = KeyTrust.Display };
 

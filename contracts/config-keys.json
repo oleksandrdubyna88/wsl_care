@@ -1720,6 +1720,58 @@
       "zeroIsUnbounded": false
     },
     {
+      "name": "thresholds.selfCpuSecondsWarn",
+      "shape": "int",
+      "min": 1,
+      "max": 86400,
+      "default": 600,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
+      "name": "thresholds.selfMemoryPercentWarn",
+      "shape": "int",
+      "min": 1,
+      "max": 100,
+      "default": 90,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
+      "name": "thresholds.selfStateMbWarn",
+      "shape": "int",
+      "min": 1,
+      "max": 100000,
+      "default": 500,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
+      "name": "thresholds.selfCallsPerHourWarn",
+      "shape": "int",
+      "min": 1,
+      "max": 100000,
+      "default": 120,
+      "safeDirection": "none",
+      "rootEffective": false,
+      "tightenOnlyForRoot": false,
+      "machineOnly": false,
+      "daemonUnused": false,
+      "zeroIsUnbounded": false
+    },
+    {
       "name": "containers.noLimitWarnPercent",
       "shape": "int",
       "min": 1,

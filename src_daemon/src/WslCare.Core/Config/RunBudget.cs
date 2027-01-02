@@ -24,13 +24,13 @@ public static class RunBudget
             ConfigKeys.Timer.BootDelayMinutes, ConfigKeys.Timer.BusyWaitMinutes, ConfigKeys.Timer.BusyCheckSeconds];
 
     /// <summary>Every template once at its ceiling with its drains — but a BUDGETED or button-only one (plan §15r D8: the archive
-    /// run takes the slack, the restore is never in a timer run) — the two walks, the margin.</summary>
+    /// run takes the slack, the restore is never in a timer run) — the two walks, the look at wsl-care's own files (#230), the margin.</summary>
     public static TimeSpan TimerRunWorstCase(EffectiveConfig config)
     {
         using (Tuning.Use(config))
         {
             var buttons = OnButtonsOnly();
-            return Sum(Templates().Where(t => !buttons.Contains(t))) + Tuning.Current.Seconds(ConfigKeys.Walk.MaxSeconds) + Tuning.Current.Seconds(ConfigKeys.Agents.WalkBudgetSeconds) + Settle() + Margin;
+            return Sum(Templates().Where(t => !buttons.Contains(t))) + (Tuning.Current.Seconds(ConfigKeys.Walk.MaxSeconds) * 2) + Tuning.Current.Seconds(ConfigKeys.Agents.WalkBudgetSeconds) + Settle() + Margin;
         }
     }
 

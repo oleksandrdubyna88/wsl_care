@@ -25,6 +25,9 @@ internal static class RunStops
     /// <summary>The slice systemd puts every instance of the template in (<c>-</c> escaped as <c>\x2d</c>).</summary>
     public const string ActSlice = "/system.slice/system-wsl\\x2dcare\\x2dact.slice/";
 
+    /// <summary>The slice that every shipped unit names since #230; a run that an update overtook still stands in its old place.</summary>
+    public const string OwnSlice = "/system.slice/" + SystemdCommands.OwnSlice + "/";
+
     public static int Stop(Request.ActStop request, CliHost host, TextWriter stdout, TextWriter stderr, ILogger log, CancellationToken cancellationToken)
     {
         if (ActCommand.NotRoot(host) is { } refused)
@@ -41,11 +44,11 @@ internal static class RunStops
         };
     }
 
-    /// <summary>The unit to stop for a process in <paramref name="cgroup"/>: exactly one of the two system units' paths; empty
+    /// <summary>The unit to stop for a process in <paramref name="cgroup"/>: exactly one of the two system units' paths, in their own slice or where an older release put them; empty
     /// for anything else (a user's unit of the same name, a session scope, an unread cgroup).</summary>
     public static string UnitOf(string cgroup, RunId runId) =>
-        cgroup == TimerCgroup ? UnitCommands.TimerService
-        : cgroup == ActSlice + SlotKind.ActUnit.Of(runId) ? SlotKind.ActUnit.Of(runId)
+        cgroup is TimerCgroup or OwnSlice + UnitCommands.TimerService ? UnitCommands.TimerService
+        : cgroup == ActSlice + SlotKind.ActUnit.Of(runId) || cgroup == OwnSlice + SlotKind.ActUnit.Of(runId) ? SlotKind.ActUnit.Of(runId)
         : string.Empty;
 
     /// <summary>Only through systemd (SIGTERM, then SIGKILL after <c>TimeoutStopSec=90</c>); anything else is text with its pid.</summary>
