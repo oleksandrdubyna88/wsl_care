@@ -237,6 +237,7 @@
 {"name":"thresholds.pageCacheActAvailablePercent","shape":"int","default":30,"safeDirection":"lower","min":0,"max":100},
 {"name":"thresholds.inactiveAnonWarnGib","shape":"int","default":15,"safeDirection":"none","min":0,"max":100000},
 {"name":"thresholds.order7WarnBlocks","shape":"int","default":32,"safeDirection":"none","min":0,"max":10000},
+{"name":"thresholds.order7ActBlocks","shape":"int","default":4,"safeDirection":"lower","min":1,"max":10000},
 {"name":"thresholds.memoryPressureWarn","shape":"int","default":10,"safeDirection":"none","min":0,"max":100},
 {"name":"thresholds.cpuPressureWarnPercent","shape":"int","default":20,"safeDirection":"none","min":0,"max":100},
 {"name":"thresholds.ioPressureWarnPercent","shape":"int","default":10,"safeDirection":"none","min":0,"max":100},

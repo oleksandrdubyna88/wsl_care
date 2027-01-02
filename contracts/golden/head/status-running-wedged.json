@@ -144,7 +144,7 @@
       "id": "memory.fragmentation",
       "level": "unknown",
       "value": "",
-      "limit": "warn < 32 free order-7 blocks, critical = 0 (zone Normal)",
+      "limit": "warn < 32 free order-7 blocks, critical < 4",
       "reason": "/golden-root/proc/meminfo does not exist",
       "basis": {
         "source": "sample",
@@ -217,6 +217,16 @@
       "level": "unknown",
       "value": "",
       "limit": "critical at 1 or more",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
+      "id": "kernel.allocationFailuresRecurring",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn at 3 or more times in 24 h",
       "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
       "basis": {
         "source": "fullRun"

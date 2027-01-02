@@ -643,7 +643,7 @@ System, disk and Windows:
 Memory and clock. These free no disk space:
 
 - `A1`: drops the page cache when available memory is below 15 % (`thresholds.memAvailableActPercent`), or when the cache is above 12 GiB (`thresholds.pageCacheActGib`) and available memory below 30 % (`thresholds.pageCacheActAvailablePercent`). On. No button.
-- `A2`: joins free memory into large blocks, after `A1`, when no large block is left, or when the kernel did not get the memory that it asked for. Between two full checks, a small check looks for that last one every 5 minutes. It runs `A2` at most once in 30 minutes (`memory.allocationFailureCooldownMinutes`). On. No button.
+- `A2`: joins free memory into large blocks, after `A1`, when almost no large block is left (fewer than 4, `thresholds.order7ActBlocks`), or when the kernel did not get the memory that it asked for. Between two full checks, a small check looks for that last one every 5 minutes. It runs `A2` at most once in 30 minutes (`memory.allocationFailureCooldownMinutes`). On. No button.
 - `A16`: corrects the clock of WSL when it is more than 5 seconds wrong (`clock.maxDriftSeconds`) in two readings with at least 5 minutes between them, and a second clock agrees. Not on a server. On. No button.
 
 Actions that stop programs. See [Programs](#top-holders-programs-that-hold-memory):
@@ -879,7 +879,7 @@ Read the rows in this order:
 - `Available (MemAvailable)` and its share. A warning below 25 % (`thresholds.memAvailableWarnPercent`), critical below 15 % (`thresholds.memAvailableActPercent`).
 - `Page cache`: a warning above 15 GiB (`thresholds.pageCacheWarnGib`). Linux gives it back to programs, but Windows does not get it back quickly.
 - `Anonymous`: memory that programs hold for their own data.
-- `Fragmentation`: free memory can be split into small pieces, and WSL sometimes needs large ones. A warning below 32 large blocks, critical with none.
+- `Fragmentation`: free memory can be split into small pieces, and WSL sometimes needs large ones. A warning below 32 large blocks, critical below 4 (`thresholds.order7ActBlocks`).
 - `Unattributed`: memory that no program, container or cache explains. Linux itself, Docker Desktop or another distribution may hold it.
 - `Swap used`: memory moved to the disk, which is much slower. A warning above 4 GiB (`thresholds.swapWarnGb`), or with less than 4 GiB of swap left (`thresholds.swapFreeWarnGb`) when you have more than 4 GiB of swap.
 
@@ -1053,6 +1053,7 @@ Checks of the system:
 - `journal.size` and `journal.history`: the system log is above 1 GiB, or it reaches back less than 7 days.
 - `host.rebootRequired`: updates wait for a restart.
 - `kernel.oomKills` and `kernel.allocationFailures`: Linux ran out of memory, or found no large block.
+- `kernel.allocationFailuresRecurring`: the checks met this three times or more in 24 hours. The field `reason` (see below) names the next step: let `A2` run, change `.wslconfig`, or give more memory.
 - `collectors.sysstat` and `collectors.atop`: two small tools that record the load. They wrote nothing for more than 30 minutes, or their files cannot be read.
 - `systemd.wslPro`: the service of Ubuntu Pro runs. Without Ubuntu Pro in Windows it does nothing useful and tries to connect again every 20 seconds.
 - `daemon.update`: a newer daemon exists, and this machine does not install it by itself.

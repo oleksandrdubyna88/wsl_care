@@ -32,6 +32,7 @@ public sealed class MemoryWatchTests : IDisposable
     private readonly List<DateTimeOffset> _failures = [];
     private readonly List<DateTimeOffset> _compacted = [];
     private Func<CommandOutcome>? _journal;
+    private int _sysctlExit;
 
     public MemoryWatchTests() => Configure("""{ "dryRun": false }""");
 
@@ -49,7 +50,7 @@ public sealed class MemoryWatchTests : IDisposable
             .ScriptEffect(argv => argv.Contains("vm.compact_memory=1"), _ =>
             {
                 _compacted.Add(_clock.GetUtcNow());
-                return RecordingCommandRunner.Exited(0);
+                return RecordingCommandRunner.Exited(_sysctlExit);
             });
 
     /// <summary>The failures since the asked second; journalctl's "no match" is exit 1 with nothing printed.</summary>
@@ -208,5 +209,77 @@ public sealed class MemoryWatchTests : IDisposable
         var run = await CollectRun.RunAsync(context, CancellationToken.None);
 
         run.Detail!.Thresholds.Single(v => v.Id == "kernel.allocationFailures").Level.Should().Be(Level.Critical);
+    }
+
+    private async Task<CollectResult> FullRun(RunTrigger trigger) =>
+        await CollectRun.RunAsync(new CollectContext(_sandbox.Paths, _sandbox.Files, Commands(), _clock, new FakeProbe(HostSide.Wsl, _clock), ConfigLoader.Load(_sandbox.Paths, _sandbox.Files), 4242, trigger) { Actions = ActionRegistry.Product, Processes = new FakeProcessTable().Alive(4242, Start) }, CancellationToken.None);
+
+    [Fact]
+    [Critical]
+    public async Task A_compaction_that_failed_has_answered_nothing_and_is_tried_again_after_the_cooldown()
+    {
+        _sysctlExit = 1;
+        Fails();
+        var failed = await WatchAfter(5);
+        _sysctlExit = 0;
+        var waiting = await WatchAfter(5);
+        var again = await WatchAfter(30);
+        var quiet = await WatchAfter(35);
+
+        failed.Reason.Should().Contain("did not succeed");
+        waiting.Acts.Should().BeEmpty();
+        again.Reason.Should().Contain("A2 ran");
+        quiet.Reason.Should().Contain("no failed allocation");
+        _compacted.Should().HaveCount(2);
+    }
+
+    /// <summary>The limit is judged over DMA32 and Normal together; the sandbox's DMA32 is empty and its DMA is not.</summary>
+    [Theory]
+    [Critical]
+    [InlineData("""{ "dryRun": false }""", 3, true)]
+    [InlineData("""{ "dryRun": false }""", 4, false)]
+    [InlineData("""{ "dryRun": false, "thresholds": { "order7ActBlocks": 2 } }""", 1, true)]
+    [InlineData("""{ "dryRun": false, "thresholds": { "order7ActBlocks": 2 } }""", 2, false)]
+    public async Task The_timers_full_run_compacts_at_once_below_the_limit_of_large_blocks(string config, int blocks, bool compacts)
+    {
+        Configure(config);
+        _sandbox.Memory(16_000_000, 12_000_000, 9_000_000, blocks);
+
+        await FullRun(RunTrigger.Timer);
+
+        _compacted.Should().HaveCount(compacts ? 1 : 0);
+    }
+
+    [Fact]
+    [Critical]
+    public async Task The_full_run_reports_a_failure_the_watch_has_answered_and_does_not_compact_for_it_again()
+    {
+        Fails();
+        await WatchAfter(5);
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        var run = await FullRun(RunTrigger.Timer);
+
+        run.Detail!.Thresholds.Single(v => v.Id == "kernel.allocationFailures").Level.Should().Be(Level.Critical);
+        _compacted.Should().ContainSingle();
+    }
+
+    [Theory]
+    [Critical]
+    [InlineData("""{ "dryRun": true }""", "the setting dryRun is on")]
+    [InlineData("""{ "dryRun": false }""", "the dry-run week has not started")]
+    [InlineData("""{ "dryRun": false, "auto": { "A2": false } }""", "auto.A2 is off")]
+    public async Task A_check_by_hand_says_why_the_timer_may_not_compact_and_does_not_start_the_first_week(string config, string why)
+    {
+        Configure(config);
+        var stamp = _sandbox.Paths.DistroPath("/var/lib/wsl-care/" + DryRunWindow.FileName);
+        File.Delete(stamp);
+        Fails();
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        var run = await FullRun(RunTrigger.Cli);
+
+        run.Detail!.Thresholds.Single(v => v.Id == "kernel.allocationFailures").Reason.Should().Contain(why);
+        File.Exists(stamp).Should().BeFalse();
     }
 }

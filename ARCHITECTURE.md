@@ -345,6 +345,8 @@ before you change a rule that depends on one of them.
 |---|---|---|---|
 | Free memory of the WSL VM in a slow evening | 0.27 GB of 46 GB; 21 GB inactive, 19 GB page cache | 2026-10-01 | `Thresholds`, A1 |
 | Free blocks of 64 KB or larger at that time | 0 | 2026-10-01 | `thresholds.order7WarnBlocks` 32, A2 |
+| Free blocks of 512 KB or larger, DMA32 and Normal together, at 15 refused connections of a 16 GB WSL / in normal work | 0 to 2 / more than 400 | 2027-01-01 | `thresholds.order7ActBlocks` 4, A2 |
+| Full runs (of 6 a day) that met failed allocations, on three days of that WSL; it had `autoMemoryReclaim=dropcache` and no A2 | 5, 2, 3 | 2026-12-29 to 31 | `kernel.allocationFailuresRecurring` warns at 3 in 24 h; with `dropcache` set the advice is more memory |
 | Promised memory (`Committed_AS`): bad evening / calm day | 104 % / 46 % | 2026-10-07 / 02 | `thresholds.committedWarnPercent` 80 |
 | Swap left in a bad evening | 2.4 GB of 12 GB | 2026-10-07 | `thresholds.swapFreeWarnGb` 4 |
 | CPU pressure: bad evening / calm | 31 % / about 4 % | 2026-10-07 | `thresholds.cpuPressureWarnPercent` 20 |

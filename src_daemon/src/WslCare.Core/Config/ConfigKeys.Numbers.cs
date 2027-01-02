@@ -39,6 +39,7 @@ public static partial class ConfigKeys
         Thresholds.PageCacheActAvailablePercent,
         Thresholds.InactiveAnonWarnGib,
         Thresholds.Order7WarnBlocks,
+        Thresholds.Order7ActBlocks,
         Thresholds.MemoryPressureWarn,
         Thresholds.CpuPressureWarnPercent,
         Thresholds.IoPressureWarnPercent,
