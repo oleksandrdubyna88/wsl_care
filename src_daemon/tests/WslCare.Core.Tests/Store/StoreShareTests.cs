@@ -263,13 +263,61 @@ public sealed class StoreShareTests : IDisposable
 
     [Fact]
     [Critical]
-    public void A_PC_without_runs_builds_the_shared_database_too()
+    public void A_folder_that_is_away_for_a_moment_ends_the_copy_and_the_database_with_the_runs_stays()
     {
+        // It goes before the parts are listed, or between the list and the reading.
+        _server.Record(Day);
+        _a.Collect(_server);
         _a.Share.Set(Folder);
+        _a.Copy();
+        _a.Files.Away = true;
 
+        _a.Invoking(a => a.Copy()).Should().Throw<IOException>().WithMessage("*not whole*");
+
+        PcsOf(_a.Status()).Should().Equal("share-a: share-server");
+        Machines(Shared).Should().Equal(("share-server", 1));
+        _a.Files.Away = false;
+        _a.Files.Gone = true;
+        _a.Invoking(a => a.Copy()).Should().Throw<IOException>().WithMessage("*stopped answering*");
+        PcsOf(_a.Status()).Should().Equal("share-a: share-server");
+        Machines(Shared).Should().Equal(("share-server", 1));
+        _a.Files.Gone = false;
         _a.Copy().NotReplaced.Should().BeNull();
+    }
 
-        Machines(Shared).Should().BeEmpty();
+    [Fact]
+    [Critical]
+    public void A_copy_that_could_not_replace_the_shared_database_says_so_and_stays_due()
+    {
+        _server.Record(Day);
+        _a.Collect(_server);
+        _a.Share.Set(Folder);
+        Directory.CreateDirectory(Shared);
+
+        _a.Copy().Should().Match<StoreCopyReport>(copy => copy.NotReplaced != null && copy.Share.Copied == null);
+
+        Directory.Delete(Shared);
+        _a.Copy().Share.Copied.Should().Be(Now);
+    }
+
+    [Fact]
+    [Critical]
+    public void A_PC_without_runs_gets_the_runs_of_the_others_and_never_replaces_them_with_nothing()
+    {
+        _b.Share.Set(Folder);
+        _b.Copy().Should().Match<StoreCopyReport>(copy => copy.NotReplaced == null && copy.Share.Copied == Now);
+        File.Exists(Shared).Should().BeFalse("nobody has a run yet");
+        _server.Record(Day);
+        _a.Collect(_server);
+        _a.Share.Set(Folder);
+        _a.Copy();
+
+        PcsOf(_b.Copy().Share).Should().Equal("share-a: share-server");
+        _b.Files.Away = true;
+        _b.Invoking(b => b.Copy()).Should().Throw<IOException>().WithMessage("*not whole*");
+        PcsOf(_b.Status()).Should().Equal("share-a: share-server");
+
+        Machines(Shared).Should().Equal(("share-server", 1));
     }
 
     [Fact]
@@ -364,6 +412,16 @@ public sealed class StoreShareTests : IDisposable
         public Action? BeforeUpload { get; set; }
 
         public Action? BeforeLook { get; set; }
+
+        /// <summary>The folder lists nothing and gives no error, as a network folder that does not answer.</summary>
+        public bool Away { get; set; }
+
+        /// <summary>The parts are listed and cannot be found a moment later.</summary>
+        public bool Gone { get; set; }
+
+        public override bool FileExists(string path) => !(Gone && path.Contains("parts", StringComparison.Ordinal)) && base.FileExists(path);
+
+        public override IReadOnlyList<string> ListDirectories(string path) => Away ? [] : base.ListDirectories(path);
 
         public override bool DirectoryExists(string path)
         {

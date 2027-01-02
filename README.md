@@ -1067,7 +1067,7 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
 - **The panel** (the *AI OS Care* icon in the activity bar) is short: buttons that choose the machine (this WSL, or a server
   of `wslCare.sshHosts`), at most ten figures of it, *Check now*, *Clean…*, the last check, the last cleanup, and the runs, the
   cleanups and the bytes freed of 24 hours, 7 and 30 days. *Clean…* takes only what the timer may clean too. Its title bar has
-  *Refresh*, *Machines*, *Settings* and *Logs*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
+  *Refresh*, *Machines*, *Settings*, *Logs*, *Log database* and *Help*. What needs you (an old daemon, dry run left on, a stopped distribution) shows at the top with
   its button. A figure that could not be read says so; nothing is ever shown as a made-up 0.
 - **The full view** is on the Logs page, *Now*: Memory, Top holders, Swap, Disk, Folders, Containers, Container starts, Cleanup,
   Health, AI agents and Last cleanup, with their buttons. A server shows its rows without buttons (*Check now* and *Clean…* are in the side panel). *Start WSL and check* and
@@ -1077,6 +1077,12 @@ gate; the Marketplace listing is the owner's, [docs/repo-settings.md](docs/repo-
   come from `contracts/config-keys.json` (`npm run bundle` refuses a stale copy; `node scripts/setting-keys.mjs` renews it). A
   change in the loose direction is asked first. Only `src/config/configCall.ts` builds the write. `update.auto` is a machine key, so its
   switch is a root call of its own (`update auto on|off`, `src/root/rootCall.ts`). What `status` names in `timerSkips` is marked at its cleanup.
+- **The Help page** (the yellow question mark, `src_vs_code/src/help/`) holds 36 articles in five languages, with a search by the text of an
+  error and a copy for an AI assistant. The texts are `src_vs_code/media/help/<language>.json`. The pictures are the real pages over invented
+  machines (`src_vs_code/src/test/help/`), never a screen of a real one. After a change of a page or a text: `npm run compile`, then
+  `node scripts/help-pictures.mjs --tools <folder>` (its header says what the folder needs) and `node scripts/help-doc.mjs`, which writes
+  [docs/help.md](docs/help.md). `help.test.ts` refuses a language that lacks an article or changes a command, a picture with a hidden text,
+  and a setting, an action or a button that the help does not name.
 - **Every number of the extension is a setting** (application scope, each with its range — `src_vs_code/README.md` lists them): the call
   ceilings (`wslCare.timeouts.*`), the durable poll (`wslCare.cleanup.*`), the Logs page's index bound. A ceiling's minimum
   is the daemon's own worst case for that call plus 10 s, derived from the daemon's per-command ceilings in ONE place

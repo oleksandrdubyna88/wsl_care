@@ -128,6 +128,19 @@ critical('the copy to the shared folder runs when the last one is old enough, re
   assert.equal(w.started.length, 3);
 });
 
+critical('a copy that could not replace the shared database is told as a failure, and tried again without waiting for the next day', async () => {
+  const w = new World();
+  w.put({ share: { folder: NAS, copied: new Date(START - 25 * HOUR).toISOString(), pcs: [] } });
+  w.answers.set('copy', exited(0, '{"schemaVersion":1,"notReplaced":"denied"}'));
+  await w.copier.look();
+  assert.match(w.page.view().share.line, /^The last copy did not work: the shared database could not be written to the folder: denied\. Nothing is lost/);
+
+  w.answers.clear();
+  w.clock.advance(HOUR);
+  await w.copier.look();
+  assert.deepEqual([w.started.length, w.copier.view().failure], [2, undefined]);
+});
+
 critical('a move asks first, and the old files go only after a second yes and only when they are the ones that the question named', async () => {
   const w = new World();
   w.yes = [true, false];
@@ -236,6 +249,18 @@ critical('*Show runs* is offered for a machine that the database has and for ano
     await w.press('showRuns', { id });
   }
   assert.deepEqual(w.started, ['runs of 1', 'runs of 2']);
+});
+
+critical('while a copy works, the card says so and how many PCs share the folder', async () => {
+  const w = new World();
+  w.put({ share: { folder: NAS, pc: ONE, pcs: [] } });
+  let end: (result: ProcessResult) => void = () => undefined;
+  w.answers.set('copy', () => new Promise((resolve) => { end = resolve; }));
+  const copying = w.press('copy');
+  await Promise.resolve();
+  assert.equal(w.page.view().share.line, 'Copying now… 1 PC in it.');
+  end(exited(0, '{"schemaVersion":1}'));
+  await copying;
 });
 
 critical('a message outside the closed set starts nothing', () => {

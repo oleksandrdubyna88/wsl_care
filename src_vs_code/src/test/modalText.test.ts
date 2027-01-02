@@ -38,7 +38,7 @@ critical('the second confirmation (§7.3): A5, A6Unused, A8, A11, A12 — each n
   const second = secondModal(['A4', 'A5', 'A6Unused', 'A8', 'A11', 'A12']);
   assert.ok(second !== undefined);
   assert.equal(second.confirm, 'Clean anyway');
-  for (const setting of ['containers.stoppedOlderThanDays', 'images.unusedOlderThanDays', 'auto.A8', 'processes.idleOlderThanHours', 'auto.A12']) {
+  for (const setting of ['containers.stoppedOlderThanDays', 'images.unusedOlderThanDays', 'auto.A8', 'processes.idleOlderThanHours', 'the timer never runs it']) {
     assert.ok(second.detail.includes(setting), setting);
   }
   assert.doesNotMatch(second.detail, /^A4 /m);

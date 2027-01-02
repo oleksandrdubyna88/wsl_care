@@ -7,6 +7,10 @@
   // A page loads several scripts in one document, and VS Code gives its API one time: the first script keeps it for the next.
   const vscode = globalThis.wslCareApi || (globalThis.wslCareApi = acquireVsCodeApi());
   const root = document.getElementById('machines');
+  // The view on the page, as text. The host posts on every change of anything; an equal view is not drawn again.
+  let shown = '';
+  // The switch's buttons: the name in `dataset`, and the attribute.
+  const HELD = { machine: 'machine', tab: 'tab', openLogs: 'open-logs' };
 
   function element(tag, text, data) {
     const node = document.createElement(tag);
@@ -51,17 +55,23 @@
     const held = focused();
     root.setAttribute('data-tab', view.tab);
     root.replaceChildren(row('machines', view.machines.map(machineButton)), chosen(view), row('tabs', last));
-    const again = held === '' ? null : root.querySelector(held);
-    if (again !== null) {
-      again.focus();
+    const again = held === undefined ? undefined : buttonOf(held);
+    if (again !== undefined) {
+      again.focus({ preventScroll: true });
     }
+    shown = JSON.stringify(view);
   }
 
-  /** The selector of the switch's button that has the focus, or ''. A render replaces the buttons, and the focus must stay. */
+  /** The switch's button that has the focus, as its name and value, or undefined. A render replaces the buttons, and the focus must stay; a page
+   * that the person has left (the editor has the focus) must not take it back. */
   function focused() {
-    const data = document.activeElement === null ? {} : document.activeElement.dataset;
-    const name = ['machine', 'tab'].find(function (key) { return typeof data[key] === 'string'; });
-    return name === undefined ? '' : 'button[data-' + name + '="' + data[name] + '"]';
+    const data = document.activeElement === null || !document.hasFocus() ? {} : document.activeElement.dataset;
+    const key = Object.keys(HELD).find(function (name) { return typeof data[name] === 'string'; });
+    return key === undefined ? undefined : { key: key, value: data[key] };
+  }
+
+  function buttonOf(held) {
+    return Array.from(root.querySelectorAll('[data-' + HELD[held.key] + ']')).find(function (node) { return node.dataset[held.key] === held.value; });
   }
 
   function isObject(value) {
@@ -69,7 +79,7 @@
   }
 
   window.addEventListener('message', function (event) {
-    if (isObject(event.data) && event.data.type === 'machines') {
+    if (isObject(event.data) && event.data.type === 'machines' && JSON.stringify(event.data.view) !== shown) {
       render(event.data.view);
     }
   });

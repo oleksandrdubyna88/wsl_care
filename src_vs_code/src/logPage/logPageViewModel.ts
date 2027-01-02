@@ -77,8 +77,8 @@ function copyWords({ copying, failure }: PageFacts['copier'], copied: number | u
     return { line: 'Copying now…', level: 'none' };
   }
 
-  return failure === undefined ? { line: copied === undefined ? 'Nothing was copied yet' : `Copied ${ago(copied, now)}`, level: 'none' }
-    : { line: `The last copy did not work: ${safeText(failure)}. Nothing is lost: the runs stay on this PC. Last good copy: ${ago(copied, now)}`, level: 'warn' };
+  return failure === undefined ? { line: copied === undefined ? 'Nothing was copied yet.' : `Copied ${ago(copied, now)}.`, level: 'none' }
+    : { line: `The last copy did not work: ${safeText(failure)}. Nothing is lost: the runs stay on this PC. Last good copy: ${ago(copied, now)}.`, level: 'warn' };
 }
 
 function shareCard({ share, others }: StoreStatus, { copier, copyHours, now }: PageFacts): ShareCard {
@@ -89,7 +89,7 @@ function shareCard({ share, others }: StoreStatus, { copier, copyHours, now }: P
   }
   const { line, level } = copyWords(copier, share.copied, now);
 
-  return { ...common, line: `${line}. ${many(others.length + 1, 'PC', 'PCs')} in it.`, level, place: safeText(share.folder), on: true };
+  return { ...common, line: `${line} ${many(others.length + 1, 'PC', 'PCs')} in it.`, level, place: safeText(share.folder), on: true };
 }
 
 const CARE: readonly ((machine: StoredMachine) => string)[] = [

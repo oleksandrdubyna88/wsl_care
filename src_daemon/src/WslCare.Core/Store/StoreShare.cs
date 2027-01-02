@@ -100,14 +100,24 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         try
         {
             state = Publish(Root(folder), real, OwnOrNew(Root(folder), state), name);
-            var (built, before) = (Build(Root(folder), state, now), state.Database);
-            state = Change((share, _) => share with { Database = built, Copied = now });
-            if (before is not null)
+            var before = state.Database;
+            var parts = Listed(Root(folder), state);
+            string? notReplaced = null;
+            if (parts.Count > 0)
             {
-                _databases.DeleteLater(before);
+                var built = Build(Root(folder), state, parts, now);
+                Change((share, _) => share with { Database = built });
+                if (before is not null)
+                {
+                    _databases.DeleteLater(before);
+                }
+
+                notReplaced = Offer(built, folder, state.Pc);
             }
 
-            return new StoreCopyReport(Core.SchemaVersion.Current, Shared(folder), Offer(built, folder, state.Pc), Report(state));
+            // Only now: when the shared database could not be written, the copy stays due, for every window of the extension.
+            state = Change((share, _) => notReplaced is null ? share with { Copied = now } : share);
+            return new StoreCopyReport(Core.SchemaVersion.Current, Shared(folder), notReplaced, Report(state));
         }
         finally
         {
@@ -216,9 +226,28 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         return Change((share, _) => share with { Part = part, Pending = null });
     }
 
+    /// <summary>The newest part of every PC. A network folder that is away for a moment lists nothing, or less than it has, and gives no error;
+    /// a database from such a list would lose runs. So a part that is known to be there, this PC's own if it has one, must still be listed
+    /// after everything else was.</summary>
+    /// <returns>Nothing when no PC has a run yet.</returns>
+    private IReadOnlyList<(string Pc, string Part)> Listed(string root, StoreShareState state)
+    {
+        var parts = files.ListDirectories(Rules.Join(root, "parts")).Select(path => Path.GetFileName(path)).Where(id => Guid.TryParseExact(id, "D", out _))
+            .Select(pc => (Pc: pc, Parts: Parts(root, pc))).Where(listed => listed.Parts.Count > 0).Select(listed => (listed.Pc, Part: listed.Parts[^1])).ToList();
+        if (parts.Count == 0 && state is { Part: null, Database: null })
+        {
+            return parts;
+        }
+
+        var there = state.Part is { } own ? (state.Pc, Part: own) : parts.FirstOrDefault();
+        return there.Pc is not null && parts.Any(listed => listed.Pc == there.Pc) && Parts(root, there.Pc).Contains(there.Part)
+            ? parts
+            : throw new IOException("the shared folder did not list a part that is there, so its list is not whole");
+    }
+
     /// <summary>The shared database, new from all parts. A part that cannot be used leaves its PC in the list with the reason; a folder that
     /// stops answering ends the copy, and the database before stays.</summary>
-    private string Build(string root, StoreShareState state, DateTimeOffset now)
+    private string Build(string root, StoreShareState state, IReadOnlyList<(string Pc, string Part)> parts, DateTimeOffset now)
     {
         // Two names take turns, so a build that was stopped leaves nothing that stays. The folder of the database is the person's: another
         // file could have such a name there.
@@ -227,13 +256,8 @@ public sealed partial class StoreShare(IHostPaths paths, IFileSystem files, Stor
         var known = Report(state).Pcs.ToDictionary(pc => pc.Id, pc => pc.Name);
         _databases.DeleteAll(built);
         using var shared = HistoryStore.Open(built);
-        foreach (var pc in files.ListDirectories(Rules.Join(root, "parts")).Select(path => Path.GetFileName(path)).Where(id => Guid.TryParseExact(id, "D", out _)))
+        foreach (var (pc, newest) in parts)
         {
-            if (Parts(root, pc) is not [.., var newest])
-            {
-                continue;
-            }
-
             try
             {
                 _databases.CopyIn(Rules.Join(root, "parts", pc, newest), Staging);

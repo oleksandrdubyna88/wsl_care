@@ -28,6 +28,9 @@ import { createContext, runInContext, Script, type Context } from 'node:vm';
  * for `keydown` and `input`; an element has `focus()`, recorded as the document's `activeElement` (and as `Page.activeElement`);
  * a dispatched event carries its `key` and a `preventDefault()` whose call is recorded (`Page.key`, `Page.type`, the result's
  * `defaultPrevented`). `style`, `on*`, `href`, a `change` or `focus` listener and every other member stay refused.</p>
+ *
+ * <p>One page may be given more with `Wider`: the help shows pictures, links to web pages, has a list to choose from and keeps its
+ * place with `getState` / `setState`. Every other page stays as narrow as before.</p>
  */
 
 const TIMEOUT_MS = 5000;
@@ -46,6 +49,17 @@ const ATTRIBUTES = new Set(['role', 'scope', 'title', 'type', 'colspan', 'min', 
 const ELEMENT_EVENTS = new Set(['click', 'keydown', 'input']);
 
 type Handler = (event: unknown) => void;
+
+/** What one page may use beyond the rest: the help page shows pictures, links to web pages and keeps its place while it is hidden. */
+export interface Wider {
+  readonly tags: readonly string[];
+  readonly attributes: readonly string[];
+  readonly events: readonly string[];
+  /** What `getState` answers when the page starts. */
+  readonly state?: unknown;
+}
+
+const NARROW: Wider = { tags: [], attributes: [], events: [] };
 
 /** The selector shapes this shim reads: `[data-x]`, `[data-x="y"]`, optionally behind a tag name. */
 function selectorOf(selector: string, what: string): { tag: string | undefined; key: string; value: string | undefined } {
@@ -126,8 +140,16 @@ export interface Page {
   type(element: Element, text: string): DispatchedEvent;
   /** The person moves the focus to an element, as with the Tab key. */
   focus(element: Element): void;
+  /** Chooses in a SELECT of the page: sets its value, then dispatches `change`. */
+  choose(element: Element, value: string): void;
+  /** What the page last gave `setState`. */
+  readonly saved: unknown;
   /** The element the page last gave focus to — `document.activeElement` — or undefined while none has. */
   readonly activeElement: Element | undefined;
+  /** How many times the page itself gave focus without `preventScroll`: a browser then scrolls that element into view. */
+  readonly focusScrolls: number;
+  /** The person goes to the editor: the page keeps its `activeElement`, and `document.hasFocus()` is false. */
+  leave(): void;
   /** The elements the test handed in by id. */
   readonly ids: Readonly<Record<string, Element>>;
 }
@@ -157,8 +179,14 @@ class Membrane {
   private readonly toElement = new WeakMap<object, Element>();
   /** The element the page last gave focus to (`focus()`): what `document.activeElement` answers, and `Page.activeElement`. */
   active: Element | undefined = undefined;
+  /** The `focus()` calls of the page that a browser would answer with a scroll. */
+  scrolls = 0;
+  /** `document.hasFocus()`. */
+  here = true;
   /** The page's <body>: what an element must be attached to before it can take focus. */
   body: Element | undefined = undefined;
+
+  constructor(readonly wider: Wider) {}
 
   /** `element.focus()`: as in a browser, only an ATTACHED, focusable element (a button, an input, or one with a tabindex attribute) takes focus; anywhere else it is a no-op. */
   focus(element: Element): void {
@@ -233,14 +261,14 @@ function booleanOnly(value: unknown, what: string): boolean {
   return value;
 }
 
-function setAttribute(element: Element, name: unknown, value: unknown): void {
+function setAttribute(element: Element, name: unknown, value: unknown, wider: Wider): void {
   const key = stringOnly(name, 'setAttribute(name)');
   const text = stringOnly(value, `setAttribute(${key})`);
   if (key.startsWith('data-')) {
     element.dataset[camel(key.slice(5))] = text;
     return;
   }
-  assert.ok(ATTRIBUTES.has(key) || key.startsWith('aria-'), `strict DOM: setAttribute(${JSON.stringify(key)}) is not modelled — never on*, style, src or href`);
+  assert.ok(ATTRIBUTES.has(key) || key.startsWith('aria-') || wider.attributes.includes(key), `strict DOM: setAttribute(${JSON.stringify(key)}) is not modelled — never on*, style, src or href`);
   element.attributes[key] = text;
 }
 
@@ -314,13 +342,13 @@ function elementMembers(element: Element, membrane: Membrane): Members {
     value: { get: () => element.value, set: (v) => { element.value = stringOnly(v, 'value'); } },
     dataset: { get: () => datasetView(element) },
     classList: { get: () => classListView(element) },
-    focus: { get: () => () => { membrane.focus(element); } },
-    setAttribute: { get: () => (name: unknown, value: unknown) => setAttribute(element, name, value) },
+    focus: { get: () => (options?: { readonly preventScroll?: boolean }) => { membrane.scrolls += options?.preventScroll === true ? 0 : 1; membrane.focus(element); } },
+    setAttribute: { get: () => (name: unknown, value: unknown) => setAttribute(element, name, value, membrane.wider) },
     getAttribute: { get: () => (name: unknown) => element.attributes[stringOnly(name, 'getAttribute')] ?? null },
     addEventListener: {
       get: () => (kind: unknown, run: unknown) => {
         const name = stringOnly(kind, 'addEventListener(kind)');
-        assert.ok(ELEMENT_EVENTS.has(name), `strict DOM: listening for ${name} on an element is not modelled`);
+        assert.ok(ELEMENT_EVENTS.has(name) || membrane.wider.events.includes(name), `strict DOM: listening for ${name} on an element is not modelled`);
         assert.ok(typeof run === 'function', 'addEventListener(run) takes a function');
         element.handlers.push({ kind: name, run: run as Handler });
       },
@@ -339,11 +367,12 @@ function documentView(membrane: Membrane, ids: Readonly<Record<string, Element>>
     createElement: {
       get: () => (tag: unknown) => {
         const name = stringOnly(tag, 'createElement').toUpperCase();
-        assert.ok(CREATABLE.has(name), `strict DOM: createElement(${JSON.stringify(tag)}) is not modelled — a text page creates no ${name}`);
+        assert.ok(CREATABLE.has(name) || membrane.wider.tags.includes(name), `strict DOM: createElement(${JSON.stringify(tag)}) is not modelled — a text page creates no ${name}`);
         return membrane.view(new Element(name));
       },
     },
     body: { get: () => membrane.view(body) },
+    hasFocus: { get: () => () => membrane.here },
     activeElement: { get: () => (membrane.active === undefined ? null : membrane.view(membrane.active)) },
     querySelector: { get: () => (selector: unknown) => { const hit = body.all(stringOnly(selector, 'querySelector'))[0]; return hit === undefined ? null : membrane.view(hit); } },
   };
@@ -351,8 +380,9 @@ function documentView(membrane: Membrane, ids: Readonly<Record<string, Element>>
   return new Proxy({}, strictTraps(members, 'document'));
 }
 
-function windowView(listeners: Listeners): object {
+function windowView(listeners: Listeners, wider: Wider): object {
   const members: Members = {
+    ...(wider === NARROW ? {} : { scrollTo: { get: () => () => undefined } }),
     addEventListener: {
       get: () => (kind: unknown, run: unknown) => {
         assert.equal(kind, 'message', `strict DOM: window listens for message only, not ${String(kind)}`);
@@ -365,13 +395,14 @@ function windowView(listeners: Listeners): object {
   return new Proxy({}, strictTraps(members, 'window'));
 }
 
-function vscodeApi(posted: unknown[]): () => object {
+function vscodeApi(posted: unknown[], state: { now: unknown }, wider: Wider): () => object {
   let acquired = false;
 
   return () => {
     assert.ok(!acquired, 'acquireVsCodeApi can only be called once — VS Code throws on a second call');
     acquired = true;
-    return new Proxy({}, strictTraps({ postMessage: { get: () => (message: unknown) => { posted.push(structuredClone(message)); } } }, 'vscode'));
+    const keeps: Members = wider === NARROW ? {} : { getState: { get: () => () => state.now }, setState: { get: () => (value: unknown) => { state.now = structuredClone(value); } } };
+    return new Proxy({}, strictTraps({ postMessage: { get: () => (message: unknown) => { posted.push(structuredClone(message)); } }, ...keeps }, 'vscode'));
   };
 }
 
@@ -420,17 +451,18 @@ function attached(element: Element, roots: readonly Element[]): boolean {
  * Run a page script. `ids` are what `document.getElementById` answers with (each placed under `document.body`); every
  * other element the page has, it created itself.
  */
-export function runPageScript(script: string, ids: Readonly<Record<string, Element>> = {}): Page {
+export function runPageScript(script: string, ids: Readonly<Record<string, Element>> = {}, wider: Wider = NARROW): Page {
+  const state = { now: wider.state };
   const posted: unknown[] = [];
   const listeners: Listeners = { window: [] };
-  const membrane = new Membrane();
+  const membrane = new Membrane(wider);
   const body = new Element('BODY');
   membrane.body = body;
   Object.values(ids).forEach((element) => adopt(body, element));
   const sandbox: Record<string, unknown> = {
     document: documentView(membrane, ids, body),
-    window: windowView(listeners),
-    acquireVsCodeApi: vscodeApi(posted),
+    window: windowView(listeners, wider),
+    acquireVsCodeApi: vscodeApi(posted, state, wider),
   };
   const context = createContext(sandbox);
   runInContext(script, context, { timeout: TIMEOUT_MS });
@@ -450,6 +482,7 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
     message: (data) => runBounded(context, sandbox, () => listeners.window.forEach((run) => run({ data }))),
     click: (element) => { deliver(element, 'click'); },
     focus: (element) => { membrane.focus(element); },
+    leave: () => { membrane.here = false; },
     key: (element, key) => deliver(element, 'keydown', key),
     type: (element, text) => {
       assert.ok(attached(element, [body]), `this ${element.tagName} received an input but is not in the running page`);
@@ -457,6 +490,18 @@ export function runPageScript(script: string, ids: Readonly<Record<string, Eleme
       element.value = text;
 
       return deliver(element, 'input');
+    },
+    choose: (element, value) => {
+      assert.equal(element.tagName, 'SELECT', `only a select can be chosen in, not a ${element.tagName}`);
+      assert.ok(element.children.some(({ tagName, attributes }) => tagName === 'OPTION' && attributes.value === value), `the select has no option ${value}`);
+      element.value = value;
+      deliver(element, 'change');
+    },
+    get saved() {
+      return state.now;
+    },
+    get focusScrolls() {
+      return membrane.scrolls;
     },
     get activeElement() {
       return membrane.active;
