@@ -45,6 +45,17 @@ public abstract record CommandLimits
         public override bool CountsInTimerRun => false;
     }
 
+    /// <summary>A child of the product that ends by itself at <paramref name="BudgetSeconds"/> (A24, #241): it has that long and a fixed grace to
+    /// finish the folder in hand and answer. It counts in a timer run.</summary>
+    public sealed record EndsItself(ConfigKey.IntKey BudgetSeconds, ConfigKey.IntKey OutputCapBytes) : CommandLimits
+    {
+        private static readonly TimeSpan Grace = TimeSpan.FromSeconds(60);
+
+        public override TimeSpan Ceiling => Tuning.Current.Seconds(BudgetSeconds) + Grace;
+
+        public override int OutputCapChars => Tuning.Current.Int(OutputCapBytes);
+    }
+
     /// <summary>A button-only action's child (A20, the restore): <paramref name="LimitMinutes"/> and the margin a ceiling keeps
     /// (the session in flight finishes); never part of a timer run.</summary>
     public sealed record ButtonOnly(ConfigKey.IntKey LimitMinutes, ConfigKey.IntKey OutputCapBytes) : CommandLimits

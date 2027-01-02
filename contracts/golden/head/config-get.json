@@ -129,6 +129,11 @@
       "layer": "default"
     },
     {
+      "key": "auto.A24",
+      "value": false,
+      "layer": "default"
+    },
+    {
       "key": "volumes.anonymousMaxCount",
       "value": 100,
       "layer": "default"
@@ -504,6 +509,36 @@
       "layer": "default"
     },
     {
+      "key": "buildOutput.olderThanDays",
+      "value": 30,
+      "layer": "default"
+    },
+    {
+      "key": "buildOutput.minGb",
+      "value": 10,
+      "layer": "default"
+    },
+    {
+      "key": "buildOutput.maxSeconds",
+      "value": 900,
+      "layer": "default"
+    },
+    {
+      "key": "buildOutput.scanMaxSeconds",
+      "value": 300,
+      "layer": "default"
+    },
+    {
+      "key": "buildOutput.scanMaxEntries",
+      "value": 2000000,
+      "layer": "default"
+    },
+    {
+      "key": "buildOutput.referenceFileMaxBytes",
+      "value": 16777216,
+      "layer": "default"
+    },
+    {
       "key": "processes.cpuWindowSeconds",
       "value": 5,
       "layer": "default"
@@ -805,7 +840,7 @@
     },
     {
       "key": "timer.runLimitMinutes",
-      "value": 276,
+      "value": 300,
       "layer": "default"
     },
     {

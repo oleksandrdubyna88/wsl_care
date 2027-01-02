@@ -116,6 +116,8 @@ internal static class Program
             Request.ArchiveReach reach => ArchiveRunCommand.Reach(reach, host, loaded, stdout, stderr, cancellationToken),
             Request.ArchiveRestore restore => ArchiveRunCommand.Restore(restore, host, loaded, stdout, stderr, cancellationToken),
             Request.ArchiveList list => ArchiveRunCommand.List(list, host, loaded, stdout, stderr, cancellationToken),
+            Request.BuildOutputScan scan => BuildOutputCommand.Scan(scan, host, loaded, stdout, stderr, cancellationToken),
+            Request.BuildOutputClean clean => BuildOutputCommand.Clean(clean, host, loaded, stdout, stderr, cancellationToken),
             Request.UpdateNext next => UpdateCommand.Next(next, host, loaded, stdout, stderr, cancellationToken),
             Request.UpdateRun run => UpdateCommand.Run(run, host, loaded, stdout, stderr, logger, cancellationToken),
             Request.UpdateRecover => UpdateCommand.Recover(host, loaded, stdout, stderr, logger, cancellationToken),
