@@ -40,7 +40,7 @@ const SECOND: Partial<Record<ActionId, string>> = {
   A6Unused: 'A6Unused removes tagged images no container uses — created at least images.unusedOlderThanDays ago; they are downloaded or built again when needed.',
   A8: 'A8 empties the whole npm cache; packages are downloaded again (the timer runs it only when auto.A8 is on).',
   A11: 'A11 ends idle processes of the configured families — idle for at least processes.idleOlderThanHours.',
-  A12: 'A12 removes Playwright browsers no project references and the NuGet http-cache; they are downloaded again (the timer runs it only when auto.A12 is on).',
+  A12: 'A12 removes Playwright browsers no project references and the NuGet http-cache; they are downloaded again (the timer never runs it).',
 };
 
 function figures(action: PreviewedAction): string {
