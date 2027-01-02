@@ -159,6 +159,7 @@ public static partial class ConfigKeys
         Temp.AllowGlobs,
         Systemd.IgnoredFailedUnits,
         Processes.RunawayPrograms,
+        Walk.RepositoryFolders,
         Update.Check, Update.Auto, Update.MinAgeHours,
         Disk.VolumeFreeIgnoreLetters,
         Archive.OlderThanDays, Archive.WindowsIdleDays, Archive.ClockSkewMinutes, Archive.BaseFolder, Archive.Agents,
