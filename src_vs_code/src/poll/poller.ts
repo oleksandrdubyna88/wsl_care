@@ -2,6 +2,7 @@ import type { Failure, VerbOutcome } from '../client/outcome';
 import type { Verb } from '../client/verbs';
 import type { RunOptions } from '../client/WslCareClient';
 import type { OutcomeStore, PanelVerb } from '../state/outcomeStore';
+import { Listeners } from '../shared/listeners';
 import { DEFAULT_TARGET, pickedTarget, type DistroList, type DistroName, type DistroTarget } from '../wsl/distroTarget';
 
 /**
@@ -128,6 +129,7 @@ export class Poller {
   private windowsStartedAt: number | undefined;
   /** Replaced, never edited, at every observed target (`nextTargets`). */
   private targets: TargetState = { generation: 0, lastTarget: undefined };
+  private readonly polled = new Listeners();
 
   constructor(private readonly options: PollerOptions) {}
 
@@ -152,6 +154,11 @@ export class Poller {
     }
   }
 
+  /** Called after each tick, when BOTH of its reads have ended, so that a listener never judges one side without the other. */
+  onPolled(listener: () => void): () => void {
+    return this.polled.add(listener);
+  }
+
   /** What the interval does: one `status` (and, on Windows, the bundled daemon's), and only while focused (the timer can fire just after focus was lost). An
    * unfocused tick still notices a changed target, so the previous distribution's answers are not left on show. */
   tick(regainedFocus = false): Promise<void> {
@@ -160,7 +167,7 @@ export class Poller {
       return Promise.resolve();
     }
 
-    return this.track(Promise.all([this.ask(this.begin(), 'status'), this.askWindows(regainedFocus)]).then(() => undefined));
+    return this.track(Promise.all([this.ask(this.begin(), 'status'), this.askWindows(regainedFocus)]).then(() => { this.polled.tell(); }));
   }
 
   /**

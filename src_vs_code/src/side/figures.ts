@@ -44,7 +44,7 @@ function waiting(value: string): string {
 const OK = ' — ok';
 
 /** Those that are not ok, else the fullest one, which the daemon names first. */
-function worstVolumes(value: string): string {
+export function worstVolumes(value: string): string {
   const all = value.split('; ');
   const named = all.filter((part) => !part.endsWith(OK));
 

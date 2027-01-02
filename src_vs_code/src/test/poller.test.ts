@@ -147,3 +147,21 @@ additional('a second tick while the windows read runs shares it — one start, o
   await w.poller.settled();
   assert.equal(held.starts(), 2, 'once it has ended, the next tick starts a read of its own');
 });
+
+critical('the end of a poll is told when BOTH sides have answered, and only for a poll', async () => {
+  const held = heldWindows();
+  const w = windowsWorld(okAnswer, held.windows);
+  const seen: (string | undefined)[] = [];
+  w.poller.onPolled(() => { const { status, windowsStatus } = w.store.snapshot(); seen.push(`${status?.kind} ${windowsStatus?.kind}`); });
+  w.poller.start();
+  await new Promise((resolve) => { setImmediate(resolve); });
+  assert.equal(w.store.snapshot().status?.kind, 'answered');
+  assert.deepEqual(seen, [], 'Windows still reads');
+  held.finish(windowsAnswer());
+  await w.poller.settled();
+  assert.deepEqual(seen, ['answered answered']);
+  await w.poller.refreshPanel();
+  w.focused = false;
+  await w.poller.tick();
+  assert.equal(seen.length, 1);
+});
