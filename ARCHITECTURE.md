@@ -214,7 +214,7 @@ archive. Memory (A1, A2) is last.
 | A24 | off | remove the old `bin` and `obj` of .NET projects under `~/git`, as the user | touch any other folder there, a tracked file, or a file that nothing proves a build writes again |
 | A25 | off | remove old stopped containers of WSL containers (`wslc`) | force one; touch its volumes, a compose project, or one that runs |
 | A26 | off | remove unused images of WSL containers | remove one whose last use is not known, or one that was built here unless the setting says so |
-| A27 | off | remove large files with an old read date in the volumes that the user named | touch a volume that is not named, is in use, holds a database or an agent's folder; by the timer, one that may have been read without a date |
+| A27 | off | remove large files with an old read date in the volumes that the user named | touch a volume that is not named, is in use, is recognised as a database or holds an agent's folder; by the timer, one that may have been read without a date |
 
 A label `wsl-care.keep=true` protects a Docker object from A4, A5 and A6, and an object of WSL containers from A25, A26 and A27.
 
