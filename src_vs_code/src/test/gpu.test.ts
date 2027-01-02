@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import * as childProcess from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 import type { DurableStore } from '../cleanup/journal';
 import { enableExitOf, enableGpu, enableSentence, type EnableDeps } from '../gpu/gpuEnable';
@@ -7,12 +9,14 @@ import { GpuHost, type GpuHostDeps } from '../gpu/gpuHost';
 import { GPU_PENDING_KEY } from '../gpu/gpuPending';
 import { ENABLE_EXIT, enableRequestFor, INSTANCE_ID, QUERY_SCRIPT } from '../gpu/gpuScripts';
 import { engineOf, MODULES, msiPwsh, PWSH_PROBE, storePwsh, TAG_HELPER, type Engine, type FileInfo, type PwshFacts, type PwshProbe } from '../powershell/elevatedEngine';
+import { problemOf } from '../gpu/gpuProblems';
 import { gpuStateOf, parseGpuAnswer, type Adapter, type GpuState } from '../gpu/gpuState';
 import { newGpuRecorder } from '../gpu/gpuRecorder';
 import type { ProcessRequest, ProcessResult } from '../process/runner';
 import { quotablePath } from '../powershell/commandLine';
 import { EXIT } from '../windowsTime/windowsTimeFix';
 import { revealed } from './support/noRealWsl';
+import { REPOSITORY_ROOT } from './support/paths';
 import { additional, critical } from './support/suites';
 
 /**
@@ -265,4 +269,10 @@ critical('own review 2 F2: a path carrying one of PowerShell\'s smart quotes is 
     assert.equal(elevatedPowerShellFor({ ...ENV, ProgramFiles: programs }, files({}), facts({ kind: 'signed', path: pwsh })), undefined, JSON.stringify(quote));
   }
   assert.equal(quotablePath(STORE_PWSH), true);
+});
+
+critical('the codes and their meanings are those of contracts/gpu-problem-codes.json, which the daemon writes: one fault has one name in both', () => {
+  const { codes } = JSON.parse(fs.readFileSync(path.join(REPOSITORY_ROOT, 'contracts', 'gpu-problem-codes.json'), 'utf8')) as { codes: unknown[] };
+
+  assert.deepEqual(Array.from({ length: 200 }, (_none, code) => ({ code, meaning: problemOf(code)?.meaning })).filter(({ meaning }) => meaning !== undefined), codes);
 });
