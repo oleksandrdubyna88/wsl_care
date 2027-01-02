@@ -935,6 +935,8 @@ Look at the row `The distribution's / file system`. It is the disk inside WSL. A
 
 Look at `Windows volumes: worst free`. It names each Windows drive with its free space. A warning comes below 30 GiB or 10 %, critical is below 10 GiB or 3 %. For drives below 100 GiB only the percentage counts, and drives below 8 GiB are not checked. To ignore a drive, put its letter into `disk.volumeFreeIgnoreLetters`.
 
+Two programs read the drives: the full check in WSL, and the Windows program. The panel shows the newer reading. The Windows program is asked about every 2 minutes while you use VS Code, also when WSL is stopped. With the [Windows tasks](#windows-tasks-watch-and-archive) it uses the figures that the watch wrote in the last 15 minutes (`disk.volumeSampleMaxAgePeriods`), so a full drive shows after about 7 minutes. Without them it reads the drives itself and waits at most 5 seconds for them (`disk.volumeReadTimeoutSeconds`). The Windows program has its own settings. If you changed a limit or ignored a drive, do the same there, in PowerShell: `& $care config set disk.volumeFreeIgnoreLetters E`. The page about the Windows tasks shows how to set `$care`.
+
 Look at the disks themselves in `Verdicts`. `disk.physical` is what Windows says about the health of each disk: `Warning` is a warning, `Unhealthy` is critical. `disk.events` counts the disk errors that Windows wrote into its log in the last 7 days (`disk.eventsWarnDays`). One bad block, one hardware error or one predicted failure is enough for a warning. Of the smaller errors it takes 3 on one disk (`disk.eventsWarnCount`). The errors of a small USB stick do not count.
 
 Look at `Virtual disks: file − guest = gap`. The gap is empty space inside the file. A warning comes above 20 GiB (`disk.vhdxGapWarnGib`). The section Health also warns when a disk file grows more than 10 GiB a day (`disk.vhdxGrowth`), and when its Windows drive has less than 100 GiB free or less than the file can still grow (`disk.hostFree`).
@@ -961,7 +963,7 @@ wslc images
 ### When something goes wrong
 
 - **You see** The status bar shows the letter of a drive and `: low space`
-  - **Why** This Windows drive is below the critical limit. It was measured at the last full check.
+  - **Why** This Windows drive is below the critical limit. Point at the status bar to see how old the reading is.
   - **What to do** Free space on the drive, then press **Check now** in the side panel.
 - **You see** `disk.physical` or `disk.events` has the level `warn` or `critical`
   - **Why** Windows reports that a disk fails, or it wrote errors of this disk into its log. Windows can give a disk another number after a restart, so compare the model in the column `Value`.
@@ -1591,7 +1593,7 @@ The daemon writes the same fault into its record at each full check: `gpu.adapte
 
 The `wsl-care` in WSL does not clean Windows. For Windows the extension brings its own program, `wsl-care.exe`. Two optional tasks in the Task Scheduler of Windows can start it:
 
-- The **watch** measures the MCP servers that run on Windows, every 5 minutes. It measures and deletes its own old records. It stops no program. MCP servers are the helper programs of AI agents.
+- The **watch** measures the free space of the drives and the MCP servers that run on Windows, every 5 minutes. It measures and deletes its own old records. It stops no program. MCP servers are the helper programs of AI agents.
 - The **archive** moves old sessions of AI agents on Windows into your archive folder, every 4 hours.
 
 ### Why you need it

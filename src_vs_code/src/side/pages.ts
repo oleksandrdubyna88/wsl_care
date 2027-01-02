@@ -110,7 +110,7 @@ export class Pages {
   machines(tab?: LogsTab): SwitchView {
     const { store, servers, choice, now } = this.options;
 
-    return switchView(machinesOf(store.snapshot().status, servers.view(), now()), choice.key(), tab);
+    return switchView(machinesOf(store.snapshot(), servers.view(), now()), choice.key(), tab);
   }
 
   sideView(): SideView {

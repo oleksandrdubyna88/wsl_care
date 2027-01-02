@@ -291,10 +291,10 @@
         "wslCare.timeouts.windowsStatusSeconds": {
           "type": "integer",
           "default": 20,
-          "minimum": 12,
+          "minimum": 20,
           "maximum": 600,
           "scope": "application",
-          "markdownDescription": "How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads \"timed out\", in seconds — it waits one MCP CPU window and starts no process."
+          "markdownDescription": "How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads \"timed out\", in seconds — it waits one MCP CPU window, can wait for a drive that does not answer, and starts no process."
         },
         "wslCare.timeouts.serverStatusSeconds": {
           "type": "integer",

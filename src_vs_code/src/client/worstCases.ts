@@ -30,6 +30,8 @@ const DAEMON_CEILING_S = {
   archivePreviewMax: 600,
   /** `processes.fdScanMilliseconds`' range maximum, in seconds (`ConfigKeys.Processes.FdScanMilliseconds`, 30000 ms): A21's one fd-table scan. */
   fdScanMax: 30,
+  /** `disk.volumeReadTimeoutSeconds`' range maximum (`ConfigKeys.Disk.VolumeReadTimeoutSeconds`): one live read of all Windows drives (#239). */
+  volumeReadMax: 8,
 } as const;
 
 /** `RunRequests.MaxQueued`: the most requests the detach's sweep can meet, each answered by one `systemctl show`. */
@@ -62,9 +64,9 @@ export function worstCasesOf(limits: DaemonLimits) {
      * The BUNDLED Windows exe's `status --json` (E19.S2b): it starts no process either, reads the Windows process table and samples
      * each MCP server across ONE `mcpServers.cpuWindowMilliseconds` (`WindowsMcpCollector`; the distro's table is not read on Windows),
      * and lists no run logs. The bound kept is the distro status's own — window plus listing — so it holds should the Windows side
-     * ever list logs as well.
+     * ever list logs as well. Without a fresh sample of the watch it reads the drives too, up to its own ceiling (#239).
      */
-    windowsStatus: (limits.mcpCpuWindowMs + limits.mcpLogListMs) / 1000,
+    windowsStatus: (limits.mcpCpuWindowMs + limits.mcpLogListMs) / 1000 + DAEMON_CEILING_S.volumeReadMax,
     /** Answers before the machine is read. Also the root check. */
     version: 0,
     /** Four `systemctl show`, `systemctl --version`, `docker version` (`DoctorRun`). */

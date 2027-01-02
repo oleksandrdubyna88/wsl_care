@@ -3,6 +3,8 @@ import { sourceIdOf, type SourceId } from '../client/storeVerbs';
 import { failureText } from '../failureText';
 import type { ViewLevel } from '../panel/view';
 import { age } from '../panel/format';
+import type { Snapshot } from '../state/outcomeStore';
+import { newestVolumes, withNewest } from '../volumes/newestVolumes';
 import type { ServerState } from './serversHost';
 import { figures, levelOf, WORDS } from './serversView';
 
@@ -58,17 +60,18 @@ function silentWsl(status: Exclude<VerbOutcome, { kind: 'answered' }> | undefine
   return status === undefined ? { level: 'none', line: 'checking…' } : { level: 'unknown', line: failureText(status).label };
 }
 
-function spokenWsl(answer: Answer): Pick<Machine, 'level' | 'line'> {
+function spokenWsl(answer: Answer, snapshot: Snapshot): Pick<Machine, 'level' | 'line'> {
   if (answer.verb !== 'status') {
     return { level: 'unknown', line: 'the answer is not a status' };
   }
-  const level = levelOf(answer.verdicts ?? []);
+  const level = levelOf(withNewest(answer.verdicts ?? [], newestVolumes(snapshot)?.verdict));
 
   return { level, line: read(answer, level) };
 }
 
-function wslMachine(status: VerbOutcome | undefined): Machine {
-  const words = status?.kind === 'answered' ? spokenWsl(status.answer) : silentWsl(status);
+function wslMachine(snapshot: Snapshot): Machine {
+  const { status } = snapshot;
+  const words = status?.kind === 'answered' ? spokenWsl(status.answer, snapshot) : silentWsl(status);
 
   return { key: THIS_WSL, name: WSL_NAME, ...words };
 }
@@ -90,6 +93,6 @@ function serverMachine(state: ServerState, now: number): Machine {
   return { key: serverKey(state.alias), name: state.alias, ...(state.good === undefined ? silentLine(state) : goodLine(state, state.good, now)) };
 }
 
-export function machinesOf(status: VerbOutcome | undefined, servers: readonly ServerState[], now: number): readonly Machine[] {
-  return [wslMachine(status), ...servers.map((state) => serverMachine(state, now))];
+export function machinesOf(snapshot: Snapshot, servers: readonly ServerState[], now: number): readonly Machine[] {
+  return [wslMachine(snapshot), ...servers.map((state) => serverMachine(state, now))];
 }

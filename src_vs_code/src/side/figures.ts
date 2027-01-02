@@ -8,6 +8,7 @@ import type { Snapshot } from '../state/outcomeStore';
 import { sizeText } from '../text/format';
 import type { SideFigure } from './sideView';
 import type { Totals } from './totalsHost';
+import { newestVolumes, type VolumesReading } from '../volumes/newestVolumes';
 
 /** The figures of the side panel, ten at most, from the chosen machine's newest `status`. A figure that was not answered says so. Pure. */
 
@@ -20,9 +21,11 @@ interface Source {
   readonly body: unknown;
   readonly preview: unknown;
   readonly totals: Totals;
+  /** The newest reading of the Windows volumes, which Windows itself can have made. */
+  readonly volumes: VolumesReading | undefined;
 }
 
-function verdict(source: Source, id: string, show: (value: string) => string = (value) => value): Figure {
+function verdict(source: Pick<Source, 'verdicts'>, id: string, show: (value: string) => string = (value) => value): Figure {
   const found = source.verdicts.find((v) => v.id === id && v.value !== undefined && v.value !== '');
 
   return found === undefined ? { value: NOT_READ, level: 'unknown' } : { value: safeText(show(String(found.value))), level: found.level };
@@ -35,11 +38,14 @@ function waiting(value: string): string {
   return share === undefined ? value : `${Number(share).toFixed(1)} % of the last minute`;
 }
 
-/** All the Windows volumes in ONE figure: those that are not ok, else the system volume's free space. */
-function volumes(source: Source): Figure {
-  const all = verdict(source, 'disk.volumeFree', (value) => value.split('; ').filter((part) => !part.endsWith('— ok')).join('; '));
+const OK = ' — ok';
 
-  return all.value === '' ? { ...verdict(source, 'disk.hostFree'), level: 'ok' } : all;
+/** All the Windows volumes in ONE figure: those that are not ok, else the fullest one, which the daemon names first. */
+function worstVolumes(value: string): string {
+  const all = value.split('; ');
+  const named = all.filter((part) => !part.endsWith(OK));
+
+  return named.length > 0 ? named.join('; ') : all.slice(0, 1).join('').slice(0, -OK.length);
 }
 
 function containers(source: Source): Figure {
@@ -87,7 +93,7 @@ const FIGURES: readonly FigureRow[] = [
   { id: 'swap', label: 'Swap used', of: (s) => verdict(s, 'memory.swap') },
   { id: 'cpu', label: 'Waiting for CPU', of: (s) => verdict(s, 'pressure.cpu', waiting) },
   { id: 'disk', label: 'WSL disk used', server: 'Disk used', of: (s) => verdict(s, 'disk.root') },
-  { id: 'volumes', label: 'Windows disks', server: '', of: volumes },
+  { id: 'volumes', label: 'Windows disks', server: '', of: (s) => verdict({ verdicts: s.volumes === undefined ? [] : [s.volumes.verdict] }, 'disk.volumeFree', worstVolumes) },
   { id: 'vhdx', label: 'Empty space in the virtual disk', server: '', of: (s) => verdict(s, 'disk.vhdxGap', (value) => value.replace(/^.* = /, '')) },
   { id: 'oom', label: 'Programs killed for memory', of: (s) => verdict(s, 'kernel.oomKills') },
   { id: 'containers', label: 'Containers running', of: containers },
@@ -99,12 +105,21 @@ function labelled(server: boolean): readonly FigureRow[] {
   return server ? FIGURES.map((row) => ({ ...row, label: row.server ?? row.label })).filter((row) => row.label !== '') : FIGURES;
 }
 
+function shown(rows: readonly FigureRow[], source: Source): readonly SideFigure[] {
+  return rows.map(({ id, label, of }) => ({ id, label, ...of(source) }));
+}
+
+/** Without an answer of this WSL only the Windows disks are known, for Windows reads them too. */
+function withoutAnswer(source: Source, server: boolean): readonly SideFigure[] {
+  return server || source.volumes === undefined ? [] : shown(FIGURES.filter((row) => row.id === 'volumes'), source);
+}
+
 export function figuresOf(answer: StatusAnswer | undefined, snapshot: Snapshot, totals: Totals, server: boolean): readonly SideFigure[] {
+  const nothing: Source = { verdicts: [], body: undefined, preview: previewBody(snapshot), totals, volumes: newestVolumes(snapshot) };
   if (answer === undefined) {
-    return [];
+    return withoutAnswer(nothing, server);
   }
   const verdicts = answer.verdicts ?? [];
-  const source: Source = { verdicts: server ? ofServer(verdicts) : verdicts, body: answer.body, preview: previewBody(snapshot), totals };
 
-  return labelled(server).map(({ id, label, of }) => ({ id, label, ...of(source) }));
+  return shown(labelled(server), { ...nothing, verdicts: server ? ofServer(verdicts) : verdicts, body: answer.body });
 }

@@ -1,20 +1,14 @@
 import assert from 'node:assert/strict';
 
-import type { StatusAnswer } from '../client/outcome';
+import { EMPTY } from '../state/outcomeStore';
 import { volumeMarkOf } from '../statusBar/volumeMark';
+import { newestVolumes } from '../volumes/newestVolumes';
 import { answered, headBody, type Body } from './support/outcomes';
 import { critical } from './support/suites';
 
 /**
  * The status bar's VOLUME mark: a critical `disk.volumeFree` adds ` · D: low space` and the volume's figures.
  */
-
-function statusAnswer(body: Body): StatusAnswer {
-  const outcome = answered('status', body);
-  assert.ok(outcome.kind === 'answered' && outcome.answer.verb === 'status');
-
-  return outcome.answer;
-}
 
 /** The daemon's own regenerated golden — what its CLI answers — with the golden's `disk.volumeFree` verdict at `level`. */
 function goldenWith(level: string, volumeLevel?: string): Body {
@@ -35,7 +29,7 @@ function goldenWith(level: string, volumeLevel?: string): Body {
 critical("contract: the golden with ONLY D's level and the verdict set to critical marks the bar with D and the golden's own figures", () => {
   const body = goldenWith('critical', 'critical');
 
-  const mark = volumeMarkOf(statusAnswer(body));
+  const mark = volumeMarkOf(newestVolumes({ ...EMPTY, status: answered('status', body) }));
 
   assert.equal(mark.text, ' · D: low space');
   assert.equal(mark.level, 'critical');

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 
 import type { OutcomeStore } from '../state/outcomeStore';
-import { barView, volumeMarkOfOutcome, withGpuMark, withMark, withVolumeMark, type BarLevel, type BarMark, type BarView } from './statusBarModel';
+import { barOf, barView, type BarLevel, type BarMark, type BarView } from './statusBarModel';
 
 /**
  * The status-bar item: thin wiring of `barView` (the pure model, `statusBarModel.ts`) to VS Code. Colours come from the
@@ -50,9 +50,7 @@ export class StatusBar implements vscode.Disposable {
   }
 
   private compose(): BarView {
-    const status = this.store.snapshot().status;
-
-    return withMark(withVolumeMark(withGpuMark(barView(status), this.gpu.mark()), volumeMarkOfOutcome(status)), this.servers.mark());
+    return barOf(this.store.snapshot(), this.gpu.mark(), this.servers.mark());
   }
 
   private apply(view: BarView): void {

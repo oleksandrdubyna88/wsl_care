@@ -1,9 +1,11 @@
+import * as fs from 'node:fs';
+
 import { parseAnswer, parseDaemonVersion } from '../../client/handshake';
 import type { Failure, VerbOutcome } from '../../client/outcome';
 import type { Verb } from '../../client/verbs';
 import type { DistroList } from '../../wsl/distroTarget';
-import type { Body } from './body';
-import { golden } from './paths';
+import { bodyOf, type Body } from './body';
+import { golden, WINDOWS_STATUS } from './paths';
 
 /**
  * Outcomes as the CLIENT produces them, for the view tests: a golden body (or an edited copy) read through the
@@ -16,6 +18,11 @@ export type { Body };
 /** A deep copy of one golden body, to edit. */
 export function headBody(verb: 'status' | 'preview' | 'doctor', set = 'head'): Body {
   return structuredClone(golden(set, verb));
+}
+
+/** The Windows program's `status`, to edit: D: is critical in a sample of two minutes ago, and E: is an empty card reader. */
+export function windowsBody(): Body {
+  return bodyOf(JSON.parse(fs.readFileSync(WINDOWS_STATUS, 'utf8')), 'windows-status.json');
 }
 
 /** The client's answered outcome for `verb` over `body`. */

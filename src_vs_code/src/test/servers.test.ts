@@ -7,6 +7,7 @@ import { ofServer, serverPage, serversMark } from '../servers/serversView';
 import { SshCareClient } from '../servers/SshCareClient';
 import { sshHostsOf } from '../servers/sshHosts';
 import { serverReadOf, type ServerRead } from '../servers/sshStatus';
+import { EMPTY } from '../state/outcomeStore';
 import { headBody } from './support/outcomes';
 import { exited, recordingRunner } from './support/recordingRunner';
 import { ManualClock } from './support/manualClock';
@@ -66,7 +67,7 @@ critical('a server that hangs or fails does not delay the others, and a critical
   });
   host.look();
   await settle();
-  const machines = machinesOf(undefined, host.view(), 0).slice(1);
+  const machines = machinesOf(EMPTY, host.view(), 0).slice(1);
   assert.deepEqual(machines.map((m) => [m.name, m.level]), [['hangs', 'none'], ['off', 'unknown'], ['bad', 'critical'], ['good', 'ok']]);
   assert.match(machines[2]?.line ?? '', /^critical · RAM \d+% · swap [\d.]+G · disk .* · just now$/);
   const findings = serverPage(host.view()[2] ?? assert.fail(), 0, undefined).sections[0]?.rows[0];
@@ -82,7 +83,7 @@ critical('a failed read never shows an old "ok" as the state now: the figures ke
   clock.now += 6 * MINUTE;
   host.look();
   await settle();
-  const machine = machinesOf(undefined, host.view(), clock.now)[1];
+  const machine = machinesOf(EMPTY, host.view(), clock.now)[1];
   assert.equal(machine?.level, 'unknown');
   assert.match(serverPage(host.view()[0] ?? assert.fail(), clock.now, undefined).notice, /^Not read now: .* These figures are from 6 min ago\.$/);
   assert.match(machine?.line ?? '', /^not read now: the server can not be reached · last seen 6 min ago: ok · /);
@@ -112,7 +113,7 @@ critical('a critical server leaves the status bar when its newest read failed: t
   const empty = hostOf(['web'], () => Promise.resolve(nothing));
   empty.host.look();
   await settle();
-  assert.equal(machinesOf(undefined, empty.host.view(), 0)[1]?.level, 'unknown', 'no verdict is not "ok"');
+  assert.equal(machinesOf(EMPTY, empty.host.view(), 0)[1]?.level, 'unknown', 'no verdict is not "ok"');
 });
 
 critical('three reads at once, one for each server; a server taken out of the setting is not contacted, and its late answer is not the answer of the one that took its name', async () => {

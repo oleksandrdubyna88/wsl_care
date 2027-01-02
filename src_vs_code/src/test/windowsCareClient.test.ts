@@ -5,7 +5,7 @@ import type { VerbOutcome } from '../client/outcome';
 import { WindowsCareClient } from '../client/WindowsCareClient';
 import { WINDOWS_SIDE } from '../client/windowsStatus';
 import { type ProcessRequest, type ProcessResult } from '../process/runner';
-import { headBody } from './support/outcomes';
+import { windowsBody } from './support/outcomes';
 import { critical } from './support/suites';
 
 /**
@@ -27,11 +27,6 @@ function exited(stdout: string): ProcessResult {
 
 function client(runner: (r: ProcessRequest) => Promise<ProcessResult>): WindowsCareClient {
   return new WindowsCareClient({ runner, platform: 'win32', extension: EXTENSION, timeoutMs: () => 20_000, statusTimeoutMs: () => STATUS_MS });
-}
-
-/** The Windows reading's body: the distro's golden with the side named — no Windows golden exists yet (the daemon's scenario harness writes the `wsl` side only). */
-function windowsBody(): Record<string, unknown> {
-  return { ...headBody('status'), side: 'windows' };
 }
 
 function answeredStatus(outcome: VerbOutcome): Extract<VerbOutcome, { kind: 'answered' }> {

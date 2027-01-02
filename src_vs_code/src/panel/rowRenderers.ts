@@ -199,9 +199,13 @@ function configError(value: unknown): Rendered {
   return { value: `${plural(all.length, 'error', 'errors')} — the daemon runs observe-only`, level: 'critical', headers: ['File', 'Line', 'Message'], items: all.map((e) => [text(e, 'file'), text(e, 'line'), text(e, 'message')]) };
 }
 
+/** A sample is this answer's own, or the one that the Windows program wrote some minutes before (#239). */
 function measured(basis: unknown): string {
   const seconds = num(basis, 'ageSeconds');
-  return text(basis, 'source') === 'fullRun' ? `the full run, ${seconds === undefined ? 'age unknown' : age(seconds)}` : 'this sample';
+  const when = seconds === undefined ? 'age unknown' : age(seconds);
+  const sample = amount(basis, 'ageSeconds') === 0 ? 'this sample' : `a sample, ${when}`;
+
+  return text(basis, 'source') === 'fullRun' ? `the full run, ${when}` : sample;
 }
 
 function verdicts(value: unknown): Rendered {

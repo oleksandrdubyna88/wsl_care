@@ -23,6 +23,9 @@ export interface Snapshot {
    * one never touches the other. Absent when the host cannot run the exe or nothing was read yet.
    */
   readonly windowsStatus?: VerbOutcome | undefined;
+  /** When `status` and `windowsStatus` were received, on ONE clock that no time correction moves: what tells which reading is newer (#239). */
+  readonly statusAtMs?: number;
+  readonly windowsStatusAtMs?: number;
   /** A panel refresh is in flight. */
   readonly checking: boolean;
 }
@@ -37,17 +40,19 @@ export class OutcomeStore {
   private listed: ReadonlySet<string> = new Set();
   private readonly listeners = new Set<(snapshot: Snapshot) => void>();
 
+  constructor(private readonly nowMs: () => number = () => performance.now()) {}
+
   snapshot(): Snapshot {
     return this.current;
   }
 
   set(verb: PanelVerb, outcome: VerbOutcome): void {
-    this.replace({ ...this.current, [verb]: outcome });
+    this.replace({ ...this.current, [verb]: outcome, ...(verb === 'status' ? { statusAtMs: this.nowMs() } : {}) });
   }
 
   /** The newest Windows `status` reading — its own slot, so a distribution's outcome is never replaced by it nor it by that. */
   setWindowsStatus(outcome: VerbOutcome): void {
-    this.replace({ ...this.current, windowsStatus: outcome });
+    this.replace({ ...this.current, windowsStatus: outcome, windowsStatusAtMs: this.nowMs() });
   }
 
   setChecking(checking: boolean): void {
@@ -59,8 +64,8 @@ export class OutcomeStore {
    * the Windows side, not a distribution, so a changed target keeps it.
    */
   clear(): void {
-    const windowsStatus = this.current.windowsStatus;
-    this.replace(windowsStatus === undefined ? EMPTY : { ...EMPTY, windowsStatus });
+    const { windowsStatus, windowsStatusAtMs } = this.current;
+    this.replace(windowsStatus === undefined ? EMPTY : { ...EMPTY, windowsStatus, ...(windowsStatusAtMs === undefined ? {} : { windowsStatusAtMs }) });
   }
 
   /**

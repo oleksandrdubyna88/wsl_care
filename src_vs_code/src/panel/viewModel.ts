@@ -3,7 +3,7 @@ import { failureText } from '../failureText';
 import type { Snapshot } from '../state/outcomeStore';
 import { FIELD_MAP, isArriving, SECTIONS, type FieldRow, type ReadRow } from './fieldMap';
 import { at, unavailableAncestor } from './jsonPath';
-import { isUnavailable, unavailableText } from './read';
+import { isUnavailable, list, unavailableText, type Json } from './read';
 import { RENDERERS, type Rendered } from './rowRenderers';
 import type { CleanupControls, PanelView, ViewLevel, ViewRow, ViewSection } from './view';
 import { NO_ARCHIVE, type ArchiveControls } from '../archive/archiveView';
@@ -14,6 +14,7 @@ import { NO_WINDOWS_TASKS, type WindowsTasksView } from '../windowsTasks/tasksVi
 import type { Reminder } from '../reminders/reminders';
 import type { GuardView } from '../windowsTime/guardState';
 import { windowsTimeNeedsFix } from '../windowsTime/windowsTimeNeed';
+import { newestVolumes, withNewest } from '../volumes/newestVolumes';
 
 /**
  * The panel's view, a pure function of the store's snapshot and `FIELD_MAP` — so what the page shows is exactly what
@@ -27,6 +28,9 @@ import { windowsTimeNeedsFix } from '../windowsTime/windowsTimeNeed';
  *    ANCESTOR on the path was answered `available: false` (`vm`, `vm.memory`), which then reads as 5 with ITS reason;
  * 5. the figure is `available: false` → "unavailable — <reason>";
  * 6. otherwise its kind's renderer.
+ *
+ * The Windows volumes are the exception (#239): WSL and the Windows program both read them, and the newer reading is shown, also while WSL
+ * is stopped.
  */
 
 const MISSING = 'update the daemon to see this';
@@ -68,7 +72,24 @@ function rowFor(field: FieldRow, snapshot: Snapshot): ViewRow {
     return row(field, { value: `arrives in ${field.arrives} — ${field.why}`, state: 'arrives' });
   }
 
-  return row(field, fromOutcome(field, snapshot[field.verb]));
+  return row(field, fromNewest(field, snapshot) ?? fromOutcome(field, snapshot[field.verb]));
+}
+
+/** The two rows that show `disk.volumeFree`: its own, and its line in the list of all verdicts. Nothing when there is nothing to show. */
+const NEWEST: Readonly<Record<string, (newest: Json, snapshot: Snapshot) => unknown>> = {
+  'disk.volumes': (newest) => newest,
+  'health.verdicts': (newest, { status }) => {
+    const verdicts = list(statusBody(status), 'verdicts');
+
+    return verdicts.length === 0 ? undefined : withNewest(verdicts, newest);
+  },
+};
+
+function fromNewest(field: ReadRow, snapshot: Snapshot): Rendered | undefined {
+  const newest = newestVolumes(snapshot);
+  const value = newest && NEWEST[field.id]?.(newest.raw, snapshot);
+
+  return value === undefined ? undefined : RENDERERS[field.kind](value);
 }
 
 function sections(snapshot: Snapshot): ViewSection[] {
