@@ -17,9 +17,11 @@ export interface ShellParts {
   /** The webview's URI of a file under `media/`. */
   readonly media: (file: string) => string;
   readonly page: Page;
+  /** The source that VS Code gives for the extension's own files (`webview.cspSource`), for the one page with pictures. */
+  readonly images?: string;
 }
 
-export type Page = 'side' | 'logs' | 'archive' | 'settings' | 'machines' | 'logDatabase';
+export type Page = 'side' | 'logs' | 'archive' | 'settings' | 'machines' | 'logDatabase' | 'help';
 
 /** Each page's title, the elements that its scripts fill, and the scripts, in this order. */
 const PAGES: { readonly [P in Page]: { readonly title: string; readonly body: readonly string[]; readonly scripts: readonly string[] } } = {
@@ -29,9 +31,11 @@ const PAGES: { readonly [P in Page]: { readonly title: string; readonly body: re
   settings: { title: 'AI OS Care — Settings', body: ['<main id="settings"></main>'], scripts: ['settings.js'] },
   machines: { title: 'AI OS Care — Machines', body: ['<main id="machines-page"></main>'], scripts: ['machinesPage.js'] },
   logDatabase: { title: 'AI OS Care — Log database', body: ['<main id="log-database"></main>'], scripts: ['logPage.js'] },
+  help: { title: 'AI OS Care — Help', body: ['<main id="help"></main>'], scripts: ['help.js'] },
 };
 
 const NONCE = /^[0-9a-f]{32}$/;
+const SAFE_SOURCE = /^[\w\s:/.*'-]+$/;
 const SAFE_URI = /^[^"'<>\s]+$/;
 
 /** A fresh nonce for one render. */
@@ -47,7 +51,16 @@ function checkedUri(uri: string): string {
   return uri;
 }
 
-export function panelShell({ nonce, media, page }: ShellParts): string {
+/** Only the help page has pictures, and only from the extension's own folder. */
+function imageRule(images: string | undefined): string {
+  if (images !== undefined && !SAFE_SOURCE.test(images)) {
+    throw new Error('panelShell: the source of the pictures is no source');
+  }
+
+  return images === undefined ? '' : ` img-src ${images};`;
+}
+
+export function panelShell({ nonce, media, page, images }: ShellParts): string {
   if (!NONCE.test(nonce)) {
     throw new Error('panelShell: the nonce must be 32 hex characters');
   }
@@ -58,7 +71,7 @@ export function panelShell({ nonce, media, page }: ShellParts): string {
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}';">`,
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}';${imageRule(images)}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<link rel="stylesheet" nonce="${nonce}" href="${checkedUri(media('panel.css'))}">`,
     `<title>${title}</title>`,

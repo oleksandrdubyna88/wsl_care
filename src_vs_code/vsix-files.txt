@@ -6,6 +6,9 @@ dist/extension.js
 dist/webview/full.css
 dist/webview/full.js
 media/archive.js
+media/help-yellow-light.svg
+media/help-yellow.svg
+media/help.js
 media/icon.png
 media/logs.js
 media/machines.js

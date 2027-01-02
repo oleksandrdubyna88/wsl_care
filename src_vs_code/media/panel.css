@@ -33,6 +33,11 @@ td {
   overflow-wrap: anywhere;
 }
 
+/* A heading is a word or two: the column grows to it, and it never breaks inside a word. */
+th {
+  overflow-wrap: normal;
+}
+
 th[data-label] {
   font-weight: normal;
   color: var(--vscode-descriptionForeground);
@@ -438,4 +443,118 @@ main#log-database p[data-line][data-level="warn"] {
 main#log-database p[data-line][data-level="critical"],
 main#log-database td[data-works][data-level="critical"] {
   color: var(--vscode-errorForeground);
+}
+
+/* The page "Help" (media/help.js): one column that is easy to read. */
+main#help {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 10px 8px 40px;
+  line-height: 1.5;
+}
+
+main#help div[data-help-head] {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+main#help input[type="search"] {
+  flex: 1;
+  padding: 6px 10px;
+}
+
+main#help input,
+main#help select {
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border, transparent));
+  font: inherit;
+}
+
+main#help h1 {
+  font-size: 1.5em;
+  margin: 14px 0 10px;
+}
+
+main#help h2 {
+  font-size: 1.1em;
+  margin-top: 22px;
+}
+
+main#help ul {
+  padding-left: 20px;
+}
+
+main#help ul[data-contents] {
+  columns: 2 300px;
+  list-style: none;
+  padding-left: 0;
+}
+
+main#help li {
+  margin: 3px 0;
+}
+
+main#help button[data-link] {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+
+main#help button[data-link]:hover {
+  text-decoration: underline;
+}
+
+main#help code,
+main#help pre {
+  font-family: var(--vscode-editor-font-family);
+  background: var(--vscode-textCodeBlock-background);
+}
+
+main#help code {
+  padding: 1px 4px;
+  overflow-wrap: anywhere;
+}
+
+main#help pre {
+  padding: 8px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+main#help figure {
+  margin: 14px 0;
+}
+
+main#help img {
+  max-width: 100%;
+  border: 1px solid var(--vscode-panel-border, transparent);
+}
+
+main#help figcaption {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+
+main#help div[data-case] {
+  border-left: 3px solid var(--vscode-editorWarning-foreground);
+  padding: 2px 0 2px 12px;
+  margin: 12px 0;
+}
+
+main#help div[data-case-row] {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px;
+}
+
+main#help div[data-case-row] p,
+main#help div[data-case-row] ul {
+  margin: 0 0 4px;
 }

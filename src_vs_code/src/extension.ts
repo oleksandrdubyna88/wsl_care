@@ -21,6 +21,7 @@ import { archiveUiFor } from './archive/archiveUi';
 import { ArchivePanel } from './archivePage/archivePanel';
 import { CleanupHost } from './cleanup/cleanupHost';
 import { newCleanRecorder, type CleanRecorder } from './cleanup/cleanRecorder';
+import { helpPage } from './help/helpPanel';
 import { gpuPanelActions, gpuParts, gpuRegistrations, type GpuParts } from './gpu/gpuWiring';
 import { cleanUiFor } from './cleanup/cleanUi';
 import { logDatabaseOf, type LogDatabase } from './logDatabase/logWiring';
@@ -693,6 +694,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   const settingsPage = settingsPanel(context, parts, choice);
   const { page: machines, machinesHost } = machinesPanel(context, parts, refreshAll);
   logDatabasePage(context, { ...parts, machinesHost, openMachines: install, showRuns: (id) => { void logs.showRunsOf(id); }, numbers, settings });
+  helpPage(context, { settings, version: buildVersion(), log: (line) => { parts.log.error(line); } });
   const actions = panelActions(parts, { refresh: refreshAll, install, openSettings: () => settingsPage.show(), openRunLogs: () => { void logs.show(lastCleanupPeriod(pages.status())); }, reminders, archivePage });
   const pages: Pages = new Pages({
     store, actions, choice, servers: parts.servers, sessions: parts.sessions, readWsl: (request) => parts.client.read(request, DEFAULT_TARGET), readServer: (alias, request) => parts.ssh.read(alias, request),

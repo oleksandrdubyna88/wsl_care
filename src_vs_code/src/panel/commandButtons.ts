@@ -42,4 +42,5 @@ export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
   'wslCare.openSettings': { where: 'title' },
   'wslCare.openLogs': { where: 'title' },
   'wslCare.openLogDatabase': { where: 'title' },
+  'wslCare.openHelp': { where: 'title' },
 };
