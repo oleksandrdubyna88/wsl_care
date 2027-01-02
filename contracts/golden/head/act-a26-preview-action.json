@@ -1,0 +1,73 @@
+{
+  "id": "A26",
+  "summary": "images of WSL containers that no container uses and that were not used for a long time",
+  "status": "previewed",
+  "reason": "",
+  "preview": {
+    "what": "images of WSL containers that no container has and from which none is known to be made for 30 days; each is judged again right before",
+    "available": true,
+    "count": 3,
+    "bytes": 6000000000,
+    "basis": "the last time that Docker used each image to make a container, and the containers that were seen; a part that two images share is counted in both; kept: 1 used not long ago",
+    "facts": {
+      "usedBytes": 900,
+      "freeBytes": 100,
+      "totalBytes": 1000
+    },
+    "refusal": "",
+    "items": [
+      {
+        "kind": "image",
+        "name": "example/app-3:1",
+        "bytes": 3000000000,
+        "note": "last known use 2026-08-03; it is not known whether it was used after"
+      },
+      {
+        "kind": "image",
+        "name": "example/app-2:1",
+        "bytes": 2000000000,
+        "note": "last used 2026-08-18"
+      },
+      {
+        "kind": "image",
+        "name": "example/app-1:1",
+        "bytes": 1000000000,
+        "note": "last used 2026-07-04"
+      }
+    ],
+    "skip": "",
+    "urgent": ""
+  },
+  "shown": [
+    "032d33c2221bf77400a62600240e2d212a6e6f08b11d96042e80a470c2724366",
+    "5c8b5129b5cd3d007d1a38c8884ac82e603a3c0b74619bbc926face97724c726",
+    "23db38c87e1770367b231e1808a5de7125df219708c78a650ec5dcad2fc179d7"
+  ],
+  "images": {
+    "warning": "AI OS Care does not know whether 1 of these 3 image(s) were used in the last 30 days: it did not see every container of that time. A removed image must be downloaded again before it can be used. Delete only images that you know you do not need.",
+    "images": [
+      {
+        "key": "032d33c2221bf77400a62600240e2d212a6e6f08b11d96042e80a470c2724366",
+        "name": "example/app-3:1",
+        "bytes": 3000000000,
+        "lastKnownUse": "2026-08-03T12:00:00+00:00",
+        "watched": false
+      },
+      {
+        "key": "5c8b5129b5cd3d007d1a38c8884ac82e603a3c0b74619bbc926face97724c726",
+        "name": "example/app-2:1",
+        "bytes": 2000000000,
+        "lastKnownUse": "2026-08-18T12:00:00+00:00",
+        "watched": true
+      },
+      {
+        "key": "23db38c87e1770367b231e1808a5de7125df219708c78a650ec5dcad2fc179d7",
+        "name": "example/app-1:1",
+        "bytes": 1000000000,
+        "lastKnownUse": "2026-07-04T12:00:00+00:00",
+        "watched": true
+      }
+    ],
+    "truncated": false
+  }
+}

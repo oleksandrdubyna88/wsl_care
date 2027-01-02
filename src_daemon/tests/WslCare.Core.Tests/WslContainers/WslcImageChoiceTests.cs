@@ -124,6 +124,21 @@ public sealed class WslcImageChoiceTests : IDisposable
 
     [Fact]
     [Critical]
+    public async Task A_yes_to_an_image_that_was_known_to_be_unused_is_none_to_one_of_which_that_is_not_known_any_more()
+    {
+        WslcWorld.WeekOver(_sandbox, "A26");
+        _world.Image(1, 60);
+        _world.Noticed(_sandbox);
+        var keys = (await Shown()).Targets.Select(t => t.Key).ToList();
+        File.Delete(new WslcStateStore(_sandbox.Paths, _sandbox.Files).File);
+
+        (await Clean(keys)).Run.Count.Should().Be(0);
+
+        _world.Images.Should().HaveCount(1);
+    }
+
+    [Fact]
+    [Critical]
     public async Task What_blocks_an_image_for_the_timer_for_another_reason_blocks_it_for_a_person_too()
     {
         _world.Image(1, 60);
