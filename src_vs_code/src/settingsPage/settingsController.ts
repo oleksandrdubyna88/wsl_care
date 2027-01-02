@@ -40,6 +40,8 @@ export interface SettingsControllerOptions {
   readonly extensionSettings: () => void;
   /** Opens the page "Log database". */
   readonly logDatabase: () => void;
+  /** The page "Cleaning on Windows", which needs the Windows program of this extension and not WSL. */
+  readonly windowsCleaning: { readonly possible: () => boolean; readonly open: () => void };
   /** Writes only to `distro`, the one that the page shows. */
   readonly chooseArchiveFolder: (distro: string) => Promise<unknown>;
 }
@@ -72,6 +74,7 @@ export class SettingsController {
     refresh: () => { this.options.buildFolders.forget(); return this.refresh(); },
     extensionSettings: () => { this.options.extensionSettings(); },
     logDatabase: () => { this.options.logDatabase(); },
+    windowsCleaning: () => { this.options.windowsCleaning.open(); },
     chooseArchiveFolder: ({ generation }) => this.chooseFolder(generation),
     set: ({ key, value, generation }) => this.change({ key, raw: value }, generation),
     buildFolders: ({ days, generation }) => this.cleanBuildFolders(days, generation),
@@ -82,7 +85,7 @@ export class SettingsController {
   constructor(private readonly options: SettingsControllerOptions) {}
 
   view(): SettingsView {
-    return buildSettingsView(this.state, this.options.buildFolders.view());
+    return buildSettingsView(this.state, this.options.buildFolders.view(), this.options.windowsCleaning.possible());
   }
 
   /** The command of the palette: it opens the page at the button and starts nothing, so the age is always seen first. */

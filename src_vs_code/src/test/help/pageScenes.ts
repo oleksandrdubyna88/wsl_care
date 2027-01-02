@@ -21,7 +21,7 @@ const GUARD: GuardView = { line: 'Windows Time guard: installed — last run 202
 
 const TASKS: WindowsTasksView = {
   copy: { line: `Windows daemon copy: ${NEWEST} (0123456789ab) staged`, level: 'ok' },
-  tasks: [{ id: 'watch', line: 'Windows watch task: installed, last run 2027-01-15 10:10: succeeded', level: 'ok' }, { id: 'archive', line: 'Windows archive task: not installed', level: 'none' }],
+  tasks: [{ id: 'watch', line: 'Windows watch task: installed, last run 2027-01-15 10:10: succeeded', level: 'ok' }, { id: 'archive', line: 'Windows archive task: not installed', level: 'none' }, { id: 'cleanup', line: 'Windows temp cleanup: installed, last run 2027-01-15 09:30: succeeded. See the page Cleaning on Windows', level: 'ok' }],
   dry: 'Windows tasks, dry run: yes - the first 7 days run dry: until 2027-01-20 08:00Z', buttons: Object.entries(TASKS_LABELS).map(([id, label]) => ({ id: id as keyof typeof TASKS_LABELS, label, enabled: true })),
 };
 
@@ -102,7 +102,7 @@ function config(own: Readonly<Record<string, Entry['value']>> = {}, errors: read
 const SETTINGS: SettingsState = { generation: 1, server: undefined, config: config(), reading: false, busy: false, forbidden: false, unknown: false, notice: '', noticeLevel: 'none', skips: undefined };
 
 function settings(state: Partial<SettingsState>, show: Show = {}, ms?: number, old = folders()): Frame {
-  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
+  return pageFrame('settings', [{ type: 'settings', view: buildSettingsView({ ...SETTINGS, ...state }, old, true) }], { head: tabHead('AI OS Care — Settings'), ...show }, ms);
 }
 
 const only = (...kept: readonly string[]): readonly string[] => ['updates', 'cleaning', 'limits', 'warnings', 'all'].filter((id) => !kept.includes(id)).map((id) => `section[data-section="${id}"]`);

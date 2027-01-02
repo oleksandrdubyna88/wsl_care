@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { TASK_NAMES } from '../client/verbs';
+import { TASK_NAMES, type TaskName } from '../client/verbs';
 import type { SchedulerFixture, TaskFixture } from './support/schedulerAnswers';
 import { runTasksOp, type TasksOp, type TasksOutcome } from '../windowsTasks/tasksFlow';
 import { PENDING_KEY } from '../windowsTasks/tasksPending';
@@ -17,11 +17,11 @@ import { registeredSummary } from './support/windowsTasks';
  */
 
 const WATCH: TasksOp = { kind: 'run', task: 'watch' };
-/** Every task the extension runs, from the closed list — never a second hand-written pair. */
-const RUN_OPS: readonly TasksOp[] = TASK_NAMES.map((task) => ({ kind: 'run', task }));
+/** The tasks with buttons of their own in Logs. The cleanup reads first what it would do (`windowsCleanupFlow.test.ts`). */
+const RUN_OPS: readonly TasksOp[] = TASK_NAMES.filter((task) => task !== 'cleanup').map((task) => ({ kind: 'run', task }));
 
 /** A read with the task installed as the golden would install it: present, enabled, idle. */
-function installed(task: 'watch' | 'archive', over: Partial<TaskFixture> = {}): SchedulerFixture {
+function installed(task: TaskName, over: Partial<TaskFixture> = {}): SchedulerFixture {
   return { tasks: [{ name: task, summary: registeredSummary(task), ...over }] };
 }
 

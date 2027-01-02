@@ -1,11 +1,13 @@
 import type { DurableStore } from '../cleanup/journal';
 import type { WindowsCareClient } from '../client/WindowsCareClient';
 import type { RenderResult } from '../client/windowsTasks';
+import { TASK_NAMES, type TaskName } from '../client/verbs';
 import type { EngineSource } from '../powershell/engineSource';
 import { Listeners } from '../shared/listeners';
 import { SingleFlight } from '../shared/singleFlight';
 import type { SchedulerHost } from '../scheduler/schedulerHost';
 import { ceilingPassed } from '../state/pendingRun';
+import type { CleanupReads } from './cleanupReads';
 import { runTasksOp, type TasksOp, type TasksOutcome, type TasksUi } from './tasksFlow';
 import { clearPending, readPending, type PendingRecord } from './tasksPending';
 import { finishedBy, NOT_PROBED, windowsTasksState, type CopyState, type WindowsTasksState } from './tasksState';
@@ -26,7 +28,7 @@ import { windowsTasksView, type WindowsTasksView } from './tasksView';
  *
  * <p><b>The probe.</b> The client hashes the bundled exe itself ({@link TasksClient.bundledDigest}, a file read) and `tasks render
  * watch` is asked of the staged copy named by that digest. If it ANSWERS (registrable or not, or the daemon refusing its
- * configuration) the copy is staged and `tasks render archive` is asked too; if the file is not there ("not found") nothing is
+ * configuration) the copy is staged and the other tasks are asked too; if the file is not there ("not found") nothing is
  * staged and NOTHING further is rendered; any other ending — a blocked start, a timeout, a refusal — is an unreadable copy with its
  * reason, never "not staged". A failure of the probe never rejects the refresh and never touches the Task Scheduler read.</p>
  */
@@ -42,6 +44,8 @@ export interface TasksHostDeps {
   readonly pin: string;
   /** The presentation edge's local-time formatter for a last run. */
   readonly formatInstant: (iso: string) => string;
+  /** The reads of the cleanup of the temp folder: its settings and its look. */
+  readonly cleanup: CleanupReads;
   /** The flows' surfaces — real, or recorded in Test mode (`tasksUi.ts`). */
   readonly ui: TasksUi;
   /** Which PowerShell runs the install and remove (`powershell/engineHost.ts`, shared with the elevated flows). */
@@ -103,6 +107,16 @@ export class TasksHost {
     deps.scheduler.onChange(() => { this.schedulerChanged(); });
   }
 
+  /** The reads that the page "Cleaning on Windows" shows, the same that the questions use. */
+  get cleanup(): CleanupReads {
+    return this.deps.cleanup;
+  }
+
+  /** A flow runs in this window, or a PowerShell of any window has not ended yet: no second one starts. */
+  held(): boolean {
+    return this.opRunning || readPending(this.deps.durable, this.deps.nowUtcMs()) !== undefined;
+  }
+
   state(): WindowsTasksState {
     return windowsTasksState(this.deps.scheduler.current(), this.copy);
   }
@@ -133,6 +147,11 @@ export class TasksHost {
     try {
       return await runTasksOp(op, {
         client: this.deps.client,
+        cleanup: {
+          readSettings: () => this.deps.cleanup.readSettings(),
+          lookNow: () => this.deps.cleanup.lookNow(),
+          readTasks: async () => { await this.deps.scheduler.refresh(); return this.deps.scheduler.current(); },
+        },
         read: () => this.deps.scheduler.current(),
         engine: this.deps.engine,
         ui: this.deps.ui,
@@ -207,12 +226,22 @@ export class TasksHost {
     }
   }
 
+  /** The renders after the first one, one after the other. */
+  private async otherRenders(digest: string): Promise<Partial<Record<TaskName, RenderResult>>> {
+    const renders: Partial<Record<TaskName, RenderResult>> = {};
+    for (const task of TASK_NAMES.filter((name) => name !== 'watch')) {
+      renders[task] = await this.deps.client.tasksRender(task, digest);
+    }
+
+    return renders;
+  }
+
   private async copyOf(digest: string): Promise<CopyState> {
     try {
       const first = await this.deps.client.tasksRender('watch', digest);
       const early = copyAfterFirst(first, digest);
 
-      return early ?? { kind: 'staged', digest, renders: { watch: first, archive: await this.deps.client.tasksRender('archive', digest) } };
+      return early ?? { kind: 'staged', digest, renders: { watch: first, ...(await this.otherRenders(digest)) } };
     } catch (e: unknown) {
       return { kind: 'unreadable', digest, reason: reasonOf(e) };
     }

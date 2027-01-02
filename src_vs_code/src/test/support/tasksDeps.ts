@@ -2,7 +2,9 @@ import type { TasksHostDeps } from '../../windowsTasks/tasksHost';
 import { newTasksRecorder, recordingTasksUi, type TasksRecorder } from '../../windowsTasks/tasksRecorder';
 import { fixedEngine, PS51_READ } from './engines';
 import { MapStore } from './memento';
-import { EXTENSION } from './windowsTasks';
+import { EXTENSION, exited, stageFixture, windowsClient } from './windowsTasks';
+import { CleanupReads } from '../../windowsTasks/cleanupReads';
+import { goldenFile } from './paths';
 
 /**
  * What the Windows tasks' host needs beside the read and the client (WR-E3): Test-mode surfaces that record and answer from a script, a fixed
@@ -12,7 +14,7 @@ import { EXTENSION } from './windowsTasks';
 export interface QuietTasks {
   readonly recorder: TasksRecorder;
   readonly store: MapStore;
-  readonly deps: Pick<TasksHostDeps, 'ui' | 'engine' | 'durable' | 'nowUtcMs' | 'sleep' | 'opTimeoutMs' | 'stageTimeoutMs' | 'busyRetryMs' | 'extensionFolder' | 'log'>;
+  readonly deps: Pick<TasksHostDeps, 'cleanup' | 'ui' | 'engine' | 'durable' | 'nowUtcMs' | 'sleep' | 'opTimeoutMs' | 'stageTimeoutMs' | 'busyRetryMs' | 'extensionFolder' | 'log'>;
 }
 
 export function quietTasks(now: () => number): QuietTasks {
@@ -22,6 +24,7 @@ export function quietTasks(now: () => number): QuietTasks {
   return {
     recorder, store,
     deps: {
+      cleanup: new CleanupReads(windowsClient((request) => Promise.resolve(exited(0, request.args[0] === 'config' ? goldenFile('config-get.json') : stageFixture('preview-cleanup.json')))), now),
       ui: recordingTasksUi(recorder),
       engine: fixedEngine(PS51_READ),
       durable: store,

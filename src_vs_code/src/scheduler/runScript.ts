@@ -47,9 +47,10 @@ export function runTaskScript(folder: string, name: string): string {
     `try { $service = New-Object -ComObject Schedule.Service; $service.Connect() } catch { ${HRESULT_PRINT}; exit ${RUN_EXIT.runFailed} }`,
     `try { $task = $service.GetFolder('\\${safeFolder}').GetTask('${safeName}') } catch { if ($_.Exception.HResult -eq ${NOT_FOUND_HRESULT}) { exit ${RUN_EXIT.notRegistered} }; ${HRESULT_PRINT}; exit ${RUN_EXIT.runFailed} }`,
     "'state=' + [int]$task.State",
-    `if (-not $task.Enabled) { exit ${RUN_EXIT.disabled} }`,
     // REFUSE BY DEFAULT: PowerShell goes on with the NEXT statement after a statement-terminating error, so a read or a compare that throws outside a try would
     // fall through to the running test and the Run. The verdicts start refused and only a completed, matching read lifts them.
+    `$enabled = $false; try { $enabled = [bool]$task.Enabled } catch { ${HRESULT_PRINT}; exit ${RUN_EXIT.runFailed} }`,
+    `if (-not $enabled) { exit ${RUN_EXIT.disabled} }`,
     `$ok = $false; try { $p = $task.Definition.Principal; $id = [string]$p.UserId; $sid = $id; if ($id -ne '') { try { $sid = (New-Object System.Security.Principal.NTAccount($id)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { $sid = $id } }; $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; $ok = ($sid -eq $me -and [int]$p.LogonType -eq ${PRINCIPAL_POLICY.logonType} -and [int]$p.RunLevel -eq ${PRINCIPAL_POLICY.runLevel}) } catch { $ok = $false }`,
     `if (-not $ok) { exit ${RUN_EXIT.notYours} }`,
     `$running = $true; try { $running = ([int]$task.State -eq 4 -or $task.LastTaskResult -eq ${RUNNING_RESULT}) } catch { ${HRESULT_PRINT}; exit ${RUN_EXIT.runFailed} }`,

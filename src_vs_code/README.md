@@ -41,6 +41,12 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
   of a server are shown and not changed, and so are the few that only the Windows program uses. **Settings of the extension** opens the table under *Settings* below in VS Code.
   **Look and clean now…** in *Cleaning* looks for old `bin` and `obj` folders of .NET projects under `~/git` of that machine, with the age shown above it, and asks before it removes them
   (`act A24`, always alone). The command *AI OS Care: Old build folders: look and clean now…* opens the page at this button.
+- **The page *Cleaning on Windows*** (**Cleaning on Windows…** on the Settings page, or *AI OS Care: Cleaning on Windows: old files in the temp folder*) — the cleanup of your
+  Windows temp folder by the Windows program of this extension, without WSL and without administrator rights. **Look first** lists on the page what
+  can go and what stays. **Install the daily task…**, **Run the task now…** and **Remove the task…** each ask first. In its first 7 days the task
+  only counts, and after them it deletes only when you switch off the setting `dryRun` of the Windows program; the page shows the command and never runs it.
+  Before a run that deletes, the page looks again and the question names what it found. The last result stands on the page, and
+  **Runs on Windows in Logs…** shows every removed folder. Only names on a list go, unchanged for 7 days; the folder `claude` always stays.
 - **The Archive page** (**Open archive…** in *AI agents*, or *AI OS Care: Open the AI-session archive*) — what this
   distribution's archive holds: per agent, per month, each archived session with its files, size, status (still at its
   source, removed there, partly back, restored …), whether it is verified, and when it was archived. A session's path is
@@ -115,13 +121,13 @@ you confirm it. **Windows with WSL only**; the daemon is installed inside the di
 
 ## The Windows tasks
 
-Two opt-in scheduled tasks run the bundled Windows daemon for you, in a Task Scheduler folder named for the `wsl-care` daemon: `watch` (samples the Windows MCP servers into the daemon's CPU ledger every few minutes) and `archive` (archives the Windows side's aged AI sessions). The panel's *Health* section has three buttons — **Install the Windows watch task**, **Install the Windows archive task** and **Remove the Windows tasks**, and **Run the Windows watch now** / **Archive Windows sessions now** (a press on a task that is not installed says so) (also in the command palette, each ending "(as you, not elevated)…"). A start-now asks Task Scheduler to run the registered task exactly as its next trigger would; if the task is already running nothing new is started and the panel says so.
+Two of the three opt-in scheduled tasks are described here; the third one has the page *Cleaning on Windows*. They run the bundled Windows daemon for you, in a Task Scheduler folder named for the `wsl-care` daemon: `watch` (samples the Windows MCP servers into the daemon's CPU ledger every few minutes) and `archive` (archives the Windows side's aged AI sessions). The panel's *Health* section has three buttons — **Install the Windows watch task**, **Install the Windows archive task** and **Remove the Windows tasks**, and **Run the Windows watch now** / **Archive Windows sessions now** (a press on a task that is not installed says so) (also in the command palette, each ending "(as you, not elevated)…"). A start-now asks Task Scheduler to run the registered task exactly as its next trigger would; if the task is already running nothing new is started and the panel says so.
 
 - **One PowerShell, as you.** It is not elevated, Windows asks nothing, and the task runs as your own account with an interactive token at the least privilege — never SYSTEM. It runs only while you are logged on.
 - **A verified copy.** An install first asks the daemon to copy its bundled exe to a staging folder under `%LOCALAPPDATA%` (one folder per SHA-256 digest) and to read the copy back; the task starts THAT copy, never the extension folder. The modal says the copy is already there; a decline leaves it, and *Remove the Windows tasks* deletes it.
 - **You read what runs.** The exact PowerShell script — with the task definition the daemon rendered inside it — opens in a read-only tab beside the modal, and the modal names the program (PowerShell 7 when it is installed and verified, else Windows PowerShell 5.1), the triggers, the deadlines and the dry-run state. The extension checks the render before it shows it: your own account, an interactive token, the staged path — nothing else is registered.
 - **Dry first.** Until the dry run ends the tasks only sample or preview. This extension never writes the daemon's settings; to turn the dry run off, run the Windows daemon's own `config set dryRun false` (the exe in the extension's `bin` folder) in a terminal once you have read the dry week.
-- **Remove** deletes both tasks, then the folder only when nothing else is in it (the Windows Time guard's task keeps it), then every staged copy; a copy whose exe is still executing is kept and named, and the next install or removal retries it.
+- **Remove** deletes all three tasks, then the folder only when nothing else is in it (the Windows Time guard's task keeps it), then every staged copy; a copy whose exe is still executing is kept and named, and the next install or removal retries it.
 
 ## Install the daemon
 
@@ -188,6 +194,7 @@ ceiling can never be set at or below the daemon's own worst case for that call: 
 |---|---|---|---|
 | `wslCare.timeouts.statusSeconds` | 20 | 12–600 | How long `status --json` may take before `wsl.exe` is stopped and the call reads "timed out", in seconds. |
 | `wslCare.timeouts.windowsStatusSeconds` | 20 | 20–600 | How long `status --json` of the bundled Windows daemon may take before it is stopped and the reading reads "timed out", in seconds — it waits one MCP CPU window, can wait for a drive that does not answer, and starts no process. |
+| `wslCare.timeouts.windowsTempPreviewSeconds` | 180 | 130–3700 | How long *Look first* on the page *Cleaning on Windows* may take, in seconds: it only reads what the cleanup of the Windows temp folder could delete. It must be longer than `temp.scanMaxSeconds` of the Windows program (120 by default), so raise both together. At this limit the look and everything it started are ended, and no result is shown. |
 | `wslCare.timeouts.serverStatusSeconds` | 20 | 12–120 | How long one read of a server may take, the connection included, before `ssh.exe` is stopped, in seconds. |
 | `wslCare.servers.refreshMinutes` | 5 | 1–1440 | How often the focused window reads each server, in minutes. A server that failed three times is asked less often: up to an hour apart, or at the set interval if that is longer. |
 | `wslCare.timeouts.versionSeconds` | 20 | 10–600 | How long `--version` may take (also the privileged check before a cleanup), in seconds. |

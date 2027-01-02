@@ -6,6 +6,7 @@ import { JoinedPosts } from '../panel/joinedPosts';
 import { newNonce, panelOptions, panelShell } from '../panel/panelHtml';
 import { PanelSlot } from '../panel/panelSlot';
 import type { PanelView } from '../panel/view';
+import { WINDOWS_KEY } from '../servers/machines';
 import { parseSwitchMessage, type LogsTab, type SwitchMessage, type SwitchView } from '../servers/switchView';
 import { LogsController, type LogsControllerOptions } from './logsController';
 import type { Period } from './period';
@@ -85,6 +86,13 @@ export class LogsPanel implements vscode.Disposable {
       void vscode.window.showInformationMessage('AI OS Care: the log database has no runs of this machine any more.');
       return;
     }
+    this.tab = 'history';
+    await this.show();
+  }
+
+  /** Opens the page on the history of Windows. */
+  async showWindows(): Promise<void> {
+    this.now.machine({ type: WINDOWS_KEY });
     this.tab = 'history';
     await this.show();
   }

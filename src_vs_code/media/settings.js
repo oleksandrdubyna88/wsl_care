@@ -256,11 +256,12 @@
     const again = button('Read again', { refresh: '' }, view.refresh, function () { vscode.postMessage({ type: 'refresh' }); });
     const extension = button('Settings of the extension', { extension: '' }, true, function () { vscode.postMessage({ type: 'extensionSettings' }); });
     const database = button('Log database: folders and schedule…', { database: '' }, true, function () { vscode.postMessage({ type: 'logDatabase' }); });
-    return box('header', {}, [element('h1', 'AI OS Care: Settings'), element('p', view.scope, { hint: '' }), box('div', { part: 'tools' }, [again, extension, database]), notice]
+    const windows = button('Cleaning on Windows…', { windows: '' }, true, function () { vscode.postMessage({ type: 'windowsCleaning' }); });
+    return box('header', {}, [element('h1', 'AI OS Care: Settings'), element('p', view.scope, { hint: '' }), box('div', { part: 'tools' }, [again, extension, database].concat(view.windowsCleaning ? [windows] : [])), notice]
       .concat(view.stops.map(function (stop) { return element('p', stop, { stop: '' }); })));
   }
 
-  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database', 'foldersButton', 'foldersTitle'];
+  const HELD = ['control', 'option', 'apply', 'reset', 'timer', 'refresh', 'jump', 'search', 'folder', 'extension', 'database', 'windows', 'foldersButton', 'foldersTitle'];
 
   function dashed(key) {
     return key.replace(/[A-Z]/g, function (letter) { return '-' + letter.toLowerCase(); });

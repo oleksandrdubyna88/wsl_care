@@ -7,7 +7,7 @@ import { SCHEDULER_RESULT, taskOf, type LastRun, type SchedulerRead, type TaskRe
 
 /**
  * The Windows tasks' part of the panel, as ONE pure state (WR-E2 of PLAN_windows_runner.md §3.8): what Task Scheduler's ONE read
- * says about each of the two tasks (`schedulerAnswer.ts`), what the daemon's staged copy says about what this version would
+ * says about each of the tasks (`schedulerAnswer.ts`), what the daemon's staged copy says about what this version would
  * install (`tasks render <task>`, run on the staged copy by `tasksHost.ts`), and the copy's own state — joined into the plan's D5
  * rows. The truth is Task Scheduler's and the daemon's, re-read on every panel open and refresh; nothing here is a flag a window
  * holds (`common.durable-status`). Nothing is spelt for a person here: `tasksView.ts` does that.
@@ -28,7 +28,7 @@ export type CopyState =
   | { readonly kind: 'notStaged'; readonly digest: string }
   /** The copy is there (or may be) but did not answer `tasks render` — a timeout, a blocked start, a refusal — with the reason. */
   | { readonly kind: 'unreadable'; readonly digest: string; readonly reason: string }
-  /** `tasks render` answered on the staged copy: its answer per task asked (the second is not asked when the first found no copy). */
+  /** `tasks render` answered on the staged copy: its answer per task asked (the others are not asked when the first found no copy). */
   | { readonly kind: 'staged'; readonly digest: string; readonly renders: Readonly<Partial<Record<TaskName, RenderResult>>> };
 
 export const NOT_PROBED: CopyState = { kind: 'checking' };
@@ -140,13 +140,16 @@ function unknownRow(read: Extract<SchedulerRead, { kind: 'unknown' }>): TaskRow 
   return { kind: 'unknown', reason, ...(timeoutMs === undefined ? {} : { timeoutMs }), ...(treeEnded === undefined ? {} : { treeEnded }) };
 }
 
+/** The tasks with the dry state of the whole program. The cleanup of the temp folder has days of its own, which its page shows. */
+const COMMON_DRY: readonly TaskName[] = ['watch', 'archive'];
+
 /** The dry state's sentence of the first render that answered on a staged copy. */
 function dryOf(copy: CopyState): string {
   if (copy.kind !== 'staged') {
     return '';
   }
 
-  return TASK_NAMES.map((name) => answerOf(copy.renders[name])?.dry.reason).find((reason) => reason !== undefined && reason !== '') ?? '';
+  return COMMON_DRY.map((name) => answerOf(copy.renders[name])?.dry.reason).find((reason) => reason !== undefined && reason !== '') ?? '';
 }
 
 /** The Task Scheduler read and the copy's probe, as the part's state. */
@@ -171,7 +174,7 @@ function startedOrRan(row: TaskRow, startedAtUtcMs: number): boolean {
 /**
  * Whether Task Scheduler's read and the copy's probe already show a pending run FINISHED (WR-E3): an install of one task is finished when
  * THAT task's row is `installed` — registered, enabled, idle and its summary equal to the one the staged copy's render of THAT task gives
- * (`summariesMatch`, in `stagedRow`); a removal when both tasks are `notInstalled` and the copy probe found no staged copy. A task that is
+ * (`summariesMatch`, in `stagedRow`); a removal when all tasks are `notInstalled` and the copy probe found no staged copy. A task that is
  * running, disabled, unreadable or different is not finished — the record then stands to its deadline, the conservative end.
  */
 export function finishedBy(state: WindowsTasksState, pending: PendingTasksOp & Partial<PendingTimes>): boolean {
@@ -182,5 +185,6 @@ export function finishedBy(state: WindowsTasksState, pending: PendingTasksOp & P
 const FINISHED: { readonly [K in PendingTasksOp['op']]: (state: WindowsTasksState, pending: Extract<PendingTasksOp, { op: K }> & Partial<PendingTimes>) => boolean } = {
   install: (state, pending) => state.tasks[pending.task].kind === 'installed',
   run: (state, pending) => startedOrRan(state.tasks[pending.task], pending.startedAtUtcMs ?? Number.POSITIVE_INFINITY),
+  removeOne: (state, pending) => state.tasks[pending.task].kind === 'notInstalled',
   remove: (state, _pending) => TASK_NAMES.every((name) => state.tasks[name].kind === 'notInstalled') && state.copy.kind === 'notStaged',
 };

@@ -6,18 +6,21 @@ import { engineProblem, type EngineSource } from '../powershell/engineSource';
 import { NO_ENGINE, type Engine } from '../powershell/engineTypes';
 import { unelevatedRequest } from '../powershell/unelevatedLauncher';
 import type { ProcessRequest, ProcessResult } from '../process/runner';
-import { principalLine } from '../scheduler/principalPolicy';
-import { taskOf, type SchedulerRead, type TaskRead } from '../scheduler/schedulerAnswer';
+import { taskOf, type SchedulerRead } from '../scheduler/schedulerAnswer';
+import { installCleanupPrompt, removeCleanupPrompt } from './cleanupPrompts';
+import { cleanupQuestion, cleanupSettings, type CleanupFlowReads, type RunQuestion } from './cleanupRun';
+import { cleanupDoes, type CleanupSettings } from './cleanupState';
+import { runBlock } from './runBlock';
 import { isFailure, stepOf, tasksOutcomeSentence, type DoneSummary, type RunStep, type TasksOp, type TasksOutcome } from './tasksOutcome';
 import { clearPending, readPending, writePending, type PendingTasksOp } from './tasksPending';
 import { cadenceOf, installPrompt, removePrompt, runPrompt, whatOf, type TasksPrompt } from './tasksPrompts';
 import { registrationProblem } from './tasksGuards';
-import { installTaskScript, removeTasksScript, runNowScript } from './tasksScripts';
+import { installTaskScript, removeTaskScript, removeTasksScript, runNowScript } from './tasksScripts';
 
 export type { TasksOp, TasksOutcome } from './tasksOutcome';
 
 /**
- * *Install the Windows watch / archive task* and *Remove the Windows tasks* (WR-E3 of PLAN_windows_runner.md §3.4, §3.8) — in the order
+ * *Install the Windows watch / archive task*, the same for the cleanup of the temp folder, and *Remove the Windows tasks* (WR-E3 of PLAN_windows_runner.md §3.4, §3.8) — in the order
  * that makes them safe, the guard's (`windowsTime/guardFlow.ts`) with the stage and the render before the engine:
  *
  * 1. another window's pending run is looked for — it holds everything;
@@ -46,7 +49,9 @@ export interface TasksUi {
 }
 
 export interface TasksFlowDeps {
-  readonly client: Pick<WindowsCareClient, 'tasksStage' | 'tasksRender' | 'tasksStageRemove' | 'exe'>;
+  readonly client: Pick<WindowsCareClient, 'bundledDigest' | 'tasksStage' | 'tasksRender' | 'tasksStageRemove' | 'exe'>;
+  /** The reads that only the cleanup of the temp folder needs before its questions. */
+  readonly cleanup: CleanupFlowReads;
   /** The ONE Task Scheduler read's newest answer: the reader's own SID, and what else is in the folder. */
   readonly read: () => SchedulerRead;
   readonly engine: EngineSource;
@@ -216,9 +221,21 @@ function installRequest(task: TaskName, answer: RenderAnswer, engine: Engine, de
   return typeof request === 'string' ? request : { script, request };
 }
 
-async function installConfirmed(deps: TasksFlowDeps, task: TaskName, copy: StagedCopy, answer: RenderAnswer, engine: Engine, built: { readonly script: string; readonly request: ProcessRequest }): Promise<TasksOutcome> {
+/** The question: the cleanup's says what goes and when, from the settings that were read for it. */
+function installQuestion(task: TaskName, { answer, settings }: Prepared, engine: Engine, deps: TasksFlowDeps): TasksPrompt {
+  if (settings === undefined) {
+    return installPrompt(task, answer, engine);
+  }
+  const read = deps.read();
+  const again = read.kind === 'read' && taskOf(read, task).kind !== 'absent';
+
+  return installCleanupPrompt({ answer, settings, does: cleanupDoes(settings, answer.dry), again }, engine, deps.nowUtcMs());
+}
+
+async function installConfirmed(deps: TasksFlowDeps, task: TaskName, ready: Prepared, engine: Engine, built: { readonly script: string; readonly request: ProcessRequest }): Promise<TasksOutcome> {
+  const { copy, answer } = ready;
   await deps.ui.show(built.script, task);
-  if (!(await deps.ui.confirm(installPrompt(task, answer, engine)))) {
+  if (!(await deps.ui.confirm(installQuestion(task, ready, engine, deps)))) {
     return told(deps, { kind: 'install', task }, { kind: 'declined', stagedPath: copy.file }, engine);
   }
   const op: TasksOp = { kind: 'install', task };
@@ -229,10 +246,23 @@ async function installConfirmed(deps: TasksFlowDeps, task: TaskName, copy: Stage
 interface Prepared {
   readonly copy: StagedCopy;
   readonly answer: RenderAnswer;
+  /** The cleanup's own; the other tasks need none. */
+  readonly settings: CleanupSettings | undefined;
+}
+
+/** The settings that the question of the cleanup names, read before anything is copied; the other tasks ask for none. */
+function settingsFor(task: TaskName, deps: TasksFlowDeps): Promise<CleanupSettings | TasksOutcome | undefined> {
+  return task === 'cleanup' ? cleanupSettings(deps.cleanup) : Promise.resolve(undefined);
 }
 
 /** The stage, the fresh render and the check of it — or the outcome that stopped it. Nothing is shown or asked before all three passed. */
 async function prepared(task: TaskName, deps: TasksFlowDeps): Promise<Prepared | TasksOutcome> {
+  const settings = await settingsFor(task, deps);
+
+  return settings !== undefined && isOutcome(settings) ? settings : copied(task, settings, deps);
+}
+
+async function copied(task: TaskName, settings: CleanupSettings | undefined, deps: TasksFlowDeps): Promise<Prepared | TasksOutcome> {
   const copy = await stagedCopy(deps);
   if (isOutcome(copy)) {
     return copy;
@@ -243,7 +273,7 @@ async function prepared(task: TaskName, deps: TasksFlowDeps): Promise<Prepared |
   }
   const problem = registrationProblem(answer, task, deps.read(), copy.file, deps.extensionFolder);
 
-  return problem === '' ? { copy, answer } : notStarted(problem);
+  return problem === '' ? { copy, answer, settings } : notStarted(problem);
 }
 
 async function install(task: TaskName, deps: TasksFlowDeps): Promise<TasksOutcome> {
@@ -255,12 +285,12 @@ async function install(task: TaskName, deps: TasksFlowDeps): Promise<TasksOutcom
   const { engine } = await deps.engine.engine();
   const built = installRequest(task, ready.answer, engine, deps);
 
-  return typeof built === 'string' ? told(deps, op, notStarted(built), engine) : installConfirmed(deps, task, ready.copy, ready.answer, engine, built);
+  return typeof built === 'string' ? told(deps, op, notStarted(built), engine) : installConfirmed(deps, task, ready, engine, built);
 }
 
 // ---- remove ----
 
-/** The tasks in the folder that are not the two Windows tasks — whoever else keeps the folder (the guard's task, when installed). */
+/** The tasks in the folder that are not the Windows tasks — whoever else keeps the folder (the guard's task, when installed). */
 function othersIn(read: SchedulerRead): string[] {
   return read.kind === 'read' ? [...read.sections.keys()].filter((name) => !(TASK_NAMES as readonly string[]).includes(name)) : [];
 }
@@ -326,69 +356,68 @@ async function remove(deps: TasksFlowDeps): Promise<TasksOutcome> {
   return told(deps, op, await launched(deps, engine, { op: 'remove' }, span, () => removeRun(deps, engine, request, folderOf(read, keepers))), engine);
 }
 
+/** One task alone: its PowerShell, and nothing of the copy, which the other tasks may start. */
+async function removeOne(task: TaskName, deps: TasksFlowDeps): Promise<TasksOutcome> {
+  const op: TasksOp = { kind: 'removeOne', task };
+  const { engine } = await deps.engine.engine();
+  const request = unelevatedRequest(engine, removeTaskScript(task), deps.timeoutMs());
+  if (typeof request === 'string') {
+    return told(deps, op, notStarted(request), engine);
+  }
+  if (!(await deps.ui.confirm(removeCleanupPrompt(engine)))) {
+    return told(deps, op, { kind: 'declined' }, engine);
+  }
+  const body = async (): Promise<TasksOutcome> => {
+    const step = await psStep(deps, op, engine, request, `Removing the Windows ${task} task…`);
+
+    return step.step === 'ended' ? step.outcome : { kind: 'done', done: { op: 'removeOne', task } };
+  };
+
+  return told(deps, op, await launched(deps, engine, { op: 'removeOne', task }, 2 * request.timeoutMs, body), engine);
+}
+
 // ---- run now ----
-
-/**
- * The principal line a task of THIS extension has: the reader's own SID, an interactive token (`logon=3`), the least privilege (`level=0`) — the numbers
- * of the canonical summary (`SUMMARY_FUNCTION`). A registered task whose line is anything else was registered elsewhere (an
- * elevated run level, another account, a stored password): a start now would run IT, while the modal says "your account, interactive, the least
- * privilege" — so it starts nothing, the install's rule ("a problem starts nothing") applied to a task that already exists.
- */
-/** The refusal for a registered task that does not run as the reader (naming the principal line it has), or none. */
-function principalRefusal(row: Extract<TaskRead, { kind: 'present' }>, user: string): TasksOutcome | undefined {
-  const line = row.summary[0];
-
-  return line === principalLine(user) ? undefined : notStarted(`the registered task does not run as you at the least privilege (${line ?? 'no principal line'}) — install it again`);
-}
-
-function presentBlock(task: TaskName, row: Extract<TaskRead, { kind: 'present' }>, user: string): TasksOutcome | undefined {
-  if (!row.enabled) {
-    return notStarted('the task is disabled in Task Scheduler — install it again to enable it');
-  }
-  const foreign = principalRefusal(row, user);
-  if (foreign !== undefined) {
-    return foreign;
-  }
-
-  return row.running ? { kind: 'alreadyRunning', task } : undefined;
-}
-
-const ROW_BLOCKS: { readonly [K in TaskRead['kind']]: (task: TaskName, row: Extract<TaskRead, { kind: K }>, user: string) => TasksOutcome | undefined } = {
-  absent: (task) => notStarted(`install the Windows ${task} task first: it is not registered`),
-  unreadable: (_task, row) => notStarted(row.reason),
-  present: presentBlock,
-};
-
-/** The read, asked BEFORE anything is started (R2): not answered, not installed, unreadable, disabled — and already running, which starts nothing and is told as information. */
-function runBlock(task: TaskName, read: SchedulerRead): TasksOutcome | undefined {
-  if (read.kind !== 'read') {
-    return notStarted('Task Scheduler has not answered what is registered; refresh the panel and try again');
-  }
-  const row = taskOf(read, task);
-
-  return (ROW_BLOCKS[row.kind] as (t: TaskName, r: TaskRead, u: string) => TasksOutcome | undefined)(task, row, read.user);
-}
 
 /** The ONE PowerShell that asks Task Scheduler to start the task: exit 0 is started, 35 is "it was running" (nothing started), every other ending as the install's. */
 async function runBody(deps: TasksFlowDeps, op: Extract<TasksOp, { kind: 'run' }>, engine: Engine, request: ProcessRequest): Promise<TasksOutcome> {
+  const atUtcMs = deps.nowUtcMs();
   const step = await psStep(deps, op, engine, request, `Starting the Windows ${op.task} task…`);
   if (step.step === 'ended') {
     return step.outcome;
   }
 
-  return step.step === 'alreadyRunning' ? { kind: 'alreadyRunning', task: op.task } : { kind: 'done', done: { op: 'run', task: op.task, what: whatOf(op.task) } };
+  return step.step === 'alreadyRunning' ? { kind: 'alreadyRunning', task: op.task } : { kind: 'done', done: { op: 'run', task: op.task, what: whatOf(op.task), atUtcMs } };
+}
+
+/** What the person is asked before a start. The cleanup reads first what it would do now; the other tasks need only the last read. */
+async function runQuestion(task: TaskName, deps: TasksFlowDeps): Promise<RunQuestion | TasksOutcome> {
+  if (task === 'cleanup') {
+    return cleanupQuestion(deps);
+  }
+
+  return runBlock(task, deps.read()) ?? { prompt: (script, engine) => runPrompt(task, script, engine), changed: () => Promise.resolve('') };
+}
+
+/** The person's no, or what has changed while the question was open; nothing when the start may go on. */
+async function refusedStart(deps: TasksFlowDeps, question: RunQuestion, script: string, engine: Engine): Promise<TasksOutcome | undefined> {
+  if (!(await deps.ui.confirm(question.prompt(script, engine)))) {
+    return { kind: 'declined' };
+  }
+  const changed = await question.changed();
+
+  return changed === '' ? undefined : { kind: 'notRun', sentence: changed };
 }
 
 /**
  * *Run the Windows watch now* / *Archive Windows sessions now*: the install flow with the stage, the render and the guards taken out and ONE read put in
- * — no daemon call at all (the task's own `Run` starts the registered copy). The read first; the engine; ONE modal with the exact script; then the
+ * — for these two no daemon call at all (the task's own `Run` starts the registered copy). The read first; the engine; ONE modal with the exact script; then the
  * install's own launch (the engine again, the record BEFORE the spawn, cleared on every answer but a timeout, the read again).
  */
 async function runNow(task: TaskName, deps: TasksFlowDeps): Promise<TasksOutcome> {
   const op: Extract<TasksOp, { kind: 'run' }> = { kind: 'run', task };
-  const blocked = runBlock(task, deps.read());
-  if (blocked !== undefined) {
-    return told(deps, op, blocked, NO_ENGINE);
+  const question = await runQuestion(task, deps);
+  if (isOutcome(question)) {
+    return told(deps, op, question, NO_ENGINE);
   }
   const { engine } = await deps.engine.engine();
   const script = runNowScript(task);
@@ -396,12 +425,20 @@ async function runNow(task: TaskName, deps: TasksFlowDeps): Promise<TasksOutcome
   if (typeof request === 'string') {
     return told(deps, op, notStarted(request), engine);
   }
-  if (!(await deps.ui.confirm(runPrompt(task, script, engine)))) {
-    return told(deps, op, { kind: 'declined' }, engine);
+  const against = await refusedStart(deps, question, script, engine);
+  if (against !== undefined) {
+    return told(deps, op, against, engine);
   }
 
   return told(deps, op, await launched(deps, engine, { op: 'run', task }, 2 * request.timeoutMs, () => runBody(deps, op, engine, request)), engine);
 }
+
+const FLOWS: { readonly [K in TasksOp['kind']]: (op: Extract<TasksOp, { kind: K }>, deps: TasksFlowDeps) => Promise<TasksOutcome> } = {
+  install: (op, deps) => install(op.task, deps),
+  run: (op, deps) => runNow(op.task, deps),
+  removeOne: (op, deps) => removeOne(op.task, deps),
+  remove: (_op, deps) => remove(deps),
+};
 
 /**
  * One operation, end to end: the outcome, told once (the declined install's single notice included). `undefined` is never returned here —
@@ -412,12 +449,5 @@ export async function runTasksOp(op: TasksOp, deps: TasksFlowDeps): Promise<Task
     return told(deps, op, BUSY, NO_ENGINE);
   }
 
-  switch (op.kind) {
-    case 'install':
-      return install(op.task, deps);
-    case 'run':
-      return runNow(op.task, deps);
-    default:
-      return remove(deps);
-  }
+  return (FLOWS[op.kind] as (asked: TasksOp, deps: TasksFlowDeps) => Promise<TasksOutcome>)(op, deps);
 }

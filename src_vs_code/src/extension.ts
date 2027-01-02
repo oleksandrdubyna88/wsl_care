@@ -58,7 +58,9 @@ import { fileInfoOf } from './powershell/elevatedEngine';
 import { EngineHost } from './powershell/engineHost';
 import { engineQueryFor, newEngineRecorder, type EngineRecorder } from './powershell/engineRecorder';
 import { SchedulerHost } from './scheduler/schedulerHost';
+import { CleanupReads } from './windowsTasks/cleanupReads';
 import { TasksHost } from './windowsTasks/tasksHost';
+import { windowsCleaningPage } from './windowsCleaningPage/cleaningWiring';
 import { sweepPending as sweepTasksPending } from './windowsTasks/tasksPending';
 import { newTasksRecorder, tasksUiFor, type TasksRecorder } from './windowsTasks/tasksUi';
 import { WindowsTimeGuardHost, type GuardUi } from './windowsTime/guardHost';
@@ -307,7 +309,7 @@ function windowsClientOf(context: vscode.ExtensionContext, runner: ReturnType<ty
     runner,
     platform: process.platform,
     extension: { scheme: context.extensionUri.scheme, fsPath: context.extensionUri.fsPath },
-    timeoutMs: () => numbers().versionSeconds * 1000,
+    timeoutMs: () => numbers().versionSeconds * 1000, tempPreviewTimeoutMs: () => numbers().windowsTempPreviewSeconds * 1000,
     statusTimeoutMs: () => ceilingMs(numbers(), { call: 'windowsStatus' }),
     tasksTimeoutMs: () => numbers().windowsTasksStageSeconds * 1000,
     readTimeoutMs: (read) => ceilingMs(numbers(), { call: RUN_READ_CALLS[read] }),
@@ -336,7 +338,7 @@ function tasksHostOf(context: vscode.ExtensionContext, parts: TasksParts): Tasks
 
   return new TasksHost({
     scheduler: parts.scheduler,
-    client: parts.windowsClient,
+    client: parts.windowsClient, cleanup: new CleanupReads(parts.windowsClient, () => Date.now()),
     pin: BUNDLED_DAEMON,
     formatInstant: (iso) => new Date(iso).toLocaleString(),
     ui: tasksUiFor(parts.testMode, parts.recorder, runnerFor({ kind: 'real' }), context.subscriptions),
@@ -545,6 +547,7 @@ function settingsPanel(context: vscode.ExtensionContext, parts: Parts, choice: M
     flow: (bound) => new SettingsFlow({ read, bound, target: () => client.rootTarget(DEFAULT_TARGET), confirm: (modal) => ui.confirm(modal), runner: parts.runner, numbers, limits: () => limitsOf(store), wallNow: () => Date.now() }),
     extensionSettings: () => { void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:remsoftdev.ai-os-care'); },
     logDatabase: () => { void vscode.commands.executeCommand('wslCare.openLogDatabase'); },
+    windowsCleaning: { possible: () => typeof parts.windowsClient.exe() === 'string', open: () => { void vscode.commands.executeCommand('wslCare.openWindowsCleaning'); } },
     chooseArchiveFolder: (distro) => parts.archive.choose(DEFAULT_TARGET, distro),
   }, (line) => { log.error(line); });
 }
@@ -681,6 +684,7 @@ function wire(context: vscode.ExtensionContext, parts: Parts): { bar: StatusBar;
   followHealth(context, parts, choice, OPEN_PANEL);
   const refreshAll = panelRefresh(parts, reminders);
   const settingsPage = settingsPanel(context, parts, choice);
+  windowsCleaningPage(context, { ...parts, numbers, openSettings: () => { settingsPage.show(); }, openRuns: () => { void logs.showWindows(); } });
   const { page: machines, machinesHost } = machinesPanel(context, parts, refreshAll);
   logDatabasePage(context, { ...parts, machinesHost, openMachines: install, showRuns: (id) => { void logs.showRunsOf(id); }, numbers, settings });
   helpPage(context, { settings, version: buildVersion(), log: (line) => { parts.log.error(line); } });

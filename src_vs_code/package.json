@@ -50,7 +50,8 @@
   "activationEvents": [
     "onStartupFinished",
     "onWebviewPanel:wslCare.logs",
-    "onWebviewPanel:wslCare.archive"
+    "onWebviewPanel:wslCare.archive",
+    "onWebviewPanel:wslCare.windowsCleaning"
   ],
   "contributes": {
     "viewsContainers": {
@@ -107,6 +108,11 @@
       {
         "command": "wslCare.removeWindowsTimeGuard",
         "title": "Remove the Windows Time guard (one UAC prompt)…",
+        "category": "AI OS Care"
+      },
+      {
+        "command": "wslCare.openWindowsCleaning",
+        "title": "Cleaning on Windows: old files in the temp folder",
         "category": "AI OS Care"
       },
       {
@@ -436,6 +442,14 @@
           "maximum": 600,
           "scope": "application",
           "markdownDescription": "How long the Windows daemon's `tasks render` (what the panel asks of the staged copy, to compare it with each registered task) and `tasks stage` may take, in seconds. A stage copies 13.7 MB and reads it back twice; a render reads one small file and the configuration."
+        },
+        "wslCare.timeouts.windowsTempPreviewSeconds": {
+          "type": "integer",
+          "default": 180,
+          "minimum": 130,
+          "maximum": 3700,
+          "scope": "application",
+          "markdownDescription": "How long *Look first* on the page *Cleaning on Windows* may take, in seconds: it only reads what the cleanup of the Windows temp folder could delete. It must be longer than `temp.scanMaxSeconds` of the Windows program (120 by default), so raise both together. At this limit the look and everything it started are ended, and no result is shown."
         },
         "wslCare.timeouts.windowsTasksSeconds": {
           "type": "integer",

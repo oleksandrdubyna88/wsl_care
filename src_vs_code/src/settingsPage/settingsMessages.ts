@@ -8,6 +8,8 @@ export type SettingsMessage =
   | { readonly type: 'refresh' }
   | { readonly type: 'extensionSettings' }
   | { readonly type: 'logDatabase' }
+  /** Opens the page "Cleaning on Windows". */
+  | { readonly type: 'windowsCleaning' }
   | { readonly type: 'chooseArchiveFolder'; readonly generation: number }
   | { readonly type: 'set'; readonly key: string; readonly value: string; readonly generation: number }
   /** *Look and clean now…* with the age that stands above the button. */
@@ -33,6 +35,7 @@ const SHAPES: { readonly [K in SettingsMessage['type']]: Readonly<Record<string,
   refresh: {},
   extensionSettings: {},
   logDatabase: {},
+  windowsCleaning: {},
   chooseArchiveFolder: { generation: isCount },
   set: { key: isShort, value: isShort, generation: isCount },
   buildFolders: { days: isShort, generation: isCount },

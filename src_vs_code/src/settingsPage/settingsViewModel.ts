@@ -98,15 +98,18 @@ function others(config: EffectiveConfig): readonly SettingRow[] {
   return rowsOf([...config.entries.keys()].filter((key) => !NAMED.has(key) && !isUnusedKey(key)).map((key) => ({ key, label: key, note: '' })), config);
 }
 
+/** The switch of the cleanup that only the Windows program does. Its page shows the one that counts, so this one stands here only without that page. */
+const ON_WINDOWS = 'auto.A23';
+
 /** A cleanup that is on and that the timer leaves out all the same: a server with several login accounts. */
-function cleaningRows(config: EffectiveConfig, skips: unknown): readonly SettingRow[] {
+function cleaningRows(config: EffectiveConfig, skips: unknown, windows: boolean): readonly SettingRow[] {
   const ids = isJson(skips) && Array.isArray(skips.actions) ? skips.actions.filter((id) => typeof id === 'string') : [];
   const left: ReadonlySet<string> = new Set(ids.map((id) => `auto.${id}`));
   const why = safeText(`the timer leaves it out here, because ${text(skips, 'reason') || 'the daemon gives no reason'}`, TEXT_MAX);
 
   const isLeft = ({ key, warning }: SettingRow): boolean => left.has(key) && warning === '' && config.entries.get(key)?.value === true;
 
-  return rowsOf(CLEANING, config).map((row) => (isLeft(row) ? { ...row, warning: why } : row));
+  return rowsOf(CLEANING.filter(({ key }) => !windows || key !== ON_WINDOWS), config).map((row) => (isLeft(row) ? { ...row, warning: why } : row));
 }
 
 /** Automatic updates that are on and install nothing, because the daemon does not look for new versions. */
@@ -116,10 +119,10 @@ function updateRows(config: EffectiveConfig): readonly SettingRow[] {
   return rowsOf(UPDATES, config).map((row) => (blind && row.key === AUTO_UPDATE ? { ...row, warning: 'it does not look for new versions (update.check is off), so it installs none' } : row));
 }
 
-function partsOf(config: EffectiveConfig, skips: unknown): readonly SettingsPart[] {
+function partsOf(config: EffectiveConfig, skips: unknown, windows: boolean): readonly SettingsPart[] {
   return [
     { id: 'updates', title: 'Updates', search: false, rows: updateRows(config) },
-    { id: 'cleaning', title: 'Cleaning', search: false, rows: cleaningRows(config, skips) },
+    { id: 'cleaning', title: 'Cleaning', search: false, rows: cleaningRows(config, skips, windows) },
     { id: 'limits', title: 'When to clean', search: false, rows: rowsOf(LIMITS, config) },
     { id: 'warnings', title: 'When to warn', search: false, rows: rowsOf(WARNINGS, config) },
     { id: 'all', title: 'All other settings', search: true, rows: others(config) },
@@ -198,12 +201,15 @@ export function buildFoldersBlock(state: SettingsState, view: BuildFoldersView |
   return config === undefined || view === undefined ? undefined : blockOf(state, view, config);
 }
 
-export function buildSettingsView(state: SettingsState, folders?: BuildFoldersView): SettingsView {
+/** `windowsProgram`: this extension has the Windows program. Its page is offered beside the settings of this PC, never beside a server's. */
+export function buildSettingsView(state: SettingsState, folders: BuildFoldersView | undefined, windowsProgram: boolean): SettingsView {
   const { generation, config, notice, noticeLevel } = state;
+  const windowsCleaning = windowsProgram && state.server === undefined;
+  const parts = config === undefined ? [] : partsOf(config, state.skips, windowsCleaning);
 
   return {
     generation, notice, noticeLevel, scope: scopeOf(state), stops: stopsOf(state), editable: isEditable(state), refresh: !state.reading && !state.busy,
-    ...timerOf(config), parts: config === undefined ? [] : partsOf(config, state.skips),
-    buildFolders: buildFoldersBlock(state, folders),
+    ...timerOf(config), parts,
+    buildFolders: buildFoldersBlock(state, folders), windowsCleaning,
   };
 }

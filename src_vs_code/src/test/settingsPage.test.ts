@@ -11,6 +11,7 @@ import { CLEANING, LIMITS, WARNINGS } from '../settingsPage/keyTexts';
 import { SettingsController } from '../settingsPage/settingsController';
 import { SettingsFlow } from '../settingsPage/settingsFlow';
 import type { SettingRow, SettingsView } from '../settingsPage/settingsView';
+import { buildSettingsView, type SettingsState } from '../settingsPage/settingsViewModel';
 import { DEFAULT_NUMBERS } from '../settings/numbers';
 import { FALLBACK_LIMITS } from '../shared/daemonLimits';
 import { Element, runPageScript } from './support/pageHarness';
@@ -37,6 +38,9 @@ class World {
   readonly cleans: [number, string][] = [];
   readonly blocks: unknown[] = [];
   forgotten = 0;
+  /** The Windows program is there, and how often its page was opened. */
+  windows = false;
+  opened = 0;
   shown = 0;
   extra: Record<string, unknown> = {};
   runs: ReadOutcome = { kind: 'read', read: 'runs', distro: 'Ubuntu', body: { runs: [{ trigger: 'timer', startedAt: '2026-12-30T18:00:00Z', wouldFreeBytes: null }, { trigger: 'timer', startedAt: '2026-12-30T14:00:00Z', wouldFreeBytes: 41_000_000_000 }] } };
@@ -57,7 +61,7 @@ class World {
     }),
     buildFolders: { view: () => this.folders, clean: (days, distro) => { this.cleans.push([days, distro]); return Promise.resolve(); }, forget: () => { this.forgotten += 1; } },
     postBuildFolders: (block) => { this.blocks.push(block); }, showBuildFolders: () => { this.shown += 1; },
-    post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, logDatabase: assert.fail, chooseArchiveFolder: () => Promise.resolve(),
+    post: (view) => { this.views.push(view); }, extensionSettings: assert.fail, logDatabase: assert.fail, windowsCleaning: { possible: () => this.windows, open: () => { this.opened += 1; } }, chooseArchiveFolder: () => Promise.resolve(),
   });
 
   /** `update auto on|off`, as root. */
@@ -470,4 +474,23 @@ critical('the page: the button stands below its age, waits while another age is 
   assert.deepEqual(page.posted.at(-1), { type: 'buildFolders', days: '30', generation });
   page.message({ type: 'buildFolders' });
   assert.deepEqual([root.all('button[data-folders-button]').length, root.one('td[data-folders]').hidden], [0, true], 'a daemon that can not clean them');
+});
+
+critical('the page "Cleaning on Windows" has its button for this PC, also while WSL gives no settings, and never beside a server\'s settings', async () => {
+  const w = await World.open((world) => { world.windows = true; });
+  const root = new Element('MAIN');
+  const page = runPageScript(fs.readFileSync(path.join(EXTENSION_ROOT, 'media', 'settings.js'), 'utf8'), { settings: root });
+  const show = (view: SettingsView): number => { page.message({ type: 'settings', view: structuredClone(view) }); return root.all('button[data-windows]').length; };
+  const rows = (view: SettingsView): boolean => view.parts.flatMap((part) => part.rows).some(({ key }) => key === 'auto.A23');
+  const state: SettingsState = { generation: 1, server: undefined, config: undefined, reading: false, busy: false, forbidden: false, unknown: false, notice: 'WSL is stopped', noticeLevel: 'warn', skips: undefined };
+  assert.equal(show(buildSettingsView(state, undefined, true)), 1, 'WSL is stopped');
+  assert.equal(show(buildSettingsView({ ...state, server: 'demo-server' }, undefined, true)), 0, 'a server');
+  assert.equal(show(buildSettingsView(state, undefined, false)), 0, 'no Windows program');
+  assert.deepEqual([show(w.view()), rows(w.view())], [1, false], 'the switch of WSL does not count on Windows, so it does not stand here');
+  page.click(root.one('button[data-windows]'));
+  assert.deepEqual(page.posted.at(-1), { type: 'windowsCleaning' });
+  await w.controller.receive(page.posted.at(-1));
+  assert.equal(w.opened, 1);
+  w.windows = false;
+  assert.equal(rows(w.view()), true);
 });

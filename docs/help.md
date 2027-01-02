@@ -648,7 +648,7 @@ System, disk and Windows:
 
 - `A10`: removes closed files of the system journal older than 30 days (`journal.keepDays`). The timer starts when the journal is above 1 GB (`journal.maxGb`). On. No button.
 - `A15`: tells the virtual disk which blocks are free (a trim), every 7 days (`trim.periodDays`) and only when nothing else does it. It deletes no file. On. No button.
-- `A23`: removes old files of known tools from the temporary folder of Windows, after 7 days (`temp.olderThanDays`). Its switch is on, but it runs only when you start it in a terminal of Windows. The extension has no button for it. See [Windows temporary files](#cleanup-of-the-windows-temp-folder).
+- `A23`: removes old files of known tools from the temporary folder of Windows, after 7 days (`temp.olderThanDays`). It has a page of its own with a daily task: open **Settings** and press **Cleaning on Windows…**. See [the temp folder of Windows](#cleanup-of-the-windows-temp-folder).
 
 Memory and clock. These free no disk space:
 
@@ -1336,6 +1336,7 @@ Press the gear in the title of the side panel. The page has five sections: **Upd
 - **A number:** type it and press **Apply**.
 - **Search:** in **All other settings**, type a part of the setting's name, for example `archive`.
 - **Reset:** takes your own value away. The button is there only when you set one.
+- **Cleaning on Windows…**: opens the page for [the temp folder of Windows](#cleanup-of-the-windows-temp-folder). The button is there while no server is chosen.
 
 Each value comes from one of three places. The one further down in the list wins, but some settings belong to the computer only:
 
@@ -1526,6 +1527,7 @@ This is how long the extension waits for an answer. Raise one only when a messag
 - `wslCare.timeouts.windowsTimeGuardSeconds` (180): installing or removing the guard
 - `wslCare.timeouts.windowsTimeGuardQuerySeconds` (30): asking Task Scheduler about the tasks
 - `wslCare.timeouts.windowsTasksStageSeconds` (60): copying the program for the Windows tasks
+- `wslCare.timeouts.windowsTempPreviewSeconds` (180): the look through the temp folder of Windows
 - `wslCare.timeouts.windowsTasksSeconds` (60): installing, starting or removing a Windows task
 - `wslCare.timeouts.engineProbeSeconds` (20): looking for PowerShell 7
 - `wslCare.timeouts.gpuQuerySeconds` (20): reading the graphics cards
@@ -1667,10 +1669,12 @@ The daemon writes the same fault into its record at each full check: `gpu.adapte
 
 ## Windows tasks: watch and archive
 
-The `wsl-care` in WSL does not clean Windows. For Windows the extension brings its own program, `wsl-care.exe`. Two optional tasks in the Task Scheduler of Windows can start it:
+The `wsl-care` in WSL does not clean Windows. For Windows the extension brings its own program, `wsl-care.exe`. Optional tasks in the Task Scheduler of Windows can start it. Two of them are described here:
 
 - The **watch** measures the free space of the drives and the MCP servers that run on Windows, every 5 minutes. It measures and deletes its own old records. It stops no program. MCP servers are the helper programs of AI agents.
 - The **archive** moves old sessions of AI agents on Windows into your archive folder, every 4 hours.
+
+A third task cleans the temp folder of Windows. It has [a page of its own](#cleanup-of-the-windows-temp-folder).
 
 ### Why you need it
 
@@ -1692,13 +1696,15 @@ $care = (Get-ChildItem "$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl
 
 Until `dryRun` is off, and in the 7 days after its first run, the archive only counts.
 
+`dryRun` is one setting for the whole Windows program. When it is off, [the cleanup of the temp folder](#cleanup-of-the-windows-temp-folder) also deletes after its own first 7 days, if its task is installed and its switch `auto.A23` is on (it is on by default).
+
 ### How to use it
 
 The section **Health** has one line for the copy and one for each task, for example `Windows watch task: installed, last run` with the time and `succeeded`.
 
 - **Run the Windows watch now** and **Archive Windows sessions now** start a task at once. Press **Start it now (one PowerShell, not elevated)** in the question.
 - After an update of the extension, press the install button again. The line tells you when that is needed.
-- **Remove the Windows tasks** deletes both tasks and the copies. A copy that runs at that moment stays until the next time. Press **Remove them (one PowerShell, not elevated)**.
+- **Remove the Windows tasks** deletes these two tasks, the task of the temp folder and the copies. A copy that runs at that moment stays until the next time. Press **Remove them (one PowerShell, not elevated)**.
 
 The tasks run as you, and only while you are logged on to Windows. The first run comes some time after you log on: 60 seconds for the watch, 20 minutes for the archive.
 
@@ -1730,9 +1736,9 @@ The page [Archive](#page-archive-look-and-restore) shows the sessions that the t
 
 ## Cleanup of the Windows temp folder
 
-The Windows program `wsl-care.exe` can delete old folders and files from `%LOCALAPPDATA%\Temp`. Its name in the product is `A23`.
+The page **Cleaning on Windows** deletes old folders and files from `%LOCALAPPDATA%\Temp`, the temp folder of your Windows account. You can look first, install a daily task, start it at once and remove it again.
 
-It works only in a terminal. The extension has no button for it, and the product does not install a task for it. So nothing is deleted there until you do it yourself.
+The program `wsl-care.exe` does the work. It comes with the extension and needs no WSL, so the page works while WSL is stopped too. In the product this cleanup is called `A23`.
 
 ### Why you need it
 
@@ -1740,27 +1746,25 @@ Build tools and AI agents leave many folders in the temp folder, and nobody remo
 
 ### Set it up
 
-Open PowerShell on Windows as yourself, not as an administrator. This line finds the program that the extension brought:
+Open **Settings** and press **Cleaning on Windows…**. The button is there while no server is chosen.
 
-```
-$care = (Get-ChildItem "$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
-```
+**1. Look first.** Press **Look first**. It deletes nothing and can take three minutes. Then the list stands on the page.
+
+**2. Install the task.** Press **Install the daily task…**, read the question and press **Install it (one PowerShell, not elevated)**. No administrator is needed.
+
+**3. Let it delete.** In the 7 days after its first run the task only counts. After them it deletes only when the setting `dryRun` of the Windows program is off, and at the start it is on. The page shows the command that switches it off. Type it in PowerShell yourself. If the switch of this cleanup, `auto.A23`, is off in the Windows program, a run does nothing. Then the page says so and shows the command that switches it on. The same setting holds back the archive of [the Windows tasks](#windows-tasks-watch-and-archive).
 
 ### How to use it
 
-**1. Look first.** This deletes nothing:
+The task starts 30 minutes after you log on to Windows, and then every 24 hours.
 
-```
-& $care tasks preview cleanup
-```
+- **Look first** reads the folder again. Press a line of the list to see its first paths.
+- **Run the task now…** starts the task at once. The question says if this run only counts or deletes. Before a run that deletes, the page looks again, and the question names each group, its size and its first paths. The program looks once more when it starts, so the list can differ a little.
+- **Install again…** is there when the task needs it, for example after an update of the extension.
+- **Remove the task…** takes only this task away. No file is touched.
+- **Runs on Windows in Logs…** opens [the history](#logs-view-history). Press **Show objects** in the line of a run to see what it deleted.
 
-The preview counts what can go (`eligible`), what is too new (`young`) and what stays for another reason, with the reason.
-
-**2. Delete.** This deletes at once. The setting `dryRun` does not hold it back:
-
-```
-& $care act A23 --confirm
-```
+The line `Last run:` says how much the last run deleted, and how many entries stayed because a program uses them.
 
 An entry goes only when all of this is true:
 
@@ -1770,29 +1774,41 @@ An entry goes only when all of this is true:
 
 The folder `claude`, folders that hold a `.git`, and links always stay.
 
-One run deletes at most 5000 entries (`temp.maxItemsPerRun`) and looks for at most 120 seconds (`temp.scanMaxSeconds`). The next run goes on with the rest. Change a limit with `& $care config set`. The page **Settings** does not read Windows, so it does not show these values.
+One run deletes at most 5000 entries (`temp.maxItemsPerRun`) and looks for at most 120 seconds (`temp.scanMaxSeconds`). The next run goes on with the rest. You change these values in a terminal. Open PowerShell as yourself, not as an administrator:
 
-**3. See what was deleted.** Open **Logs**, choose **Windows** and press **Show objects** in the line of the run. See [the history](#logs-view-history).
+```
+$care = (Get-ChildItem "$env:USERPROFILE/.vscode/extensions/*ai-os-care*/bin/wsl-care.exe" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+& $care config set temp.olderThanDays 14
+```
 
-**A task.** `wsl-care.exe` also knows a daily task for this cleanup. That is why the preview speaks of a dry run. The extension does not install this task, so the cleanup runs only when you start it.
+**Without the task.** `& $care tasks preview cleanup` only looks. `& $care act A23 --confirm` deletes at once: the first 7 days and the setting `dryRun` do not hold it back.
 
 ### When something goes wrong
 
-- **You see** `would be eligible if allowed`
-  - **Why** These entries are old enough, but their names are not on the list.
-  - **What to do** If you are sure that you do not need them, add their pattern. The new list replaces the old one, so write the old patterns too, in quotes and with commas: `& $care config set temp.allowGlobs "coai-*,wsl-care-test-*,stage-*,mindex-*,git-commit-*,docrag-*,bge-seed-*,mytool-*"`.
+- **You see** `Old enough, but not on the list (they stay)`
+  - **Why** The names of these entries are not on the list.
+  - **What to do** If you are sure that you do not need them, add their pattern. Run the line with `$care =` from above first. The new list replaces the old one, so write the old patterns too, in quotes and with commas: `& $care config set temp.allowGlobs "coai-*,wsl-care-test-*,stage-*,mindex-*,git-commit-*,docrag-*,bge-seed-*,mytool-*"`.
+- **You see** `Nothing is deleted only because the setting dryRun of the Windows program is on.`
+  - **Why** The 7 days of counting are over, but the second brake is still on.
+  - **What to do** Look at the list once more. If it is right, type the command that stands below this line, and press **Read again**.
+- **You see** `VS Code runs as an administrator`, or the last run `refused to work`
+  - **Why** The cleanup never works with administrator rights. This also happens when UAC is off, or with the built-in account Administrator.
+  - **What to do** Start VS Code normally. Turn UAC on, or use a normal account.
+- **You see** `The look did not end in 180 seconds and was stopped.`
+  - **Why** The folder is very large, or the drive is slow. What was seen until then is not shown.
+  - **What to do** Look again. If it happens often, raise `wslCare.timeouts.windowsTempPreviewSeconds` in [the settings of VS Code](#settings-in-vs-code).
+- **You see** `More names wait for the runs after it`
+  - **Why** There are more old entries than one run takes.
+  - **What to do** Nothing. The next runs go on where the last one stopped.
+- **You see** `It did nothing, because another run was busy.`
+  - **Why** Another task of `wsl-care` worked at that moment.
+  - **What to do** Nothing. The next run tries again.
 - **You see** `they name different folders, so nothing is deleted`
   - **Why** The variable `TMP` or `TEMP` names another folder than `%LOCALAPPDATA%\Temp`.
   - **What to do** This cleanup works only on the normal folder. Clean your own folder by hand.
 - **You see** `a git working folder - never deleted`
   - **Why** Somebody may still work there.
   - **What to do** Look into it. Delete it by hand when you do not need it.
-- **You see** The program refuses and ends with exit code 81
-  - **Why** The terminal runs as an administrator.
-  - **What to do** Open a normal PowerShell and try again.
-- **You see** `deferred` has a number
-  - **Why** The run reached a limit before it saw everything.
-  - **What to do** Run the cleanup again. It goes on where it stopped.
 
 # AI agents
 

@@ -12,7 +12,7 @@ import type { PageAction } from './view';
  *
  * - `page`: a button the panel page shows, which posts `action` — the same operation the command runs.
  * - `title`: an icon in the panel view's own title bar (`contributes.menus["view/title"]` when `view == wslCare.panel`).
- * - `settings`: a button of the Settings page, beside the settings that it uses; the command opens the page there.
+ * - `settings`: a button of the Settings page; the command opens the page at it, or the page that it opens.
  * - `opener`: the command opens the panel itself; its button is the panel's activity-bar icon.
  */
 type CommandButton =
@@ -43,6 +43,7 @@ export const COMMAND_BUTTONS: Readonly<Record<string, CommandButton>> = {
   // Also the panel's *Install daemon* and *Update daemon*.
   'wslCare.installDaemon': { where: 'title' },
   'wslCare.cleanBuildFolders': { where: 'settings', message: 'buildFolders' },
+  'wslCare.openWindowsCleaning': { where: 'settings', message: 'windowsCleaning' },
   'wslCare.openSettings': { where: 'title' },
   'wslCare.openLogs': { where: 'title' },
   'wslCare.openLogDatabase': { where: 'title' },

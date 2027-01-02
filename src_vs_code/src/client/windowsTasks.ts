@@ -19,7 +19,7 @@ import { TASK_NAMES, type RunReadName, type TaskName } from './verbs';
  */
 
 /** Why a call produced no answer to read: it could not be started here, or it ended without one. */
-type NotAnswered =
+export type NotAnswered =
   | { readonly kind: 'unavailable'; readonly reason: string }
   | { readonly kind: 'failed'; readonly reason: string };
 
@@ -36,10 +36,12 @@ interface TaskNumber {
 }
 
 /** The Windows dry state of a render (`DryRunPeek`): the setting, the week, and one sentence. */
-interface DryState {
+export interface DryState {
   readonly dryRun: boolean;
   readonly setting: boolean;
   readonly week: string;
+  /** When the running week ends. */
+  readonly until?: string | undefined;
   readonly reason: string;
 }
 
@@ -194,7 +196,7 @@ function refusal(reason: string): ProvenanceVerdict {
 // ---- reading one answer's fields ----
 
 /** One object's fields, read in order; the FIRST that is missing or of the wrong kind is remembered and every later read is inert. */
-class Fields {
+export class Fields {
   private failure = '';
 
   constructor(private readonly body: unknown, private readonly label: string) {}
@@ -212,6 +214,20 @@ class Fields {
   /** A sentence of the daemon's: sanitised and clipped, because a person reads it. */
   sentence(key: string): string {
     return safeText(this.string(key), REASON_MAX);
+  }
+
+  /** The text, or nothing when the answer does not have it. */
+  optionalString(key: string): string | undefined {
+    const value = this.member(key);
+
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  /** One word of a closed set; any other word is a problem, so that an answer of a newer daemon is never half understood. */
+  oneOf<T extends string>(key: string, words: readonly [T, ...T[]]): T {
+    const value = this.member(key);
+
+    return words.find((word) => word === value) ?? this.missing(key, words.join(' or '), words[0]);
   }
 
   boolean(key: string): boolean {
@@ -304,7 +320,7 @@ export function firstLine(data: Buffer): string {
   return data.toString('utf8').split(/\r?\n/).map((line) => line.trim()).find((line) => line !== '') ?? '';
 }
 
-function said(stderr: Buffer, fallback: string): string {
+export function said(stderr: Buffer, fallback: string): string {
   return safeText(firstLine(stderr) || fallback, REASON_MAX);
 }
 
@@ -313,7 +329,7 @@ function otherExit(code: number, stderr: Buffer): NotAnswered {
 }
 
 /** The body of an answer, or why it cannot be read (not JSON, no integer `schemaVersion`, a newer schema than this build reads). */
-function bodyOf(stdout: Buffer): { readonly body: JsonObject } | NotAnswered {
+export function bodyOf(stdout: Buffer): { readonly body: JsonObject } | NotAnswered {
   const checked = checkedBody(stdout.toString('utf8'));
 
   return 'body' in checked ? { body: checked.body } : { kind: 'failed', reason: unreadable(checked) };
@@ -333,7 +349,7 @@ function unreadable(failure: Failure): string {
 type Exited = Extract<ProcessResult, { kind: 'exited' }>;
 
 /** One entry per exit code a verb answers to; a process that did not exit, or exited with another code, is a failure. */
-function dispatch<T>(result: ProcessResult, table: Readonly<Record<number, (exited: Exited) => T>>): T | NotAnswered {
+export function dispatch<T>(result: ProcessResult, table: Readonly<Record<number, (exited: Exited) => T>>): T | NotAnswered {
   if (result.kind !== 'exited') {
     return ended(result);
   }
@@ -342,7 +358,7 @@ function dispatch<T>(result: ProcessResult, table: Readonly<Record<number, (exit
   return (table[code] ?? ((exited: Exited) => otherExit(code, exited.stderr)))(result);
 }
 
-const wrongSide = (exited: Exited): { readonly kind: 'wrongSide'; readonly reason: string } => ({
+export const wrongSide = (exited: Exited): { readonly kind: 'wrongSide'; readonly reason: string } => ({
   kind: 'wrongSide',
   reason: said(exited.stderr, 'the daemon refused the command: it is not the Windows binary'),
 });
@@ -355,8 +371,8 @@ function folderOf(fields: Fields): StagingFolder {
   return { digest: fields.string('digest'), path: fields.string('path'), why: fields.sentence('why') };
 }
 
-function dryOf(fields: Fields): DryState {
-  return { dryRun: fields.boolean('dryRun'), setting: fields.boolean('setting'), week: fields.string('week'), reason: fields.sentence('reason') };
+export function dryOf(fields: Fields): DryState {
+  return { dryRun: fields.boolean('dryRun'), setting: fields.boolean('setting'), week: fields.string('week'), until: fields.optionalString('until'), reason: fields.sentence('reason') };
 }
 
 function renderOf(body: JsonObject, task: TaskName): RenderAnswer | string {

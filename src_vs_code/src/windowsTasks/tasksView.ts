@@ -52,7 +52,10 @@ const COPY_PREFIX = 'Windows daemon copy: ';
 
 const DIGEST_SHOWN = 12;
 
-const LABELS: { readonly [K in TaskName]: string } = { watch: 'Windows watch task: ', archive: 'Windows archive task: ' };
+const LABELS: { readonly [K in TaskName]: string } = { watch: 'Windows watch task: ', archive: 'Windows archive task: ', cleanup: 'Windows temp cleanup: ' };
+
+/** The cleanup has a page of its own with its buttons and its last result. */
+const POINTERS: { readonly [K in TaskName]: string } = { watch: '', archive: '', cleanup: '. See the page Cleaning on Windows' };
 
 // ---- the copy line ----
 
@@ -110,7 +113,7 @@ const RESULT_WORDS: Readonly<Record<number, string>> = {
 /** The results that are the task working as built: a success, a skipped overlap, a busy lock. */
 const NORMAL_RESULTS: ReadonlySet<number> = new Set([DAEMON_EXIT.ok, DAEMON_EXIT.busy, SCHEDULER_RESULT.skipped]);
 
-function resultWords(code: number): string {
+export function resultWords(code: number): string {
   const known = RESULT_WORDS[code];
   if (known !== undefined) {
     return known;
@@ -224,6 +227,7 @@ function waitingLine(pending: PendingTasksOp): Line {
 const WAITING: { readonly [K in PendingTasksOp['op']]: (pending: Extract<PendingTasksOp, { op: K }>) => string } = {
   install: (pending) => `installs the Windows ${pending.task} task`,
   run: (pending) => `starts the Windows ${pending.task} task`,
+  removeOne: (pending) => `removes the Windows ${pending.task} task`,
   remove: () => 'removes the Windows tasks',
 };
 
@@ -236,7 +240,7 @@ export function windowsTasksView(state: WindowsTasksState, pin: string, formatIn
   const tasks = (Object.keys(LABELS) as TaskName[]).map((id) => {
     const { line, level } = taskLine(state.tasks[id], formatInstant);
 
-    return { id, line: `${LABELS[id]}${line}`, level };
+    return { id, line: `${LABELS[id]}${line}${POINTERS[id]}`, level };
   });
 
   return { copy: copyOrWaiting(stated, controls), tasks, dry: dryLine(state.dry), buttons: tasksButtons(state, held(controls)) };
