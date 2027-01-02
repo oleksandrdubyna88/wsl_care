@@ -38,6 +38,7 @@ public static class HostKinds
         "disk.vhdxGrowth",
         "disk.hostFree",
         "disk.wslc",
+        "disk.wslcInside",
         "disk.volumeFree",
         "disk.physical",
         "disk.events",

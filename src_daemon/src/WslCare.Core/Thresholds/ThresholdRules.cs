@@ -40,6 +40,9 @@ public sealed record ThresholdInputs(
     /// <summary>wsl-care's own records, logs and runs (#230).</summary>
     public Reading<SelfFiles> SelfFiles { get; init; } = Reading.Missing<SelfFiles>("not read");
 
+    /// <summary>What is known of the disk of WSL containers from inside (#344).</summary>
+    public WslContainers.WslcInside WslcInside { get; init; } = new(null, "not read");
+
     /// <summary>The run's process table, what <see cref="RunawayVerdict"/> looks through.</summary>
     public Reading<ProcessSnapshot> Processes { get; init; } = Reading.Missing<ProcessSnapshot>("not read");
 
@@ -181,6 +184,7 @@ public static class ThresholdRules
         DiskEventsVerdict.Evaluate(inputs.Health.WindowsDisk, config),
         AdapterVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Bind(f => f.Adapters)),
         WslcVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Map(f => f.Wslc), config),
+        WslcInsideVerdict.Evaluate(inputs.Health.WindowsDisk.Facts.Map(f => f.Wslc), inputs.WslcInside, config),
         BuildOutputVerdict.Evaluate(inputs.BuildOutput, inputs.NamedBuildOutput, config),
         TempEntriesVerdict.Evaluate(inputs.Health.Temp, config),
         ToolVersionsVerdict.Evaluate(inputs.Health.Versions, config),

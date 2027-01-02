@@ -7,7 +7,7 @@ using WslCare.Core.Health;
 namespace WslCare.Core.Thresholds;
 
 /// <summary><c>disk.wslc</c>, PURE: the disk file of WSL containers (#272). Each session has its own; the LARGEST is judged, and the
-/// value names every file. How full a disk is inside is not known here: only the container machine could say it.</summary>
+/// value names every file. How full a disk is inside is <see cref="WslcInsideVerdict"/>'s.</summary>
 public static class WslcVerdict
 {
     public const string Id = "disk.wslc";
@@ -33,7 +33,7 @@ public static class WslcVerdict
         var over = warnGib > 0 && disks.Any(d => d.SizeBytes.ValueOr(0) >= warnGib * Gib);
         return (over, unread.Count) switch
         {
-            (true, _) => new(Id, Level.Warn, value, limit, "the disk file of WSL containers is large, and it may keep its size when something in it is removed. Its images and volumes may be the only copy: look with `wslc volume list` and `wslc images` before you remove any"),
+            (true, _) => new(Id, Level.Warn, value, limit, "the disk file of WSL containers is large, and it may keep its size when something in it is removed. Its images and volumes may be the only copy: look with `wslc volume list` and `wslc images` before you remove any. wsl-care can remove old stopped containers (A25), unused images (A26) and unread large files in volumes that you name (A27); the file gets smaller only when it is compacted"),
             (_, > 0) => new(Id, Level.Unknown, value, limit, string.Join("; ", unread)),
             _ => new(Id, Level.Ok, value, limit, "the disk files of WSL containers on Windows"),
         };

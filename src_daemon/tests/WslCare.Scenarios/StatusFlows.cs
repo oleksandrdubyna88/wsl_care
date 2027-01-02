@@ -94,7 +94,7 @@ public sealed class StatusFlows
         (wsl.HostKind, linux.HostKind).Should().Be(("wsl", "linux"));
         wsl.Verdicts!.Select(v => v.Id).Except(linux.Verdicts!.Select(v => v.Id)).Should().BeEquivalentTo(
             "wslconfig.memory", "memory.pageCache", "clock.drift", "clock.timeService", "clock.reference", "systemd.wslPro", "disk.discard",
-            "disk.vhdxGap", "disk.vhdxGrowth", "disk.hostFree", "disk.wslc", "disk.volumeFree", "disk.physical", "disk.events", "gpu.adapters", "host.commit", "host.compression");
+            "disk.vhdxGap", "disk.vhdxGrowth", "disk.hostFree", "disk.wslc", "disk.wslcInside", "disk.volumeFree", "disk.physical", "disk.events", "gpu.adapters", "host.commit", "host.compression");
         linux.InteropRelays.Should().BeNull();
         (await home.RunAsync("status")).Stdout.Should().NotContain("windows clock").And.NotContain("host: ");
         (await home.RunAsync("doctor", "--json")).Stdout.Should().NotContain("windowsTime").And.NotContain("clockReference");

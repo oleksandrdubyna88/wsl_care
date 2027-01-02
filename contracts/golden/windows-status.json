@@ -481,6 +481,16 @@
       }
     },
     {
+      "id": "disk.wslcInside",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn < 10 % free, critical < 3 % free (disk.wslcFreeWarnPercent, disk.wslcFreeCriticalPercent)",
+      "reason": "no full run has been recorded yet; \"wsl-care collect\" (run as root, or by the timer) records one",
+      "basis": {
+        "source": "fullRun"
+      }
+    },
+    {
       "id": "disk.buildOutput",
       "level": "unknown",
       "value": "",

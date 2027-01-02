@@ -421,6 +421,7 @@ public static class CollectRun
         var ledger = Mcp.McpCpuLedgerPlace.ForCollect(c.Paths, mayRecord, $"{ReadOnlyNote}: the MCP servers' CPU is measured across the window");
         var mcp = await Mcp.McpSampling.SampleAsync(c.Paths, c.Files, c.Clock, c.Wait, ledger, sample, c.Loaded.Config, cancellationToken).ConfigureAwait(false);
         var health = await new HealthCollector(c.Commands, c.Files, c.Paths, c.Clock).CollectAsync(since, cancellationToken).ConfigureAwait(false);
+        var inside = await WslContainers.WslcInside.ReadAsync(c.Commands, c.Paths, c.Files, c.Clock, health.WindowsDisk.Facts.Bind(f => f.Wslc.Machines), mayRecord, cancellationToken).ConfigureAwait(false);
         var folders = c.Paths is LinuxHostPaths linux && FolderSizes.Due(last.Folders, started)
             ? await new FolderSizes(c.Files, c.Commands, c.Clock).MeasureAsync(linux, c.Loaded.Config.TextList(ConfigKeys.Walk.RepositoryFolders), cancellationToken).ConfigureAwait(false)
             : null;
@@ -436,7 +437,7 @@ public static class CollectRun
         var kind = HostKinds.Of(c.Paths, c.Files);
         var cost = await CostAsync(c, cancellationToken).ConfigureAwait(false) with { Earlier = [.. newestFirst.Select(r => r.SelfCost).OfType<SelfCostRecord>()] };
         var ownFiles = c.Paths is LinuxHostPaths ownPaths ? Reading.Of(SelfFiles.Read(c.Files, ownPaths, c.Clock, cancellationToken)) : Reading.Missing<SelfFiles>(HealthCollector.WindowsSide);
-        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind, Allocations = Allocations(c, history, started), SelfCost = cost, SelfFiles = ownFiles }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
+        IReadOnlyList<Verdict> verdicts = [.. ThresholdRules.Evaluate(Inputs(sample, health, started - since, last, docker, foldersNow) with { Disk = disk, Host = kind, Allocations = Allocations(c, history, started), SelfCost = cost, SelfFiles = ownFiles, WslcInside = inside }, c.Loaded.Config).Applying(kind), .. McpVerdicts.From(mcp, c.Loaded.Config)];
         var ended = c.Clock.GetUtcNow();
         var thisRun = LastFullRun.FromRecords([new RunRecord(Core.SchemaVersion.Current, runId, c.Trigger, started, ended, RunOutcome.Completed, [], RunKind.Collect) { Slow = slow }, .. newestFirst], ended);
         var folderReport = FoldersReports.From(foldersNow, foldersBefore, folders is not null);

@@ -2679,6 +2679,19 @@
       }
     },
     {
+      "id": "disk.wslcInside",
+      "level": "unknown",
+      "value": "",
+      "limit": "warn < 10 % free, critical < 3 % free (disk.wslcFreeWarnPercent, disk.wslcFreeCriticalPercent)",
+      "reason": "not measured: the Windows disk script printed no wslc.vms line (the virtual machines of WSL containers)",
+      "basis": {
+        "source": "fullRun",
+        "runId": "20000101T000000Z-1",
+        "evaluatedAt": "2000-01-01T00:00:00+00:00",
+        "ageSeconds": 0
+      }
+    },
+    {
       "id": "disk.buildOutput",
       "level": "ok",
       "value": "no ~/git folder",
