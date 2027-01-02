@@ -97,6 +97,7 @@ const EFFECTS: Readonly<Record<string, string>> = {
   [DRY_RUN]: 'The timer will only count and remove nothing. But if the file of this computer switches the counting off, the timer will remove what the switched-on cleanups find.',
   'mcpServers.programs': ENDS_PROGRAMS,
   'mcpServers.watched': ENDS_PROGRAMS,
+  'walk.repositoryFolders': 'wsl-care only measures the build output in these folders, with the next daily measurement. No cleanup gets a new folder by it.',
 };
 
 function effect(rule: KeyRule): string {

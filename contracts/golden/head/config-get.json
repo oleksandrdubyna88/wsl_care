@@ -291,6 +291,11 @@
       "layer": "default"
     },
     {
+      "key": "walk.repositoryFolders",
+      "value": [],
+      "layer": "default"
+    },
+    {
       "key": "update.check",
       "value": true,
       "layer": "default"
